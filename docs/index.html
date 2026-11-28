@@ -553,7 +553,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v27';   // = sufijo de CACHE en docs/sw.js ('al-ops-v27'); se manda con cada reporte
+const APP_VER='v28';   // = sufijo de CACHE en docs/sw.js ('al-ops-v28'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1324,7 +1324,7 @@ const sortedMoves=()=>S.moves.map((m,n)=>({m,n})).filter(x=>!x.m.noStock).sort((
 
 // ===== Avisos de salud y Por configurar =====
 const USO_T=[['pax','Cuenta como persona'],['no cuenta','No cuenta'],['ops salida','Bitácora salida'],['ops regreso','Bitácora regreso']];
-const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
+const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
 const PEND_GROUPS=[['tipo','Customer types','tag'],['campo','Custom fields','sliders'],['rol','Crew roles','crew'],['item','Items','item']];
@@ -1408,7 +1408,7 @@ dep(id){
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.f?`<div class="cell"><span class="main t">Fruta</span><span class="v">${fmt(c.f)}</span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)}</span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta</span><span class="v">${fmt(c.f)}</span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${caRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
@@ -1600,9 +1600,9 @@ cfgsec(sec){
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='cafe_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
-    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: antes de esa fecha el costo se estima con las cargas de Monday; desde ahí usa la bitácora. Precio de gasolina: se usa cuando no hay una compra de gasolina anterior.</div></div>`;
+    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: antes de esa fecha el costo se estima con las cargas de Monday; desde ahí usa la bitácora. Precio de gasolina: se usa cuando no hay una compra de gasolina anterior. Café por persona: costo por persona del café en los tours sunrise.</div></div>`;
   }
   else if(sec==='hist'){
     return bar+live+(d.historial.length?`<div class="group"><div class="list">${d.historial.map(h=>`<div class="cell"><span class="main"><span class="t">${esc(h.nombre||h.clave)} · ${esc(cfgCampoLbl(h.campo))}</span><div class="s">${esc(cfgVal(h,h.antes)||'—')} → ${esc(cfgVal(h,h.despues)||'—')}</div><div class="s">${esc(fixDates(h.fecha))} · ${esc(h.por)} · ${esc((CFG_SECS.find(x=>x[0]===h.sec)||[0,h.sec])[1])}</div></span>${h.rev?`<button type="button" class="link" data-cfgrev="${h.id}">Revertir</button>`:''}</div>`).join('')}</div>
@@ -2321,9 +2321,9 @@ function cfgEdit(sec,clave){
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^gasolina_/.test(clave)){
-      const dt=clave==='gasolina_desde';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${dt?'Antes de esta fecha la gasolina de cada salida es un estimado con las cargas de Monday; desde esta fecha usa la gasolina de la bitácora. Recalcula el historial.':'Precio de referencia cuando no hay una compra de gasolina anterior a la fecha de la salida (se marca «est.»). Recalcula el historial.'}</div></div>`;
+    if(/^(gasolina_|cafe_persona)/.test(clave)){
+      const dt=clave==='gasolina_desde',cf=clave==='cafe_persona';
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${cf?'Costo del café que se sirve antes de cada tour sunrise (SUP que sale antes de las 8:00): personas × este monto. Recalcula el historial.':dt?'Antes de esta fecha la gasolina de cada salida es un estimado con las cargas de Monday; desde esta fecha usa la gasolina de la bitácora. Recalcula el historial.':'Precio de referencia cuando no hay una compra de gasolina anterior a la fecha de la salida (se marca «est.»). Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
