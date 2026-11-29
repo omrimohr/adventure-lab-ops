@@ -142,7 +142,7 @@ test('daySummary: Tours / Rentas / ⚠️ total / check-in / revisadas — cance
   assert.strictEqual(ds.filter(d => g.test(d, { nowKey: '2026-11-25 10:00' })).length, 1);
   assert.strictEqual(J(U.daySummary(ds, '2026-11-24 10:00', '2026-11-24', '2026-11-24')).rev, null, 'no revisadas on today');
   assert.strictEqual(J(U.daySummary(ds, '2026-11-24 10:00', '2026-11-24', '2026-11-25')).rev, null, 'nor on future days');
-  assert.deepStrictEqual(J(U.daySummary([dep({ bookings: [] })], '', '2026-11-25', '2026-11-24')), { t: { n: 0, pax: 0 }, r: { n: 0, pax: 0 }, warn: 0, ci: null, rev: null });
+  assert.deepStrictEqual(J(U.daySummary([dep({ bookings: [] })], '', '2026-11-25', '2026-11-24')), { t: { n: 0, pax: 0 }, r: { n: 0, pax: 0 }, warn: 0, ci: null, cs: { t: null, r: null }, rev: null });
 });
 test('packs: every product in the same icon format (📦 boxes + unit icon + loose); Agua with no unit icon uses the can-style icon; no unit words', () => {
   const NB = '  ';

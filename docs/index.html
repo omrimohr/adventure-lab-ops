@@ -286,7 +286,10 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dsum .dwarn{color:var(--orange)}.dsum .drev{color:var(--acc)}
 .dsum .tap:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 .dsum .ok{color:var(--green)}
-.dsum .dci{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.dsum .ci2{font-size:12px;font-weight:500;gap:3px}.dsum .ci2.s-ok{color:var(--green)}.dsum .ci2.s-warn{color:var(--orange)}.dsum .ci2.s-bad{color:var(--red)}.dsum .ci2.s-mute,.dsum .ci2.q{color:var(--ink2)}
+.dsum .ci2.q{font-weight:400;color:var(--ink3)}.dsum .ci2.s-warn[data-cisheet=r]{font-weight:400}
+.dsum .r.f{flex-wrap:wrap;column-gap:8px}.dsum .dci{flex-wrap:wrap;gap:4px}.dsum .dci .bdot{margin-right:2px}
+.dsum .dci{display:inline-flex;align-items:center;gap:4px;min-height:44px}
 /* Departure row: 4 fixed lines, nothing jumps */
 .drow{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;padding:12px var(--px);cursor:pointer}
 .drow .l1,.drow .l2,.drow .l4{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -553,7 +556,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v28';   // = sufijo de CACHE en docs/sw.js ('al-ops-v28'); se manda con cada reporte
+const APP_VER='v29';   // = sufijo de CACHE en docs/sw.js ('al-ops-v28'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -919,6 +922,25 @@ function dayCi(ds,nowKey){
   if(!o.n)return null;
   o.st=o.pend?'warn':o.in+o.ns>=o.n?'ok':'mute';return o;
 }
+// Ronda 33: check-in del día partido en Tours y Rentas (por reserva: b.ci). Pases de día y canceladas fuera.
+// Tours: igual que dayCi (faltan solo cuenta en salidas ya iniciadas). Rentas: un cliente falta SOLO cuando la renta ya terminó (Fin; si Fin <= Inicio, Inicio + 2 h); antes de eso cuenta como hecho.
+// → {t:null|{in,n,ns,pend,st,miss}, r:null|{in,n,ns,pend,st,miss}}; miss = [{d,b,p}] reservas con faltantes; in de rentas = n - faltantes (nunca parece que falta antes del fin)
+const rentaEndKey=d=>{const e=d.end;if(e&&e>d.date+' '+d.time)return e;const a=advanceClock(d.date,d.time,120*60000);return a.today+' '+a.now};
+function ciSplit(ds,nowKey){
+  const mk=()=>({in:0,n:0,ns:0,pend:0,st:'',miss:[]}),t=mk(),r=mk();
+  (ds||[]).forEach(d=>{
+    if(isPase(d)||isCanc(d))return;
+    const ren=isRenta(d),o=ren?r:t,started=depStarted(d,nowKey),ended=!ren||(!!nowKey&&nowKey>=rentaEndKey(d));
+    (d.bookings||[]).forEach(b=>{
+      const c=b.ci;if(!c||!c.n)return;
+      const p=Math.max(0,c.n-c.in-(c.ns||0)),m=ren?(ended?p:0):p;
+      o.n+=c.n;o.ns+=c.ns||0;o.in+=ren?c.n-m:c.in;
+      if(m>0){o.miss.push({d:d,b:b,p:m});if(ren||started)o.pend+=m}
+    });
+  });
+  [t,r].forEach(o=>{o.st=o.pend?'warn':o.in+o.ns>=o.n?'ok':'mute'});
+  return {t:t.n?t:null,r:r.n?r:null};
+}
 // Filtros de la lista de Operación: para agregar uno basta sumar {key,label,test(d,{today})}
 const DEP_FILTERS=[
   {key:'todas',label:'Todas',test:()=>true},
@@ -940,7 +962,7 @@ function dayCounts(ds){
 function daySummary(ds,nowKey,today,date){
   const act=(ds||[]).filter(hasBk),c=dayCounts(act);
   const warn=act.reduce((a,d)=>a+depAlertN(d,nowKey),0)+(ds||[]).filter(isCanc).reduce((a,d)=>a+depAlertN(d,nowKey),0);
-  return {t:c.t,r:c.r,warn:warn,ci:dayCi(act,nowKey),rev:(date<today&&act.length)?{n:act.filter(d=>d.rev).length,tot:act.length}:null};
+  return {t:c.t,r:c.r,warn:warn,ci:dayCi(act,nowKey),cs:ciSplit(act,nowKey),rev:(date<today&&act.length)?{n:act.filter(d=>d.rev).length,tot:act.length}:null};
 }
 // Proveedor recordado por producto (mapa {idProducto: proveedor}): el del primer producto del carrito que tenga uno; al guardar se recuerda para todos
 const supFor=(map,ids)=>{for(const i of ids){if(map&&map[i])return map[i]}return ''};
@@ -1368,9 +1390,11 @@ op(){
   }
   const r2=`<div class="c cnt"><b>Tours</b> ${sm.t.n} · ${sm.t.pax} pax</div><div class="c cnt"><b>Rentas</b> ${sm.r.n} · ${sm.r.pax} pax</div>`;
   const BD={ok:'ok',warn:'wr',bad:'late',mute:'mut'};
-  const left=sm.ci?`<span class="dci"><i class="bdot ${BD[sm.ci.st]||'mut'}"></i><span class="k">Check-in</span><span class="ci s-${sm.ci.st}">${sm.ci.in}/${sm.ci.n}</span>${sm.ci.ns?`<span class="ci s-bad">· ${sm.ci.ns} no show</span>`:''}</span>`:'<span></span>';
+  const cs=sm.cs||{},cp=(k,o,nm)=>o?`<button type="button" class="tap ci2 ${k==='r'&&o.st==='ok'?'q':'s-'+o.st}" data-cisheet="${k}" aria-label="Check-in ${nm} ${o.in} de ${o.n}${o.st==='ok'?', completo':''}. Ver los que faltan">${nm} ${o.in}/${o.n}${o.st==='ok'&&!o.ns?svgI('check',14):''}${o.ns?` · ${o.ns} no show`:''}</button>`:'';
+  const cparts=[cp('t',cs.t,'Tours'),cp('r',cs.r,'Rentas')].filter(Boolean),tst=cs.t?cs.t.st:'';
+  const left=cparts.length?`<span class="dci"><i class="bdot ${BD[tst]||'mut'}"></i><span class="k">Check-in</span>${cparts.join('<span class="k">·</span>')}</span>`:'<span></span>';
   const right=sm.warn?`<button type="button" class="tap dwarn" data-filter="avisos" aria-label="${sm.warn} ${sm.warn===1?'aviso':'avisos'}. Ver salidas con advertencias">${svgI('alert',16)}${sm.warn} ${sm.warn===1?'aviso':'avisos'}${svgI('right',14)}</button>`:'<span></span>';
-  const r3=(sm.ci||sm.warn)?`<div class="r f">${left}${right}</div>`:'';
+  const r3=(cparts.length||sm.warn)?`<div class="r f">${left}${right}</div>`:'';
   let r4='';
   if(sm.rev){const pend=sm.rev.tot-sm.rev.n;
     r4=`<div class="r f"><span class="${pend?'':'ok'}" style="display:inline-flex;align-items:center;gap:8px;min-height:44px">${svgI('check',16)}${sm.rev.n}/${sm.rev.tot} revisadas</span>${pend?`<button type="button" class="tap drev" data-filter="revisar" aria-label="${pend} por revisar. Ver las que faltan">${pend} por revisar${svgI('right',14)}</button>`:'<span class="ok">Todo revisado</span>'}</div>`}
@@ -2694,6 +2718,10 @@ function openNotifs(){
     return n.go?`<button class="cell" data-notif="${esc(n.id)}">${inner}${chev}</button>`:`<div class="cell">${inner}</div>`}).join('')||'<div class="empty">Sin notificaciones</div>'}</div></div>`,{closeLabel:'Cerrar'});
 }
 // Operación en ese día, con la salida resaltada (notificaciones y Eventuales)
+function openCiSheet(k){
+  const cs=ciSplit(depsOn(S.date).filter(hasBk),nowKey()),o=cs[k]||{miss:[]};
+  sheet('Sin check-in',`<div class="group"><div class="ghead">${k==='r'?'Rentas':'Tours'}</div><div class="list">${o.miss.map(m=>`<button class="cell" data-cidep="${esc(m.d.id)}"><span class="main"><span class="t" style="white-space:normal">#${esc(m.b.pk)} · ${esc(m.d.time)} ${esc(m.d.item)}</span><div class="s">${m.p} pend.</div></span>${chev}</button>`).join('')||'<div class="empty">Todos con check-in</div>'}</div></div>`,{closeLabel:'Cerrar'});
+}
 async function goDep(date,av){
   tab='op';stackView=null;S.depFrom='';S.fopen=false;S.filter='todas';S.date=date;
   if(date<S.win.from||date>S.win.to){try{await ensureRange(date,date)}catch(e){}}
@@ -2742,6 +2770,7 @@ document.addEventListener('click',e=>{
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
+    const cid=on('[data-cidep]');if(cid){const id=cid.dataset.cidep;closeSheet();S.depFrom='';stackView={name:'dep',arg:id};render();goTop();return}
     const nt0=on('[data-notif]');if(nt0){notifGo(nt0.dataset.notif);return}
     const m=on('[data-m]');if(m){const k=m.dataset.m,pre=menuPre;closeSheet();
       if(k==='inv'){counts={};invStep1()}else if(k==='aj')openAjuste(pre);else if(k==='edit')openEditCompra(pre);else if(k==='anul')openAnular(pre);return}
@@ -2841,6 +2870,7 @@ document.addEventListener('click',e=>{
   const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};render();goTop();return}
   const cnc=on('[data-conc]');if(cnc){const a=cnc.dataset.conc.split('|');openConc(a[0],a.slice(1).join('|'));return}
   const shr=on('[data-share]');if(shr){shareSlip(shr.dataset.share);return}
+  const cis=on('[data-cisheet]');if(cis){openCiSheet(cis.dataset.cisheet);return}
   const dp=on('[data-dep]');if(dp){S.depFrom='';stackView={name:'dep',arg:dp.dataset.dep};render();goTop();return}
   const wk=on('[data-wk]');if(wk){setWk(addD(S.wk,7*(+wk.dataset.wk)));return}
   const pe2=on('[data-person]');if(pe2){stackView={name:'person',arg:pe2.dataset.person};render();goTop();return}
