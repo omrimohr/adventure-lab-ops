@@ -45,9 +45,10 @@ test('daySummary carries cs; old ci kept', () => {
   assert.strictEqual(s.cs.t.n, 2); assert.ok(s.ci);
 });
 test('wiring: split line, sheet, row opens departure', () => {
-  assert.ok(/data-cisheet="\$\{k\}"/.test(html) && />\$\{nm\} \$\{o\.in\}\/\$\{o\.n\}/.test(html));
+  assert.ok(/data-cisheet="\$\{k\}"/.test(html) && />Check-in \$\{o\.in\}\/\$\{o\.n\}/.test(html));
   assert.ok(/sheet\('Sin check-in'/.test(html) && /Todos con check-in/.test(html));
   assert.ok(/#\$\{esc\(m\.b\.pk\)\} · \$\{esc\(m\.d\.time\)\} \$\{esc\(m\.d\.item\)\}/.test(html));
   assert.ok(/const cid=on\('\[data-cidep\]'\);if\(cid\)\{const id=cid\.dataset\.cidep;closeSheet\(\);S\.depFrom='';stackView=\{name:'dep'/.test(html));
-  assert.ok(/bdot \$\{BD\[tst\]/.test(html));   // dot follows tours only
+  assert.ok(!/bdot \$\{BD\[tst\]/.test(html) && /\$\{cp\('t',cs\.t,'Tours'\)\}/.test(html) && /\$\{cp\('r',cs\.r,'Rentas'\)\}/.test(html));   // check-in lives under each count, no separate row/dot
+  assert.ok(/<div class="r f">\$\{revB\}\$\{warnB\}/.test(html));
 });

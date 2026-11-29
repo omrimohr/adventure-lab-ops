@@ -26,7 +26,7 @@ test('round 22: filter row (icon + "Filtrar", "Filtro: … · quitar" at the lef
   const op = html.slice(html.indexOf('\nop(){'), html.indexOf('\ndep(id){'));
   const fr = op.indexOf('const fr='), ds = op.indexOf('class="dsum"');
   assert.ok(fr > 0 && op.indexOf('data-fopen') > fr && op.indexOf('Filtrar${fOn') > 0 && op.indexOf('Filtro: <b>') > fr && op.indexOf('quitar') > fr);
-  assert.ok(op.indexOf('${r3}${r4}</div>`+fr') > ds, 'fr appended right after dsum');
+  assert.ok(op.indexOf('${r4}</div>`+fr') > ds, 'fr appended right after dsum');
   assert.ok(op.indexOf('chips fchips') > fr, 'chips are part of the row block');
   assert.ok(/if\(!ds\.length(&&[^)]*\))?\)return h\+fr\+/.test(op) || op.indexOf('if(!ds.length&&') > 0, 'also on days without departures');
 });
