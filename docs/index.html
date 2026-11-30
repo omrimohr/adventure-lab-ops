@@ -557,7 +557,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v30';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v31';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -868,7 +868,17 @@ const noRes=d=>!isPase(d)&&!!(((d&&d.bookings)||[]).length&&!((d&&d.res)||[]).le
 // Falta bitácora: misma regla que los puntos rojos (ida vencida al empezar, regreso vencido al terminar). Sin nowKey no se evalúa. No aplica / sin reservas / aún no toca: nada.
 const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);if(p.na)return '';const a=p.ida==='late',r=p.reg==='late';return a&&r?'Falta bitácora de ida y regreso':a?'Falta bitácora de ida':r?'Falta bitácora de regreso':''};
 const PASE_X=/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/; // round 30: day passes are just a sale
-const depAlerts=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]);
+const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]);
+// Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
+const NOSHOW_RE=/^No show/;
+const depAlerts=(d,nowKey)=>depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a)));
+const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
+// Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
+const TABLAS_RE=/^\s*tablas de sup/i;
+const tablasDe=(name,units)=>{if(!TABLAS_RE.test(String(name||'')))return null;const u=Number(units)||0;return u>0?Math.ceil(u/5):null};
+const tablasTxt=b=>b+(b===1?' tabla':' tablas');
+// 5 clientes + 1 instructor (solo si hay más tablas que pax); '' en otro caso
+const tablasDesglose=(boards,pax)=>{boards=Number(boards)||0;pax=Number(pax)||0;if(!(boards>pax&&pax>0))return '';const i=boards-pax;return pax+(pax===1?' cliente':' clientes')+' + '+i+(i===1?' instructor':' instructores')};
 const depAlertN=(d,nowKey)=>depAlerts(d,nowKey).length+(isPase(d)?[]:(d.crew||[]).filter(c=>(!c.r&&!c.ext)||c.alert)).length;
 // Costos adicionales (texto libre ya leído por el servidor: ca = {items:[{label,amount,ext}], total, unparsed, rest:[..], raw})
 // Alertas de un externo sin la de nota (esa se pinta aparte)
@@ -1412,14 +1422,17 @@ dep(id){
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   let h=topBar(d.item,{back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
-  if(dal.length||cq)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${/^No show/.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div></div>`;
+  const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
+  if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
     return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
     ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div></div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
-  if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>`<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}</span></div>`).join('')||'<div class="empty">Sin resources asignados.</div>'}</div></div>`;
+  if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
+    if(tb===null)return `<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}</span></div>`;
+    const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div></div>`;
   if(!pase)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;

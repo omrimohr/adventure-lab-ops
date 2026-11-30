@@ -134,12 +134,12 @@ test('daySummary: Tours / Rentas / ⚠️ total / check-in / revisadas — cance
     dep({ bookings: [], rev: null })];
   const s = J(U.daySummary(ds, '2026-11-25 10:00', '2026-11-25', '2026-11-24'));
   assert.deepStrictEqual([s.t.n, s.t.pax, s.r.n, s.r.pax], [2, 10, 1, 5]);
-  assert.strictEqual(s.warn, 1, 'only the active departure with an alert');
+  assert.strictEqual(s.warn, 0, 'revisada no-show no longer counts (round 35); cancelled-only never does');
   assert.deepStrictEqual(s.ci && [s.ci.in, s.ci.n], [12, 15], 'check-in ignores cancelled-only');
   assert.deepStrictEqual(s.rev, { n: 1, tot: 3 }, 'revisadas ÷ active departures only');
   const f = U.DEP_FILTERS.find(x => x.key === 'revisar'), g = U.DEP_FILTERS.find(x => x.key === 'avisos');
   assert.strictEqual(ds.filter(d => f.test(d, { today: '2026-11-25' })).length, s.rev.tot - s.rev.n, 'tapping ✓ revisadas lists exactly the missing ones');
-  assert.strictEqual(ds.filter(d => g.test(d, { nowKey: '2026-11-25 10:00' })).length, 1);
+  assert.strictEqual(ds.filter(d => g.test(d, { nowKey: '2026-11-25 10:00' })).length, 0, 'revisada no-show is not a warning any more (round 35)');
   assert.strictEqual(J(U.daySummary(ds, '2026-11-24 10:00', '2026-11-24', '2026-11-24')).rev, null, 'no revisadas on today');
   assert.strictEqual(J(U.daySummary(ds, '2026-11-24 10:00', '2026-11-24', '2026-11-25')).rev, null, 'nor on future days');
   assert.deepStrictEqual(J(U.daySummary([dep({ bookings: [] })], '', '2026-11-25', '2026-11-24')), { t: { n: 0, pax: 0 }, r: { n: 0, pax: 0 }, warn: 0, ci: null, cs: { t: null, r: null }, rev: null });
