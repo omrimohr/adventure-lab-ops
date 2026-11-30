@@ -274,7 +274,15 @@ function vdSecret_() {
   if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('VD_SECRET', s); }
   return s;
 }
+const VD_ENS_V = '2'; // bump when VD_CFG_DEFAULTS / seeds change
 function vdEnsure_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('VD_ENS') === VD_ENS_V && ss.getSheetByName(VD.AVISO)) return;
+  const lock = LockService.getScriptLock(), had = lock.hasLock();
+  if (!had) lock.waitLock(20000);
+  try { vdEnsureNow_(ss); props.setProperty('VD_ENS', VD_ENS_V); } finally { if (!had) lock.releaseLock(); }
+}
+function vdEnsureNow_(ss) {
   const cfg = ss.getSheetByName(VD.CFG);
   if (!cfg) {
     const rows = Object.keys(VD_CFG_DEFAULTS).map(k => [k, VD_CFG_DEFAULTS[k], new Date(), 'inicial']);
@@ -421,7 +429,7 @@ function vdRanking_(D, month, today) {
     .filter(r => r.ventas > 0).sort((a, b) => b.ventas - a.ventas);
 }
 function vdToday_() { return Utilities.formatDate(new Date(), 'America/Cancun', 'yyyy-MM-dd'); }
-function vdLock_(fn) { const l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
+function vdLock_(fn) { const l = LockService.getScriptLock(), had = l.hasLock(); if (!had) l.waitLock(20000); try { return fn(); } finally { if (!had) l.releaseLock(); } }
 function vdNextId_(sh, prefix) { return prefix + String(sh.getLastRow()).padStart(4, '0') + Utilities.getUuid().slice(0, 4).toUpperCase(); }
 
 // ============================ Seller API ============================
