@@ -33,7 +33,7 @@ a{color:var(--teal)}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
 .field input,.field select{height:50px;border-radius:14px;border:1.5px solid #D9D1C2;background:#fff;padding:0 14px;font-size:16px;font-weight:500}
 .pin{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.pin input{height:58px;text-align:center;font-size:24px;padding:0}
+.pin input{height:58px;text-align:center;font-size:24px;padding:0;width:100%;min-width:0}
 .err{color:#B3261E;font-size:13px;font-weight:600;min-height:18px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
 /* header */
@@ -97,6 +97,29 @@ a{color:var(--teal)}
 details summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none}
 details summary::-webkit-details-marker{display:none}
 details p{margin:0 0 10px;color:var(--ink2);font-size:13px}
+.cols{display:flex;flex-direction:column;gap:14px}
+.cols>.stack{gap:14px}
+@media (min-width:900px){
+  #app.wide{max-width:1080px;padding:0 28px 40px}
+  #app.wide .top{display:flex;align-items:center;gap:16px;padding:22px 0 14px;flex-wrap:wrap}
+  #app.wide .top>.row{flex:1}
+  #app.wide .top>.small{order:3;width:100%;margin-top:0}
+  #app.wide .pad{padding:8px 0 0}
+  #app.wide .cols{display:grid;grid-template-columns:420px minmax(0,1fr);gap:24px;align-items:start}
+  #app.wide .cols.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #app.wide .cols>.stack:first-child{position:sticky;top:96px}
+  #app.wide .cols.c3>.stack:first-child{position:static}
+  .nav{top:20px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);border:0;border-radius:999px;box-shadow:0 6px 20px rgba(16,41,58,.10);padding:4px}
+  .nav button{flex-direction:row;height:42px;padding:0 18px;border-radius:999px;font-size:14px;gap:8px}
+  .nav button.on{background:var(--tealL)}
+  .nav .ico{width:20px!important;height:20px!important}
+  .scrim{align-items:center}
+  .sheet{max-width:520px;border-radius:24px;max-height:80vh;padding-bottom:24px}
+  .grab{display:none}
+  #app:not(.wide){padding-top:6vh}
+  #app:not(.wide)>.pad{background:#fff;border-radius:28px;box-shadow:0 10px 40px rgba(16,41,58,.10);min-height:0!important;padding:34px 32px!important}
+}
+
 </style>
 </head>
 <body>
@@ -251,12 +274,13 @@ function vInicio() {
   const M = S.me, st = M.st, c = st.card, p = st.progreso;
   const pct = p.meta ? Math.min(100, Math.round(p.ventas / p.meta * 100)) : 100;
   const pend = st.bonos.filter(b => b.estado === 'por cobrar').length;
-  return `${head()}<div class="pad stack" style="padding-top:4px">
+  return `${head()}<div class="pad cols" style="padding-top:4px"><div class="stack">
     <div class="h rise" style="font-size:26px">Hola, ${esc(M.primer)}</div>
     ${cardHtml()}
     <div class="rise" style="text-align:center;font-weight:700">${c.faltan > 0 ? `¡Te faltan <span class="h" style="color:var(--teal);font-size:20px">${c.faltan}</span> sellos para tu boleto!` : '¡Tarjeta llena!'}</div>
     ${M.reto ? `<button class="strip" id="reto" style="border:0;text-align:left">${ic('bolt', 24, '#F6E7B4')}<div style="flex:1"><div class="tiny" style="color:#9ED8D0;font-weight:800;letter-spacing:.06em">RETO DE LA SEMANA · +${M.reglas.sellos[5].s.replace('+', '')} SELLOS</div><div style="font-weight:600;font-size:14px">${esc(M.reto.texto)}</div></div></button>` : ''}
     ${pend ? `<button class="strip" id="goW" style="border:0;background:var(--teal);text-align:left">${ic('cash', 24, '#fff')}<div style="flex:1;font-weight:700">Tienes ${plural(pend, 'bono')} por cobrar</div>›</button>` : ''}
+    </div><div class="stack">
     <div class="box"><div class="row"><span class="h" style="font-size:17px">${p.siguiente ? 'Camino a ' + p.siguiente : 'Nivel máximo'}</span><span class="sp"></span><button class="info" data-info="niveles" aria-label="Niveles">i</button></div>
       <div class="row small muted" style="margin:6px 0 8px"><span>Nivel actual: <b style="color:var(--navy)">${st.nivel}</b></span><span class="sp"></span><span><b style="color:var(--navy)">${fmt(p.ventas)}</b> / ${fmt(p.meta)}</span></div>
       <div class="bar"><i id="lvbar" style="width:0%" data-w="${pct}"></i></div>
@@ -270,7 +294,7 @@ function vInicio() {
       ${st.ventas.length > 6 ? '<button class="btn soft" id="allSales" style="height:40px;margin-top:6px">Ver todas</button>' : ''}</div>
     ${faq()}
     <button class="btn soft" id="logout" style="height:42px">${ic('out', 18)} Salir</button>
-  </div>`;
+  </div></div>`;
 }
 function saleRow(v) {
   return `<div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v.item)}</div>
@@ -290,44 +314,44 @@ function faq() {
 }
 function vVender() {
   const M = S.me, L = M.reglas.links;
-  return `<div class="top"><span class="h" style="font-size:28px">Vender</span></div><div class="pad stack" style="padding-top:4px">
-    <div class="box stack rise" style="gap:12px"><span class="h" style="font-size:18px">Reserva tú</span>
+  return `${head()}<div class="pad" style="padding-bottom:0;padding-top:2px"><span class="h" style="font-size:26px">Vender</span></div><div class="pad cols c3" style="padding-top:4px">
+    <div class="stack"><div class="box stack rise" style="gap:12px"><span class="h" style="font-size:18px">Reserva tú</span>
       ${[['1', 'Abre FareHarbor', 'con la cuenta de tu hotel'], ['2', 'Elige tour, fecha y personas', ''], ['3', 'En “Agent”, elige tu nombre', 'si no, la venta no cuenta']].map(([n, t, s]) => `<div class="row" style="align-items:flex-start"><span class="step">${n}</span><div><b style="font-size:14px">${t}</b>${s ? `<div class="small muted">${s}</div>` : ''}</div></div>`).join('')}
       <button class="chip" id="cpAgent" style="border:1.5px dashed #9ED8D0;justify-content:space-between;width:100%;padding:12px 14px"><span class="mono" style="font-size:14px">${esc(M.agent)}</span>${ic('copy', 18, '#0B7A7A')}</button>
       <a class="btn" href="${esc(L.reservar)}" target="_blank" rel="noopener">${ic('ext', 18)}Reservar en FareHarbor</a>
       ${L.whatsapp ? `<a class="btn soft" href="https://wa.me/52${esc(L.whatsapp)}?text=${encodeURIComponent('Hola, soy ' + M.nombre + ' (' + M.id + ') de ' + M.afiliado + '. Quiero reservar: ')}" target="_blank" rel="noopener">${ic('wa', 18)}Pedir la reserva por WhatsApp</a>` : ''}
-    </div>
-    <div class="box stack rise" style="gap:12px;animation-delay:.05s"><span class="h" style="font-size:18px">Tu link para clientes</span>
+    </div></div>
+    <div class="stack"><div class="box stack rise" style="gap:12px;animation-delay:.05s"><span class="h" style="font-size:18px">Tu link para clientes</span>
       <span class="small muted" style="margin-top:-6px">El cliente reserva y paga solo. La venta es tuya.</span>
       <div class="row" style="gap:14px"><div id="qr" style="flex:none;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:6px;width:132px;height:132px"></div>
       <div style="flex:1" class="stack"><span class="mono tiny" style="background:var(--sand);border-radius:8px;padding:8px;word-break:break-all">${esc(L.clientes)}</span>
-      <button class="btn teal" id="shareL" style="height:40px;font-size:14px">${ic('wa', 16)}Compartir</button></div></div></div>
-    <div class="strip rise" style="flex-direction:column;align-items:stretch;gap:10px;animation-delay:.1s">
+      <button class="btn teal" id="shareL" style="height:40px;font-size:14px">${ic('wa', 16)}Compartir</button></div></div></div></div>
+    <div class="stack"><div class="strip rise" style="flex-direction:column;align-items:stretch;gap:10px;animation-delay:.1s">
       <div class="row">${ic('friend', 26, '#F6E7B4')}<span class="h" style="font-size:18px">Trae a un amigo</span></div>
       <div class="row" style="align-items:baseline"><span class="h" style="font-size:34px;color:var(--gold)">+${M.reglas.sellos[6].s.replace(/\D/g, '')}</span><span style="color:#DCE6EC">sellos para ti y para tu amigo</span></div>
       <span class="small" style="color:#B9C7D1">Cuando hace su primera venta.</span>
       <button class="btn gold" id="invite" style="height:44px">${ic('wa', 16)}Invitar por WhatsApp</button>
       <div class="row small" style="color:#B9C7D1;border-top:1px solid #2A4558;padding-top:10px"><span>Invitados: <b style="color:#fff">${M.st.invitados.length}</b></span><span class="sp"></span><span>Ya vendieron: <b style="color:#fff">${M.st.invitados.filter(x => x.vendio).length}</b></span></div>
-    </div></div>`;
+    </div></div></div>`;
 }
 function vBilletera() {
   const M = S.me, st = M.st;
   const bonos = st.bonos.filter(b => b.estado !== 'pagado');
   const nivel = st.nivel, R = M.reglas.niveles.find(x => x.n === nivel);
-  return `<div class="top"><span class="h" style="font-size:28px">Billetera</span></div><div class="pad stack" style="padding-top:4px">
-    <div class="box rise"><div class="row"><span class="h" style="font-size:17px">Por cobrar</span></div>
+  return `${head()}<div class="pad" style="padding-bottom:0;padding-top:2px"><span class="h" style="font-size:26px">Billetera</span></div><div class="pad cols" style="padding-top:4px">
+    <div class="stack"><div class="box rise"><div class="row"><span class="h" style="font-size:17px">Por cobrar</span></div>
       <div class="list" style="margin-top:6px">
       ${bonos.map(b => `<div>${ic('cash', 22, '#0B7A7A')}<div style="flex:1"><b>Bono ${b.nivel} · ${fmt(b.monto)}</b><div class="tiny muted">${b.estado === 'por cobrar' ? 'Ganado el ' + fdate(b.fecha) : b.estado === 'pedido' ? 'Pedido · te llamamos para confirmar' : 'Confirmado · se paga el ' + M.reglas.pago}</div></div>
         ${b.estado === 'por cobrar' ? `<button class="cbtn" style="background:var(--navy);color:#fff" data-bono="${b.nivel}">Cobrar</button>` : `<span class="chip" style="background:var(--tealL);font-size:11px">${b.estado === 'pedido' ? 'En proceso' : 'Verificado'}</span>`}</div>`).join('')}
       <div>${ic('boat', 22, '#0B7A7A')}<div style="flex:1"><b>Visita ${nivel === 'Bronce' ? 'para conocer los tours' : 'del mes'}</b><div class="tiny muted">${nivel === 'Bronce' ? 'Una vez por cada tour compartido' : R.visitas + (R.acomp ? ' · acompañante ' + (R.acomp >= 100 ? 'gratis' : R.acomp + '% desc.') : '')} · reserva con 24 h, con lugar libre</div></div><button class="cbtn" style="background:var(--navy);color:#fff" id="visita">Pedir</button></div>
-      </div></div>
-    <div class="box rise" style="animation-delay:.05s"><span class="h" style="font-size:17px">Mis códigos</span>
+      </div></div></div>
+    <div class="stack"><div class="box rise" style="animation-delay:.05s"><span class="h" style="font-size:17px">Mis códigos</span>
       <div class="list" style="margin-top:6px">${st.canjes.length ? st.canjes.map(c => `<div>${ic(c.premioId === 'VISITA' ? 'boat' : 'gift', 22, '#0B7A7A')}<div style="flex:1;min-width:0"><b style="font-size:14px">${esc(c.premio)}</b>
         <div class="tiny muted">${c.estado === 'pendiente' ? 'Preparando tu código…' : c.estado === 'anulado' ? 'Anulado' : c.estado === 'usado' ? 'Usado' : 'Vence el ' + fdateY(c.vence)}</div></div>
         ${c.codigo && c.estado !== 'anulado' ? `<span class="mono" style="font-weight:700;background:var(--sand);border-radius:8px;padding:6px 8px;font-size:13px">${esc(c.codigo)}</span>` : ''}</div>`).join('') : '<div class="small muted">Aquí aparecen los premios que canjeas.</div>'}</div></div>
     <div class="box rise" style="animation-delay:.1s"><span class="h" style="font-size:17px">Mis boletos</span>
       <div class="list" style="margin-top:6px">${st.boletos.length ? st.boletos.slice().reverse().map(b => `<div>${ic('ticket', 20, b.estado === 'disponible' ? '#0B7A7A' : '#8A97A0')}<span style="flex:1;font-size:14px">Ganado el ${fdate(b.ganado)}</span><span class="tiny muted">${b.estado === 'disponible' ? 'vence ' + fdateY(b.vence) : b.estado}</span></div>`).join('') : '<div class="small muted">Llena tu tarjeta para ganar tu primer boleto.</div>'}</div></div>
-  </div>`;
+  </div></div>`;
 }
 function nav() {
   return `<nav class="nav">${[['inicio', 'Inicio', 'home'], ['vender', 'Vender', 'sell'], ['billetera', 'Billetera', 'wallet']].map(([k, t, i]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i, 24, 'currentColor', 1.9)}${t}</button>`).join('')}</nav>`;
@@ -385,11 +409,12 @@ function visitaSheet() {
 
 // ---------------- Render ----------------
 function render() {
-  const A = $('#app');
+  const A = $('#app'); A.classList.remove('wide');
   if (S.view === 'login') { A.innerHTML = vLogin(); return wireLogin(); }
   if (S.view === 'registro') { A.innerHTML = vRegistro(); return wireRegistro(); }
   if (S.view === 'espera') { A.innerHTML = vEspera(); $('#ref').onclick = load; return; }
   if (!S.me) { A.innerHTML = '<div class="spin"></div>'; return; }
+  A.classList.add('wide');
   A.innerHTML = (S.tab === 'inicio' ? vInicio() : S.tab === 'vender' ? vVender() : vBilletera()) + nav();
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.flipped = false; render(); scrollTo(0, 0); });
   const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
