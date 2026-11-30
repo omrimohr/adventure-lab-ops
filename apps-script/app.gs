@@ -369,6 +369,15 @@ function cancelAlerts_(deps, today) {
   });
   return out.sort((a, b) => (b.fecha + b.texto).localeCompare(a.fecha + a.texto));
 }
+/** Pure (round 34): notifications (same shape as saludAlerts_) for counting errors in the bitácora (Regreso > Salida): one per product, last 14 days up to today. Admin and op; go → the departure. */
+function bitErrAlerts_(deps, today) {
+  const lo = addDays_(today, -14), out = [];
+  (deps || []).forEach(d => {
+    if (!d.be || !d.be.length || d.date < lo || d.date > today) return;
+    d.be.forEach(e => out.push({ nivel: 'warn', tipo: 'biterr', texto: bitErrorTexto_(e) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }));
+  });
+  return out.sort((a, b) => (b.fecha + b.texto).localeCompare(a.fecha + a.texto));
+}
 function buildDeps_(inp) {
   const group = (rows, col) => { const m = {}; rows.forEach(r => { const k = String(r[col]); (m[k] = m[k] || []).push(r); }); return m; };
   const inWin = windowTest_(inp.desde, inp.hasta);
@@ -423,7 +432,8 @@ function buildDeps_(inp) {
       id: pk, itemPk: String(s[1]), date: fmtDate_(s[6], 'yyyy-MM-dd'), time: fmtDate_(s[6], 'HH:mm'), end: s[7] ? fmtDate_(s[7], 'yyyy-MM-dd HH:mm') : '', item: (inp.itemNames && inp.itemNames[String(s[1])]) || String(s[2]), label: '', // round 25: current FareHarbor item name (Tours col B)
       gross: r2_(bookings.reduce((a, x) => a + x.gross, 0)), res: applyResNames_(resFromText_(s[20]), inp.M), // round 25: current resource names (Recursos tab) resKnown: String(s[23] || '') !== 'no',
       boat: BARCO_LABEL[barco] || '', barco: barco, tipo: String(s[3] || ''), crew: crew, bookings: bookings,
-      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
+      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErrores_(bits, inp.productos, inp.M), // round 34: counting errors (Regreso > Salida)
+       extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), cafe: r2_(k[22]), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)
@@ -726,7 +736,7 @@ function getData(pin, desde, hasta) {
     control: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), erroresHoy: fh.errores
   });
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
-  const salud = saludAll.concat(cancelAlerts_(deps, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
 
@@ -1765,7 +1775,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
 
 if (typeof module !== 'undefined') module.exports = {
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, stockMap_, countDiffs_,
-  cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
+  cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_

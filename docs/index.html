@@ -387,6 +387,8 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .trow.th{font-size:12px;color:var(--ink3);padding-block:8px}
 .trow.c{padding-block:8px}
 .trow.c.th{font-size:12px}
+.trow .berr{color:var(--orange);font-weight:500}
+.berrn{font-size:12px;color:var(--orange);padding:0 var(--px) 8px;margin-top:-4px}
 .cell.c{min-height:44px;padding-block:8px}
 .addnote{width:100%;min-height:44px;background:none;border:0;font:inherit;color:var(--acc);text-align:left;padding:0 var(--px);cursor:pointer}
 .supl{font-size:12px;color:var(--ink2)}
@@ -555,7 +557,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v29';   // = sufijo de CACHE en docs/sw.js ('al-ops-v28'); se manda con cada reporte
+const APP_VER='v30';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2013,6 +2015,7 @@ function rbRows(d){
   return d.crew.filter(x=>x.ext).map(x=>{const sub=[x.bc,x.who].filter(Boolean).join(' · ');
     return `<div class="cell"><span class="main"><span class="t">Renta de barco</span>${sub?`<div class="sn">${esc(sub)}</div>`:''}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:ended?`<span class="v" style="color:var(--orange)">Falta costo</span>`:''}</div>`}).join('');
 }
+const bitErr=(d,id)=>((d&&d.be)||[]).some(e=>e.prod===id);
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
@@ -2026,7 +2029,8 @@ function bitSection(d,fut){
     const out=d.out||{},back=d.back||{},ids=S.items.filter(i=>out[i.id]!==undefined||back[i.id]!==undefined);
     const rows=ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(d.back?(back[i]||0):null):0;
       const used=!d.out?null:bev?(d.back?Math.max(0,o-bk):null):o;
-      return `<div class="trow c"><span>${esc(it.name)}</span><span>${d.out&&o?num(o):'—'}</span><span>${bev?(bk===null?'…':num(bk)):'—'}</span><span>${used===null?'…':(used?num(used):'—')}</span><span>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>`}).join('');
+      const er=bitErr(d,i);  // ronda 34: regreso > salida = error de conteo (no suma al consumo)
+      return `<div class="trow c"><span>${esc(it.name)}</span><span>${d.out&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span>${used===null?'…':(used?num(used):'—')}</span><span>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
     h+=`<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>${rows||'<div class="empty">Sin productos anotados.</div>'}
       <div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;

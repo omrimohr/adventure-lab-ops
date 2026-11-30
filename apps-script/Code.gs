@@ -468,7 +468,7 @@ function bitacoraNoAplica_(tipo, barco) { return String(tipo || '').toLowerCase(
 // '8' (26 Nov 2026): cancelled bookings (income kept = paid − refunds, Reservas/Salidas columns, cancel time), no automatic 50% for cancelled departures (round 24).
 // '9' (27 Nov 2026): current FareHarbor names (items from Tours, resources from Recursos, customer types) in Salidas / Bitácora / Tripulación / Reservas; private pax = any 'personas' field (round 25).
 // '6' (26 Nov 2026): Ingreso neto = Net Revenue Collected + Processing Fees (exactNet_); Externos amount from the Capitán Externo crew note (externoNota_), Costos salida counts it once.
-const BITACORA_RULE_V = '14';
+const BITACORA_RULE_V = '15';
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
@@ -622,6 +622,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
   const crew = crewList.map(m => [avPk, fecha, hora, itemName,
     (m.role && m.role.short_name) || '', (m.user && m.user.name) || '', (m.user && m.user.username) || '', m.note || '', roleKey_(m)]);
   // round 29: externals (name/username contains "extern") are never paid as staff, so a missing role is irrelevant
+  bitErrores_(bit, null, M).forEach(e => alerts.push(bitErrorTexto_(e))); // round 34: Regreso > Salida (counting error)
   crew.forEach(c => { if (!pase && !c[4] && !/extern/i.test(c[5] + ' ' + c[6])) alerts.push('Falta rol: ' + (c[5] || c[6] || '?')); });
 
   const salida = [avPk, item.pk || '', itemName, tour.tipo || '?', fecha, hora, av.start_at || '', av.end_at || '',
@@ -1726,7 +1727,38 @@ function payForSalida_(sal, crew, bitRows, rules, barco, M, now, payDow) {
   return { pay: out, ext: ext, extMonto: Math.round(extMonto * 100) / 100 };
 }
 
-/** Consumption of one departure from its bitácora rows → {prodId: qty}. Field → product by field pk (Campos tab, Uso "producto"). */
+/**
+ * Pure (round 34): counting errors of ONE departure's bitácora. For every stock product (field Uso 'producto'; NOT fruta `fru`, NOT gasolina `gas`)
+ * whose Regreso total is greater than its Salida total (Salida missing = 0) → [{prod, nombre, sal, reg}] (in order of first appearance).
+ * Only rows with a numeric quantity count. `nombre` = Productos name when `productos` knows it, else the field name without "(…)".
+ */
+function bitErrores_(bitRows, productos, M) {
+  const s = {}, r = {}, nm = {}, order = [];
+  (bitRows || []).forEach(b => {
+    const q = Number(b[8]); if (b[8] === '' || b[8] === null || b[8] === undefined || isNaN(q)) return;
+    const u = bitUso_(b, M, productos);
+    if (u.uso !== 'producto' || !u.prod || u.prod === 'fru' || u.prod === 'gas') return;
+    if (order.indexOf(u.prod) < 0) order.push(u.prod);
+    if (!nm[u.prod]) nm[u.prod] = String(b[6] || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    if (b[5] === 'Salida') s[u.prod] = (s[u.prod] || 0) + q; else r[u.prod] = (r[u.prod] || 0) + q;
+  });
+  const out = [];
+  order.forEach(id => {
+    const sal = s[id] || 0, reg = r[id] || 0;
+    if (reg > sal) {
+      const p = (productos || []).filter(x => x.id === id)[0];
+      out.push({ prod: id, nombre: (p && p.nombre) || nm[id] || id, sal: sal, reg: reg, sinSalida: s[id] === undefined });
+    }
+  });
+  return out;
+}
+/** Pure (round 34): the Salidas alert of one counting error ("Regreso mayor que salida: Agua 1 → 4" / "Regreso sin salida: Refresco → 5") */
+function bitErrorTexto_(e) {
+  return e.sinSalida ? 'Regreso sin salida: ' + e.nombre + ' → ' + e.reg : 'Regreso mayor que salida: ' + e.nombre + ' ' + e.sal + ' → ' + e.reg;
+}
+const BIT_ERR_RE_ = /^Regreso (mayor que salida|sin salida): /;
+
+/** Consumption of one departure from its bitácora rows → {prodId: qty}. Field → product by field pk (Campos tab, Uso "producto"). Never negative: a product with Regreso > Salida (counting error, see bitErrores_) counts 0. */
 function consumoSalida_(bitRows, productos, M) {
   const s = {}, r = {};
   bitRows.forEach(b => {
@@ -1739,6 +1771,7 @@ function consumoSalida_(bitRows, productos, M) {
   productos.forEach(p => {
     if (p.id === 'fru') return; // fruit counts people (allocateFruta_), not stock
     if (s[p.id] === undefined && r[p.id] === undefined) return;
+    if (p.id !== 'gas' && (r[p.id] || 0) > (s[p.id] || 0)) return; // round 34: Regreso > Salida = counting error → 0, never negative
     const q = (s[p.id] || 0) - (r[p.id] || 0);
     if (q) out[p.id] = q;
   });
@@ -2513,4 +2546,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, allocateFruta_, esSunrise_, cafeCost_, desayunoMarcado_, desayunoAplica_, frutaElegible_, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, desayunoMarcado_, desayunoAplica_, frutaElegible_, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
