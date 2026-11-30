@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin · Beneficios de Afiliados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{--sand:#F6F1E7;--navy:#10293A;--teal:#0B7A7A;--tealL:#D5EFEC;--ink2:#4A5D6A;--ink3:#8A97A0;--line:#E7E0D2;--red:#E85D2C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sand);color:var(--navy);font:14px/1.4 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.h{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800}
+.mono{font-family:'JetBrains Mono',monospace}
+.wrap{display:flex;min-height:100vh}
+aside{width:230px;flex:none;background:var(--navy);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+aside img{height:22px;align-self:flex-start;margin-bottom:18px}
+aside button{background:none;border:0;color:#B9C7D1;text-align:left;padding:9px 12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between}
+aside button.on{background:#1C3A4F;color:#fff;font-weight:700}
+.cnt{background:var(--red);color:#fff;border-radius:999px;padding:0 8px;font-size:12px;font-weight:700}
+main{flex:1;min-width:0;padding:26px;display:flex;flex-direction:column;gap:16px;max-width:1100px}
+.box{background:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(16,41,58,.07);padding:16px 20px}
+.box h2{margin:0 0 8px;font-size:19px;display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #F2EDE3;flex-wrap:wrap}
+.row:first-of-type{border-top:0}
+.c{flex:1 1 180px;min-width:0}.c b{display:block}.c span{color:var(--ink2);font-size:12px}
+.b{height:34px;padding:0 13px;border-radius:10px;border:0;background:var(--navy);color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+.b.s{background:#fff;color:var(--navy);border:1.5px solid #D9D1C2}.b.t{background:var(--teal)}
+input.i,select.i,textarea.i{height:34px;border-radius:10px;border:1.5px solid #D9D1C2;padding:0 10px;background:#fff}
+textarea.i{height:70px;padding:8px 10px;width:100%}
+.muted{color:var(--ink2)}.small{font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.kv{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--ink2)}
+.kv input,.kv textarea{font-weight:500;color:var(--navy)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;background:var(--tealL);color:#0B5C5C}
+.pill.o{background:#FBE3D6;color:#9A3E12}.pill.g{background:#EEE7D8;color:var(--ink2)}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;z-index:9}
+.note{background:#EEE7D8;border-radius:12px;padding:10px 12px;font-size:12px;color:var(--ink2)}
+.login{max-width:340px;margin:12vh auto;display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){aside{display:none}.wrap{display:block}main{padding:14px}.mnav{display:flex!important}}
+.mnav{display:none;gap:6px;overflow:auto;padding-bottom:4px}
+.mnav button{flex:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ/exec';
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => '$' + Math.round(n || 0).toLocaleString('en-US');
+const S = { pin: sessionStorage.getItem('vd_admin_pin') || '', tab: 'pend', D: null };
+const $ = s => document.querySelector(s);
+async function api(fn, ...args) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ type: 'api', fn, args: [S.pin, ...args] }) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error'); return j.result;
+}
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+async function act(fn, args, msg) { try { await api(fn, ...args); toast(msg || 'Guardado'); await load(); } catch (e) { toast(e.message); } }
+async function load() { try { S.D = await api('vdAdmin'); render(); } catch (e) { if (/PIN|admin/i.test(e.message)) { S.pin = ''; sessionStorage.removeItem('vd_admin_pin'); } renderLogin(e.message); } }
+function renderLogin(err) {
+  $('#app').innerHTML = `<div class="login"><img src="logo_color.png" alt="Adventure Lab" style="height:26px;align-self:flex-start"><div class="h" style="font-size:24px">Admin · Beneficios de Afiliados</div>
+   <span class="muted small">Entra con tu PIN de la app de operación (rol admin).</span><input class="i" id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" style="height:46px;font-size:18px">
+   <div style="color:#B3261E;font-size:13px">${esc(err || '')}</div><button class="b" style="height:46px" id="go">Entrar</button></div>`;
+  $('#go').onclick = () => { S.pin = $('#pin').value; sessionStorage.setItem('vd_admin_pin', S.pin); load(); };
+  $('#pin').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+}
+const TABS = [['pend', 'Pendientes'], ['vend', 'Vendedores'], ['ranking', 'Vendedor del mes'], ['avisos', 'Avisos y reto'], ['cfg', 'Configuración'], ['cat', 'Catálogo'], ['hoteles', 'Hoteles y QR']];
+function counts() {
+  const D = S.D;
+  return { pend: D.sellers.filter(s => s.estado === 'pendiente').length + D.sinDueno.length + D.canjes.filter(c => c.estado === 'pendiente').length + D.bonos.filter(b => b.estado === 'pedido' || b.estado === 'verificado').length };
+}
+function render() {
+  const n = counts();
+  const navBtns = TABS.map(([k, t]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''} ${''}">${t}${n[k] ? `<span class="cnt">${n[k]}</span>` : ''}</button>`).join('');
+  $('#app').innerHTML = `<div class="wrap"><aside><img src="logo_white.png" alt="Adventure Lab">${navBtns}<span style="flex:1"></span><span class="small" style="color:#B9C7D1">${esc(S.D.user)}</span></aside>
+    <main><div class="mnav">${TABS.map(([k, t]) => `<button class="b ${S.tab === k ? '' : 's'}" data-t="${k}">${t}${n[k] ? ' · ' + n[k] : ''}</button>`).join('')}</div>${V[S.tab]()}</main></div>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+  (W[S.tab] || (() => {}))();
+}
+const sel = (id, opts, cur) => `<select class="i" id="${id}">${opts.map(o => `<option ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+const activos = () => S.D.sellers.filter(s => s.estado === 'activo');
+const V = {
+  pend() {
+    const D = S.D, nuevos = D.sellers.filter(s => s.estado === 'pendiente');
+    const canj = D.canjes.filter(c => c.estado === 'pendiente'), bon = D.bonos.filter(b => b.estado === 'pedido' || b.estado === 'verificado');
+    const optV = ['— Asignar a —'].concat(activos().map(s => s.id + ' · ' + s.nombre)).concat(['Nadie (no cuenta)']);
+    return `<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h1 class="h" style="margin:0;font-size:28px">Hola, ${esc(D.user)}</h1>
+      <span class="small muted">Ventas sincronizadas: ${D.sync.at ? new Date(D.sync.at).toLocaleString('es-MX') : 'nunca'} <button class="b s" id="sync">Sincronizar ahora</button></span></div>
+    <section class="box"><h2 class="h">Nuevos vendedores <span class="cnt">${nuevos.length}</span></h2>
+      ${nuevos.map(s => `<div class="row"><div class="c"><b>${esc(s.nombre)} · ${esc(s.id)}</b><span>${esc(s.afiliado)}${s.hotelNuevo ? ' <span class="pill o">hotel nuevo: crear afiliado</span>' : ''} · ${esc(s.whatsapp)} · ${esc(s.creado)}${s.invitadoPor ? ' · invitado por ' + esc(s.invitadoPor) : ''}</span></div>
+        <input class="i" style="flex:1 1 220px" id="ag-${s.id}" value="${esc(s.agent)}" aria-label="Agent name">
+        <button class="b" data-ok="${s.id}">Aprobar</button><button class="b s" data-no="${s.id}">Rechazar</button></div>`).join('') || '<div class="muted small">Nadie esperando.</div>'}
+      ${nuevos.length ? '<div class="note" style="margin-top:8px">Antes de aprobar: en FareHarbor crea el Agent con ese nombre exacto en el panel del hotel (y el afiliado si el hotel es nuevo). El ID al final (V0012) es lo que une la venta con el vendedor.</div>' : ''}</section>
+    <section class="box"><h2 class="h">Ventas sin dueño <span class="cnt">${D.sinDueno.length}</span></h2>
+      ${D.sinDueno.slice(0, 40).map(x => `<div class="row"><div class="c"><b>#${esc(x.display || x.pk)} · ${esc(x.item)}</b><span>${esc(x.afiliado)} · Agent “${esc(x.agente || 'vacío')}” · ${x.pax} pers. · ${fmt(x.total)}</span></div><span class="small muted">${esc(x.fecha)}</span>${sel('as-' + x.pk, optV, '')}<button class="b s" data-as="${x.pk}">Asignar</button></div>`).join('') || '<div class="muted small">Todo asignado.</div>'}</section>
+    <section class="box"><h2 class="h">Canjes por entregar <span class="cnt">${canj.length}</span></h2>
+      ${canj.map(c => `<div class="row"><div class="c"><b>${esc(c.premio)}</b><span>${esc(c.nombre)} · ${esc(c.vid)} · ${c.boletos ? c.boletos + ' boleto(s)' : 'beneficio de nivel'} · ${esc(c.fecha)}${c.nota ? ' · “' + esc(c.nota) + '”' : ''}</span></div>
+        <input class="i mono" id="cc-${c.id}" value="${esc(c.codigo)}" placeholder="Código" style="width:130px"><input class="i" type="date" id="cv-${c.id}" value="${esc(c.vence)}">
+        <button class="b" data-ent="${c.id}">Entregado</button><button class="b s" data-anu="${c.id}">Anular</button></div>`).join('') || '<div class="muted small">Nada pendiente.</div>'}
+      <div class="note" style="margin-top:8px">El código se crea solo. Si el premio es un tour, crea en FareHarbor un Discount Code con ese código y vigencia (o cámbialo aquí por el de FareHarbor).</div></section>
+    <section class="box"><h2 class="h">Bonos por pagar <span class="cnt">${bon.length}</span></h2>
+      ${bon.map(b => `<div class="row"><div class="c"><b>Bono ${esc(b.nivel)} · ${fmt(b.monto)}</b><span>${esc(b.nombre)} · ${esc(b.banco)} · <span class="mono">${esc(b.cuenta)}</span> · ${esc(b.titular)}</span></div>
+        <span class="pill ${b.estado === 'pedido' ? 'o' : ''}">${b.estado === 'pedido' ? 'Llamar para verificar' : 'Verificado'}</span>
+        ${b.estado === 'pedido' ? `<button class="b s" data-ver="${b.id}">Verificado por teléfono</button>` : `<button class="b" data-pag="${b.id}">Marcar pagado</button>`}</div>`).join('') || '<div class="muted small">Nada por pagar.</div>'}</section>`;
+  },
+  vend() {
+    const L = S.D.sellers.slice().sort((a, b) => (b.ventasMes || 0) - (a.ventasMes || 0));
+    return `<h1 class="h" style="margin:0;font-size:26px">Vendedores</h1><section class="box">
+      ${L.map(s => `<div class="row"><div class="c"><b>${esc(s.nombre)} · ${esc(s.id)} ${s.estado !== 'activo' ? `<span class="pill g">${esc(s.estado)}</span>` : ''}</b><span>${esc(s.afiliado)} · ${esc(s.agent)} · ${esc(s.whatsapp)}</span></div>
+        ${s.estado === 'activo' ? `<span class="pill">${esc(s.nivel)}</span><span class="small">${s.card.sellos}/${s.card.size} sellos · ${s.saldo} boletos · ${fmt(s.ventasMes)} mes</span>` : ''}
+        <button class="b s" data-det="${s.id}">Abrir</button></div>
+        ${S.det === s.id ? detail(s) : ''}`).join('') || '<div class="muted small">Aún no hay vendedores.</div>'}</section>`;
+  },
+  ranking() {
+    const D = S.D;
+    return `<h1 class="h" style="margin:0;font-size:26px">Vendedor del mes · ${fmt(D.cfg.vendedor_mes)}</h1>
+     <section class="box"><h2 class="h">Este mes</h2>${D.ranking.map((r, i) => `<div class="row"><b style="width:30px">#${i + 1}</b><div class="c"><b>${esc(r.nombre)}</b><span>${esc(r.afiliado)}</span></div><b>${fmt(r.ventas)}</b></div>`).join('') || '<div class="muted small">Sin ventas aún.</div>'}</section>
+     <section class="box"><h2 class="h">Mes pasado (ganador a pagar)</h2>${D.rankingAnterior.map((r, i) => `<div class="row"><b style="width:30px">#${i + 1}</b><div class="c"><b>${esc(r.nombre)}</b><span>${esc(r.afiliado)}</span></div><b>${fmt(r.ventas)}</b></div>`).join('') || '<div class="muted small">—</div>'}
+     <div class="note" style="margin-top:8px">En la app los vendedores ven el premio y un ranking anónimo (solo su posición). El desempate está por definir.</div></section>`;
+  },
+  avisos() {
+    const D = S.D;
+    return `<h1 class="h" style="margin:0;font-size:26px">Avisos y reto de la semana</h1>
+     <section class="box"><h2 class="h">Nuevo</h2><div class="grid">
+       <label class="kv">Tipo<select class="i" id="avt"><option value="reto">Reto de la semana (+${D.cfg.sellos_reto})</option><option value="aviso">Aviso / oferta</option></select></label>
+       <label class="kv">Desde<input class="i" type="date" id="avd" value="${D.today}"></label><label class="kv">Hasta<input class="i" type="date" id="avh"></label></div>
+       <label class="kv" style="margin-top:8px">Texto<textarea class="i" id="avx" placeholder="Vende 2 privados de pádel esta semana"></textarea></label>
+       <button class="b" id="avok" style="margin-top:8px">Publicar</button>
+       <div class="note" style="margin-top:8px">Los avisos salen en la campana de la app. Las notificaciones push al teléfono llegan en una siguiente versión.</div></section>
+     <section class="box"><h2 class="h">Marcar reto cumplido (+${D.cfg.sellos_reto} sellos)</h2>
+       <div class="grid">${activos().map(s => `<label class="small"><input type="checkbox" class="rc" value="${s.id}"> ${esc(s.nombre)} · ${esc(s.id)}</label>`).join('') || '<span class="muted small">Sin vendedores activos.</span>'}</div>
+       <button class="b t" id="rcok" style="margin-top:10px">Dar sellos</button></section>
+     <section class="box"><h2 class="h">Publicados</h2>${D.avisos.map(a => `<div class="row"><span class="pill ${a.tipo === 'reto' ? '' : 'g'}">${a.tipo}</span><div class="c"><b>${esc(a.texto)}</b><span>${esc(a.desde)} → ${esc(a.hasta)} · para ${esc(a.para)}</span></div></div>`).join('') || '<div class="muted small">—</div>'}</section>`;
+  },
+  cfg() {
+    const c = S.D.cfg;
+    const G = [['Programa', [['programa', 'Nombre del programa'], ['inicio', 'Cuentan ventas desde (aaaa-mm-dd)']]],
+      ['Niveles (ventas de los 2 meses anteriores, revisión mensual)', [['umbral_plata', 'Meta Plata $'], ['umbral_oro', 'Meta Oro $'], ['umbral_platino', 'Meta Platino $'], ['meses_nivel', 'Meses que se miden'], ['bajar_pct', 'Baja un nivel si vende menos de (%)']]],
+      ['Bonos al subir (una vez por nivel al año)', [['bono_plata', 'Bono Plata $'], ['bono_oro', 'Bono Oro $'], ['bono_platino', 'Bono Platino $'], ['pago_dia', 'Día de pago'], ['pago_max_dias', 'Máximo días para pagar']]],
+      ['Tarjeta (sellos para un boleto)', [['tarjeta_bronce', 'Bronce'], ['tarjeta_plata', 'Plata'], ['tarjeta_oro', 'Oro'], ['tarjeta_platino', 'Platino'], ['sellos_regalo', 'Sellos de regalo (hasta el primer boleto)']]],
+      ['Sellos por venta', [['sellos_compartido', 'Tour compartido (por persona)'], ['sellos_renta_full', 'Renta full day (por persona)'], ['renta_full_horas', 'Renta full day = desde (horas)'], ['renta_corta_cada', 'Renta 1–2 h: 1 sello cada (reservas)'], ['sellos_privado', 'Privado pádel/Hobie/pontón/monocasco (por reserva)'], ['sellos_privado_catamaran', 'Privado catamarán / La Ramona (por reserva)'], ['sellos_reto', 'Reto de la semana'], ['sellos_referido', 'Trae a un amigo (cada uno)'], ['sellos_excepciones', 'Excepciones por item (itemPk:sellos, …)']]],
+      ['Boletos y códigos', [['boleto_vigencia_dias', 'Un boleto vence a los (días)'], ['codigo_vigencia_dias', 'Código de canje vence a los (días)'], ['reserva_por_boleto', 'Reserva contable por boleto $']]],
+      ['Vendedor del mes y visitas', [['vendedor_mes', 'Premio vendedor del mes $'], ['visitas_bronce', 'Visitas Bronce'], ['visitas_plata', 'Visitas Plata al mes'], ['visitas_oro', 'Visitas Oro al mes'], ['visitas_platino', 'Visitas Platino al mes'], ['acompanante_plata', 'Acompañante Plata (% desc.)'], ['acompanante_oro', 'Acompañante Oro (% desc.)'], ['acompanante_platino', 'Acompañante Platino (% desc.)'], ['temporada_alta', 'Temporada alta sin visitas (aaaa-mm-dd..aaaa-mm-dd, …)']]],
+      ['Links', [['link_reservar', 'Botón “Reservar en FareHarbor”'], ['whatsapp_reservas', 'WhatsApp para pedir reservas (10 dígitos)'], ['link_clientes', 'Link para clientes ({ref} = ID del vendedor)'], ['app_url', 'Dirección de la app']]]];
+    return `<h1 class="h" style="margin:0;font-size:26px">Configuración</h1><div class="note">Cada cambio se guarda al salir del campo y aplica a todos los cálculos (también hacia atrás, desde la fecha de inicio).</div>
+      ${G.map(([t, ks]) => `<section class="box"><h2 class="h">${t}</h2><div class="grid">${ks.map(([k, l]) => `<label class="kv">${l}<input class="i" data-cfg="${k}" value="${esc(c[k])}"></label>`).join('')}</div></section>`).join('')}`;
+  },
+  cat() {
+    return `<h1 class="h" style="margin:0;font-size:26px">Catálogo de premios</h1><section class="box">
+      ${S.D.catalogo.concat([{ id: '', premio: '', boletos: 1, tipo: 'externo', vigencia: 60, activo: true, notas: '' }]).map((p, i) => `<div class="row" data-prow="${i}">
+        <input class="i" style="flex:2 1 200px" data-f="premio" value="${esc(p.premio)}" placeholder="Nuevo premio…"><label class="small">Boletos <input class="i" style="width:64px" data-f="boletos" type="number" min="1" value="${p.boletos}"></label>
+        <select class="i" data-f="tipo">${['tour', 'efectivo', 'externo'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <label class="small">Vigencia <input class="i" style="width:64px" data-f="vigencia" type="number" value="${p.vigencia}"> días</label>
+        <label class="small"><input type="checkbox" data-f="activo" ${p.activo ? 'checked' : ''}> Activo</label>
+        <input class="i" style="flex:1 1 140px" data-f="notas" value="${esc(p.notas)}" placeholder="Notas"><button class="b ${p.id ? 's' : ''}" data-psave="${esc(p.id)}">${p.id ? 'Guardar' : 'Agregar'}</button></div>`).join('')}
+      <div class="note" style="margin-top:8px">A $${S.D.cfg.reserva_por_boleto} por boleto: GoPro ≈ ${Math.round(9000 / S.D.cfg.reserva_por_boleto)}, scooter ≈ ${Math.round(10500 / S.D.cfg.reserva_por_boleto)}, bici ≈ ${Math.round(7000 / S.D.cfg.reserva_por_boleto)}, moto ≈ ${Math.round(35000 / S.D.cfg.reserva_por_boleto)} boletos. Los premios inactivos no se ven en la app.</div></section>`;
+  },
+  hoteles() {
+    const app = S.D.cfg.app_url;
+    return `<h1 class="h" style="margin:0;font-size:26px">Hoteles y QR de registro</h1><section class="box">
+      ${S.D.afiliados.map(a => { const slug = a.nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); const url = app + '?h=' + slug;
+        return `<div class="row"><label class="small"><input type="checkbox" data-af="${esc(a.nombre)}" ${a.en ? 'checked' : ''}> En el programa</label><div class="c"><b>${esc(a.nombre)} ${a.notas ? `<span class="pill o">${esc(a.notas)}</span>` : ''}</b><span class="mono">${esc(url)}</span></div>
+        ${a.en ? `<button class="b s" data-qr="${esc(url)}" data-qn="${esc(a.nombre)}">QR</button><button class="b s" data-cp="${esc(url)}">Copiar link</button>` : ''}</div>`; }).join('')}</section>
+      <div id="qrbox"></div>`;
+  }
+};
+function detail(s) {
+  if (s.estado !== 'activo') return `<div class="box" style="background:var(--sand);margin:6px 0 10px">${s.estado === 'pendiente' ? 'Pendiente de aprobar (ver Pendientes).' : ''}<button class="b s" data-est="${s.id}|activo">Reactivar</button></div>`;
+  return `<div class="box" style="background:var(--sand);margin:6px 0 10px"><div class="grid">
+    <label class="kv">Nombre<input class="i" id="en" value="${esc(s.nombre)}"></label><label class="kv">Hotel<input class="i" id="ea" value="${esc(s.afiliado)}"></label>
+    <label class="kv">Agent name<input class="i" id="eg" value="${esc(s.agent)}"></label><label class="kv">Nuevo PIN<input class="i" id="ep" maxlength="4" placeholder="••••"></label></div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="b" data-edit="${s.id}">Guardar</button><button class="b s" data-est="${s.id}|baja">Dar de baja</button></div>
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap"><b class="small">Sellos manuales</b><input class="i" id="ms" type="number" style="width:80px" placeholder="+3"><input class="i" id="mc" placeholder="Motivo" style="flex:1 1 200px"><button class="b t" data-ms="${s.id}">Agregar</button></div>
+    <div class="small muted" style="margin-top:12px">Bonos: ${(s.bonos || []).map(b => b.nivel + ' ' + fmt(b.monto) + ' (' + b.estado + ')').join(' · ') || '—'}</div>
+    <div style="margin-top:8px">${(s.ventas || []).map(v => `<div class="small">${esc(v.fecha)} · #${esc(v.display || v.pk)} · ${esc(v.item)} · ${v.pax} pers. · +${v.sellos} (${esc(v.tipo)})</div>`).join('')}</div></div>`;
+}
+const W = {
+  pend() {
+    $('#sync').onclick = async () => { $('#sync').disabled = true; try { const r = await api('vdAdminSync'); toast(r.nuevos + ' reservas leídas' + (r.pendientes ? ' · faltan ' + r.pendientes : '')); await load(); } catch (e) { toast(e.message); } };
+    document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => act('vdAprobar', [b.dataset.ok, $('#ag-' + b.dataset.ok).value, ''], 'Aprobado'));
+    document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => act('vdSetEstado', [b.dataset.no, 'rechazado', prompt('Motivo (opcional)') || ''], 'Rechazado'));
+    document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { const v = $('#as-' + b.dataset.as).value; if (/^—/.test(v)) return toast('Elige un vendedor'); act('vdAsignar', [b.dataset.as, /^Nadie/.test(v) ? 'nadie' : v.split(' · ')[0]], 'Asignada'); });
+    document.querySelectorAll('[data-ent]').forEach(b => b.onclick = () => act('vdCanjeEstado', [b.dataset.ent, 'entregado', $('#cc-' + b.dataset.ent).value, $('#cv-' + b.dataset.ent).value, undefined], 'Entregado'));
+    document.querySelectorAll('[data-anu]').forEach(b => b.onclick = () => { const m = prompt('Motivo de anulación'); if (m !== null) act('vdCanjeEstado', [b.dataset.anu, 'anulado', '', '', m], 'Anulado (boletos devueltos)'); });
+    document.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => act('vdBonoEstado', [b.dataset.ver, 'verificado', ''], 'Verificado'));
+    document.querySelectorAll('[data-pag]').forEach(b => b.onclick = () => act('vdBonoEstado', [b.dataset.pag, 'pagado', ''], 'Pagado'));
+  },
+  vend() {
+    document.querySelectorAll('[data-det]').forEach(b => b.onclick = () => { S.det = S.det === b.dataset.det ? '' : b.dataset.det; render(); });
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => act('vdEditarVendedor', [b.dataset.edit, { nombre: $('#en').value, afiliado: $('#ea').value, agent: $('#eg').value, pin: $('#ep').value }]));
+    document.querySelectorAll('[data-est]').forEach(b => b.onclick = () => { const [id, e] = b.dataset.est.split('|'); act('vdSetEstado', [id, e, '']); });
+    document.querySelectorAll('[data-ms]').forEach(b => b.onclick = () => act('vdSellos', [b.dataset.ms, $('#ms').value, 'manual', $('#mc').value, ''], 'Sellos agregados'));
+  },
+  avisos() {
+    $('#avok').onclick = () => act('vdAviso', [{ tipo: $('#avt').value, texto: $('#avx').value, desde: $('#avd').value, hasta: $('#avh').value }], 'Publicado');
+    $('#rcok').onclick = () => { const v = [...document.querySelectorAll('.rc:checked')].map(x => x.value); if (!v.length) return toast('Marca al menos uno'); act('vdRetoCumplido', [v, 'Reto de la semana'], 'Sellos dados'); };
+  },
+  cfg() {
+    document.querySelectorAll('[data-cfg]').forEach(i => { i.dataset.v = i.value; i.onchange = async () => {
+      try { await api('vdSetCfg', i.dataset.cfg, i.value); i.dataset.v = i.value; i.style.borderColor = '#0B7A7A'; toast('Guardado'); } catch (e) { toast(e.message); i.value = i.dataset.v; } }; });
+  },
+  cat() {
+    document.querySelectorAll('[data-psave]').forEach(b => b.onclick = () => { const r = b.closest('[data-prow]'), g = f => r.querySelector(`[data-f="${f}"]`);
+      act('vdSavePremio', [{ id: b.dataset.psave, premio: g('premio').value, boletos: g('boletos').value, tipo: g('tipo').value, vigencia: g('vigencia').value, activo: g('activo').checked, notas: g('notas').value }]); });
+  },
+  hoteles() {
+    document.querySelectorAll('[data-af]').forEach(c => c.onchange = () => act('vdSetAfiliado', [c.dataset.af, c.checked]));
+    document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.cp); toast('Link copiado'); });
+    document.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { if (!window.qrcode) return toast('QR no disponible'); const q = qrcode(0, 'M'); q.addData(b.dataset.qr); q.make();
+      $('#qrbox').innerHTML = `<section class="box" style="text-align:center"><h2 class="h" style="justify-content:center">${esc(b.dataset.qn)}</h2><div style="width:260px;margin:0 auto">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div><div class="small muted">Escanea para registrarte · ${esc(S.D.cfg.programa)}</div><button class="b s" onclick="print()" style="margin-top:10px">Imprimir</button></section>`; $('#qrbox').scrollIntoView({ behavior: 'smooth' }); });
+  }
+};
+if (S.pin) load(); else renderLogin();
+</script>
+</body>
+</html>

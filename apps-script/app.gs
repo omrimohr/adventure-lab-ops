@@ -46,7 +46,11 @@ function apiResponse_(p) {
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, stockReport: stockReport, gasolinaReport: gasolinaReport,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto,
-    cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir };
+    cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
+    // Beneficios de Afiliados (vendedores.gs)
+    vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
+    vdAdmin: vdAdmin, vdAdminSync: vdAdminSync, vdAprobar: vdAprobar, vdSetEstado: vdSetEstado, vdEditarVendedor: vdEditarVendedor, vdAsignar: vdAsignar, vdSellos: vdSellos,
+    vdRetoCumplido: vdRetoCumplido, vdCanjeEstado: vdCanjeEstado, vdBonoEstado: vdBonoEstado, vdSetCfg: vdSetCfg, vdSavePremio: vdSavePremio, vdSetAfiliado: vdSetAfiliado, vdAviso: vdAviso };
   let out;
   try {
     const f = map[String(p.fn)];

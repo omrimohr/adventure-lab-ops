@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F1E7">
+<title>Beneficios de Afiliados · Adventure Lab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{--sand:#F6F1E7;--navy:#10293A;--teal:#0B7A7A;--tealL:#D5EFEC;--ink2:#4A5D6A;--ink3:#8A97A0;--line:#E7E0D2;--gold:#F6E7B4;--paper:#fff;--orange:#C9762B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--sand);color:var(--navy);font:15px/1.4 Inter,system-ui,sans-serif;overscroll-behavior-y:none}
+button{font:inherit;cursor:pointer;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+a{color:var(--teal)}
+.h{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;letter-spacing:-.01em}
+.mono{font-family:'JetBrains Mono',monospace}
+#app{max-width:440px;margin:0 auto;min-height:100vh;position:relative;padding-bottom:90px}
+.pad{padding:16px 18px}
+.box{background:var(--paper);border-radius:20px;box-shadow:0 6px 20px rgba(16,41,58,.07);padding:16px 18px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.muted{color:var(--ink2)}.small{font-size:12px}.tiny{font-size:11px}
+.btn{height:52px;border:0;border-radius:16px;background:var(--navy);color:#fff;font-weight:700;font-size:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.teal{background:var(--teal)}.btn.soft{background:#fff;color:var(--teal);border:1.5px solid #CFE7E3}.btn.gold{background:var(--gold);color:var(--navy)}
+.btn[disabled]{opacity:.5}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700}
+.field input,.field select{height:50px;border-radius:14px;border:1.5px solid #D9D1C2;background:#fff;padding:0 14px;font-size:16px;font-weight:500}
+.pin{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pin input{height:58px;text-align:center;font-size:24px;padding:0}
+.err{color:#B3261E;font-size:13px;font-weight:600;min-height:18px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
+/* header */
+.top{position:sticky;top:0;z-index:5;background:var(--sand);padding:calc(env(safe-area-inset-top) + 12px) 18px 8px}
+.top img{height:24px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:#fff;font-weight:800;border:0}
+.bell{width:38px;height:38px;border-radius:19px;background:#fff;border:0;display:flex;align-items:center;justify-content:center;position:relative}
+.badge{position:absolute;top:2px;right:2px;background:#E85D2C;color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+/* card */
+.cardw{perspective:1200px}
+.card{position:relative;transition:transform .7s cubic-bezier(.3,1.3,.5,1),height .4s;transform-style:preserve-3d;cursor:pointer}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:24px;padding:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;color:#fff;box-shadow:0 14px 30px rgba(16,41,58,.18)}
+.back{transform:rotateY(180deg)}
+.lv-Bronce{background:linear-gradient(135deg,#9B5A2E,#C98A55 55%,#8A4E26)}
+.lv-Plata{background:linear-gradient(135deg,#7D8C97,#B9C5CC 55%,#6E7D88)}
+.lv-Oro{background:linear-gradient(135deg,#B88A1E,#E8C15A 55%,#A87A12)}
+.lv-Platino{background:linear-gradient(135deg,#2D4250,#6F8796 55%,#22333F)}
+.face:after{content:'';position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.25) 50%,transparent 60%);animation:shine 5s infinite;pointer-events:none}
+@keyframes shine{0%,70%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
+.ghost{position:absolute;top:6px;left:14px;font-size:54px;opacity:.16;line-height:1}
+.stamps{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:44px}
+.stamp{aspect-ratio:1;border-radius:50%;border:2px dashed rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center}
+.stamp.on{border:0;background:rgba(255,255,255,.95);animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+.stamp.gift{background:var(--gold)}
+.stamp img{width:62%;opacity:.95}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.cnt{position:absolute;right:16px;bottom:12px;font-size:13px;font-weight:700;opacity:.9}
+.tapnote{position:absolute;left:18px;bottom:12px;font-size:11px;opacity:.75}
+.cat{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 12px;margin-top:8px}
+.cat .row{gap:8px}
+.cbtn{height:32px;border-radius:10px;border:0;background:#fff;color:var(--navy);font-weight:800;padding:0 12px;font-size:13px}
+.cbtn[disabled]{opacity:.45}
+/* misc */
+.bar{height:10px;border-radius:5px;background:#ECE6DA;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--teal);border-radius:5px;transition:width 1.2s ease}
+.list>div{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F2EDE3}
+.list>div:first-child{border-top:0}
+.ico{width:18px;height:18px;flex:none}
+.info{width:22px;height:22px;border-radius:11px;border:0;background:#F2EDE3;color:var(--ink2);font-weight:800;font-size:12px;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:#fff;border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(16,41,58,.07);border:0;text-align:left}
+.strip{background:var(--navy);color:#fff;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;border:0;background:none;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--ink3)}
+.nav button.on{color:var(--teal)}
+.scrim{position:fixed;inset:0;background:rgba(16,41,58,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet{background:var(--sand);width:100%;max-width:440px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.9,.3,1)}
+.grab{width:40px;height:5px;border-radius:3px;background:#D9D1C2;margin:0 auto 12px}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fade{from{opacity:0}}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;z-index:30;animation:drop .4s cubic-bezier(.34,1.56,.64,1);max-width:90vw}
+@keyframes drop{from{transform:translate(-50%,-80px)}}
+.note{background:#EEE7D8;border-radius:14px;padding:10px 12px;font-size:12px;color:var(--ink2)}
+.lvrow{border-radius:16px;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.here{background:#fff;color:var(--navy);border-radius:999px;font-size:11px;font-weight:800;padding:3px 8px}
+.step{width:28px;height:28px;border-radius:14px;background:var(--teal);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.conf{position:fixed;top:-10px;width:9px;height:14px;z-index:25;animation:fall 1.8s linear forwards;border-radius:2px}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+.rise{animation:rise .45s ease both}@keyframes rise{from{transform:translateY(14px);opacity:0}}
+.spin{width:28px;height:28px;border:3px solid #D9D1C2;border-top-color:var(--teal);border-radius:50%;animation:sp 0.8s linear infinite;margin:40px auto}@keyframes sp{to{transform:rotate(360deg)}}
+details summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details p{margin:0 0 10px;color:var(--ink2);font-size:13px}
+</style>
+</head>
+<body>
+<div id="app"><div class="spin"></div></div>
+<script>
+// ==PURE-BEGIN==
+const API = 'https://script.google.com/macros/s/AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ/exec';
+const fmt = n => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n || 0)).toLocaleString('en-US');
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const fdate = ymd => { if (!ymd) return ''; const [y, m, d] = ymd.split('-').map(Number); return d + ' ' + MES[m - 1]; };
+const fdateY = ymd => { if (!ymd) return ''; const [y, m, d] = ymd.split('-').map(Number); return d + ' ' + MES[m - 1] + ' ' + y; };
+const plural = (n, s, p) => n + ' ' + (n === 1 ? s : (p || s + 's'));
+const cardH = (flip, size, nCat) => flip ? 150 + nCat * 62 : 104 + Math.ceil(size / 6) * 57;
+const PHRASES = ['Cada venta te acerca a tu próximo premio', 'Tu próximo boleto está a unas ventas', 'Hoy es buen día para vender', 'Recomienda lo que te gusta'];
+// ==PURE-END==
+const IC = {
+  home: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>', sell: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', wallet: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13h2M3 10h18"/>',
+  bell: '<path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4z"/><path d="M10 21h4"/>', ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  wa: '<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c.5 2 2.5 4 4.5 4.5l1.2-1.2 2 1-.5 1.7c-3.5.3-7.5-3.7-7.2-7.2l1.7-.5 1 2z"/>', ext: '<path d="M7 17L17 7M8 7h9v9"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M12 8c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  friend: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M17 7v6M14 10h6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  boat: '<path d="M3 17l2 4h14l2-4zM12 3v12M12 4l6 9h-6"/>', check: '<path d="M5 12l5 5L20 7"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>', out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
+};
+const ic = (k, s = 20, c = 'currentColor', w = 2) => `<svg class="ico" width="${s}" height="${s}" style="width:${s}px;height:${s}px" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+
+const Q = new URLSearchParams(location.search);
+const DEMO = Q.has('demo');
+const S = { tab: 'inicio', flipped: false, me: null, tok: localStorage.getItem('vd_tok') || '', openCat: null, view: Q.has('h') || Q.has('ref') ? 'registro' : 'login' };
+
+async function api(fn, ...args) {
+  if (DEMO) return demoApi(fn, args);
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ type: 'api', fn, args }) });
+  const j = await r.json();
+  if (!j.ok) { if (j.error === 'SESION') { logout(); } throw new Error(j.error || 'Error'); }
+  return j.result;
+}
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function confetti() { const cs = ['#0B7A7A', '#F6E7B4', '#E85D2C', '#10293A', '#9ED8D0']; for (let i = 0; i < 46; i++) { const c = document.createElement('i'); c.className = 'conf'; c.style.left = Math.random() * 100 + 'vw'; c.style.background = cs[i % 5]; c.style.animationDelay = Math.random() * .5 + 's'; document.body.appendChild(c); setTimeout(() => c.remove(), 2600); } }
+function sheet(html) { closeSheet(); const d = document.createElement('div'); d.className = 'scrim'; d.innerHTML = `<div class="sheet"><div class="grab"></div>${html}</div>`; d.addEventListener('click', e => { if (e.target === d) closeSheet(); }); document.body.appendChild(d); return d; }
+function closeSheet() { document.querySelectorAll('.scrim').forEach(x => x.remove()); }
+function logout() { localStorage.removeItem('vd_tok'); S.tok = ''; S.me = null; S.view = 'login'; render(); }
+const $ = s => document.querySelector(s);
+
+// ---------------- Login / Registro ----------------
+function pinBoxes(id) { return `<div class="pin" id="${id}">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" aria-label="PIN ${i + 1}" type="password">`).join('')}</div>`; }
+function wirePin(id) {
+  const ins = [...document.querySelectorAll('#' + id + ' input')];
+  ins.forEach((el, i) => { el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(-1); if (el.value && ins[i + 1]) ins[i + 1].focus(); });
+    el.addEventListener('keydown', e => { if (e.key === 'Backspace' && !el.value && ins[i - 1]) ins[i - 1].focus(); }); });
+  return () => ins.map(x => x.value).join('');
+}
+function vLogin() {
+  return `<div class="pad stack rise" style="min-height:100vh;padding-top:calc(env(safe-area-inset-top) + 28px)">
+    <img src="logo_color.png" alt="Adventure Lab" style="height:28px;align-self:flex-start">
+    <div style="margin-top:18px"><div class="h" style="font-size:30px;line-height:1.05">Beneficios de<br>Afiliados</div><div class="muted" style="margin-top:6px">Vende tours. Gana premios.</div></div>
+    <label class="field">Tu WhatsApp<input id="wa" inputmode="tel" autocomplete="tel" placeholder="998 123 4567"></label>
+    <label class="field">Tu PIN${pinBoxes('pinL')}</label>
+    <div class="err" id="err"></div>
+    <button class="btn" id="go">Entrar</button>
+    <button class="btn soft" id="reg">Soy nuevo · Registrarme</button>
+  </div>`;
+}
+async function wireLogin() {
+  const pin = wirePin('pinL');
+  $('#reg').onclick = () => { S.view = 'registro'; render(); };
+  $('#go').onclick = async () => {
+    $('#err').textContent = ''; $('#go').disabled = true;
+    try { const r = await api('vdLogin', $('#wa').value, pin()); S.tok = r.token; localStorage.setItem('vd_tok', r.token); await load(); }
+    catch (e) { $('#err').textContent = e.message; } finally { const b = $('#go'); if (b) b.disabled = false; }
+  };
+}
+let PUB = null;
+function vRegistro() {
+  if (!PUB) return '<div class="spin"></div>';
+  const h = PUB.hotel;
+  return `<div class="pad stack rise" style="padding-top:calc(env(safe-area-inset-top) + 22px)">
+    <img src="logo_color.png" alt="Adventure Lab" style="height:26px;align-self:flex-start">
+    <div style="background:var(--navy);color:#fff;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:6px">
+      <span class="tiny" style="font-weight:800;letter-spacing:.08em;color:#9ED8D0">${esc(PUB.programa.toUpperCase())}</span>
+      <span class="h" style="font-size:26px;line-height:1.1">Vende tours. Gana premios.</span>
+      <span class="row" style="color:var(--gold);font-weight:700;font-size:14px">${ic('gift', 18)} Empiezas con ${PUB.regalo} sellos de regalo</span>
+    </div>
+    ${h ? `<span class="chip" style="align-self:flex-start">${ic('boat', 16, '#0B7A7A')} ${esc(h.nombre)}</span>` : `<label class="field">Tu hotel<select id="hotel"><option value="">Elige…</option>${PUB.hoteles.map(x => `<option>${esc(x.nombre)}</option>`).join('')}<option value="__otro">Otro (escribir)</option></select></label>
+      <label class="field" id="otroW" style="display:none">Nombre del hotel<input id="otro" placeholder="Hotel …"></label>`}
+    <label class="field">Nombre y apellido<input id="nom" autocomplete="name"></label>
+    <label class="field">Tu WhatsApp<input id="wa" inputmode="tel" placeholder="998 123 4567"></label>
+    <label class="field">Crea tu PIN de 4 números${pinBoxes('pinR')}</label>
+    <div class="err" id="err"></div>
+    <button class="btn" id="go">Unirme</button>
+    <span class="small muted" style="text-align:center">¿Ya tienes cuenta? <a href="#" id="toLogin" style="font-weight:700">Entrar</a></span>
+  </div>`;
+}
+async function wireRegistro() {
+  if (!PUB) { try { PUB = await api('vdPublico', Q.get('h') || ''); } catch (e) { PUB = { programa: 'Beneficios de Afiliados', regalo: 8, hoteles: [], hotel: null }; } return render(); }
+  const pin = wirePin('pinR');
+  $('#toLogin').onclick = e => { e.preventDefault(); S.view = 'login'; render(); };
+  const sel = $('#hotel'); if (sel) sel.onchange = () => { $('#otroW').style.display = sel.value === '__otro' ? '' : 'none'; };
+  $('#go').onclick = async () => {
+    $('#err').textContent = ''; $('#go').disabled = true;
+    const hotel = PUB.hotel ? PUB.hotel.nombre : (sel.value === '__otro' ? $('#otro').value : sel.value);
+    try {
+      const r = await api('vdRegistro', { nombre: $('#nom').value, whatsapp: $('#wa').value, pin: pin(), hotel, ref: Q.get('ref') || '' });
+      const l = await api('vdLogin', $('#wa').value, pin()); S.tok = l.token; localStorage.setItem('vd_tok', l.token);
+      S.reg = r; S.view = 'espera'; render();
+    } catch (e) { $('#err').textContent = e.message; $('#go').disabled = false; }
+  };
+}
+function vEspera() {
+  const n = (S.me && S.me.primer) || (S.reg && S.reg.nombre) || '';
+  const id = (S.me && S.me.id) || (S.reg && S.reg.id) || '';
+  return `<div class="pad rise" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center">
+    <div style="width:84px;height:84px;border-radius:42px;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;animation:pop .6s cubic-bezier(.34,1.56,.64,1)">${ic('check', 40, '#fff', 2.6)}</div>
+    <span class="h" style="font-size:28px">¡Ya casi, ${esc(n)}!</span>
+    <span class="muted" style="max-width:290px">Nuestro equipo activa tu cuenta en menos de 24 h.</span>
+    <div class="box stack" style="width:100%;text-align:left;gap:12px">
+      ${[['1', 'Te damos tu nombre en FareHarbor'], ['2', 'Úsalo en cada reserva'], ['3', 'Junta sellos y gana premios']].map(([k, t], i) => `<div class="row"><span class="step" style="${i ? 'background:var(--tealL);color:#0B5C5C' : ''}">${k}</span><b style="font-size:14px">${t}</b></div>`).join('')}
+    </div>
+    <span class="small muted">Tu ID: <b class="mono" style="color:var(--navy)">${esc(id)}</b></span>
+    <button class="btn soft" id="ref" style="max-width:260px">Revisar de nuevo</button>
+  </div>`;
+}
+
+// ---------------- Main (active seller) ----------------
+function head() {
+  const M = S.me, n = (M.avisos || []).length, seen = Number(localStorage.getItem('vd_seen') || 0);
+  return `<div class="top"><div class="row"><img src="logo_color.png" alt="Adventure Lab"><span class="sp"></span>
+    <button class="pill" id="coins" aria-label="Mis boletos">${ic('ticket', 18, '#0B7A7A')}<span id="saldoN">${M.st.saldo}</span></button>
+    <button class="bell" id="bell" aria-label="Avisos">${ic('bell', 20)}${n > seen ? `<span class="badge">${n - seen}</span>` : ''}</button></div>
+    <div class="small muted" style="margin-top:6px">${PHRASES[new Date().getDate() % PHRASES.length]}</div></div>`;
+}
+function cardHtml() {
+  const M = S.me, c = M.st.card, L = c.nivel, cat = M.catalogo || [];
+  const stamps = Array.from({ length: c.size }, (_, i) => {
+    const on = i < c.sellos, gift = on && i < c.regalo;
+    return `<span class="stamp ${on ? 'on' : ''} ${gift ? 'gift' : ''}" style="animation-delay:${i * 40}ms">${on ? `<img src="mark_grey.png" alt="">` : ''}</span>`;
+  }).join('');
+  const back = `<div class="h" style="font-size:13px;opacity:.85;letter-spacing:.05em">MIS BOLETOS</div>
+    <div class="row" style="margin-top:4px"><span class="h" style="font-size:38px">${M.st.saldo}</span><span style="opacity:.85">${M.st.saldo === 1 ? 'boleto para canjear' : 'boletos para canjear'}</span></div>
+    ${M.st.proximoVence ? `<div class="tiny" style="opacity:.8">El más antiguo vence el ${fdateY(M.st.proximoVence)}</div>` : ''}
+    <div style="margin-top:6px">${cat.map(p => `<div class="cat"><div class="row"><span style="flex:1;font-weight:700;font-size:14px">${esc(p.premio)}</span>
+      <span class="tiny" style="font-weight:800">${ic('ticket', 14, '#fff')} ${p.boletos}</span>
+      <button class="cbtn" data-canje="${esc(p.id)}" ${M.st.saldo < p.boletos ? 'disabled' : ''}>Canjear</button></div></div>`).join('')}</div>`;
+  return `<div class="cardw"><div class="card ${S.flipped ? 'flip' : ''}" id="card" style="height:${cardH(S.flipped, c.size, cat.length)}px">
+    <div class="face lv-${L}"><span class="ghost h">${L.toUpperCase()}</span>
+      <div class="stamps">${stamps}</div>
+      <span class="tapnote">Toca para ver tus boletos</span><span class="cnt">${c.sellos} / ${c.size}</span></div>
+    <div class="face back lv-${L}">${back}</div></div></div>`;
+}
+function vInicio() {
+  const M = S.me, st = M.st, c = st.card, p = st.progreso;
+  const pct = p.meta ? Math.min(100, Math.round(p.ventas / p.meta * 100)) : 100;
+  const pend = st.bonos.filter(b => b.estado === 'por cobrar').length;
+  return `${head()}<div class="pad stack" style="padding-top:4px">
+    <div class="h rise" style="font-size:26px">Hola, ${esc(M.primer)}</div>
+    ${cardHtml()}
+    <div class="rise" style="text-align:center;font-weight:700">${c.faltan > 0 ? `¡Te faltan <span class="h" style="color:var(--teal);font-size:20px">${c.faltan}</span> sellos para tu boleto!` : '¡Tarjeta llena!'}</div>
+    ${M.reto ? `<button class="strip" id="reto" style="border:0;text-align:left">${ic('bolt', 24, '#F6E7B4')}<div style="flex:1"><div class="tiny" style="color:#9ED8D0;font-weight:800;letter-spacing:.06em">RETO DE LA SEMANA · +${M.reglas.sellos[5].s.replace('+', '')} SELLOS</div><div style="font-weight:600;font-size:14px">${esc(M.reto.texto)}</div></div></button>` : ''}
+    ${pend ? `<button class="strip" id="goW" style="border:0;background:var(--teal);text-align:left">${ic('cash', 24, '#fff')}<div style="flex:1;font-weight:700">Tienes ${plural(pend, 'bono')} por cobrar</div>›</button>` : ''}
+    <div class="box"><div class="row"><span class="h" style="font-size:17px">${p.siguiente ? 'Camino a ' + p.siguiente : 'Nivel máximo'}</span><span class="sp"></span><button class="info" data-info="niveles" aria-label="Niveles">i</button></div>
+      <div class="row small muted" style="margin:6px 0 8px"><span>Nivel actual: <b style="color:var(--navy)">${st.nivel}</b></span><span class="sp"></span><span><b style="color:var(--navy)">${fmt(p.ventas)}</b> / ${fmt(p.meta)}</span></div>
+      <div class="bar"><i id="lvbar" style="width:0%" data-w="${pct}"></i></div>
+      <div class="tiny muted" style="margin-top:8px">Ventas de este mes y el anterior · revisión el ${fdate(p.revision)}${p.mantener ? ' · para mantener ' + st.nivel + ': ' + fmt(p.mantener) + '*' : ''}</div></div>
+    <div class="tiles">
+      <button class="tile" id="vdm">${ic('trophy', 22, '#0B7A7A')}<div class="h" style="font-size:16px;margin-top:6px">Vendedor del mes</div><div class="small muted">${fmt(M.ranking.premio)} · ${M.ranking.yo ? 'vas #' + M.ranking.yo : 'aún sin ventas'}</div></button>
+      <button class="tile" id="ventasT">${ic('chart', 22, '#0B7A7A')}<div class="h" style="font-size:16px;margin-top:6px">${fmt(st.ventasMes)}</div><div class="small muted">vendido este mes</div></button>
+    </div>
+    <div class="box"><div class="row"><span class="h" style="font-size:17px">Últimas ventas</span><span class="sp"></span><button class="info" data-info="sellos" aria-label="Sellos">i</button></div>
+      <div class="list" style="margin-top:6px">${st.ventas.length ? st.ventas.slice(0, 6).map(saleRow).join('') : '<div class="small muted">Tus ventas aparecen aquí al día siguiente del tour.</div>'}</div>
+      ${st.ventas.length > 6 ? '<button class="btn soft" id="allSales" style="height:40px;margin-top:6px">Ver todas</button>' : ''}</div>
+    ${faq()}
+    <button class="btn soft" id="logout" style="height:42px">${ic('out', 18)} Salir</button>
+  </div>`;
+}
+function saleRow(v) {
+  return `<div><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v.item)}</div>
+    <div class="tiny muted">${fdate(v.fecha)} · <span class="mono">#${esc(v.display || v.pk)}</span> · ${esc(v.huesped)} · ${plural(v.pax, 'pers.', 'pers.')}</div></div>
+    <span style="font-weight:800;color:var(--teal);white-space:nowrap">+${v.sellos || 0}</span><img src="mark_grey.png" alt="sellos" style="width:16px"></div>`;
+}
+function faq() {
+  const R = S.me.reglas;
+  const qs = [['¿Qué es un boleto?', `Cuando llenas tu tarjeta de sellos ganas un boleto. Con boletos canjeas premios. Cada boleto dura ${Math.round(R.vigencia / 30)} meses.`],
+    ['¿Cuándo aparecen mis ventas?', 'Al día siguiente del tour. La reserva debe tener tu nombre en "Agent".'],
+    ['¿Se borran mis sellos?', 'La tarjeta empieza de nuevo cada mes. Los boletos que ya ganaste se quedan.'],
+    ['¿Cómo subo de nivel?', `Cada mes revisamos tus ventas de los ${R.meses} meses anteriores. Si bajas del ${R.bajar}% de tu meta, bajas un nivel.`],
+    ['¿Cuándo me pagan el bono?', `Los ${R.pago}, máximo ${R.pagoMax} días después de pedirlo. Te llamamos para confirmar tus datos.`],
+    ['¿Y si cambio de hotel?', 'Conservas tu nivel, sellos y boletos. Avísanos para actualizar tu hotel.'],
+    ['¿Cómo canjeo un premio?', 'Toca tu tarjeta, elige el premio y "Canjear". Tu código aparece en Billetera.']];
+  return `<div class="box"><span class="h" style="font-size:17px">Preguntas</span>${qs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;
+}
+function vVender() {
+  const M = S.me, L = M.reglas.links;
+  return `<div class="top"><span class="h" style="font-size:28px">Vender</span></div><div class="pad stack" style="padding-top:4px">
+    <div class="box stack rise" style="gap:12px"><span class="h" style="font-size:18px">Reserva tú</span>
+      ${[['1', 'Abre FareHarbor', 'con la cuenta de tu hotel'], ['2', 'Elige tour, fecha y personas', ''], ['3', 'En “Agent”, elige tu nombre', 'si no, la venta no cuenta']].map(([n, t, s]) => `<div class="row" style="align-items:flex-start"><span class="step">${n}</span><div><b style="font-size:14px">${t}</b>${s ? `<div class="small muted">${s}</div>` : ''}</div></div>`).join('')}
+      <button class="chip" id="cpAgent" style="border:1.5px dashed #9ED8D0;justify-content:space-between;width:100%;padding:12px 14px"><span class="mono" style="font-size:14px">${esc(M.agent)}</span>${ic('copy', 18, '#0B7A7A')}</button>
+      <a class="btn" href="${esc(L.reservar)}" target="_blank" rel="noopener">${ic('ext', 18)}Reservar en FareHarbor</a>
+      ${L.whatsapp ? `<a class="btn soft" href="https://wa.me/52${esc(L.whatsapp)}?text=${encodeURIComponent('Hola, soy ' + M.nombre + ' (' + M.id + ') de ' + M.afiliado + '. Quiero reservar: ')}" target="_blank" rel="noopener">${ic('wa', 18)}Pedir la reserva por WhatsApp</a>` : ''}
+    </div>
+    <div class="box stack rise" style="gap:12px;animation-delay:.05s"><span class="h" style="font-size:18px">Tu link para clientes</span>
+      <span class="small muted" style="margin-top:-6px">El cliente reserva y paga solo. La venta es tuya.</span>
+      <div class="row" style="gap:14px"><div id="qr" style="flex:none;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:6px;width:132px;height:132px"></div>
+      <div style="flex:1" class="stack"><span class="mono tiny" style="background:var(--sand);border-radius:8px;padding:8px;word-break:break-all">${esc(L.clientes)}</span>
+      <button class="btn teal" id="shareL" style="height:40px;font-size:14px">${ic('wa', 16)}Compartir</button></div></div></div>
+    <div class="strip rise" style="flex-direction:column;align-items:stretch;gap:10px;animation-delay:.1s">
+      <div class="row">${ic('friend', 26, '#F6E7B4')}<span class="h" style="font-size:18px">Trae a un amigo</span></div>
+      <div class="row" style="align-items:baseline"><span class="h" style="font-size:34px;color:var(--gold)">+${M.reglas.sellos[6].s.replace(/\D/g, '')}</span><span style="color:#DCE6EC">sellos para ti y para tu amigo</span></div>
+      <span class="small" style="color:#B9C7D1">Cuando hace su primera venta.</span>
+      <button class="btn gold" id="invite" style="height:44px">${ic('wa', 16)}Invitar por WhatsApp</button>
+      <div class="row small" style="color:#B9C7D1;border-top:1px solid #2A4558;padding-top:10px"><span>Invitados: <b style="color:#fff">${M.st.invitados.length}</b></span><span class="sp"></span><span>Ya vendieron: <b style="color:#fff">${M.st.invitados.filter(x => x.vendio).length}</b></span></div>
+    </div></div>`;
+}
+function vBilletera() {
+  const M = S.me, st = M.st;
+  const bonos = st.bonos.filter(b => b.estado !== 'pagado');
+  const nivel = st.nivel, R = M.reglas.niveles.find(x => x.n === nivel);
+  return `<div class="top"><span class="h" style="font-size:28px">Billetera</span></div><div class="pad stack" style="padding-top:4px">
+    <div class="box rise"><div class="row"><span class="h" style="font-size:17px">Por cobrar</span></div>
+      <div class="list" style="margin-top:6px">
+      ${bonos.map(b => `<div>${ic('cash', 22, '#0B7A7A')}<div style="flex:1"><b>Bono ${b.nivel} · ${fmt(b.monto)}</b><div class="tiny muted">${b.estado === 'por cobrar' ? 'Ganado el ' + fdate(b.fecha) : b.estado === 'pedido' ? 'Pedido · te llamamos para confirmar' : 'Confirmado · se paga el ' + M.reglas.pago}</div></div>
+        ${b.estado === 'por cobrar' ? `<button class="cbtn" style="background:var(--navy);color:#fff" data-bono="${b.nivel}">Cobrar</button>` : `<span class="chip" style="background:var(--tealL);font-size:11px">${b.estado === 'pedido' ? 'En proceso' : 'Verificado'}</span>`}</div>`).join('')}
+      <div>${ic('boat', 22, '#0B7A7A')}<div style="flex:1"><b>Visita ${nivel === 'Bronce' ? 'para conocer los tours' : 'del mes'}</b><div class="tiny muted">${nivel === 'Bronce' ? 'Una vez por cada tour compartido' : R.visitas + (R.acomp ? ' · acompañante ' + (R.acomp >= 100 ? 'gratis' : R.acomp + '% desc.') : '')} · reserva con 24 h, con lugar libre</div></div><button class="cbtn" style="background:var(--navy);color:#fff" id="visita">Pedir</button></div>
+      </div></div>
+    <div class="box rise" style="animation-delay:.05s"><span class="h" style="font-size:17px">Mis códigos</span>
+      <div class="list" style="margin-top:6px">${st.canjes.length ? st.canjes.map(c => `<div>${ic(c.premioId === 'VISITA' ? 'boat' : 'gift', 22, '#0B7A7A')}<div style="flex:1;min-width:0"><b style="font-size:14px">${esc(c.premio)}</b>
+        <div class="tiny muted">${c.estado === 'pendiente' ? 'Preparando tu código…' : c.estado === 'anulado' ? 'Anulado' : c.estado === 'usado' ? 'Usado' : 'Vence el ' + fdateY(c.vence)}</div></div>
+        ${c.codigo && c.estado !== 'anulado' ? `<span class="mono" style="font-weight:700;background:var(--sand);border-radius:8px;padding:6px 8px;font-size:13px">${esc(c.codigo)}</span>` : ''}</div>`).join('') : '<div class="small muted">Aquí aparecen los premios que canjeas.</div>'}</div></div>
+    <div class="box rise" style="animation-delay:.1s"><span class="h" style="font-size:17px">Mis boletos</span>
+      <div class="list" style="margin-top:6px">${st.boletos.length ? st.boletos.slice().reverse().map(b => `<div>${ic('ticket', 20, b.estado === 'disponible' ? '#0B7A7A' : '#8A97A0')}<span style="flex:1;font-size:14px">Ganado el ${fdate(b.ganado)}</span><span class="tiny muted">${b.estado === 'disponible' ? 'vence ' + fdateY(b.vence) : b.estado}</span></div>`).join('') : '<div class="small muted">Llena tu tarjeta para ganar tu primer boleto.</div>'}</div></div>
+  </div>`;
+}
+function nav() {
+  return `<nav class="nav">${[['inicio', 'Inicio', 'home'], ['vender', 'Vender', 'sell'], ['billetera', 'Billetera', 'wallet']].map(([k, t, i]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i, 24, 'currentColor', 1.9)}${t}</button>`).join('')}</nav>`;
+}
+
+// ---------------- Sheets ----------------
+function infoSheet(k) {
+  const R = S.me.reglas, cur = S.me.st.nivel;
+  if (k === 'sellos') return sheet(`<div class="h" style="font-size:22px;margin-bottom:10px">Sellos por venta</div><div class="box list">${R.sellos.map(x => `<div><span style="flex:1;font-size:14px">${esc(x.t)}</span><b style="color:var(--teal);white-space:nowrap">${esc(x.s)}</b><img src="mark_grey.png" alt="" style="width:16px"></div>`).join('')}</div>
+    <div class="note" style="margin-top:12px">Cuenta la reserva con tu nombre en “Agent”, al día siguiente del tour. Las canceladas no cuentan.</div>`);
+  if (k === 'niveles') return sheet(`<div class="h" style="font-size:22px;margin-bottom:10px">Niveles</div><div class="stack" style="gap:8px">${R.niveles.map(n => `<div class="lvrow lv-${n.n}"><div style="flex:1"><div class="row"><b class="h" style="font-size:18px">${n.n}</b>${n.n === cur ? '<span class="here">Estás aquí</span>' : ''}</div>
+      <div class="tiny" style="opacity:.92">${n.meta ? fmt(n.meta) + ' en ' + R.meses + ' meses · bono ' + fmt(n.bono) : 'Nivel inicial'} · tarjeta de ${n.tarjeta}</div>
+      <div class="tiny" style="opacity:.92">Visitas: ${esc(n.visitas)}${n.acomp ? ' · acompañante ' + (n.acomp >= 100 ? 'gratis' : n.acomp + '%') : ''}</div></div></div>`).join('')}</div>
+    <div class="note" style="margin-top:12px">Revisamos cada mes las ventas de los ${R.meses} meses anteriores. Bonos en efectivo, una vez por nivel al año.<br>* Si vendes menos del ${R.bajar}% de la meta de tu nivel, bajas un nivel (máximo uno por mes).</div>`);
+}
+function rankSheet() {
+  const r = S.me.ranking;
+  sheet(`<div style="background:var(--navy);color:#fff;border-radius:20px;padding:16px;text-align:center">${ic('trophy', 30, '#F6E7B4')}<div class="h" style="font-size:30px;color:var(--gold)">${fmt(r.premio)}</div><div class="small" style="color:#DCE6EC">para quien más venda este mes</div></div>
+   <div class="box list" style="margin-top:12px">${r.top.length ? r.top.map(x => `<div><span class="h" style="width:26px">#${x.pos}</span><span style="flex:1;font-weight:${x.yo ? 800 : 500}">${x.yo ? 'Tú' : 'Vendedor ' + x.pos}</span><b>${fmt(x.ventas)}</b></div>`).join('') : '<div class="small muted">Aún no hay ventas este mes.</div>'}</div>
+   ${r.ganadorAnterior ? `<div class="note" style="margin-top:12px">El mes pasado ganó: <b>${esc(r.ganadorAnterior)}</b></div>` : ''}`);
+}
+function salesSheet() { sheet(`<div class="h" style="font-size:22px;margin-bottom:8px">Mis ventas</div><div class="box list">${S.me.st.ventas.map(saleRow).join('')}</div>`); }
+function avisosSheet() {
+  const a = S.me.avisos || []; localStorage.setItem('vd_seen', String(a.length));
+  sheet(`<div class="h" style="font-size:22px;margin-bottom:8px">Avisos</div><div class="box list">${a.length ? a.map(x => `<div>${ic(x.tipo === 'reto' ? 'bolt' : 'bell', 20, '#0B7A7A')}<div style="flex:1"><div style="font-size:14px">${esc(x.texto)}</div><div class="tiny muted">${fdate(x.fecha)}</div></div></div>`).join('') : '<div class="small muted">Sin avisos.</div>'}</div>`);
+  render();
+}
+function canjeSheet(id) {
+  const p = S.me.catalogo.find(x => x.id === id);
+  const d = sheet(`<div class="h" style="font-size:22px">${esc(p.premio)}</div><div class="muted" style="margin:6px 0 14px">Usa ${plural(p.boletos, 'boleto')}. Recibes un código en Billetera.</div><div class="err" id="cerr"></div><button class="btn" id="cok">Canjear</button>`);
+  d.querySelector('#cok').onclick = async () => {
+    d.querySelector('#cok').disabled = true;
+    try { const r = await api('vdCanjear', S.tok, id); closeSheet(); confetti(); toast('¡Canjeado! Código ' + r.codigo); S.flipped = false; await load(); S.tab = 'billetera'; render(); }
+    catch (e) { d.querySelector('#cerr').textContent = e.message; d.querySelector('#cok').disabled = false; }
+  };
+}
+function bonoSheet(nivel) {
+  const b = S.me.st.bonos.find(x => x.nivel === nivel);
+  const d = sheet(`<div class="h" style="font-size:22px">Bono ${nivel} · ${fmt(b.monto)}</div><div class="muted small" style="margin:6px 0 12px">Transferencia los ${S.me.reglas.pago}. Te llamamos para confirmar antes de pagar.</div>
+    <div class="stack"><label class="field">Banco<input id="bb"></label><label class="field">CLABE o número de tarjeta<input id="bc" inputmode="numeric"></label><label class="field">Titular<input id="bt" value="${esc(S.me.nombre)}"></label>
+    <div class="err" id="berr"></div><button class="btn" id="bok">Pedir mi bono</button></div>`);
+  d.querySelector('#bok').onclick = async () => {
+    try { await api('vdPedirBono', S.tok, nivel, $('#bb').value, $('#bc').value, $('#bt').value); closeSheet(); toast('Listo. Te llamamos para confirmar.'); await load(); }
+    catch (e) { d.querySelector('#berr').textContent = e.message; }
+  };
+}
+function visitaSheet() {
+  const d = sheet(`<div class="h" style="font-size:22px">Pedir visita</div><div class="muted small" style="margin:6px 0 12px">Dinos qué tour y qué día. Reserva con 24 h; solo con lugar libre${(S.me.reglas.temporada ? '' : '')}.</div>
+    <label class="field">Tour y fecha<input id="vn" placeholder="Paddle sunrise, sábado 13"></label><div class="err" id="verr"></div><button class="btn" id="vok">Enviar</button>`);
+  d.querySelector('#vok').onclick = async () => {
+    try { await api('vdPedirVisita', S.tok, $('#vn').value); closeSheet(); toast('Enviado. Te confirmamos pronto.'); await load(); }
+    catch (e) { d.querySelector('#verr').textContent = e.message; }
+  };
+}
+
+// ---------------- Render ----------------
+function render() {
+  const A = $('#app');
+  if (S.view === 'login') { A.innerHTML = vLogin(); return wireLogin(); }
+  if (S.view === 'registro') { A.innerHTML = vRegistro(); return wireRegistro(); }
+  if (S.view === 'espera') { A.innerHTML = vEspera(); $('#ref').onclick = load; return; }
+  if (!S.me) { A.innerHTML = '<div class="spin"></div>'; return; }
+  A.innerHTML = (S.tab === 'inicio' ? vInicio() : S.tab === 'vender' ? vVender() : vBilletera()) + nav();
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.flipped = false; render(); scrollTo(0, 0); });
+  const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
+  on('card', e => { if (e.target.closest('[data-canje]')) return; S.flipped = !S.flipped; $('#card').classList.toggle('flip', S.flipped); $('#card').style.height = cardH(S.flipped, S.me.st.card.size, S.me.catalogo.length) + 'px'; });
+  document.querySelectorAll('[data-canje]').forEach(b => b.onclick = e => { e.stopPropagation(); canjeSheet(b.dataset.canje); });
+  on('coins', () => { if (S.tab !== 'inicio') { S.tab = 'inicio'; } S.flipped = true; render(); });
+  on('bell', avisosSheet); on('vdm', rankSheet); on('ventasT', salesSheet); on('allSales', salesSheet); on('logout', logout);
+  on('reto', () => sheet(`<div class="strip">${ic('bolt', 26, '#F6E7B4')}<div><div class="tiny" style="color:#9ED8D0;font-weight:800">RETO DE LA SEMANA</div><div class="h" style="font-size:20px">${esc(S.me.reto.texto)}</div></div></div><div class="note" style="margin-top:12px">Cúmplelo antes del ${fdate(S.me.reto.hasta)} y gana +3 sellos.</div>`));
+  on('goW', () => { S.tab = 'billetera'; render(); });
+  document.querySelectorAll('[data-info]').forEach(b => b.onclick = () => infoSheet(b.dataset.info));
+  document.querySelectorAll('[data-bono]').forEach(b => b.onclick = () => bonoSheet(b.dataset.bono));
+  on('visita', visitaSheet);
+  on('cpAgent', () => { navigator.clipboard && navigator.clipboard.writeText(S.me.agent); toast('Copiado: ' + S.me.agent); });
+  const L = S.me.reglas.links;
+  on('shareL', () => share('Reserva tu tour en Bacalar con Adventure Lab: ' + L.clientes));
+  on('invite', () => share('Únete a Beneficios de Afiliados de Adventure Lab: vende tours y gana premios. Regístrate aquí: ' + L.app + '?ref=' + S.me.id.replace('-', '')));
+  const qr = $('#qr'); if (qr && window.qrcode) { const q = qrcode(0, 'M'); q.addData(L.clientes); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); }
+  const bar = $('#lvbar'); if (bar) requestAnimationFrame(() => setTimeout(() => bar.style.width = bar.dataset.w + '%', 60));
+  countUp();
+}
+function share(text) { if (navigator.share) navigator.share({ text }).catch(() => {}); else location.href = 'https://wa.me/?text=' + encodeURIComponent(text); }
+function countUp() { const el = $('#saldoN'); if (!el || S.counted) return; S.counted = true; const n = Number(el.textContent); let i = 0; const t = setInterval(() => { el.textContent = Math.min(n, ++i); if (i >= n) clearInterval(t); }, 90); el.textContent = 0; }
+async function load() {
+  try {
+    const me = await api('vdMe', S.tok);
+    const prevSales = S.me ? S.me.st && S.me.st.ventas.length : null;
+    S.me = me;
+    if (me.pendiente) { S.view = 'espera'; return render(); }
+    S.view = 'app'; render();
+    const lastSeen = Number(localStorage.getItem('vd_sales') || 0), n = me.st.ventas.length;
+    if (n > lastSeen && lastSeen > 0) { setTimeout(() => { confetti(); toast('¡Nueva venta! +' + (me.st.ventas[0].sellos || 0) + ' sellos'); }, 900); }
+    localStorage.setItem('vd_sales', String(n));
+  } catch (e) { if (S.tok) { toast(e.message); } if (!S.me) { S.view = 'login'; render(); } }
+}
+if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------------- Demo data (?demo) ----------------
+function demoApi(fn, args) {
+  const R = { sellos: [{ t: 'Tour compartido (pádel, vela, pontón)', s: '1 por persona' }, { t: 'Renta full day', s: '1 por persona' }, { t: 'Renta de 1–2 horas', s: '1 cada 3 reservas' }, { t: 'Privado de pádel, Hobie Cat, pontón o monocasco', s: '4 por reserva' }, { t: 'Privado de catamarán o La Ramona', s: '6 por reserva' }, { t: 'Reto de la semana', s: '+3' }, { t: 'Trae a un amigo', s: '+3 cada uno' }],
+    niveles: [['Bronce', 0, 0, 22, 'una por tour compartido', 0], ['Plata', 20000, 500, 20, '1 al mes', 50], ['Oro', 35000, 1200, 18, '2 al mes', 50], ['Platino', 70000, 3000, 15, '2 al mes', 100]].map(([n, meta, bono, tarjeta, visitas, acomp]) => ({ n, meta, bono, tarjeta, visitas, acomp })),
+    meses: 2, bajar: 70, vigencia: 365, codigo: 60, vdm: 1500, pago: 'miércoles', pagoMax: 7,
+    links: { reservar: 'https://fareharbor.com/login/', whatsapp: '9831234567', clientes: 'https://fareharbor.com/embeds/book/thegaiaexperience/items/?full-items=yes&ref=V0012', app: 'https://omrimohr.github.io/adventure-lab-ops/vendedores/' } };
+  const ventas = [['Shared Sailing Tour', '2026-12-08', 'Ana Ruiz', 2, 2], ['Private Paddleboard Tour', '2026-12-07', 'John Smith', 3, 4], ['Bacalar Lagoon Boat Tour', '2026-12-06', 'Laura Díaz', 4, 4], ['Sunrise Paddleboard Tour', '2026-12-05', 'Mark Lee', 1, 1]].map(([item, fecha, huesped, pax, sellos], i) => ({ pk: '39' + i, display: '3932109' + i, item, fecha, huesped, pax, sellos, total: 1200 }));
+  if (fn === 'vdPublico') return { programa: 'Beneficios de Afiliados', regalo: 8, hoteles: [{ nombre: 'Hotel Aires', slug: 'hotel-aires' }, { nombre: 'Che Bacalar', slug: 'che-bacalar' }], hotel: Q.get('h') ? { nombre: 'Hotel Aires' } : null };
+  if (fn === 'vdLogin' || fn === 'vdRegistro') return { token: 'demo', id: 'V-0012', nombre: 'Mariana' };
+  if (fn === 'vdMe') return { id: 'V-0012', nombre: 'Mariana López', primer: 'Mariana', afiliado: 'Hotel Aires', agent: 'Mariana López · V0012', estado: 'activo', reglas: R,
+    st: { nivel: 'Plata', saldo: 2, proximoVence: '2027-11-20', card: { size: 20, sellos: 13, regalo: 0, nivel: 'Plata', faltan: 7 }, progreso: { siguiente: 'Oro', meta: 35000, ventas: 23400, mantener: 14000, revision: '2027-01-01' }, ventasMes: 8650,
+      bonos: [{ nivel: 'Plata', monto: 500, fecha: '2026-12-01', estado: 'por cobrar' }], ventas, canjes: [{ premio: 'Tour compartido de vela', codigo: 'AL7K3P9Q', vence: '2027-01-29', estado: 'entregado', premioId: 'P02' }],
+      boletos: [{ ganado: '2026-11-20', vence: '2027-11-20', estado: 'disponible' }, { ganado: '2026-12-04', vence: '2027-12-04', estado: 'disponible' }, { ganado: '2026-11-10', vence: '2027-11-10', estado: 'usado' }], invitados: [{ nombre: 'Luis', vendio: true }, { nombre: 'Sara', vendio: false }] },
+    catalogo: [{ id: 'P01', premio: '$200 en efectivo', boletos: 1 }, { id: 'P02', premio: 'Tour compartido de vela', boletos: 1 }, { id: 'P04', premio: 'Day Pass doble Carmelita', boletos: 1 }, { id: 'P05', premio: 'Masaje individual', boletos: 2 }, { id: 'P06', premio: 'Tour privado', boletos: 4 }],
+    ranking: { premio: 1500, yo: 2, top: [{ pos: 1, ventas: 14200 }, { pos: 2, yo: true, ventas: 8650 }, { pos: 3, ventas: 6100 }], ganadorAnterior: 'Gabriel' },
+    avisos: [{ tipo: 'reto', texto: 'Vende 2 privados de pádel esta semana', fecha: '2026-12-03', hasta: '2026-12-09' }], reto: { texto: 'Vende 2 privados de pádel esta semana', hasta: '2026-12-09' } };
+  return { ok: true, codigo: 'AL4X9ZQ2', vence: '2027-02-01' };
+}
+if (S.tok || DEMO) { if (DEMO) S.tok = 'demo'; load(); } else render();
+</script>
+</body>
+</html>
