@@ -468,7 +468,7 @@ function bitacoraNoAplica_(tipo, barco) { return String(tipo || '').toLowerCase(
 // '8' (26 Nov 2026): cancelled bookings (income kept = paid − refunds, Reservas/Salidas columns, cancel time), no automatic 50% for cancelled departures (round 24).
 // '9' (27 Nov 2026): current FareHarbor names (items from Tours, resources from Recursos, customer types) in Salidas / Bitácora / Tripulación / Reservas; private pax = any 'personas' field (round 25).
 // '6' (26 Nov 2026): Ingreso neto = Net Revenue Collected + Processing Fees (exactNet_); Externos amount from the Capitán Externo crew note (externoNota_), Costos salida counts it once.
-const BITACORA_RULE_V = '16'; // round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
+const BITACORA_RULE_V = '17'; // round 37: gasolina / fruta / café costed with the weekly estimate (Estimados). round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
@@ -1134,7 +1134,8 @@ const PROD_SEED = [
   ['fru', 'Fruta', 'Consumo directo', 'compra', 1, 'no', 0, 'Fruta (personas)', '', 'sí', 'Compra repartida entre salidas por personas'],
   ['des', 'Desayuno Yak (SUP)', 'Consumo directo', 'persona', 1, 'no', 0, '', 100, 'sí', 'Por persona en tours SUP'],
   ['cde', 'Desayuno Staff', 'Comida empleado', 'comida', 1, 'no', 0, '', 40, 'sí', ''],
-  ['cda', 'Almuerzo Staff', 'Comida empleado', 'comida', 1, 'no', 0, '', 50, 'sí', '']
+  ['cda', 'Almuerzo Staff', 'Comida empleado', 'comida', 1, 'no', 0, '', 50, 'sí', ''],
+  ['caf', 'Café', 'Consumo directo', 'bolsa', 1, 'sí', 0, '', '', 'sí', 'Round 37: compras de café (estimado semanal por persona)']
 ];
 // Staff meals are now ordinary no-stock products bought like Hielo (ids kept: cde / cda). Old display names → new ones ONLY while the live name is still the old seed name.
 const STAFF_OLD_NAMES = { cde: 'Comida empleado · desayuno', cda: 'Comida empleado · almuerzo' };
@@ -1325,6 +1326,187 @@ function allocateGasolina_(inp) {
     out[d.pk] = { l: Math.round(l * 100) / 100, mxn: Math.round(l * pr.p * 100) / 100, src: d.fecha < cut ? 'monday-est' : 'bitacora', pe: pr.est, h: Math.round(d.h * 100) / 100 };
   });
   return out;
+}
+// ---------------- Round 37: weekly ESTIMATES (gasolina, fruta, café) ----------------
+// Tour cost = estimate in force for the departure's week (Monday–Sunday, Cancún). Each closed week computes the REAL value and sets next week's estimate = average of the last 4 real weeks.
+const EST_TAB = 'Estimados';
+const EST_HEADERS = ['Semana', 'Concepto', 'Estimado', 'Real', 'Variación %', 'Promedio 4 sem', 'Calculado', 'Nota'];
+const EST_PRIMERA = '2026-11-30'; // first estimate week; earlier weeks use the seed
+const EST_UMBRAL_DEFAULT = 5;
+const EST_GAS_SEED = { gas_ponton: 6.1, gas_catamaran: 0.7, gas_monocasco: 0.6, gas_hobie: 0 }; // L per tour hour of each boat group
+// [concepto, label, unidad, grupo/producto]
+const EST_CONCEPTOS = [['gas_ponton', 'Gasolina pontón', 'L/h'], ['gas_catamaran', 'Gasolina catamarán', 'L/h'], ['gas_monocasco', 'Gasolina monocasco', 'L/h'],
+  ['gas_hobie', 'Gasolina hobie', 'L/h'], ['gas_precio', 'Precio gasolina', '$/L'], ['fruta_persona', 'Fruta por persona', '$/pers.'], ['cafe_persona', 'Café por persona', '$/pers.']];
+const EST_IDS = EST_CONCEPTOS.map(c => c[0]);
+const EST_MESES_ = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const EST_CFG_KEYS = { gasolina_precio: 'gas_precio', fruta_persona: 'fruta_persona', cafe_persona: 'cafe_persona' }; // Config key → concepto
+function estLabel_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[1] : id; }
+function estUnidad_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[2] : ''; }
+/** Pure: Monday (yyyy-MM-dd) of the week that contains `d` (weeks run Monday–Sunday) */
+function estLunes_(d) { return weekStart_(String(d), 1); }
+function estSemLabel_(lunes) { return 'sem ' + Number(lunes.slice(8, 10)) + ' ' + EST_MESES_[Number(lunes.slice(5, 7)) - 1]; }
+/** Pure: seed values {concepto: number} = fixed L/h per group + the three Config values (gasolina_precio, fruta_persona, cafe_persona) */
+function estSeed_(cfg) {
+  const c = cfg || {}, n = (v, d) => { const x = Number(v); return isFinite(x) && x >= 0 && v !== '' && v !== undefined && v !== null ? x : d; };
+  return Object.assign({}, EST_GAS_SEED, { gas_precio: n(c.gasolina_precio, 25), fruta_persona: n(c.fruta_persona, 20), cafe_persona: n(c.cafe_persona, 15) });
+}
+/** Pure: Estimados tab rows (as read) → [{semana, concepto, est, real, varp, prom, calc, nota}] ('' kept as null for numbers) */
+function estRowsFrom_(rows) {
+  const num = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+  return (rows || []).filter(r => r[0] !== '' && r[1] !== '').map(r => ({ semana: ymd_(r[0]), concepto: String(r[1]), est: num(r[2]), real: num(r[3]), varp: num(r[4]), prom: num(r[5]),
+    calc: r[6] instanceof Date ? fmtCell_(r[6]) : String(r[6] || ''), nota: String(r[7] || '') }));
+}
+function estRowsTo_(list) { const v = x => (x === null || x === undefined ? '' : x); return list.map(r => [r.semana, r.concepto, v(r.est), v(r.real), v(r.varp), v(r.prom), r.calc || '', r.nota || '']); }
+/** Pure: estimate of one concepto for a week = its row (Estimado present), else the latest EARLIER row, else the seed → {v, fuente: 'fila'|'semilla', semana} */
+function estimadoDe_(rows, concepto, semana, seed) {
+  let best = null;
+  (rows || []).forEach(r => { if (r.concepto === concepto && r.est !== null && r.semana <= semana && (!best || r.semana > best.semana)) best = r; });
+  return best ? { v: best.est, fuente: 'fila', semana: best.semana } : { v: Number((seed || {})[concepto]) || 0, fuente: 'semilla', semana: '' };
+}
+/** Pure: all estimates {concepto: number} for the week of `fecha` (any day) */
+function estimadosDe_(rows, fecha, seed) {
+  const w = estLunes_(fecha), o = {};
+  EST_IDS.forEach(id => { o[id] = estimadoDe_(rows, id, w, seed).v; });
+  return o;
+}
+function estUpsert_(list, semana, concepto, patch) {
+  let r = list.filter(x => x.semana === semana && x.concepto === concepto)[0];
+  if (!r) { r = { semana: semana, concepto: concepto, est: null, real: null, varp: null, prom: null, calc: '', nota: '' }; list.push(r); }
+  Object.assign(r, patch); return r;
+}
+/**
+ * Pure (round 37): gasoline cost per departure from the weekly estimate: tour hours (gasHoras_) × L/h of the boat group × price per liter of ITS week.
+ * inp = {deps [{pk, fecha, ini, fin, item, barco (Tours Barco), activas, ext}], rows (estRowsFrom_), seed}. Eligible = activas > 0, barco ponton/catamaran/monocasco/hobie, not an external boat.
+ * → {pk: {l, mxn, src: 'estimado', pe: false, h, sem}}
+ */
+function gasolinaEstimada_(inp) {
+  const el = (inp.deps || []).filter(d => Number(d.activas) > 0 && GAS_GRUPOS_.indexOf(d.barco) >= 0 && !d.ext).map(d => Object.assign({}, d));
+  gasHoras_(el);
+  const out = {};
+  el.forEach(d => {
+    const e = estimadosDe_(inp.rows, d.fecha, inp.seed), l = d.h * (Number(e['gas_' + d.barco]) || 0);
+    out[d.pk] = { l: Math.round(l * 100) / 100, mxn: Math.round(l * e.gas_precio * 100) / 100, src: 'estimado', pe: false, h: Math.round(d.h * 100) / 100, sem: estLunes_(d.fecha) };
+  });
+  return out;
+}
+/**
+ * Pure (round 37): weekly close. inp = {lunes, rows (estRowsFrom_), seed, umbral, cut (gasolina_desde), ahora ('yyyy-MM-dd HH:mm' Cancún),
+ *   deps [{pk, fecha, ini, fin, item, barco, activas, ext, bit (litres of product gas in the bitácora), fp (fruta personas, 0 when not eligible), cafe (café people)}],
+ *   cargas [{fecha, grupo, litros}] (Monday), compras [{fecha, id, cant, precio, total}]}.
+ * Real per concepto: gas L/h = litres ÷ tour hours of the group (litres: bitácora refuels from `cut`, Monday cargas before it; no litres or no hours → null);
+ *   gas_precio = average price of the week's 'gas' purchases weighted by quantity; fruta / café = week's purchases of 'fru' / 'caf' (MXN) ÷ people. No data → null (Real stays empty).
+ * Variación % = (real − baseline) / baseline, baseline = average of the previous (up to) 4 REAL weeks, else the seed. Next week's Estimado = average of the last 4 real weeks (this one included);
+ * no real data at all → the estimate in force is carried. A next-week row marked 'manual' or already closed is never touched.
+ * → {lunes, rows (the full updated list), real, avisos [{concepto, semana, pct}], prox}
+ */
+function cierreSemana_(inp) {
+  const lunes = inp.lunes, dom = addDays_(lunes, 6), sig = addDays_(lunes, 7), seed = inp.seed || {}, umbral = Number(inp.umbral) >= 0 ? Number(inp.umbral) : EST_UMBRAL_DEFAULT;
+  const R2 = n => Math.round(n * 100) / 100, inW = f => f >= lunes && f <= dom;
+  const list = (inp.rows || []).map(r => Object.assign({}, r));
+  const all = (inp.deps || []).filter(d => Number(d.activas) > 0);
+  const gas = all.filter(d => GAS_GRUPOS_.indexOf(d.barco) >= 0 && !d.ext).map(d => Object.assign({}, d));
+  gasHoras_(gas); // medians over ALL departures, then the week
+  const wk = gas.filter(d => inW(d.fecha)), cut = String(inp.cut || '');
+  const real = {};
+  GAS_GRUPOS_.forEach(g => {
+    const h = wk.filter(d => d.barco === g).reduce((a, d) => a + d.h, 0);
+    let l = wk.filter(d => d.barco === g && d.fecha >= cut).reduce((a, d) => a + (Number(d.bit) || 0), 0);
+    (inp.cargas || []).forEach(c => { if (inW(c.fecha) && c.fecha < cut && c.grupo === g) l += Number(c.litros) || 0; });
+    real['gas_' + g] = h > 0 && l > 0 ? R2(l / h) : null;
+  });
+  const buy = (id) => (inp.compras || []).filter(c => c.id === id && inW(c.fecha));
+  const gp = buy('gas').filter(c => c.cant > 0 && c.precio > 0), gq = gp.reduce((a, c) => a + c.cant, 0);
+  real.gas_precio = gq > 0 ? R2(gp.reduce((a, c) => a + c.cant * c.precio, 0) / gq) : null;
+  const spent = id => buy(id).reduce((a, c) => a + (c.total > 0 ? c.total : (c.cant > 0 && c.precio > 0 ? c.cant * c.precio : 0)), 0);
+  const fpers = all.filter(d => inW(d.fecha)).reduce((a, d) => a + (Number(d.fp) || 0), 0), cpers = all.filter(d => inW(d.fecha)).reduce((a, d) => a + (Number(d.cafe) || 0), 0);
+  real.fruta_persona = spent('fru') > 0 && fpers > 0 ? R2(spent('fru') / fpers) : null;
+  real.cafe_persona = spent('caf') > 0 && cpers > 0 ? R2(spent('caf') / cpers) : null;
+  const avisos = [], ahora = String(inp.ahora || '');
+  EST_IDS.forEach(id => {
+    const prior = list.filter(r => r.concepto === id && r.semana < lunes && r.real !== null).sort((a, b) => b.semana.localeCompare(a.semana)).slice(0, 4).map(r => r.real);
+    const base = prior.length ? prior.reduce((a, x) => a + x, 0) / prior.length : Number(seed[id]) || 0, rl = real[id];
+    const inForce = estimadoDe_(list, id, lunes, seed).v, mine = list.filter(r => r.semana === lunes && r.concepto === id)[0];
+    const varp = rl !== null && base > 0 ? Math.round((rl - base) / base * 1000) / 10 : null;
+    const keep = mine && /^manual/i.test(mine.nota) ? mine.nota : '';
+    estUpsert_(list, lunes, id, { est: mine && mine.est !== null ? mine.est : inForce, real: rl, varp: varp, prom: R2(base), calc: ahora,
+      nota: keep || (rl === null ? 'sin datos' : prior.length ? '' : 'base: semilla') });
+    if (varp !== null && Math.abs(varp) > umbral) avisos.push({ concepto: id, semana: lunes, pct: varp });
+    const last = list.filter(r => r.concepto === id && r.semana <= lunes && r.real !== null).sort((a, b) => b.semana.localeCompare(a.semana)).slice(0, 4).map(r => r.real);
+    const nxt = list.filter(r => r.semana === sig && r.concepto === id)[0];
+    if (nxt && (/^manual/i.test(nxt.nota) || nxt.calc)) return; // manual override or already closed: leave it
+    const next = last.length ? R2(last.reduce((a, x) => a + x, 0) / last.length) : inForce;
+    estUpsert_(list, sig, id, { est: next, nota: nxt && nxt.nota ? nxt.nota : (last.length ? 'promedio ' + last.length + ' sem' : 'se mantiene') });
+  });
+  list.sort((a, b) => a.semana.localeCompare(b.semana) || EST_IDS.indexOf(a.concepto) - EST_IDS.indexOf(b.concepto));
+  return { lunes: lunes, rows: list, real: real, avisos: avisos, prox: estimadosDe_(list, sig, seed) };
+}
+/** Pure: Mondays (from EST_PRIMERA) of weeks that already ended and were not closed after they ended (no row with Calculado on/after the week's end, Cancún) */
+function estSemanasPendientes_(rows, today) {
+  const out = []; let w = EST_PRIMERA;
+  while (addDays_(w, 7) <= today) {
+    const fin = addDays_(w, 7);
+    if (!(rows || []).some(r => r.semana === w && r.calc && r.calc.slice(0, 10) >= fin)) out.push(w);
+    w = fin;
+  }
+  return out;
+}
+/** Pure: warnings for closed weeks (last 28 days) whose Real differs from the baseline by more than `umbral` % → salud entries (admin only) */
+function estAvisos_(rows, umbral, today) {
+  const u = Number(umbral) >= 0 ? Number(umbral) : EST_UMBRAL_DEFAULT, lo = addDays_(today, -28), out = [];
+  (rows || []).forEach(r => {
+    if (r.real === null || r.varp === null || !r.calc || r.semana < lo || Math.abs(r.varp) <= u) return;
+    if (r.calc.slice(0, 10) < addDays_(r.semana, 7)) return; // week not over yet: partial close
+    const pct = Math.round(r.varp);
+    out.push({ nivel: 'warn', tipo: 'estimado', texto: estLabel_(r.concepto) + ': ' + (pct > 0 ? '+' : '−') + Math.abs(pct) + '% vs promedio (' + estSemLabel_(r.semana) + ')', rol: 'admin', fecha: '', av: '', semana: r.semana });
+  });
+  return out.sort((a, b) => b.semana.localeCompare(a.semana) || a.texto.localeCompare(b.texto));
+}
+/** Pure: report for the app: last `n` weeks up to the current one (from EST_PRIMERA), per concepto Estimado / Real / Δ% / next estimate */
+function estimadosReport_(inp) {
+  const rows = inp.rows || [], seed = inp.seed || {}, today = inp.today, umbral = Number(inp.umbral) >= 0 ? Number(inp.umbral) : EST_UMBRAL_DEFAULT, n = inp.n || 8;
+  const cur = estLunes_(today), weeks = []; let w = cur;
+  for (let i = 0; i < n && w >= EST_PRIMERA; i++) { weeks.unshift(w); w = addDays_(w, -7); }
+  if (!weeks.length) weeks.push(cur);
+  return { umbral: umbral, actual: cur, semanas: weeks.map(l => {
+    const cerrada = rows.some(r => r.semana === l && r.calc && r.calc.slice(0, 10) >= addDays_(l, 7)), calc = (rows.filter(r => r.semana === l && r.calc)[0] || {}).calc || '';
+    return { lunes: l, label: estSemLabel_(l), cerrada: cerrada, calculado: calc, filas: EST_CONCEPTOS.map(c => {
+      const r = rows.filter(x => x.semana === l && x.concepto === c[0])[0], est = estimadoDe_(rows, c[0], l, seed).v, pr = estimadoDe_(rows, c[0], addDays_(l, 7), seed).v;
+      const real = r && r.real !== null ? r.real : null, varp = r && r.varp !== null ? r.varp : null;
+      return { concepto: c[0], label: c[1], unidad: c[2], est: est, real: real, varp: varp, alerta: !!(cerrada && varp !== null && Math.abs(varp) > umbral), prox: pr, nota: r ? r.nota : '' };
+    }) };
+  }) };
+}
+/** Pure: café as a stock product (Productos row id 'caf'), appended only when missing */
+const CAFE_PROD_ROW = ['caf', 'Café', 'Consumo directo', 'bolsa', 1, 'sí', 0, '', '', 'sí', 'Round 37: compras de café (estimado semanal por persona)'];
+function planCafeProducto_(rows) { return (rows || []).some(r => String(r[0]) === 'caf') ? [] : [CAFE_PROD_ROW.slice()]; }
+function migrateCafeProducto20261130_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MIG_R37_CAF')) return;
+  const sh = ss.getSheetByName('Productos'); if (!sh || sh.getLastRow() < 1) return; // waits until the tab exists
+  const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, 1).getValues() : [];
+  planCafeProducto_(rows).forEach(r => sh.getRange(sh.getLastRow() + 1, 1, 1, r.length).setValues([r]));
+  props.setProperty('MIG_R37_CAF', '1');
+}
+function loadEstimados_(ss) {
+  const sh = ss.getSheetByName(EST_TAB); if (!sh || sh.getLastRow() < 2) return [];
+  return estRowsFrom_(readTab_(ss, EST_TAB, EST_HEADERS));
+}
+/** Sheets: rewrites the Estimados tab (only Round 37 code touches it; rebuilds never clear it). Text format keeps the Monday dates as text. */
+function saveEstimados_(ss, list) {
+  const sh = sheet_(ss, EST_TAB, EST_HEADERS), rows = estRowsTo_(list);
+  const nr = Math.max(rows.length + 1, sh.getLastRow());
+  try { sh.getRange(1, 1, nr, 1).setNumberFormat('@'); sh.getRange(1, 7, nr, 1).setNumberFormat('@'); } catch (e) {}
+  if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, EST_HEADERS.length).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, EST_HEADERS.length).setValues(rows);
+}
+/** Sheets: a manual Config change of gasolina_precio / fruta_persona / cafe_persona writes/updates the CURRENT week's row (Nota 'manual'). */
+function estManual_(ss, cfgKey, value) {
+  const id = EST_CFG_KEYS[cfgKey]; if (!id) return false;
+  const list = loadEstimados_(ss), lunes = estLunes_(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd')), v = Number(value);
+  if (!isFinite(v)) return false;
+  estUpsert_(list, lunes, id, { est: v, nota: 'manual' });
+  saveEstimados_(ss, list); setRebuildPending_();
+  return true;
 }
 /** Pure: Costos salida 'Gasolina fuente' text <-> parts */
 function gasFuenteText_(g) { return g ? g.src + (g.pe && g.mxn ? ' · precio est.' : '') : ''; }
@@ -1952,6 +2134,7 @@ function rebuildFinanzas() {
     else if (rsv && rsv.getMaxColumns() < RES_HEADERS.length) setRebuildPending_();
   } catch (e) {}
   try { ensureStaffMeals_(ss); } catch (e) { logError_(ss, 'ensureStaffMeals_', e, ''); }
+  try { migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
   try { migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
   try { migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
   try { migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
@@ -1972,7 +2155,7 @@ function rebuildFinanzas() {
   return rebuildFinanzas_();
 }
 
-function rebuildFinanzas_() {
+function rebuildFinanzas_(opts) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const M = loadMapeos_(ss);
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
@@ -2013,8 +2196,6 @@ function rebuildFinanzas_() {
     const p = payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow);
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
     b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) gasBit += Number(x[8]); });
-    gasDeps.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
-      activas: Number(s[8]) || 0, boats: gasBoatsOf_(applyResNames_(resFromText_(s[20]), M).map(r => r.name)), ext: p.ext.length > 0, bit: gasBit });
     p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x));
     const cons = consumoSalida_(b, productos, M);
     Object.keys(cons).forEach(id => { consumoTot[id] = (consumoTot[id] || 0) + cons[id]; });
@@ -2027,27 +2208,43 @@ function rebuildFinanzas_() {
     const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0;
     const tipo = (toursC[String(s[1])] || {}).tipo;
     const sunrise = esSunrise_(barco, tipo, fmtDate_(s[6], 'HH:mm'));
-    const cafe = cafeCost_(cafeAplica_(b, M, sunrise, productos), paxN, cfgG.cafe_persona); // round 36: bitácora checkbox wins; no row → default on only for sunrise
+    const cafeN = cafeAplica_(b, M, sunrise, productos) ? paxN : 0; // round 36: bitácora checkbox wins; no row → default on only for sunrise
     const desayuno = desayunoAplica_(b, M, sunrise, productos) ? paxN * cost('des') : 0; // round 32: bitácora checkbox wins; no row → default on only for sunrise
-    const fru = frutaCost_(frutaElegible_(barco, tipo), frutaPersonas_(b, M, productos), cfgG.fruta_persona); // round 36
+    const fruP = frutaElegible_(barco, tipo) ? frutaPersonas_(b, M, productos) : 0; // round 36
+    // round 37: gasolina / fruta / café are costed LATER with the estimate of the departure's week (patched below); `base` = everything else
+    gasDeps.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
+      activas: Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, fp: fruP, cafe: cafeN });
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
     // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
     const costoAd = Math.round((p.extMonto || 0) * 100) / 100;
     const aj = (ajBy[pk] || {}).total || 0; // round 20: pay adjustments + extra costs of this departure (signed)
-    const total = beb + hie + gas + fru + desayuno + cafe + trip + costoAd + aj;
+    const total = beb + hie + desayuno + trip + costoAd + aj;
     const ingreso = Number(s[17]) || 0;
     const alerts = [];
     if (/sin bit/i.test(String(s[11])) || /falta/i.test(String(s[11]))) alerts.push('Bitácora: ' + s[11]);
     p.pay.forEach(x => { if (x[16]) alerts.push(x[5] + ': ' + x[16]); });
-    const row = [pk, fmtDate_(s[6], 'yyyy-MM-dd'), fmtDate_(s[6], 'HH:mm'), s[2], barco, s[9], ingreso, s[18] || '', r2_(beb), r2_(hie), r2_(gas), r2_(fru), r2_(desayuno),
-      r2_(trip), r2_(total), ingreso ? Math.round(total / ingreso * 1000) / 10 : '', det.join(', '), alerts.join(' | '), costoAd, r2_(aj), '', '', r2_(cafe)];
-    costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk });
+    const row = [pk, fmtDate_(s[6], 'yyyy-MM-dd'), fmtDate_(s[6], 'HH:mm'), s[2], barco, s[9], ingreso, s[18] || '', r2_(beb), r2_(hie), 0, 0, r2_(desayuno),
+      r2_(trip), r2_(total), ingreso ? Math.round(total / ingreso * 1000) / 10 : '', det.join(', '), alerts.join(' | '), costoAd, r2_(aj), '', '', 0];
+    costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk, fruP: fruP, cafeN: cafeN, dia: fmtDate_(s[6], 'yyyy-MM-dd') });
   });
-  // Round 31: fuel cost = allocation of refuels (Monday estimate before the cutover, bitácora after), not the departure's own litres
-  const gasAlloc = allocateGasolina_({ desde: cfgG.gasolina_desde, precio: cfgG.gasolina_precio, compras: gasCompras, cargas: loadGasCargas_(ss), deps: gasDeps });
+  // Round 37: gasolina / fruta / café = ESTIMATE of the departure's week (Estimados tab). Closed weeks are closed first (idempotent), so next week's estimate is already in force.
+  const estSeed = estSeed_(cfgG), umbral = Number(cfgG.estimado_umbral) >= 0 ? Number(cfgG.estimado_umbral) : EST_UMBRAL_DEFAULT;
+  let estRows = loadEstimados_(ss), estDirty = false;
+  const cierres = estSemanasPendientes_(estRows, today); if (opts && opts.forzar && cierres.indexOf(opts.forzar) < 0) cierres.push(opts.forzar);
+  if (cierres.length) {
+    const estCompras = compras.filter(c => c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: String(c[3]), cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
+    const cargas = loadGasCargas_(ss), ahora = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+    cierres.sort().forEach(lunes => {
+      try { estRows = cierreSemana_({ lunes: lunes, rows: estRows, seed: estSeed, umbral: umbral, cut: cfgG.gasolina_desde, ahora: ahora, deps: gasDeps, cargas: cargas, compras: estCompras }).rows; estDirty = true; }
+      catch (e) { logError_(ss, 'cierreSemana_', e, lunes); }
+    });
+    if (estDirty) saveEstimados_(ss, estRows);
+  }
+  const gasAlloc = gasolinaEstimada_({ deps: gasDeps, rows: estRows, seed: estSeed });
   gasAux.forEach(x => {
-    const g = gasAlloc[x.pk], mx = g ? g.mxn : 0, tot = x.total + mx;
-    x.row[10] = r2_(mx); x.row[14] = r2_(tot); x.row[15] = x.ingreso ? Math.round(tot / x.ingreso * 1000) / 10 : '';
+    const g = gasAlloc[x.pk], mx = g ? g.mxn : 0, e = estimadosDe_(estRows, x.dia, estSeed);
+    const fru = frutaCost_(x.fruP > 0, x.fruP, e.fruta_persona), cafe = cafeCost_(x.cafeN > 0, x.cafeN, e.cafe_persona), tot = x.total + mx + fru + cafe;
+    x.row[10] = r2_(mx); x.row[11] = r2_(fru); x.row[22] = r2_(cafe); x.row[14] = r2_(tot); x.row[15] = x.ingreso ? Math.round(tot / x.ingreso * 1000) / 10 : '';
     x.row[20] = g ? g.l : ''; x.row[21] = gasFuenteText_(g);
   });
 
@@ -2592,7 +2789,7 @@ function sheet_(ss, name, headers) {
   return s;
 }
 
-if (typeof module !== 'undefined') module.exports = { GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
+if (typeof module !== 'undefined') module.exports = { EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
   registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };

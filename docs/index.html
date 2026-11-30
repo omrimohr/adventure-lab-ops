@@ -449,6 +449,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 @keyframes bz{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
 @media (prefers-reduced-motion:reduce){.busy i,.pdots.shake{animation:none}}
 .est{font-size:11px;color:var(--ink2);font-weight:400}
+.estc{flex:0 0 52px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}.estc.mut{color:var(--ink3);font-size:11px}.estc.warnc{color:var(--orange);font-weight:500}
 /* Header status (small, top right) */
 .rolebar .stat{display:inline-flex;align-items:center;gap:0;font-size:12px;color:var(--ink2);white-space:nowrap;flex:none;margin-right:-8px}
 .stat .dot{width:8px;height:8px;margin-right:2px}
@@ -559,7 +560,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v32';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v33';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1075,7 +1076,7 @@ function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores')?{t:'fh'}:null;
+    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
@@ -1214,7 +1215,7 @@ function extCompact(note){
   const parts=String(note||'').split(/\r?\n|\s*[–—]\s*|\s+-\s+|\s*-\s*(?=\$)/).map(x=>x.replace(/\(\s*extern[oa]\s*\)/ig,'').replace(/\s+/g,' ').trim()).filter(Boolean);
   return parts.filter(x=>!(/\$|pesos|mxn/i.test(x)||/^[\d.,\s]+$/.test(x))).join(' · ');
 }
-const SCREENS={gasolina:'Gasolina',cfgav:'Configuración avanzada',cfgsec:'Configuración avanzada',conceptos:'Conceptos',usuarios:'Usuarios',dep:'Detalle de salida',pend:'Por configurar',fh:'Conexión FareHarbor',feedback:'Feedback',fbd:'Reporte',productos:'Productos',tarifas:'Tarifas eventuales',tours:'Items',permisos:'Permisos',ajustes:'Ajustes',item:'Producto',purchase:'Compra',movs:'Movimientos',person:'Eventual',role:'Permisos'};
+const SCREENS={gasolina:'Gasolina',estimados:'Estimados',cfgav:'Configuración avanzada',cfgsec:'Configuración avanzada',conceptos:'Conceptos',usuarios:'Usuarios',dep:'Detalle de salida',pend:'Por configurar',fh:'Conexión FareHarbor',feedback:'Feedback',fbd:'Reporte',productos:'Productos',tarifas:'Tarifas eventuales',tours:'Items',permisos:'Permisos',ajustes:'Ajustes',item:'Producto',purchase:'Compra',movs:'Movimientos',person:'Eventual',role:'Permisos'};
 const screenName=(tab,view,tabs)=>view?(SCREENS[view]||view):((tabs||{})[tab]||tab);
 const fbContext=(screen,date,user,ver)=>'Se envía con: pantalla '+screen+' · '+date+' · '+user+' · versión '+ver;
 function fbPayload(f,ctx){return {cid:ctx.cid,tipo:f.tipo==='Sugerencia'?'Sugerencia':'Error',texto:String(f.texto||'').trim(),pantalla:ctx.screen,fecha:ctx.date,version:ctx.ver,img:f.img||''}}
@@ -1239,7 +1240,12 @@ function cfgChanges(sec,o,v){
 }
 const cfgSecOf=kind=>({tipo:'tipos',campo:'campos',rol:'roles',item:'items'}[kind]||'');
 // --- Gasolina por salida (ronda 31) ---
-const gasEst=g=>!!(g&&(g.src==='monday-est'||g.pe));   // estimado: reparto de cargas de Monday o precio de referencia
+const gasEst=g=>!!(g&&(g.src==='estimado'||g.src==='monday-est'||g.pe));   // estimado: ronda 37 = estimado semanal (L/h × horas × precio); antes: reparto de cargas o precio de referencia
+// --- Estimados semanales (ronda 37) ---
+const estNum=(v,u)=>v===null||v===undefined?'—':(u==='L/h'?num(v):'$'+num(v));
+const estPct=v=>v===null||v===undefined?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v))+'%';
+const estChip=(w,actual)=>w.lunes===actual?'Esta semana':w.label.replace('sem ','');
+const estFecha=t=>{const x=String(t||'');return x.length>=10?Number(x.slice(8,10))+' '+GAS_MES[Number(x.slice(5,7))-1]+(x.length>=16?' '+x.slice(11,16):''):''};
 const GAS_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 // meses para los chips del reporte: el actual primero (default) y los n-1 anteriores → [{k:'2026-11', l, desde, hasta}]
 function gasMonths(today,n){
@@ -1450,7 +1456,7 @@ dep(id){
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)}</span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
@@ -1530,7 +1536,18 @@ gasolina(){
   h+=z?`<div class="group"><div class="list dlist"><div class="cell tot"><span class="main"><span class="t"><b>Total tours</b></span><div class="s">${num(d.totals.litros)} L</div></span><span class="big">${fmt0(d.totals.mxn)}</span></div></div></div>`+gr
     +(d.general.cargas?`<div class="group"><div class="ghead">General (camioneta)</div><div class="list dlist"><div class="cell"><span class="main"><span class="t">Cargas generales</span><div class="s">${pl(d.general.cargas,'carga','cargas')} · nunca es costo de un tour</div></span><span class="v">${num(d.general.litros)} L</span></div></div></div>`:'')
     :'<div class="group"><div class="list"><div class="empty">Sin cargas ni salidas en este mes.</div></div></div>';
-  return h+`<div class="gfoot">${esc(gasNote(d.cfg&&d.cfg.desde))}. «Costo» reparte las cargas entre las salidas del mismo barco por horas.</div>`;
+  return h+`<div class="gfoot">${esc(gasNote(d.cfg&&d.cfg.desde))}. «Costo» = horas del tour × litros por hora del estimado de la semana × precio. Las cargas se comparan en Estimados.</div><div class="stack"><button class="btn plain" data-view="estimados">Ver Estimados</button></div>`;
+},
+estimados(){
+  const g=S.est;let h=topBar('Estimados',{back:'Más',backTo:'mas'});
+  if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-estgo>Reintentar</button></div>`;
+  if(!g.data)return h+'<div class="empty">Calculando…</div>';
+  const d=g.data,w=d.semanas.find(x=>x.lunes===g.sem)||d.semanas[d.semanas.length-1];
+  h+=`<div class="chips sm" role="group" aria-label="Semana">${d.semanas.slice().reverse().map(x=>`<button type="button" class="chip" data-estsem="${x.lunes}" aria-pressed="${x.lunes===w.lunes}">${esc(estChip(x,d.actual))}</button>`).join('')}</div>`;
+  h+=`<div class="group"><div class="list dlist"><div class="cell"><span class="main estc mut" style="text-align:left;flex:1 1 auto">Concepto</span><span class="estc mut">Estimado</span><span class="estc mut">Real</span><span class="estc mut">Δ%</span><span class="estc mut">Próx.</span></div>${w.filas.map(f=>`<div class="cell"><span class="main t">${esc(f.label)}</span><span class="estc">${estNum(f.est,f.unidad)}</span><span class="estc">${f.real===null?'—':estNum(f.real,f.unidad)}</span><span class="estc${f.alerta?' warnc':''}">${estPct(f.varp)}</span><span class="estc">${estNum(f.prox,f.unidad)}</span></div>`).join('')}</div></div>`;
+  h+=`<div class="gfoot">${w.cerrada?'Semana cerrada · '+esc(estFecha(w.calculado)):'Semana abierta: el Real se calcula al cerrarla.'} Cada salida usa el estimado de su semana (lunes a domingo). Δ% compara el Real con el promedio de las 4 semanas anteriores; se marca en naranja si pasa de ${num(d.umbral)}%.</div>`;
+  h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
+  return h;
 },
 sreport(){
   const r=S.sr,one=r.desde===r.hasta,pre=[['hoy','Hoy'],['sem','Esta semana'],['sempas','Semana pasada'],['mes','Este mes'],['mespas','Mes pasado']];
@@ -1593,6 +1610,7 @@ mas(){
     ${adm?row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Agregar y editar quién entra'):''}
     ${adm&&S.cfgAv?row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'):''}
     ${adm?row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'):''}
+    ${adm?row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'):''}
     ${adm?row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`):''}
   </div></div>
   <div class="group"><div class="list">
@@ -1642,9 +1660,9 @@ cfgsec(sec){
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':(c.key==='cafe_persona'||c.key==='fruta_persona')?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':(c.key==='cafe_persona'||c.key==='fruta_persona')?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
-    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: antes de esa fecha el costo se estima con las cargas de Monday; desde ahí usa la bitácora. Precio de gasolina: se usa cuando no hay una compra de gasolina anterior. Café por persona: costo por persona del café en los tours sunrise.</div></div>`;
+    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso.</div></div>`;
   }
   else if(sec==='hist'){
     return bar+live+(d.historial.length?`<div class="group"><div class="list">${d.historial.map(h=>`<div class="cell"><span class="main"><span class="t">${esc(h.nombre||h.clave)} · ${esc(cfgCampoLbl(h.campo))}</span><div class="s">${esc(cfgVal(h,h.antes)||'—')} → ${esc(cfgVal(h,h.despues)||'—')}</div><div class="s">${esc(fixDates(h.fecha))} · ${esc(h.por)} · ${esc((CFG_SECS.find(x=>x[0]===h.sec)||[0,h.sec])[1])}</div></span>${h.rev?`<button type="button" class="link" data-cfgrev="${h.id}">Revertir</button>`:''}</div>`).join('')}</div>
@@ -2366,9 +2384,9 @@ function cfgEdit(sec,clave){
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_persona|fruta_persona)/.test(clave)){
+    if(/^(gasolina_|cafe_persona|fruta_persona|estimado_umbral)/.test(clave)){
       const dt=clave==='gasolina_desde',cf=clave==='cafe_persona'||clave==='fruta_persona';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='fruta_persona'?'Estimado de la fruta por persona: personas con fruta de la bitácora × este monto, en salidas de barco y SUP. Las compras reales siguen en Compras. Recalcula el historial.':cf?'Costo del café servido antes del tour: personas × este monto. Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise (SUP que sale antes de las 8:00). Recalcula el historial.':dt?'Antes de esta fecha la gasolina de cada salida es un estimado con las cargas de Monday; desde esta fecha usa la gasolina de la bitácora. Recalcula el historial.':'Precio de referencia cuando no hay una compra de gasolina anterior a la fecha de la salida (se marca «est.»). Recalcula el historial.'}</div></div>`;
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':cf?'Estimado base del café por persona (semilla de Estimados; cambiarlo fija la semana actual): personas × estimado de la semana. Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise (SUP que sale antes de las 8:00). Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
@@ -2564,6 +2582,19 @@ async function evFetch(){
   catch(e){if(tk!==r.tk)return;r.err=errMsg(e)}
   if(S.evp===r&&tab==='ev'&&!stackView){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
+// ===== Estimados (solo admin, ronda 37) =====
+async function estFetch(){
+  const g=S.est,tk=++g.tk;g.err='';g.data=null;render();
+  try{const d=await srv('estimadosReport');if(tk!==g.tk)return;g.data=d;if(!g.sem)g.sem=d.actual}
+  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
+  if(stackView&&stackView.name==='estimados'){const y=window.scrollY;render();window.scrollTo(0,y)}
+}
+async function estClose(lunes){
+  const g=S.est;if(!g||g.busy)return;g.busy=true;toast('Cerrando semana…');
+  try{const d=await srv('cerrarSemana',lunes);g.data=d;g.sem=lunes;toast('Semana cerrada')}
+  catch(e){toast(errMsg(e))}
+  g.busy=false;if(stackView&&stackView.name==='estimados'){const y=window.scrollY;render();window.scrollTo(0,y)}
+}
 // ===== Gasolina (solo admin) =====
 async function gasFetch(){
   const g=S.gas,tk=++g.tk,m=gasMonths(TODAY,6).find(x=>x.k===g.mes)||gasMonths(TODAY,6)[0];g.err='';g.data=null;render();
@@ -2754,6 +2785,7 @@ async function notifGo(id){
   if(g.t==='dep'){await goDep(g.date,g.av);return}
   if(g.t==='pend'){tab='mas';stackView={name:'pend'};render();goTop();return}
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
+  if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
 }
 // Cambiar de día o semana nunca espera al servidor: se pinta ya y, si falta rango, llega en segundo plano
@@ -2845,6 +2877,9 @@ document.addEventListener('click',e=>{
   if(on('[data-usersgo]')){usersFetch();return}
   if(on('[data-useradd]')){userSheet(null);return}
   const usr=on('[data-user]');if(usr){userSheet((S.users||[]).find(x=>x.nombre===usr.dataset.user)||null);return}
+  const es=on('[data-estsem]');if(es&&S.est){S.est.sem=es.dataset.estsem;render();return}
+  if(on('[data-estgo]')&&S.est){estFetch();return}
+  const ec=on('[data-estcerrar]');if(ec&&S.est){estClose(ec.dataset.estcerrar);return}
   const gm=on('[data-gasmes]');if(gm&&S.gas){S.gas.mes=gm.dataset.gasmes;gasFetch();return}
   if(on('[data-gasgo]')&&S.gas){gasFetch();return}
   const sp=on('[data-srp]');if(sp&&S.sr){const [a,b]=srPreset(sp.dataset.srp);S.sr.desde=a;S.sr.hasta=b;srFetch();return}
@@ -2856,7 +2891,7 @@ document.addEventListener('click',e=>{
   const mja=on('[data-mvaj]');if(mja){openAjDetail(mja.dataset.mvaj);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
   const mv=on('[data-movs]');if(mv){stackView={name:'movs'};render();goTop();return}
   const ed=on('[data-edit]');if(ed){openProducto(ed.dataset.edit);return}
   const go=on('[data-go]');if(go){tab=go.dataset.go;stackView=null;render();goTop();return}

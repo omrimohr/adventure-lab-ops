@@ -14,7 +14,7 @@ test('validateConfig_: semana_inicio accepts jueves | lunes (any case/accents), 
   assert.throws(() => E.validateConfig_('otra', 'x'), /desconocido/);
 });
 test('configFromRows_: default jueves; valid rows apply; bad keys / values are ignored', () => {
-  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20' });
+  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5' });
   assert.strictEqual(E.configFromRows_([['semana_inicio', 'lunes', '', '']]).semana_inicio, 'lunes');
   assert.strictEqual(E.configFromRows_([['semana_inicio', 'sabado'], ['x', 'y']]).semana_inicio, 'jueves');
 });

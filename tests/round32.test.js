@@ -79,7 +79,7 @@ test('frutaElegible_: boats + SUP (not renta); kayak / otro / SUP renta no', () 
 test('allocateFruta_: a SUP departure takes part in the spread (pax when no fruta personas)', () => {
   const r = E.allocateFruta_([{ fecha: '2026-03-10', hasta: '2026-03-10', total: 300 }], [{ pk: 'a', fecha: '2026-03-10', fruta: 0, pax: 2 }, { pk: 'b', fecha: '2026-03-10', fruta: 0, pax: 4 }]);
   assert.deepStrictEqual([r.porSalida.a, r.porSalida.b], [100, 200]);
-  assert.ok(/frutaCost_\(frutaElegible_\(barco, tipo\)/.test(code), 'round 36: the cost uses the per-person estimate');
+  assert.ok(/frutaElegible_\(barco, tipo\) \? frutaPersonas_/.test(code), 'round 36/37: the cost uses the per-person estimate');
 });
 
 // ---- end to end ----
@@ -134,6 +134,6 @@ test('cafe_persona from config changes the café; getData costs.cafe', () => {
 test('app wiring: Costos line "Café · N pers.", Desayuno chip, config input for cafe_persona, label', () => {
   assert.ok(/Café\$\{depPax\(d\)\.n\?' · '\+num\(depPax\(d\)\.n\)\+' pers\.'/.test(html) && /c\.cafe\?/.test(html));
   assert.ok(/\['desayuno','Desayuno'\]/.test(html));
-  assert.ok(/\(gasolina_\|cafe_persona\|fruta_persona\)/.test(html) && /MXN por persona/.test(html));
+  assert.ok(/\(gasolina_\|cafe_persona\|fruta_persona\|estimado_umbral\)/.test(html) && /MXN por persona/.test(html));
   assert.ok(/cafe_persona: 'Café por persona \(sunrise\)'/.test(read('apps-script/app.gs')));
 });

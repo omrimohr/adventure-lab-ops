@@ -137,30 +137,29 @@ test('Costos salida: Gasolina (MXN) = allocation (Monday estimate, placeholder p
   const e = built(), c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
   assert.deepStrictEqual(CH.slice(-3, -1), ['Gasolina (L)', 'Gasolina fuente']);
   const a = by('9100'), b = by('9101');
-  assert.deepStrictEqual([a[CH.indexOf('Gasolina (L)')], b[CH.indexOf('Gasolina (L)')]], [15, 15], 'camioneta liters are never a tour cost; 30 L ÷ 2 departures of 3 h');
-  assert.deepStrictEqual([a[CH.indexOf('Gasolina (MXN)')], a[CH.indexOf('Gasolina fuente')]], [375, 'monday-est · precio est.']);
+  assert.deepStrictEqual([a[CH.indexOf('Gasolina (L)')], b[CH.indexOf('Gasolina (L)')]], [18.3, 18.3], 'round 37: 3 h × 6.1 L/h (pontón seed) — Monday / camioneta litres no longer drive the cost');
+  assert.deepStrictEqual([a[CH.indexOf('Gasolina (MXN)')], a[CH.indexOf('Gasolina fuente')]], [457.5, 'estimado']);
   const base = a[CH.indexOf('Bebidas (MXN)')] + a[CH.indexOf('Hielo (MXN)')] + a[CH.indexOf('Gasolina (MXN)')] + a[CH.indexOf('Fruta (MXN)')] + a[CH.indexOf('Desayuno (MXN)')] + a[CH.indexOf('Tripulación (MXN)')];
   assert.ok(Math.abs(a[CH.indexOf('Costo total (MXN)')] - (base + a[CH.indexOf('Costos adicionales (MXN)')] + a[CH.indexOf('Ajustes (MXN)')])) < 0.02, 'Costo total includes the allocated gasoline');
   const stock = e.rows('Stock').find(r => r[0] === 'gas'); assert.strictEqual(stock[4], 40, 'consumption (stock) keeps the bitácora liters by refuel');
   const d = J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31')).deps.find(x => x.id === '9100');
-  assert.deepStrictEqual(d.costs.gas, { l: 15, mxn: 375, src: 'monday-est', pe: true });
+  assert.deepStrictEqual(d.costs.gas, { l: 18.3, mxn: 457.5, src: 'estimado', pe: false });
 });
-test('cutover from config + bitácora liters + latest purchase price (end to end)', () => {
+test('round 37: the cutover no longer changes the cost; the Config price is the seed (and a manual row for the current week)', () => {
   const e = built(); e.G.ex.setConfig('0000', 'gasolina_desde', '2026-03-01');
   e.G.ex.rebuildAll();
   const c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
-  // refuel 40 L on 9100 (3 h) → spread over 9100 + 9101 (same boat, no later refuel): 20 L each
-  assert.deepStrictEqual([by('9100')[CH.indexOf('Gasolina (L)')], by('9101')[CH.indexOf('Gasolina (L)')]], [20, 20]);
-  assert.strictEqual(by('9100')[CH.indexOf('Gasolina fuente')], 'bitacora · precio est.'); assert.strictEqual(by('9100')[CH.indexOf('Gasolina (MXN)')], 500);
+  assert.deepStrictEqual([by('9100')[CH.indexOf('Gasolina (L)')], by('9101')[CH.indexOf('Gasolina (L)')]], [18.3, 18.3]);
+  assert.strictEqual(by('9100')[CH.indexOf('Gasolina fuente')], 'estimado'); assert.strictEqual(by('9100')[CH.indexOf('Gasolina (MXN)')], 457.5);
   e.G.ex.setConfig('0000', 'gasolina_precio', '30'); e.G.ex.rebuildAll();
-  assert.strictEqual(e.rows('Costos salida').find(r => String(r[0]) === '9100')[CH.indexOf('Gasolina (MXN)')], 600);
+  assert.strictEqual(e.rows('Costos salida').find(r => String(r[0]) === '9100')[CH.indexOf('Gasolina (MXN)')], 549);
 });
 test('external boat departure: no fuel cost, empty source', () => {
   const e = env(), ext = [F.crew(F.role(16, 'Externo', 'External'), 'Pedro X', 'externo1', 'Barco: San Ángel (externo) – Juan – $3,500')];
   e.post(mk(7200, 9200, '2026-03-10', [F.cust(100, 'Adult')], 'Ponton _ La Flaca', ext)); e.post(mk(7201, 9201, '2026-03-11', [F.cust(100, 'Adult')], 'Ponton _ La Flaca'));
   e.G.ex.ensureMapeos_(e.ss); e.post({ type: 'gasolina', rows: [['2026-03-10T09:00:00', 'LA FLACA', 30, '']] }); e.G.ex.rebuildAll();
   const c = e.rows('Costos salida'), x = c.find(r => String(r[0]) === '9200'), y = c.find(r => String(r[0]) === '9201');
-  assert.deepStrictEqual([x[CH.indexOf('Gasolina (MXN)')], x[CH.indexOf('Gasolina fuente')]], [0, '']); assert.strictEqual(y[CH.indexOf('Gasolina (L)')], 30, 'the whole pool goes to the non-external departure');
+  assert.deepStrictEqual([x[CH.indexOf('Gasolina (MXN)')], x[CH.indexOf('Gasolina fuente')]], [0, '']); assert.strictEqual(y[CH.indexOf('Gasolina (L)')], 18.3, 'estimate for the non-external departure');
   assert.strictEqual(J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31')).deps.find(d => d.id === '9200').costs.gas, null);
 });
 test('gasolinaReport_: per boat (refuels, departures, hours, L/h), per group (L, MXN), General apart; day-inclusive; gasolinaReport is admin only', () => {
@@ -176,7 +175,7 @@ test('gasolinaReport_: per boat (refuels, departures, hours, L/h), per group (L,
   assert.throws(() => e.G.ex.gasolinaReport('3333', '2026-03-01', '2026-03-31'), /Solo admin/); assert.throws(() => e.G.ex.gasolinaReport('0000', '', ''), /Elige/);
   const rep = J(e.G.ex.gasolinaReport('0000', '2026-03-01', '2026-03-31'));
   assert.ok(rep.ok); assert.deepStrictEqual(rep.boats.map(b => [b.barco, b.litros, b.deps]), [['La Flaca', 30, 2]]); assert.deepStrictEqual(rep.general, { litros: 99, cargas: 1 });
-  assert.deepStrictEqual(rep.grupos.map(g => [g.grupo, g.litros, g.mxn]), [['ponton', 30, 750]]); assert.strictEqual(rep.cfg.desde, '2026-12-01');
+  assert.deepStrictEqual(rep.grupos.map(g => [g.grupo, g.litros, g.mxn]), [['ponton', 36.6, 915]]); assert.strictEqual(rep.cfg.desde, '2026-12-01');
 });
 
 // ---------- app (client) ----------
@@ -192,6 +191,6 @@ test('client helpers: est. when monday-est or price estimated; month chips (this
 test('app wiring: Costos line "Gasolina · N L" + est., Más › Gasolina (admin), view, fetch, config input sheet', () => {
   assert.ok(/Gasolina\$\{c\.gas&&c\.gas\.l\?' · '\+num\(c\.gas\.l\)\+' L':''\}/.test(html) && /gasEst\(c\.gas\)\?' <span class="est">est\.<\/span>'/.test(html));
   assert.ok(/adm\?row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srv\('gasolinaReport',m\.desde,m\.hasta\)/.test(html) && /gasolina:'Gasolina'/.test(html));
-  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_persona\|fruta_persona\)\/\.test\(clave\)/.test(html));
+  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_persona\|fruta_persona\|estimado_umbral\)\/\.test\(clave\)/.test(html));
   assert.ok(/gasolinaReport: gasolinaReport/.test(read('apps-script/app.gs')));
 });

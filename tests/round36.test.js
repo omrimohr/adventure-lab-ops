@@ -9,10 +9,10 @@ const N = loadNew(), E = N.ex;
 const pm = html.match(/\/\/ ==PURE-BEGIN==[\s\S]*?\/\/ ==PURE-END==/)[0];
 const U = vm.runInNewContext(pm + '\n({depAlerts,depAlertN,notaPend,notaTxt,NOTA_TXT,DEP_FILTERS})', { document: {}, window: {} });
 
-test('versions: APP_VER = CACHE = v32, BITACORA_RULE_V = 16', () => {
-  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], 'v32');
-  assert.strictEqual(/CACHE = 'al-ops-(v\d+)'/.exec(sw)[1], 'v32');
-  assert.strictEqual(E.BITACORA_RULE_V, '16'); assert.ok(E.bitacoraRuleStale_('15'));
+test('versions: APP_VER = CACHE = v32, BITACORA_RULE_V >= 16', () => {
+  const av = /const APP_VER='(v\d+)'/.exec(html)[1];
+  assert.ok(Number(av.slice(1)) >= 32); assert.strictEqual(/CACHE = 'al-ops-(v\d+)'/.exec(sw)[1], av);
+  assert.ok(Number(E.BITACORA_RULE_V) >= 16); assert.ok(E.bitacoraRuleStale_('15'));
 });
 
 // ---- helpers ----

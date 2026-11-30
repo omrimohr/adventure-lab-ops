@@ -17,7 +17,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20' }; // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5' }; // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED = [
   ['compras', 'Agregar compras', 'sí', 'sí'],
   ['revisar', 'Marcar revisado', 'sí', 'sí'],
@@ -43,7 +43,7 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
-    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, stockReport: stockReport, gasolinaReport: gasolinaReport,
+    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
@@ -661,6 +661,11 @@ function validateConfig_(key, value) {
     if (t === '' || !isFinite(n) || n < 0 || n > 1000) throw new Error('Monto inválido (MXN por persona, 0 o más)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
   }
+  if (k === 'estimado_umbral') { // round 37: % over which a closed week's Real vs the 4-week average raises an admin warning
+    const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
+    if (t === '' || !isFinite(n) || n < 0 || n > 100) throw new Error('Porcentaje inválido (0 a 100)');
+    return { key: k, value: String(Math.round(n * 10) / 10) };
+  }
   throw new Error('Ajuste desconocido');
 }
 /** Pure: settings from the Config tab rows ([Clave, Valor, ...]); unknown keys / invalid values fall back to the defaults. */
@@ -748,7 +753,7 @@ function getData(pin, desde, hasta) {
     control: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), erroresHoy: fh.errores
   });
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
-  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
 
@@ -1040,6 +1045,26 @@ function gasolinaReport(pin, desde, hasta) {
   const rep = gasolinaReport_({ desde: d, hasta: h, cargas: loadGasCargas_(ss), deps: deps, costos: costos });
   rep.ok = true; rep.cfg = { desde: cfg.gasolina_desde, precio: Number(cfg.gasolina_precio) };
   return rep;
+}
+/** Admin only (round 37): weekly estimates of the last 8 weeks (Estimado, Real, Δ%, next estimate) */
+function estimadosReport(pin) {
+  const u = auth_(pin);
+  if (u.rol !== 'admin') throw new Error('Solo admin puede ver los estimados');
+  const ss = ss_(), cfg = readConfig_(ss), rep = estimadosReport_({ rows: loadEstimados_(ss), seed: estSeed_(cfg), today: today_(), umbral: cfg.estimado_umbral, n: 8 });
+  rep.ok = true; return rep;
+}
+/** Admin only (round 37): closes the week starting `lunes` now (current or past week; recalculates Real, next week's Estimado and the costs). Safe to repeat. */
+function cerrarSemana(pin, lunes) {
+  const u = auth_(pin);
+  if (u.rol !== 'admin') throw new Error('Solo admin puede cerrar la semana');
+  const l = validYmd_(lunes);
+  if (!l || estLunes_(l) !== l) throw new Error('La semana debe empezar en lunes');
+  const today = today_();
+  if (l < EST_PRIMERA || l > estLunes_(today)) throw new Error('Semana fuera de rango');
+  return withLock_(() => {
+    rebuildFinanzas_({ forzar: l });
+    return estimadosReport(pin);
+  });
 }
 function stockReport(pin, desde, hasta) {
   const u = auth_(pin);
@@ -1462,9 +1487,10 @@ function cfgWrite_(ss, u, x) {
   const row = [x.key, x.value, new Date(), u.nombre];
   const before = k >= 0 ? String(sh.getRange(k + 2, 2).getValue()) : CONFIG_DEFAULTS_[x.key];
   if (k >= 0) sh.getRange(k + 2, 1, 1, 4).setValues([row]); else sh.appendRow(row);
+  if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (sunrise)', fruta_persona: 'Fruta por persona (estimado)' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (sunrise)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.
@@ -1785,7 +1811,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = {
+if (typeof module !== 'undefined') module.exports = { estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
