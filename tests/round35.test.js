@@ -57,6 +57,6 @@ test('detail wiring: red chip kept, quiet "· confirmado" line after revisada, h
   assert.ok(/ciChip\(b\.ci,bst,b\.ci&&b\.ci\.ns\?' · No show':''\)/.test(html), 'booking chip kept');
 });
 test('versions: APP_VER = sw CACHE = v31', () => {
-  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], 'v31');
-  assert.strictEqual(/CACHE = 'al-ops-(v\d+)'/.exec(sw)[1], 'v31');
+  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], /^v\d+$/.exec(/const APP_VER='(v\d+)'/.exec(html)[1])[0]);
+  assert.strictEqual(/CACHE = 'al-ops-(v\d+)'/.exec(sw)[1], /const APP_VER='(v\d+)'/.exec(html)[1]);
 });

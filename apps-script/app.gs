@@ -17,7 +17,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-11-28', gasolina_precio: '25', cafe_persona: '15' }; // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20' }; // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED = [
   ['compras', 'Agregar compras', 'sí', 'sí'],
   ['revisar', 'Marcar revisado', 'sí', 'sí'],
@@ -377,7 +377,9 @@ function cancelAlerts_(deps, today) {
 function bitErrAlerts_(deps, today) {
   const lo = addDays_(today, -14), out = [];
   (deps || []).forEach(d => {
-    if (!d.be || !d.be.length || d.date < lo || d.date > today) return;
+    if (d.date < lo || d.date > today) return;
+    if (d.rc) out.push({ nivel: 'warn', tipo: 'biterr', texto: REGRESO_CERO_TXT + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }); // round 36
+    if (!d.be || !d.be.length) return;
     d.be.forEach(e => out.push({ nivel: 'warn', tipo: 'biterr', texto: bitErrorTexto_(e) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }));
   });
   return out.sort((a, b) => (b.fecha + b.texto).localeCompare(a.fecha + a.texto));
@@ -438,6 +440,7 @@ function buildDeps_(inp) {
       boat: BARCO_LABEL[barco] || '', barco: barco, tipo: String(s[3] || ''), crew: crew, bookings: bookings,
       out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErrores_(bits, inp.productos, inp.M), // round 34: counting errors (Regreso > Salida)
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
+      nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoEnCero_(bits, inp.productos, inp.M), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), cafe: r2_(k[22]), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)
@@ -649,6 +652,11 @@ function validateConfig_(key, value) {
     return { key: k, value: String(Math.round(n * 100) / 100) };
   }
   if (k === 'cafe_persona') { // round 32: MXN per person of the sunrise coffee, number >= 0
+    const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
+    if (t === '' || !isFinite(n) || n < 0 || n > 1000) throw new Error('Monto inválido (MXN por persona, 0 o más)');
+    return { key: k, value: String(Math.round(n * 100) / 100) };
+  }
+  if (k === 'fruta_persona') { // round 36: MXN per person of the fruit ESTIMATE, number >= 0
     const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
     if (t === '' || !isFinite(n) || n < 0 || n > 1000) throw new Error('Monto inválido (MXN por persona, 0 o más)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
@@ -1456,7 +1464,7 @@ function cfgWrite_(ss, u, x) {
   if (k >= 0) sh.getRange(k + 2, 1, 1, 4).setValues([row]); else sh.appendRow(row);
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (sunrise)' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (sunrise)', fruta_persona: 'Fruta por persona (estimado)' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.

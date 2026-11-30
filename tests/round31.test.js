@@ -56,8 +56,8 @@ test('doPost type "gasolina": appends to "Gasolina cargas" (Fuente monday), dedu
 });
 
 // ---------- config ----------
-test('config: gasolina_desde (valid date, default 2026-11-28) and gasolina_precio (MXN/L, default 25) are validated', () => {
-  assert.deepStrictEqual(J(E.configFromRows_([])).gasolina_desde, '2026-11-28'); assert.strictEqual(E.configFromRows_([]).gasolina_precio, '25');
+test('config: gasolina_desde (valid date, default 2026-12-01) and gasolina_precio (MXN/L, default 25) are validated', () => {
+  assert.deepStrictEqual(J(E.configFromRows_([])).gasolina_desde, '2026-12-01'); assert.strictEqual(E.configFromRows_([]).gasolina_precio, '25');
   assert.deepStrictEqual(J(E.validateConfig_('gasolina_desde', '2026-12-01')), { key: 'gasolina_desde', value: '2026-12-01' });
   ['2026-13-01', '2026-02-30', 'mañana', ''].forEach(v => assert.throws(() => E.validateConfig_('gasolina_desde', v), /inválida/, v));
   assert.deepStrictEqual(J(E.validateConfig_('gasolina_precio', '24,5')), { key: 'gasolina_precio', value: '24.5' });
@@ -176,7 +176,7 @@ test('gasolinaReport_: per boat (refuels, departures, hours, L/h), per group (L,
   assert.throws(() => e.G.ex.gasolinaReport('3333', '2026-03-01', '2026-03-31'), /Solo admin/); assert.throws(() => e.G.ex.gasolinaReport('0000', '', ''), /Elige/);
   const rep = J(e.G.ex.gasolinaReport('0000', '2026-03-01', '2026-03-31'));
   assert.ok(rep.ok); assert.deepStrictEqual(rep.boats.map(b => [b.barco, b.litros, b.deps]), [['La Flaca', 30, 2]]); assert.deepStrictEqual(rep.general, { litros: 99, cargas: 1 });
-  assert.deepStrictEqual(rep.grupos.map(g => [g.grupo, g.litros, g.mxn]), [['ponton', 30, 750]]); assert.strictEqual(rep.cfg.desde, '2026-11-28');
+  assert.deepStrictEqual(rep.grupos.map(g => [g.grupo, g.litros, g.mxn]), [['ponton', 30, 750]]); assert.strictEqual(rep.cfg.desde, '2026-12-01');
 });
 
 // ---------- app (client) ----------
@@ -192,6 +192,6 @@ test('client helpers: est. when monday-est or price estimated; month chips (this
 test('app wiring: Costos line "Gasolina · N L" + est., Más › Gasolina (admin), view, fetch, config input sheet', () => {
   assert.ok(/Gasolina\$\{c\.gas&&c\.gas\.l\?' · '\+num\(c\.gas\.l\)\+' L':''\}/.test(html) && /gasEst\(c\.gas\)\?' <span class="est">est\.<\/span>'/.test(html));
   assert.ok(/adm\?row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srv\('gasolinaReport',m\.desde,m\.hasta\)/.test(html) && /gasolina:'Gasolina'/.test(html));
-  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_persona\)\/\.test\(clave\)/.test(html));
+  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_persona\|fruta_persona\)\/\.test\(clave\)/.test(html));
   assert.ok(/gasolinaReport: gasolinaReport/.test(read('apps-script/app.gs')));
 });

@@ -121,10 +121,10 @@ test('end to end: Externos + Costos salida columns, Bitácora keeps the free tex
   assert.strictEqual(ext.length, 1);
   assert.deepStrictEqual([ext[0][5], ext[0][6], ext[0][7], ext[0][8]], ['Capitan Externo', 'San Ángel – Juan Pérez', '', 2500]);
   const c = e.rows('Costos salida')[0], H = J(e.G.get('COSTO_HEADERS'));
-  assert.strictEqual(c[H.indexOf('Costos adicionales (MXN)')], 2800);
+  assert.strictEqual(c[H.indexOf('Costos adicionales (MXN)')], 2500, 'round 36: only the external boat cost');
   const tripu = c[H.indexOf('Tripulación (MXN)')];
-  assert.ok(c[H.indexOf('Costo total (MXN)')] >= 2800 + tripu, 'Costo total includes the additional costs');
-  assert.ok(Math.abs(c[H.indexOf('Costo total (MXN)')] - (c[H.indexOf('Bebidas (MXN)')] + c[H.indexOf('Hielo (MXN)')] + c[H.indexOf('Gasolina (MXN)')] + c[H.indexOf('Fruta (MXN)')] + c[H.indexOf('Desayuno (MXN)')] + tripu + 2800)) < 0.02);
+  assert.ok(c[H.indexOf('Costo total (MXN)')] >= 2500 + tripu, 'Costo total includes the additional costs');
+  assert.ok(Math.abs(c[H.indexOf('Costo total (MXN)')] - (c[H.indexOf('Bebidas (MXN)')] + c[H.indexOf('Hielo (MXN)')] + c[H.indexOf('Gasolina (MXN)')] + c[H.indexOf('Fruta (MXN)')] + c[H.indexOf('Desayuno (MXN)')] + tripu + 2500)) < 0.02);
   // crew note is stored and exposed to the app
   const d = J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31')).deps.find(x => x.id === '9100');
   assert.deepStrictEqual(d.crew.map(x => [x.n, x.nt || '', x.ext || false]), [['Capitan Externo', 'San Ángel – Juan Pérez', true], ['Luis M', 'Barco: El Cormoran', false]]);
@@ -135,14 +135,14 @@ test('end to end: Externos + Costos salida columns, Bitácora keeps the free tex
   const ex = J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31')).externos;
   assert.strictEqual(ex[0].monto, 2500);
 });
-test('end to end: unparsed costo adicional → alert in Costos salida, total 0', () => {
+test('end to end: free-text costo adicional → NO alert and no cost (round 36: shown as a bitácora note in the app)', () => {
   const e = env();
   e.post(mk(7200, [F.cust(100, 'Adult')]));
   e.post(mk(7201, [F.cust(1331886, 'OPS · Salida', [F.cfv(2024601, 'Cerveza', '10')])]));
   e.post(mk(7202, [F.cust(1332005, 'OPS · Regreso', [F.cfv(2024601, 'Cerveza', '4'), F.cfv(2024642, 'Costos adicionales', 'lo paga Omri')])]));
   e.G.ex.ensureMapeos_(e.ss); e.G.ex.rebuildAll();
   const c = e.rows('Costos salida')[0], H = J(e.G.get('COSTO_HEADERS'));
-  assert.ok(/Costo adicional sin monto: lo paga Omri/.test(c[H.indexOf('Alertas')]));
+  assert.ok(!/Costo adicional sin monto/.test(c[H.indexOf('Alertas')]));
   assert.strictEqual(c[H.indexOf('Costos adicionales (MXN)')], 0);
   assert.ok(e.rows('Externos')[0][7].indexOf('Falta costo en la nota del Capitán Externo') >= 0);
 });

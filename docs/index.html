@@ -354,6 +354,8 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .cbtns .gbtn{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .bknote{white-space:pre-wrap;overflow-wrap:anywhere}
 .sn{font-size:12px;color:var(--ink2);margin-top:2px}
+.crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}
+.notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
 .gh .tlink{margin:-12px 0 -12px auto;font-size:14px}
 .cell.aj{padding-left:calc(var(--px) + 16px)}.cell.aj .t{font-size:14px}.cell.aj .v{font-size:14px;font-weight:500}.dlist .cell.aj{min-height:34px;padding-top:5px;padding-bottom:5px}
 .cell.aj.flat{padding-left:var(--px)}.cell.aj.flat .t{font-size:16px}
@@ -557,7 +559,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v31';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v32';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -868,10 +870,14 @@ const noRes=d=>!isPase(d)&&!!(((d&&d.bookings)||[]).length&&!((d&&d.res)||[]).le
 // Falta bitácora: misma regla que los puntos rojos (ida vencida al empezar, regreso vencido al terminar). Sin nowKey no se evalúa. No aplica / sin reservas / aún no toca: nada.
 const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);if(p.na)return '';const a=p.ida==='late',r=p.reg==='late';return a&&r?'Falta bitácora de ida y regreso':a?'Falta bitácora de ida':r?'Falta bitácora de regreso':''};
 const PASE_X=/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/; // round 30: day passes are just a sale
-const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]).concat(d&&d.ca&&d.ca.unparsed?['Costo adicional sin monto']:[]);
+const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
-const depAlerts=(d,nowKey)=>depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a)));
+// Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
+const NOTA_TXT='Nota en bitácora: revisar costo';
+const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
+const notaPend=d=>!!(d&&d.nb&&(d.nb.ida||d.nb.reg))&&!d.rev&&!(d.aj||[]).some(a=>a.tipo==='costo');
+const depAlerts=(d,nowKey)=>depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
 const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
 // Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
 const TABLAS_RE=/^\s*tablas de sup/i;
@@ -1357,7 +1363,7 @@ const sortedMoves=()=>S.moves.map((m,n)=>({m,n})).filter(x=>!x.m.noStock).sort((
 
 // ===== Avisos de salud y Por configurar =====
 const USO_T=[['pax','Cuenta como persona'],['no cuenta','No cuenta'],['ops salida','Bitácora salida'],['ops regreso','Bitácora regreso']];
-const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
+const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['cafe','Café'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
 const PEND_GROUPS=[['tipo','Customer types','tag'],['campo','Custom fields','sliders'],['rol','Crew roles','crew'],['item','Items','item']];
@@ -1424,6 +1430,7 @@ dep(id){
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
   if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
+  if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
     return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
@@ -1437,19 +1444,19 @@ dep(id){
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
     return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+(extCompact(x.note)?esc(extCompact(x.note)):'Externo')+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${x.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(x.alert)}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
-</div>`;
+<div class="crewhint">¿Cambiaste la tripulación en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
   const costoLink=ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|costo|" aria-label="Agregar un costo a la salida">+ Agregar</button>`:'',cAj=ajCosto(d).map(a=>ajRow(d,a,false)).join(''),pAj=ajSum(ajPago(d));
   if(c)h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list dlist">
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)}</span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta</span><span class="v">${fmt(c.f)}</span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)}</span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
-    ${rbRows(d)}${caRows(d)}${cAj}
+    ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
     <div class="cell"><span class="main t">Ingreso</span><span class="v">${money2(grossOf(d),n,est)}</span></div>
     <div class="cell"><span class="main t">Costo %</span><span class="v">${n?Math.round(c.tot/n*100)+'%':'—'}</span></div></div></div>`;
-  else if(caHas(d)||cAj||rbRows(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list">${rbRows(d)}${caRows(d)}${cAj}</div></div>`;
+  else if(cAj||rbRows(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list">${rbRows(d)}${cAj}</div></div>`;
   else if(!fut&&!isCanc(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list"><div class="empty">El costo se calcula cuando la bitácora tiene salida y regreso.</div></div></div>`;
   if(!fut&&!isCanc(d)){
     if(d.rev)h+=`<div class="group"><div class="list"><div class="cell"><span class="main t okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Revisado · ${esc(d.rev.by)} ${esc(revAt(d.rev))}${d.rev.pend?` <span class="sv${d.rev.pf?' bad':''}">${d.rev.pend}</span>`:''}</span></div></div></div>`;
@@ -1635,7 +1642,7 @@ cfgsec(sec){
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='cafe_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':(c.key==='cafe_persona'||c.key==='fruta_persona')?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: antes de esa fecha el costo se estima con las cargas de Monday; desde ahí usa la bitácora. Precio de gasolina: se usa cuando no hay una compra de gasolina anterior. Café por persona: costo por persona del café en los tours sunrise.</div></div>`;
   }
@@ -2210,7 +2217,7 @@ function ajInput(e){
   }
   ajRead();
 }
-function openAj(av,tipo,persona){
+function openAj(av,tipo,persona,nota){
   const d=S.deps.find(x=>x.id===String(av));if(!d||!can('ajustes'))return;
   const pago=tipo==='pago',cs=conceptosOf(S.conceptos,tipo),pp=ajPeople(d,S.staff,persona),opt=(v,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(v)}</option>`;
   aj={av:d.id,tipo:tipo,persona:persona||'',concepto:'',sign:1,monto:'',motivo:''};
@@ -2222,6 +2229,7 @@ function openAj(av,tipo,persona){
     <div class="field"><label for="ajR">Motivo<div class="s">Opcional</div></label><input id="ajR" maxlength="300" autocomplete="off" placeholder="Por qué"></div></div>
     <div class="gfoot">${pago?'Cuenta de inmediato en el pago de esa semana.':'Cuenta de inmediato en el costo de la salida.'} Si te equivocas, tócalo y anúlalo con un motivo.</div></div>`,
     {ok:saveAj,okLabel:'Guardar',disabled:true,input:ajInput});
+  if(nota&&d.nb){const tx=notaTxt(d);if($('ajR'))$('ajR').value=tx.slice(0,300);if(d.nb.monto!==null&&d.nb.monto!==undefined&&$('ajM'))$('ajM').value=d.nb.monto;ajRead()}
 }
 function saveAj(){
   if(!aj||ajCheck(aj))return;
@@ -2358,9 +2366,9 @@ function cfgEdit(sec,clave){
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_persona)/.test(clave)){
-      const dt=clave==='gasolina_desde',cf=clave==='cafe_persona';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${cf?'Costo del café que se sirve antes de cada tour sunrise (SUP que sale antes de las 8:00): personas × este monto. Recalcula el historial.':dt?'Antes de esta fecha la gasolina de cada salida es un estimado con las cargas de Monday; desde esta fecha usa la gasolina de la bitácora. Recalcula el historial.':'Precio de referencia cuando no hay una compra de gasolina anterior a la fecha de la salida (se marca «est.»). Recalcula el historial.'}</div></div>`;
+    if(/^(gasolina_|cafe_persona|fruta_persona)/.test(clave)){
+      const dt=clave==='gasolina_desde',cf=clave==='cafe_persona'||clave==='fruta_persona';
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='fruta_persona'?'Estimado de la fruta por persona: personas con fruta de la bitácora × este monto, en salidas de barco y SUP. Las compras reales siguen en Compras. Recalcula el historial.':cf?'Costo del café servido antes del tour: personas × este monto. Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise (SUP que sale antes de las 8:00). Recalcula el historial.':dt?'Antes de esta fecha la gasolina de cada salida es un estimado con las cargas de Monday; desde esta fecha usa la gasolina de la bitácora. Recalcula el historial.':'Precio de referencia cuando no hay una compra de gasolina anterior a la fecha de la salida (se marca «est.»). Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
@@ -2764,7 +2772,7 @@ document.addEventListener('keydown',e=>{
   const bk=e.target&&e.target.closest&&e.target.closest('[data-bk]');
   if(bk&&(e.key==='Enter'||e.key===' ')&&e.target===bk){e.preventDefault();const a=bk.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const an=e.target&&e.target.closest&&e.target.closest('[data-ajnew]');
-  if(an&&an.matches('.cell')&&(e.key==='Enter'||e.key===' ')&&e.target===an){e.preventDefault();const a=an.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'');return}
+  if(an&&an.matches('.cell')&&(e.key==='Enter'||e.key===' ')&&e.target===an){e.preventDefault();const a=an.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
   if($('pin').hidden)return;
   if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('del');
 });
@@ -2879,7 +2887,7 @@ document.addEventListener('click',e=>{
   const rv2=on('[data-rev]');if(rv2){doRev(rv2.dataset.rev);return}
   const bkr=on('[data-bk]');if(bkr){const a=bkr.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const ajd=on('[data-ajd]');if(ajd){const a=ajd.dataset.ajd.split('|');openAjS(a[0],a[1]);return}
-  const ajn=on('[data-ajnew]');if(ajn){const a=ajn.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'');return}
+  const ajn=on('[data-ajnew]');if(ajn){const a=ajn.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
   const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};render();goTop();return}
   const cnc=on('[data-conc]');if(cnc){const a=cnc.dataset.conc.split('|');openConc(a[0],a.slice(1).join('|'));return}
   const shr=on('[data-share]');if(shr){shareSlip(shr.dataset.share);return}

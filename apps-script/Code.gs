@@ -76,7 +76,7 @@ const CF_HEADERS = ['Clave', 'Nombre (FareHarbor)', 'Uso', 'Producto ID', 'Estad
 const ROL_HEADERS = ['Clave', 'Short name (FareHarbor)', 'Nombre rol', 'Rol tarifa', 'Estado', 'Visto primero', 'Visto en (item)', 'Notas',
   'Configurado por', 'Configurado'];
 const USOS_CT = ['pax', 'no cuenta', 'ops salida', 'ops regreso'];
-const USOS_CF = ['producto', 'personas', 'seats', 'hora extra', 'traslado', 'desayuno', 'extras', 'costo adicional', 'ignorar'];
+const USOS_CF = ['producto', 'personas', 'seats', 'hora extra', 'traslado', 'desayuno', 'cafe', 'extras', 'costo adicional', 'ignorar'];
 const PEOPLE_RE = /number of people|n[uú]mero de personas|cantidad de personas|# de personas|people in/i;
 const SEATS_RE = /^QTY\s*·\s*Seats/i;
 
@@ -468,7 +468,7 @@ function bitacoraNoAplica_(tipo, barco) { return String(tipo || '').toLowerCase(
 // '8' (26 Nov 2026): cancelled bookings (income kept = paid − refunds, Reservas/Salidas columns, cancel time), no automatic 50% for cancelled departures (round 24).
 // '9' (27 Nov 2026): current FareHarbor names (items from Tours, resources from Recursos, customer types) in Salidas / Bitácora / Tripulación / Reservas; private pax = any 'personas' field (round 25).
 // '6' (26 Nov 2026): Ingreso neto = Net Revenue Collected + Processing Fees (exactNet_); Externos amount from the Capitán Externo crew note (externoNota_), Costos salida counts it once.
-const BITACORA_RULE_V = '15';
+const BITACORA_RULE_V = '16'; // round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
@@ -623,6 +623,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
     (m.role && m.role.short_name) || '', (m.user && m.user.name) || '', (m.user && m.user.username) || '', m.note || '', roleKey_(m)]);
   // round 29: externals (name/username contains "extern") are never paid as staff, so a missing role is irrelevant
   bitErrores_(bit, null, M).forEach(e => alerts.push(bitErrorTexto_(e))); // round 34: Regreso > Salida (counting error)
+  if (regresoEnCero_(bit, null, M)) alerts.push(REGRESO_CERO_TXT); // round 36: Salida had drinks, Regreso exists and every drink is 0
   crew.forEach(c => { if (!pase && !c[4] && !/extern/i.test(c[5] + ' ' + c[6])) alerts.push('Falta rol: ' + (c[5] || c[6] || '?')); });
 
   const salida = [avPk, item.pk || '', itemName, tour.tipo || '?', fecha, hora, av.start_at || '', av.end_at || '',
@@ -1757,6 +1758,43 @@ function bitErrorTexto_(e) {
   return e.sinSalida ? 'Regreso sin salida: ' + e.nombre + ' → ' + e.reg : 'Regreso mayor que salida: ' + e.nombre + ' ' + e.sal + ' → ' + e.reg;
 }
 const BIT_ERR_RE_ = /^Regreso (mayor que salida|sin salida): /;
+const REGRESO_CERO_TXT = 'Regreso en cero: revisar bitácora';
+/**
+ * Pure (round 36): "Regreso en cero". Stock products only (field Uso 'producto'; NOT fru / gas, and nothing whose id or name contains "hie" such as hielo).
+ * True when Salida has > 0 of at least one of them AND there is a Regreso row with a quantity of one of them AND every such Regreso quantity is 0.
+ * Rows without a quantity (blank) do not count as a Regreso. A data error to fix in FareHarbor: revisada does not clear it.
+ */
+function regresoEnCero_(bitRows, productos, M) {
+  let sal = 0, regRows = 0, reg = 0;
+  (bitRows || []).forEach(b => {
+    if (b[8] === '' || b[8] === null || b[8] === undefined || isNaN(Number(b[8]))) return;
+    const u = bitUso_(b, M, productos);
+    if (u.uso !== 'producto' || !u.prod || u.prod === 'fru' || u.prod === 'gas') return;
+    const p = (productos || []).filter(x => x.id === u.prod)[0];
+    if (/hie/i.test(u.prod + ' ' + ((p && p.nombre) || '') + ' ' + String(b[6] || ''))) return;
+    if (b[5] === 'Salida') sal += Number(b[8]); else { regRows++; reg += Number(b[8]); }
+  });
+  return sal > 0 && regRows > 0 && reg === 0;
+}
+/**
+ * Pure (round 36): the notes the crew wrote in the bitácora (fields with Uso 'extras' = "Extras a bordo", 'costo adicional' = "Gastos extra"), by side
+ * (row Tipo: Salida = ida, Regreso = regreso). {ida, reg, monto}: text joined " · "; monto = the amount when parseCostos_ finds exactly ONE in the whole text, else null.
+ * They no longer become costs by themselves: the app shows them and the owner adds a Costo.
+ */
+function notasBitacora_(bitRows, M) {
+  const side = { Salida: [], Regreso: [] };
+  (bitRows || []).forEach(b => {
+    const uso = bitUso_(b, M).uso; if (uso !== 'extras' && uso !== 'costo adicional') return;
+    const has = v => v !== '' && v !== null && v !== undefined;
+    let t = '';
+    if (has(b[9]) && String(b[9]).trim()) t = String(b[9]).trim();
+    else if (has(b[8]) && Number(b[8])) t = (uso === 'costo adicional' ? '$' : '') + b[8];
+    if (t) side[b[5] === 'Salida' ? 'Salida' : 'Regreso'].push(t);
+  });
+  const ida = side.Salida.join(' · '), reg = side.Regreso.join(' · ');
+  const am = parseCostos_([ida, reg].filter(Boolean).join(' · ')).items;
+  return { ida: ida, reg: reg, monto: am.length === 1 ? am[0].amount : null };
+}
 
 /** Consumption of one departure from its bitácora rows → {prodId: qty}. Field → product by field pk (Campos tab, Uso "producto"). Never negative: a product with Regreso > Salida (counting error, see bitErrores_) counts 0. */
 function consumoSalida_(bitRows, productos, M) {
@@ -1784,7 +1822,29 @@ function esSunrise_(barco, tipo, hora) {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(hora || '').trim());
   return !!m && (Number(m[1]) * 60 + Number(m[2])) < 8 * 60;
 }
-/** Pure (round 32): café (before the tour, always) = pax × cafe_persona on sunrise departures, else 0 */
+/** Pure (round 36): café checkbox of a departure's bitácora rows → null when there is no row of a field with Uso 'cafe', else true when any is ticked (same semantics as desayunoMarcado_) */
+function cafeMarcado_(bitRows, M, productos) {
+  let seen = false, on = false;
+  (bitRows || []).forEach(b => { if (bitUso_(b, M, productos).uso !== 'cafe') return; seen = true; if (checkTicked_(b)) on = true; });
+  return seen ? on : null;
+}
+/** Pure (round 36): does this departure get café? The checkbox wins (any tour type); with no checkbox row only sunrise departures default ON. */
+function cafeAplica_(bitRows, M, sunrise, productos) {
+  const m = cafeMarcado_(bitRows, M, productos);
+  return m === null ? !!sunrise : m;
+}
+/** Pure (round 36): fruta personas of a departure = max(Salida total, Regreso total) of the field(s) with Producto 'fru' */
+function frutaPersonas_(bitRows, M, productos) {
+  let s = 0, r = 0;
+  (bitRows || []).forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'fru') { if (x[5] === 'Salida') s += Number(x[8]) || 0; else r += Number(x[8]) || 0; } });
+  return Math.max(s, r);
+}
+/** Pure (round 36): fruta cost = fruta personas × fruta_persona (estimate), only on eligible departures */
+function frutaCost_(elegible, personas, perPerson) {
+  const n = Number(personas) || 0, c = Number(perPerson) || 0;
+  return elegible && n > 0 && c > 0 ? Math.round(n * c * 100) / 100 : 0;
+}
+/** Pure (round 32): café (before the tour, always) = pax × cafe_persona on sunrise departures, else 0 (round 36: `sunrise` = "café applies", see cafeAplica_) */
 function cafeCost_(sunrise, pax, perPerson) {
   const n = Number(pax) || 0, c = Number(perPerson) || 0;
   return sunrise && n > 0 && c > 0 ? Math.round(n * c * 100) / 100 : 0;
@@ -1942,18 +2002,9 @@ function rebuildFinanzas_() {
   const ev = [], ext = [], costos = [], consumoTot = {};
   const gasAux = [], gasDeps = [], cfgG = readConfig_(ss), gasCompras = compras.filter(c => String(c[3]) === 'gas' && c[1] !== '')
     .map(c => ({ fecha: ymd_(c[1]), precio: c[5] !== '' ? Number(c[5]) : ((Number(c[4]) > 0 && c[6] !== '') ? Number(c[6]) / Number(c[4]) : 0) }));
-  const frutaSal = [], toursC = loadToursCache_(ss);
+  const toursC = loadToursCache_(ss);
   const done = salidas.filter(s => fmtDate_(s[6], 'yyyy-MM-dd') <= today);
-  done.forEach(s => {
-    const pk = String(s[0]);
-    const barco = barcos[String(s[1])] || '';
-    const b = bitBy[pk] || [];
-    const fr = frutaSalida_(b, M, productos);
-    const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0;
-    if (frutaElegible_(barco, (toursC[String(s[1])] || {}).tipo)) frutaSal.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), fruta: fr, pax: paxN });
-  });
-  const frutaCompras = compras.filter(c => String(c[3]) === 'fru').map(c => ({ fecha: ymd_(c[1]), hasta: c[7] ? ymd_(c[7]) : '', total: Number(c[6]) || (Number(c[4]) * Number(c[5])) || 0 }));
-  const fruta = allocateFruta_(frutaCompras, frutaSal);
+  // round 36: Fruta (MXN) = fruta personas × Config fruta_persona (estimate); the real purchases stay in Compras (allocateFruta_ is no longer used for the cost)
 
   done.forEach(s => {
     const pk = String(s[0]);
@@ -1976,21 +2027,18 @@ function rebuildFinanzas_() {
     const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0;
     const tipo = (toursC[String(s[1])] || {}).tipo;
     const sunrise = esSunrise_(barco, tipo, fmtDate_(s[6], 'HH:mm'));
-    const cafe = cafeCost_(sunrise, paxN, cfgG.cafe_persona); // round 32: before the tour, always on sunrise
+    const cafe = cafeCost_(cafeAplica_(b, M, sunrise, productos), paxN, cfgG.cafe_persona); // round 36: bitácora checkbox wins; no row → default on only for sunrise
     const desayuno = desayunoAplica_(b, M, sunrise, productos) ? paxN * cost('des') : 0; // round 32: bitácora checkbox wins; no row → default on only for sunrise
-    const fru = fruta.porSalida[pk] || 0;
+    const fru = frutaCost_(frutaElegible_(barco, tipo), frutaPersonas_(b, M, productos), cfgG.fruta_persona); // round 36
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
-    const cos = parseCostos_(costoAdicionalText_(b, M)); // Costos adicionales (free text in the OPS · Regreso bookings)
-    // external boat cost counted once: non-external items + the Externos amount (crew note wins over the bitácora "barco externo" lines)
-    const otros = Math.round(cos.items.filter(x => !x.ext).reduce((a, x) => a + x.amount, 0) * 100) / 100;
-    const costoAd = Math.round((otros + (p.extMonto || 0)) * 100) / 100;
+    // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
+    const costoAd = Math.round((p.extMonto || 0) * 100) / 100;
     const aj = (ajBy[pk] || {}).total || 0; // round 20: pay adjustments + extra costs of this departure (signed)
     const total = beb + hie + gas + fru + desayuno + cafe + trip + costoAd + aj;
     const ingreso = Number(s[17]) || 0;
     const alerts = [];
     if (/sin bit/i.test(String(s[11])) || /falta/i.test(String(s[11]))) alerts.push('Bitácora: ' + s[11]);
     p.pay.forEach(x => { if (x[16]) alerts.push(x[5] + ': ' + x[16]); });
-    if (cos.unparsed) alerts.push('Costo adicional sin monto: ' + cos.rest.join(' · '));
     const row = [pk, fmtDate_(s[6], 'yyyy-MM-dd'), fmtDate_(s[6], 'HH:mm'), s[2], barco, s[9], ingreso, s[18] || '', r2_(beb), r2_(hie), r2_(gas), r2_(fru), r2_(desayuno),
       r2_(trip), r2_(total), ingreso ? Math.round(total / ingreso * 1000) / 10 : '', det.join(', '), alerts.join(' | '), costoAd, r2_(aj), '', '', r2_(cafe)];
     costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk });
@@ -2040,7 +2088,6 @@ function rebuildFinanzas_() {
   writeTab_(ss, 'Resumen semanal', RESUMEN_HEADERS, resumen);
   writeTab_(ss, 'Externos', EXT_HEADERS, ext);
   writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos);
-  if (fruta.sinSalidas.length) logError_(ss, 'Fruta', 'Compra sin salidas para repartir: ' + fruta.sinSalidas.join(', '), '');
   rebuildControl();
   try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
   return { eventuales: ev.length, costos: costos.length, stock: stock.length };
@@ -2092,6 +2139,7 @@ function guessFieldUso_(name, pk, ctx) {
     if (/hora extra/i.test(n)) return { uso: 'hora extra', prod: '' };
     if (/traslado/i.test(n)) return { uso: 'traslado', prod: '' }; // round 21
     if (/desayuno/i.test(n)) return { uso: 'desayuno', prod: '' }; // round 32 (after the product-name match above: 'Desayuno Staff'-style product fields stay products)
+    if (/caf[eé]/i.test(n)) return { uso: 'cafe', prod: '' }; // round 36 (after the product-name match: a 'Café' product field stays a product)
     if (/adicional/i.test(n)) return { uso: 'costo adicional', prod: '' };
     if (/extra/i.test(n)) return { uso: 'extras', prod: '' };
   }
@@ -2547,4 +2595,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, desayunoMarcado_, desayunoAplica_, frutaElegible_, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };

@@ -94,5 +94,5 @@ test('getData dep carries be; app marks the Regresó number and shows the note; 
   assert.ok(/const bitErr=\(d,id\)=>/.test(html) && /Regreso &gt; salida · corregir en FareHarbor/.test(html) && /\.trow \.berr\{color:var\(--orange\)/.test(html));
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];
   assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0 && Number(v.slice(1)) >= 30);
-  assert.strictEqual(E.BITACORA_RULE_V, '15');
+  assert.ok(Number(E.BITACORA_RULE_V) >= 15);
 });
