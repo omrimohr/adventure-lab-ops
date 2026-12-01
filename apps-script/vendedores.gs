@@ -364,7 +364,7 @@ function vdSyncTick_(ss, maxMs) {
       try {
         if (cell.indexOf('DRIVE:') === 0) {
           // only affiliate bookings matter; big payloads are almost always OPS bitácora bookings → read anyway (cheap enough)
-          body = DriveApp.getFileById(cell.slice(6)).getBlob().getDataAsString();
+          body = (typeof rawDriveText_ === 'function') ? rawDriveText_(cell.slice(6)) : DriveApp.getFileById(cell.slice(6)).getBlob().getDataAsString();
         }
         const p = JSON.parse(body); const b = p.booking || {};
         if (!b.affiliate_company) continue;
