@@ -756,28 +756,102 @@ function upsertReserva_(ss, b, eventTime, rawRow, tours, ing, M) {
   }
 }
 
-// Reads Raw → latest booking per pk: {pk: {b, t, row}}
+// Drive payload text of a big Raw row, cached (gzip+base64, ≤ 95,000 chars, 6 h). Any cache problem → plain Drive read.
+function rawDriveText_(fileId) {
+  let cache = null;
+  const key = 'rawd:' + fileId;
+  try {
+    cache = CacheService.getScriptCache();
+    const hit = cache.get(key);
+    if (hit) return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString();
+  } catch (e) { cache = null; }
+  const text = DriveApp.getFileById(fileId).getBlob().getDataAsString();
+  try {
+    if (cache) {
+      const enc = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(text)).getBytes());
+      if (enc.length <= 95000) cache.put(key, enc, 21600);
+    }
+  } catch (e) {}
+  return text;
+}
+function rawCellText_(cell) {
+  const json = String(cell || '');
+  return json.indexOf('DRIVE:') === 0 ? rawDriveText_(json.slice(6)) : json;
+}
+
+// Reads Raw → latest booking per pk: {pk: {b, t, row, tc}}
+// Two passes: pass 1 uses only cheap columns (Recibido, Duplicado, Booking pk, Status) to pick the last row of each booking and to work out the
+// rebooked carry-over and the first-cancel time; pass 2 parses ONLY the chosen rows (and, for rebooked bookings, the earlier payload that holds
+// rebooked_to). A booking whose Status column is empty, or whose last payload does not parse, falls back to the old full per-booking walk.
 function latestFromRaw_(ss) {
   const raw = sheet_(ss, 'Raw', RAW_HEADERS);
   const last = raw.getLastRow();
   const latest = {};
   if (last < 2) return latest;
   const vals = raw.getRange(2, 1, last - 1, RAW_HEADERS.length).getValues();
+  const order = [], by = {};
   vals.forEach((v, i) => {
     if (v[2] === 'sí' || !v[3]) return; // duplicate or empty
-    let json = String(v[11] || '');
-    try {
-      if (json.indexOf('DRIVE:') === 0) json = DriveApp.getFileById(json.slice(6)).getBlob().getDataAsString();
-      const b = (JSON.parse(json) || {}).booking || {};
-      if (!b.pk) return;
-      const prev = latest[b.pk];
-      if (prev && prev.b.status === 'rebooked' && b.status !== 'rebooked') {
-        b.status = 'rebooked'; b.rebooked_to = b.rebooked_to || prev.b.rebooked_to;
-      }
-      // round 24: Raw 'Recibido' of the FIRST payload with status cancelled (fallback for the cancel time)
-      const tc = b.status === 'cancelled' ? ((prev && prev.b.status === 'cancelled' && prev.tc) ? prev.tc : v[0]) : '';
-      latest[b.pk] = { b: b, t: v[0], row: i + 2, tc: tc };
-    } catch (err) { logError_(ss, 'leer Raw fila ' + (i + 2), err, json); }
+    const k = String(v[3]);
+    if (!by[k]) { by[k] = []; order.push(k); }
+    by[k].push(i);
+  });
+  const parseRow = i => { // → booking object of row i, or null (not parseable / no pk); throws on bad JSON
+    const b = (JSON.parse(rawCellText_(vals[i][11])) || {}).booking || {};
+    return b.pk ? b : null;
+  };
+  const slow = (k, rows) => { // exact old behaviour for one booking
+    let cur = null;
+    rows.forEach(i => {
+      const v = vals[i];
+      let json = String(v[11] || '');
+      try {
+        json = rawCellText_(json);
+        const b = (JSON.parse(json) || {}).booking || {};
+        if (!b.pk) return;
+        const prev = cur;
+        if (prev && prev.b.status === 'rebooked' && b.status !== 'rebooked') {
+          b.status = 'rebooked'; b.rebooked_to = b.rebooked_to || prev.b.rebooked_to;
+        }
+        const tc = b.status === 'cancelled' ? ((prev && prev.b.status === 'cancelled' && prev.tc) ? prev.tc : v[0]) : '';
+        cur = { b: b, t: v[0], row: i + 2, tc: tc };
+      } catch (err) { logError_(ss, 'leer Raw fila ' + (i + 2), err, json); }
+    });
+    return cur;
+  };
+  order.forEach(k => {
+    const rows = by[k], n = rows.length - 1;
+    const st = rows.map(i => String(vals[i][5] || ''));
+    let res = null;
+    if (st.every(x => x)) {
+      try {
+        const li = rows[n], b = parseRow(li);
+        if (b) {
+          // effective status per row: once 'rebooked' is seen, every later version is carried as rebooked
+          const r0 = st.indexOf('rebooked');
+          const eff = st.map((x, j) => (r0 >= 0 && j >= r0) ? 'rebooked' : x);
+          if (r0 >= 0 && st[n] !== 'rebooked') {
+            b.status = 'rebooked';
+            let rt;
+            for (let j = n; j >= 0; j--) { // own || inherited, stopping where a row is rebooked by itself
+              const own = j === n ? b.rebooked_to : (parseRow(rows[j]) || {}).rebooked_to;
+              if (st[j] === 'rebooked') { rt = own; break; }
+              if (own) { rt = own; break; }
+            }
+            b.rebooked_to = rt;
+          }
+          // first time of the final run of cancelled versions (chained exactly like the old code)
+          let tc = '';
+          if (eff[n] === 'cancelled') {
+            let s0 = n; while (s0 > 0 && eff[s0 - 1] === 'cancelled') s0--;
+            for (let j = s0; j <= n; j++) tc = (j > s0 && tc) ? tc : vals[rows[j]][0];
+          }
+          res = { b: b, t: vals[li][0], row: li + 2, tc: tc };
+        }
+      } catch (err) { res = null; }
+    }
+    if (!res) res = slow(k, rows);
+    if (res) latest[k] = res;
   });
   return latest;
 }
@@ -843,7 +917,7 @@ function recomputeSalidas_(ss, avPks, tours, ing, M) {
     rows.forEach(r => {
       if (String(r[6]) !== String(avPk) || !r[29]) return;
       let json = String(raw.getRange(Number(r[29]), 12).getValue() || '');
-      if (json.indexOf('DRIVE:') === 0) json = DriveApp.getFileById(json.slice(6)).getBlob().getDataAsString();
+      if (json.indexOf('DRIVE:') === 0) json = rawDriveText_(json.slice(6));
       try {
         const b = JSON.parse(json).booking;
         if (r[2] === 'rebooked') b.status = 'rebooked';
@@ -1343,7 +1417,7 @@ const EST_CFG_KEYS = { gasolina_precio: 'gas_precio', fruta_persona: 'fruta_pers
 function estLabel_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[1] : id; }
 function estUnidad_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[2] : ''; }
 /** Pure: Monday (yyyy-MM-dd) of the week that contains `d` (weeks run Monday–Sunday) */
-function estLunes_(d) { return weekStart_(String(d), 1); }
+function estLunes_(d) { const x = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? weekStart_(x, 1) : ''; } // '' for a missing date (estimate falls back to the seed)
 function estSemLabel_(lunes) { return 'sem ' + Number(lunes.slice(8, 10)) + ' ' + EST_MESES_[Number(lunes.slice(5, 7)) - 1]; }
 /** Pure: seed values {concepto: number} = fixed L/h per group + the three Config values (gasolina_precio, fruta_persona, cafe_persona) */
 function estSeed_(cfg) {
@@ -2119,7 +2193,9 @@ function loadProductos_(ss) {
  * REBUILD_PENDING is set: then everything is rebuilt from Raw instead (rebuildAll → rebuildFinanzas_).
  * The app's own writes call rebuildFinanzas_ directly so a purchase never waits for a full rebuild.
  */
+var RUN_T0_ = 0; // start of the current rebuildFinanzas run (time guard)
 function rebuildFinanzas() {
+  RUN_T0_ = Date.now();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const seeded = ensureMapeos_(ss);
   try { // bitácora rule v2 (all items except rentals) + 'Sin recurso asignado': recompute Salidas once
@@ -2138,9 +2214,12 @@ function rebuildFinanzas() {
   try { migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
   try { migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
   try { migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
-  try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } // Beneficios de Afiliados: sales from Raw
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
+  const fullRebuild = seeded || isRebuildPending_();
+  // Beneficios de Afiliados: sales from Raw. Skipped in a run that does a full rebuild (it catches up next run) to stay inside the 6-min limit.
+  if (!fullRebuild) { try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } }
   if (seeded || isRebuildPending_()) {
+    if (Date.now() - RUN_T0_ > 60000) { setRebuildPending_(); return { aplazado: true }; } // too late in this run: the next trigger starts it fresh
     const lock = LockService.getScriptLock();
     const had = lock.hasLock();
     if (had || lock.tryLock(20000)) {
