@@ -412,6 +412,24 @@ function bitErrAlerts_(deps, today) {
   });
   return out.sort((a, b) => (b.fecha + b.texto).localeCompare(a.fecha + a.texto));
 }
+// Round 44 (pure): merge bitácora bookings that are the two halves of ONE bitácora. An unassigned (no boat) booking with only Ida
+// is paired with an unassigned one with only Regreso (in order); a leftover unassigned half joins a named booking that has only the
+// opposite side when that booking is the ONLY candidate. Merged entry: {barco, pk (first), pks:[…], ida:true, reg:true}.
+function pairBits_(list) {
+  const out = (list || []).map(x => Object.assign({}, x, { pks: x.none ? undefined : [x.pk] }));
+  const half = (x, side) => x && !x.none && !x._gone && (side === 'ida' ? x.ida && !x.reg : x.reg && !x.ida);
+  const merge = (a, b) => { a.ida = true; a.reg = true; a.pks = a.pks.concat(b.pks); if (!a.barco) a.barco = b.barco; b._gone = true; };
+  const unI = out.filter(x => !x.barco && half(x, 'ida')), unR = out.filter(x => !x.barco && half(x, 'reg'));
+  while (unI.length && unR.length) merge(unI.shift(), unR.shift());
+  [[unI, 'reg'], [unR, 'ida']].forEach(([rest, other]) => rest.forEach(x => {
+    if (x._gone) return; const c = out.filter(y => y !== x && y.barco && half(y, other));
+    if (c.length === 1) merge(c[0], x);
+  }));
+  // a boat listed as "none" that now has a merged bitácora is no longer missing
+  const named = {}; out.forEach(x => { if (!x.none && !x._gone && x.barco) named[x.barco] = 1; });
+  return out.filter(x => !x._gone && !(x.none && named[x.barco])).map(x => { delete x._gone; return x; });
+}
+
 function buildDeps_(inp) {
   const group = (rows, col) => { const m = {}; rows.forEach(r => { const k = String(r[col]); (m[k] = m[k] || []).push(r); }); return m; };
   const inWin = windowTest_(inp.desde, inp.hasta);
@@ -433,7 +451,8 @@ function buildDeps_(inp) {
     // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
     // round 42: one entry per bitácora BOOKING (assigned or not) + boats without a bitácora ({none}); [] = one bitácora for the whole departure (legacy / single boat)
     const bbT = boatsFromText_(s[SAL_BOATS]), nBoats = Object.keys(bbT.reduce((m, x) => { if (x.barco) m[x.barco] = 1; return m; }, {})).length;
-    const bb = nBoats > 1 ? bbT.map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const q = bitQty_(bits.filter(r => String(r[4]) === x.pk), inp.productos, inp.M); return { barco: x.barco, pk: x.pk, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
+    // round 44: a bitácora split in two bookings (one with only Ida, one with only Regreso, no boat on one or both) is ONE bitácora (pairBits_)
+    const bb = nBoats > 1 ? pairBits_(bbT).map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const pks = x.pks || [x.pk]; const q = bitQty_(bits.filter(r => pks.indexOf(String(r[4])) >= 0), inp.productos, inp.M); return { barco: x.barco, pk: x.pk, pks: pks, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
     const hasOut = bb.length ? bb.some(x => x.ida) : /^(Completa|Falta regreso)$/.test(st), hasBack = bb.length ? bb.some(x => x.reg) : /^(Completa|Falta salida)$/.test(st);
     let hx = 0; bits.forEach(b => { if (bitUso_(b, inp.M).uso === 'hora extra') hx += horaExtraQty_(b); }); // hours or a checkbox (= 1 h)
     const crew = (crewBy[pk] || []).map(c => {
@@ -1981,7 +2000,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { estimadosReport, cerrarSemana,
+if (typeof module !== 'undefined') module.exports = { pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
