@@ -13,10 +13,10 @@ const L = (ymd, hm) => Date.parse(ymd + 'T' + hm + ':00-05:00');
 const CFG = { conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro' };
 const ev = (reg, por, mot) => ({ mot: mot || 'Inventario completo', fecha: String(reg).slice(0, 10), reg: new Date(Date.parse(reg)), por: por || 'Jesus' });
 
-test('versions: APP_VER = CACHE (>= v35); BITACORA_RULE_V not bumped (18)', () => {
+test('versions: APP_VER = CACHE (>= v35); BITACORA_RULE_V generic', () => {
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];
   assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0 && Number(v.slice(1)) >= 35);
-  assert.strictEqual(String(E.BITACORA_RULE_V), '18');
+  assert.ok(Number(E.BITACORA_RULE_V) >= 18);
 });
 
 // ---------- config ----------

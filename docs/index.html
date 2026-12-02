@@ -388,6 +388,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .bitrow .bpart{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .bitrow .bpart>span{display:grid;line-height:1.3}
 .bitrow .bpart small{font-size:12px;color:var(--ink2)}
+.bhd{padding-block:10px 0;font-size:14px}.bhd.tot{border-top:1px solid var(--hair);margin-top:6px}
 .bitrow .chev{transition:transform .2s}
 .bitrow .bx[aria-expanded="true"] .chev{transform:rotate(90deg)}
 .bitrow .bx{background:none;border:0;color:var(--ink2);min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer;padding:0;margin:-12px -12px -12px 0}
@@ -568,7 +569,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v35';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v36';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -831,8 +832,13 @@ function advanceClock(today,now,ms){
 function bitParts(d,nowKey){
   const b=d.bit||'',na=b==='No aplica'||(b==='Sin bitácora'&&!(d.bookings||[]).length);
   const start=d.date+' '+d.time,end=d.end||start;
-  const idaOk=/^(Completa|Falta regreso)$/.test(b),regOk=/^(Completa|Falta salida)$/.test(b);
-  return {na,ida:idaOk?'done':nowKey>=start?'late':'wait',reg:regOk?'done':nowKey>end?'late':'wait'};
+  // Round 41: con 2+ barcos la bitácora es por barco (d.bb); la salida está hecha solo si TODOS los barcos la tienen
+  const bb=((d&&d.bb)||[]).filter(x=>!x.sin),mb=bb.length>1;
+  const idaOk=mb?bb.every(x=>x.ida):/^(Completa|Falta regreso)$/.test(b),regOk=mb?bb.every(x=>x.reg):/^(Completa|Falta salida)$/.test(b);
+  const ida=idaOk?'done':nowKey>=start?'late':'wait',reg=regOk?'done':nowKey>end?'late':'wait',r={na,ida,reg};
+  if(mb){r.n=bb.length;r.idaN=bb.filter(x=>x.ida).length;r.regN=bb.filter(x=>x.reg).length;
+    r.boats=bb.map(x=>({barco:x.barco,ida:x.ida?'done':ida==='wait'?'wait':'late',reg:x.reg?'done':reg==='wait'?'wait':'late'}))}
+  return r;
 }
 // Dinero: bruto (total del recibo de FareHarbor, verde) arriba y neto (Net Revenue Collected + comisión de procesamiento, o estimado) abajo, más chico.
 // net: número | null (pendiente) | undefined (no mostrar). est: el neto es estimado.
@@ -877,7 +883,14 @@ const isPase=d=>String((d&&d.barco)||'').toLowerCase().trim()==='otro'; // day p
 // "Sin recurso": salida con reservas activas de clientes y ningún recurso (se calcula aquí también, así no espera al recálculo del servidor)
 const noRes=d=>!isPase(d)&&!!(((d&&d.bookings)||[]).length&&!((d&&d.res)||[]).length&&(d&&d.resKnown)!==false); // resKnown=false: early short-form import without resource_uses → no se sabe, no se avisa
 // Falta bitácora: misma regla que los puntos rojos (ida vencida al empezar, regreso vencido al terminar). Sin nowKey no se evalúa. No aplica / sin reservas / aún no toca: nada.
-const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);if(p.na)return '';const a=p.ida==='late',r=p.reg==='late';return a&&r?'Falta bitácora de ida y regreso':a?'Falta bitácora de ida':r?'Falta bitácora de regreso':''};
+const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);if(p.na)return '';const a=p.ida==='late',r=p.reg==='late';
+  if(p.boats){ // Round 41: «Falta bitácora de ida: El Rey» (por barco)
+    const mi=p.boats.filter(x=>x.ida==='late').map(x=>x.barco),mr=p.boats.filter(x=>x.reg==='late').map(x=>x.barco);
+    if(!mi.length&&!mr.length)return '';
+    if(mi.length&&mr.length)return mi.join()===mr.join()?'Falta bitácora de ida y regreso: '+mi.join(', '):'Falta bitácora de ida: '+mi.join(', ')+' · de regreso: '+mr.join(', ');
+    return mi.length?'Falta bitácora de ida: '+mi.join(', '):'Falta bitácora de regreso: '+mr.join(', ');
+  }
+  return a&&r?'Falta bitácora de ida y regreso':a?'Falta bitácora de ida':r?'Falta bitácora de regreso':''};
 const PASE_X=/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/; // round 30: day passes are just a sale
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
@@ -1320,11 +1333,12 @@ function status(d){
   if(d.bit==='Completa')return 'ok';
   if(d.bit==='Falta regreso')return 'sal';
   if(d.bit==='Falta salida')return 'fsal';
+  if(d.bit==='Incompleta')return 'inc'; // Round 41: varios barcos, a cada uno le falta una parte
   if(d.bit==='No aplica')return 'na';
   return d.bookings.length?'none':'na'; // sin reservas activas no hay bitácora que exigir
 }
 const okish=d=>{const s=status(d);return s==='ok'||s==='na'||s==='canc'};
-const needBit=d=>{const s=status(d);return s==='none'||s==='sal'||s==='fsal'};
+const needBit=d=>{const s=status(d);return s==='none'||s==='sal'||s==='fsal'||s==='inc'};
 const missingRole=d=>isPase(d)?[]:d.crew.filter(c=>!c.r&&!c.ext);
 const cost=d=>okish(d)?d.costs:null;                // costos de la hoja "Costos salida"
 const netOf=d=>d.bookings.some(b=>b.net===null)?null:d.bookings.reduce((a,b)=>a+b.net,0)+(d.cn?(Number(d.cn.net)||0):0);   // ronda 24: + ingreso de canceladas que se quedaron con dinero
@@ -1339,7 +1353,7 @@ function dayState(date){
 function faltan(){
   const out=[];
   S.deps.filter(d=>d.date<=TODAY).forEach(d=>{const st=status(d);
-    if(st==='none')out.push({d,t:'Sin bitácora'});else if(st==='sal')out.push({d,t:'Falta regreso'});else if(st==='fsal')out.push({d,t:'Falta salida'});else if((st==='ok'||st==='na')&&!d.rev)out.push({d,t:'Por revisar'})});
+    if(st==='none')out.push({d,t:'Sin bitácora'});else if(st==='sal')out.push({d,t:'Falta regreso'});else if(st==='fsal')out.push({d,t:'Falta salida'});else if(st==='inc')out.push({d,t:'Bitácora incompleta'});else if((st==='ok'||st==='na')&&!d.rev)out.push({d,t:'Por revisar'})});
   return out.sort((a,b)=>(a.d.date+a.d.time)<(b.d.date+b.d.time)?1:-1);
 }
 const weekPeople=ws=>weekPeopleOf(S.deps,ws,TODAY);
@@ -1868,11 +1882,11 @@ function renderCart(){
 function updateTotals(){
   let tot=0;
   cart.lines.forEach((l,k)=>{if(!l.i)return;const u=units(l),el=document.querySelector(`.rl[data-k="${k}"]`);if(el){const it=item(l.i);el.querySelector('.rt').textContent=`${it.name} × ${num(u)}`;el.querySelector('.rm').textContent=fmt(u*l.price)}tot+=u*l.price});
-  $('sTot').textContent=fmt(tot);const hf=$('hastaF');if(hf)hf.hidden=!cart.lines.some(l=>l.i==='fru');
+  $('sTot').textContent=fmt(tot);
   const ok=$('sheetOk');if(ok)ok.disabled=!cart.lines.some(l=>units(l)>0);
 }
 function renderTicket(){
-  $('tkName').textContent=cart.ticket?'Cambiar ticket':'Ticket (opcional)';
+  $('tkName').textContent=cart.ticket?'Cambiar ticket':'Ticket';
   $('tkBox').innerHTML=cart.ticket?`<div class="tk">${cart.ticketUrl?`<img class="thumb" src="${cart.ticketUrl}" alt="Foto del ticket">`:'<span class="thumb"></span>'}<span class="nm">${esc(cart.ticket)}</span><button type="button" data-tkrm>Quitar</button></div>`:'';
 }
 function setTicket(f){
@@ -1928,13 +1942,12 @@ function applySup(){
 function openCompra(pre){
   supLoad();
   cart={lines:[pre&&item(pre)&&item(pre).active?newLine(pre):emptyLine()],ticket:'',ticketUrl:'',file:null,supTouched:false};
-  sheet('Gasto / Compra',`<div class="tkrow"><label>${svgI('camera',20)}<span id="tkName">Ticket (opcional)</span><input id="tkFile" type="file" accept="image/*" hidden></label></div><div id="tkBox"></div>
+  sheet('Gasto / Compra',`<div class="tkrow"><label>${svgI('camera',20)}<span id="tkName">Ticket</span><input id="tkFile" type="file" accept="image/*" hidden></label></div><div id="tkBox"></div>
     <div class="rcpt" role="group" aria-label="Productos de la compra"><div id="cart"></div>
       <button class="addp" type="button" data-addp>+ Agregar producto</button>
       <div class="rsum"><span>TOTAL</span><span id="sTot">$0</span></div></div>
     <div class="group"><div class="list">
       <div class="field"><label for="sDate">Fecha</label><input id="sDate" type="date" value="${TODAY}"></div>
-      <div class="field" id="hastaF" hidden><label for="sHasta">Cubre hasta<div class="s">Fruta: último día que alcanza</div></label><input id="sHasta" type="date"></div>
       <div class="field"><label for="sSup">Proveedor</label><input id="sSup" placeholder="Opcional" autocomplete="off"></div>
       <div class="field"><label for="sNote">Nota</label><input id="sNote" placeholder="Opcional"></div></div></div>`,{ok:saveCompra,okLabel:'Registrar',disabled:true,input:cartInput});
   renderCart();applySup();
@@ -1959,8 +1972,8 @@ function shrink(file,max,qual){max=max||1000;qual=qual||.7;return new Promise(re
   img.onerror=()=>{URL.revokeObjectURL(url);res('')};img.src=url}catch(e){res('')}})}
 async function saveCompra(){
   const ls=cart.lines.filter(l=>units(l)>0);if(!ls.length)return;
-  const sup=$('sSup').value.trim()||'Sin proveedor',d=$('sDate').value||TODAY,note=$('sNote').value.trim(),hasta=$('sHasta')?$('sHasta').value:'';
-  const payload={cid:uuid(),d,sup,note,hasta:ls.some(l=>l.i==='fru')?hasta:'',ticket:cart.ticket,lines:ls.map(l=>({i:l.i,q:units(l),p:l.price}))},file=cart.file;
+  const sup=$('sSup').value.trim()||'Sin proveedor',d=$('sDate').value||TODAY,note=$('sNote').value.trim();
+  const payload={cid:uuid(),d,sup,note,hasta:'',ticket:cart.ticket,lines:ls.map(l=>({i:l.i,q:units(l),p:l.price}))},file=cart.file;
   ls.forEach(setPref);supMap=supRemember(supMap,ls.map(l=>l.i),sup);supSave();
   closeSheet();                                           // la hoja se cierra al instante; lo demás pasa en segundo plano
   if(file)payload.ticketData=await shrink(file);          // foto del ticket: se reduce primero (≈ 0.2 s) y viaja con la compra
@@ -2098,25 +2111,41 @@ function rbRows(d){
   return d.crew.filter(x=>x.ext).map(x=>{const sub=[x.bc,x.who].filter(Boolean).join(' · ');
     return `<div class="cell"><span class="main"><span class="t">Renta de barco</span>${sub?`<div class="sn">${esc(sub)}</div>`:''}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:ended?`<span class="v" style="color:var(--orange)">Falta costo</span>`:''}</div>`}).join('');
 }
-const bitErr=(d,id)=>((d&&d.be)||[]).some(e=>e.prod===id);
+const bitErr=(d,id,barco)=>((d&&d.be)||[]).some(e=>e.prod===id&&(barco===undefined||(e.barco||'')===barco));
+// Filas de producto de una bitácora (out/back = {prodId: cantidad}). barco: solo marca errores de ese barco (null = ninguno, p. ej. en el total).
+function bitRowsHtml(d,out,back,hasO,hasB,barco){
+  const ids=S.items.filter(i=>out[i.id]!==undefined||back[i.id]!==undefined);
+  return ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(hasB?(back[i]||0):null):0;
+    const used=!hasO?null:bev?(hasB?Math.max(0,o-bk):null):o;
+    const er=barco===null?false:bitErr(d,i,barco);  // ronda 34: regreso > salida = error de conteo (no suma al consumo)
+    return `<div class="trow c"><span>${esc(it.name)}</span><span>${hasO&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span>${used===null?'…':(used?num(used):'—')}</span><span>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
+}
+const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
   // ↗ junto a Ida y Regreso: abre esa reserva OPS en FareHarbor; si no existe, gris y lleva a la salida
   const lnk=(url,l)=>url?fhA(fhBookUrl(url,d.date),'',{label:'Abrir la bitácora de '+l.toLowerCase()+' en FareHarbor'}):avUrl?fhA(avUrl,'',{gray:true,label:'Falta la reserva de '+l.toLowerCase()+': abrir la salida en FareHarbor'}):'';
-  const part=(l,k,url)=>`<span class="bpart"><i class="bdot ${BIT_T[k][0]}"></i><span><b>${l}</b><small>${BIT_T[k][1]}</small></span>${lnk(url,l)}</span>`;
+  const part=(l,k,url)=>`<span class="bpart"><i class="bdot ${BIT_T[k][0]}"></i><span><b>${l}</b><small>${BIT_T[k][1]}</small></span>${url===null?'':lnk(url,l)}</span>`;
   const has=!!(d.out||d.back),open=has&&bitOpen===d.id;
-  let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
-  h+=`<div class="cell bitrow">${part('Ida',bp.ida,d.salidaUrl)}${part('Regreso',bp.reg,d.regresoUrl)}${has?`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`:''}</div>`;
-  if(open){
-    const out=d.out||{},back=d.back||{},ids=S.items.filter(i=>out[i.id]!==undefined||back[i.id]!==undefined);
-    const rows=ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(d.back?(back[i]||0):null):0;
-      const used=!d.out?null:bev?(d.back?Math.max(0,o-bk):null):o;
-      const er=bitErr(d,i);  // ronda 34: regreso > salida = error de conteo (no suma al consumo)
-      return `<div class="trow c"><span>${esc(it.name)}</span><span>${d.out&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span>${used===null?'…':(used?num(used):'—')}</span><span>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
-    h+=`<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>${rows||'<div class="empty">Sin productos anotados.</div>'}
-      <div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
+  const extra=`<div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;
+  const bx=`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`;
+  let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
+  if(bp.boats){ // Round 41: una bitácora por barco; luego el total de la salida
+    const bbs=(d.bb||[]).filter(x=>!x.sin),sin=(d.bb||[]).filter(x=>x.sin)[0];
+    bp.boats.forEach((x,k)=>{const g=bbs[k]||{};
+      h+=`<div class="cell bhd"><span class="main t"><b>${esc(x.barco)}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}${k===0&&has?bx:''}</div>`;
+      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,x.barco)||'<div class="empty">Sin productos anotados.</div>');
+    });
+    if(sin){h+=`<div class="cell bhd"><span class="main t mut"><b>Sin barco asignado</b></span></div>`;if(open)h+=BIT_TH+(bitRowsHtml(d,sin.out||{},sin.back||{},!!sin.ida,!!sin.reg,'')||'<div class="empty">Sin productos anotados.</div>')}
+    if(open)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null)||'<div class="empty">Sin productos anotados.</div>')+extra;
+    return h+'</div></div>';
+  }
+  h+=`<div class="cell bitrow">${part('Ida',bp.ida,d.salidaUrl)}${part('Regreso',bp.reg,d.regresoUrl)}${has?bx:''}</div>`;
+  if(open){
+    const rows=bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back);
+    h+=BIT_TH+(rows||'<div class="empty">Sin productos anotados.</div>')+extra;
   }
   return h+'</div></div>';
 }
@@ -2177,7 +2206,7 @@ function depCard(d,sec){
   const rent=isRenta(d),nores=noRes(d);
   const word=sec==='done'?'terminado':sec==='live'?'en curso':'próxima';
   const dot=(l,k)=>`<span class="bd"><i class="bdot ${BIT_T[k][0]}"></i>${l}<span class="sr">${BIT_T[k][1]}</span></span>`;
-  const bits=bp.na?'<span class="bd">No aplica</span>':`<span class="bds">${dot('Ida',bp.ida)}${dot('Regreso',bp.reg)}</span>`;
+  const bits=bp.na?'<span class="bd">No aplica</span>':`<span class="bds">${dot('Ida'+(bp.n?` ${bp.idaN}/${bp.n}`:''),bp.ida)}${dot('Regreso'+(bp.n?` ${bp.regN}/${bp.n}`:''),bp.reg)}</span>`;
   const an=depAlertN(d,nowKey());
   const ciH=ciChip(d.ci,ciState(d.ci,depStarted(d,nowKey())));
   let rt=paxChip(d,!!ciH)+ciH;

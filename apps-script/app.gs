@@ -403,7 +403,7 @@ function bitErrAlerts_(deps, today) {
   const lo = addDays_(today, -14), out = [];
   (deps || []).forEach(d => {
     if (d.date < lo || d.date > today) return;
-    if (d.rc) out.push({ nivel: 'warn', tipo: 'biterr', texto: REGRESO_CERO_TXT + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }); // round 36
+    (d.rcb && d.rcb.length ? d.rcb : d.rc ? [''] : []).forEach(bn => out.push({ nivel: 'warn', tipo: 'biterr', texto: regresoCeroTexto_(bn) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) })); // round 36 (round 41: one per boat)
     if (!d.be || !d.be.length) return;
     d.be.forEach(e => out.push({ nivel: 'warn', tipo: 'biterr', texto: bitErrorTexto_(e) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }));
   });
@@ -427,7 +427,10 @@ function buildDeps_(inp) {
   const ids = list => String(list || '').split(',').map(x => x.trim()).filter(String);
   return wins.map(s => {
     const pk = String(s[0]), bits = bitBy[pk] || [], bq = bitQty_(bits, inp.productos, inp.M), st = String(s[11] || '');
-    const hasOut = /^(Completa|Falta regreso)$/.test(st), hasBack = /^(Completa|Falta salida)$/.test(st);
+    // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
+    const bbT = boatsFromText_(s[SAL_BOATS]), bb = bbT.length > 1 ? bbT.map(x => { const q = bitQty_(bits.filter(r => String(r[BIT_BARCO] || '') === x.barco), inp.productos, inp.M); return { barco: x.barco, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
+    if (bb.length && bits.some(r => !r[BIT_BARCO])) { const q = bitQty_(bits.filter(r => !r[BIT_BARCO]), inp.productos, inp.M); bb.push({ barco: '', ida: bits.some(r => !r[BIT_BARCO] && r[5] === 'Salida'), reg: bits.some(r => !r[BIT_BARCO] && r[5] === 'Regreso'), out: q.out, back: q.back, sin: true }); }
+    const hasOut = bb.length ? bb.some(x => x.ida) : /^(Completa|Falta regreso)$/.test(st), hasBack = bb.length ? bb.some(x => x.reg) : /^(Completa|Falta salida)$/.test(st);
     let hx = 0; bits.forEach(b => { if (bitUso_(b, inp.M).uso === 'hora extra') hx += horaExtraQty_(b); }); // hours or a checkbox (= 1 h)
     const crew = (crewBy[pk] || []).map(c => {
       const n = String(c[5] || c[6] || ''), e = evBy[pk + '|' + String(c[5])], x = extBy[pk + '|' + String(c[5])];
@@ -463,9 +466,9 @@ function buildDeps_(inp) {
       id: pk, itemPk: String(s[1]), date: fmtDate_(s[6], 'yyyy-MM-dd'), time: fmtDate_(s[6], 'HH:mm'), end: s[7] ? fmtDate_(s[7], 'yyyy-MM-dd HH:mm') : '', item: (inp.itemNames && inp.itemNames[String(s[1])]) || String(s[2]), label: '', // round 25: current FareHarbor item name (Tours col B)
       gross: r2_(bookings.reduce((a, x) => a + x.gross, 0)), res: applyResNames_(resFromText_(s[20]), inp.M), // round 25: current resource names (Recursos tab) resKnown: String(s[23] || '') !== 'no',
       boat: BARCO_LABEL[barco] || '', barco: barco, tipo: String(s[3] || ''), crew: crew, bookings: bookings,
-      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErrores_(bits, inp.productos, inp.M), // round 34: counting errors (Regreso > Salida)
+      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb, // round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
-      nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoEnCero_(bits, inp.productos, inp.M), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
+      nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoCeroBarcos_(bits, inp.productos, inp.M).length > 0, rcb: regresoCeroBarcos_(bits, inp.productos, inp.M).filter(Boolean), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), cafe: r2_(k[22]), cafeG: r2_(k[23]), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)

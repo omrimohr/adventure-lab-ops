@@ -45,8 +45,10 @@ const SAL_HEADERS = ['Availability pk', 'Item pk', 'Item', 'Tipo tour', 'Fecha',
   'Check-in', 'No show', // round 6: "in de total" over active customer bookings, no-show count
   'Recursos conocidos', // round 14: 'sí' when at least one customer booking carries resource_uses (early short-form imports don't)
   // round 24: cancelled departures. 'sí' = ≥1 cancelled customer booking and none active; net income kept from cancelled customer bookings (already INSIDE Ingreso neto); cancel time (ISO); minutes before the start
-  'Cancelada', 'Cobro cancelaciones (MXN)', 'Cancelación (hora)', 'Cancelada antes (min)'];
-const SAL_CANC = 24, SAL_CCOBRO = 25, SAL_CHORA = 26, SAL_CMIN = 27; // 0-based indexes
+  'Cancelada', 'Cobro cancelaciones (MXN)', 'Cancelación (hora)', 'Cancelada antes (min)',
+  // round 41: per boat of the departure that must have a bitácora: "La Flaca:SR|El Rey:S|X:-" (S = ida, R = regreso, - = none); '' for legacy departures / no known boat
+  'Bitácora barcos'];
+const SAL_CANC = 24, SAL_CCOBRO = 25, SAL_CHORA = 26, SAL_CMIN = 27, SAL_BOATS = 28; // 0-based indexes
 const ING_HEADERS = ['Booking pk', 'Ingreso neto (MXN)', 'Fecha tour', 'Archivo', 'Subido', 'Fila reporte', 'Comisión procesamiento']; // round 16: last column = report's Processing Fees ('' when the report has none)
 const CARGA_HEADERS = ['Subido', 'Archivo', 'Hash', 'Duplicado', 'Filas', 'Reservas encontradas', 'No encontradas',
   'Fechas', 'Notas'];
@@ -54,7 +56,9 @@ const CTRL_HEADERS = ['Fecha', 'Día', 'Salidas', 'Reservas activas', 'Ingreso e
 const CTRL_FROM = '2026-11-16';
 const REPORTS_FOLDER = 'Adventure Lab Ops – Reportes';
 const BIT_HEADERS = ['Availability pk', 'Fecha', 'Hora', 'Item', 'Booking pk', 'Tipo', 'Campo', 'Field pk',
-  'Cantidad', 'Texto', 'Customer pk'];
+  'Cantidad', 'Texto', 'Customer pk',
+  'Barco']; // round 41: boat of the bitácora (OPS booking contact name matched against the departure's boats; '' = unassigned / legacy)
+const BIT_BARCO = 11; // 0-based index of 'Barco'
 const CREW_HEADERS = ['Availability pk', 'Fecha', 'Hora', 'Item', 'Rol', 'Nombre', 'Usuario', 'Nota', 'Rol clave'];
 const TOURS_HEADERS = ['Item pk', 'Item', 'Tipo (compartido/privado/renta/otro)', 'Campo personas (field pks, coma)',
   'Lleva bitácora (sí/no)', 'Notas'];
@@ -468,7 +472,7 @@ function bitacoraNoAplica_(tipo, barco) { return String(tipo || '').toLowerCase(
 // '8' (26 Nov 2026): cancelled bookings (income kept = paid − refunds, Reservas/Salidas columns, cancel time), no automatic 50% for cancelled departures (round 24).
 // '9' (27 Nov 2026): current FareHarbor names (items from Tours, resources from Recursos, customer types) in Salidas / Bitácora / Tripulación / Reservas; private pax = any 'personas' field (round 25).
 // '6' (26 Nov 2026): Ingreso neto = Net Revenue Collected + Processing Fees (exactNet_); Externos amount from the Capitán Externo crew note (externoNota_), Costos salida counts it once.
-const BITACORA_RULE_V = '18'; // round 39: café = fixed grams per departure × price per kg (not per person). round 37 follows: round 37: gasolina / fruta / café costed with the weekly estimate (Estimados). round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
+const BITACORA_RULE_V = '19'; // round 41: bitácora per boat (Bitácora 'Barco', Salidas 'Bitácora barcos', per-boat alerts, gasoline by boat group). round 39 follows: // round 39: café = fixed grams per departure × price per kg (not per person). round 37 follows: round 37: gasolina / fruta / café costed with the weekly estimate (Estimados). round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
@@ -541,6 +545,92 @@ function phoneOf_(b) { const c = (b && b.contact) || {}; return String(c.normali
  * One departure from its bookings (latest version of each).
  * list: [{b, status, row}] → {salida:[], bit:[[...]], crew:[[...]]}
  */
+// ---------------- Round 41: bitácora per boat ----------------
+// FareHarbor (1 Dec 2026): each bitácora booking (OPS · Bitácora) carries the BOAT NAME as its contact name; a departure has one bitácora per boat (up to 5).
+// Departures before this date have the old single bitácora ("Bitacora"): they keep the old whole-departure rule (no per-boat alerts / status), only the Barco column is filled when the name matches.
+const BIT_BARCO_DESDE = '2026-12-01';
+/** Pure: comparable identity of a boat name — known boats by canonical label (aliases / accents / "Ponton _ La Flaca"), anything else by its normalized text */
+function boatKey_(x) { const g = gasBarco_(x); return g ? 'b:' + g.barco : 'n:' + gasNorm_(x); }
+/**
+ * Pure: which boat of the departure is this bitácora (OPS booking contact name)? depBoats = boat names/labels of the departure (any form, e.g. "Ponton _ La Flaca", "La Flaca", "El Cormoran").
+ * → {barco (label of the departure's boat, '' = unassigned), match: 'exact' | 'parcial' | 'unico' | 'ninguno' | 'otro', otro (label of the different known boat when match 'otro')}
+ *  exact = same boat (case / accents / punctuation / aliases ignored); parcial = whole-word containment ("flaca" → La Flaca), only when it points to ONE boat.
+ *  One boat on the departure: the bitácora goes to it whatever its name ('unico'; 'otro' when the name is a DIFFERENT known boat, still assigned to the departure's boat). Two or more: no match → '' ('ninguno' / 'otro').
+ */
+function bitBarco_(contactName, depBoats) {
+  const raw = String(contactName === undefined || contactName === null ? '' : contactName).trim(), n = gasNorm_(raw), seen = {}, boats = [];
+  (depBoats || []).forEach(x => {
+    const nx = gasNorm_(x); if (!nx) return;
+    const k = boatKey_(x); if (seen[k]) return; seen[k] = true;
+    const g = gasBarco_(x); boats.push({ label: g ? g.barco : String(x).replace(/\s+/g, ' ').trim(), key: k, n: gasNorm_(g ? g.barco : x) });
+  });
+  const known = n ? gasBarco_(raw) : null;
+  let hit = null, match = 'ninguno';
+  if (n) {
+    hit = boats.filter(b => b.n === n || (known && b.key === 'b:' + known.barco))[0] || null;
+    if (hit) match = 'exact';
+    else if (n.length >= 3) {
+      const par = boats.filter(b => (' ' + b.n + ' ').indexOf(' ' + n + ' ') >= 0 || (' ' + n + ' ').indexOf(' ' + b.n + ' ') >= 0);
+      if (par.length === 1) { hit = par[0]; match = 'parcial'; }
+    }
+  }
+  if (hit) return { barco: hit.label, match: match };
+  if (boats.length === 1) return known ? { barco: boats[0].label, match: 'otro', otro: known.barco } : { barco: boats[0].label, match: 'unico' };
+  return known ? { barco: '', match: 'otro', otro: known.barco } : { barco: '', match: 'ninguno' };
+}
+/** Pure: unique boats (by identity) from a list of names → labels (known boats by canonical label) */
+function boatLabels_(names) {
+  const seen = {}, out = [];
+  (names || []).forEach(x => { if (!gasNorm_(x)) return; const k = boatKey_(x); if (seen[k]) return; seen[k] = true; const g = gasBarco_(x); out.push(g ? g.barco : String(x).replace(/\s+/g, ' ').trim()); });
+  return out;
+}
+/**
+ * Pure: boats of a departure and the bitácora assigned to each. opsBk = active OPS bookings [{b}], resources = [{name}] (guest bookings, current names), crewList = availability.crew_members.
+ * Boats = known boats among the resources + boats in the crew notes ("Barco: …", external captains excluded); none → the known boats named by the bitácoras themselves.
+ * → {boats: [{label, S, R}], asg: {bookingPk: label}, alerts: [...], strict}. strict = per-boat rules apply (departure on/after BIT_BARCO_DESDE and at least one boat);
+ *   alerts (only when strict): "Bitácora de <name> en salida de <boat>" (one boat, name of another known boat), "¿De qué barco es esta bitácora? (#pk name)" (2+ boats, no match).
+ */
+function bitBarcos_(opsBk, resources, crewList, fecha, M) {
+  const nameOf = x => String(((x.b || {}).contact || {}).name || '').trim();
+  let dep = boatLabels_((resources || []).map(r => r.name).filter(n => gasBarco_(n)).concat((crewList || []).filter(m => !/extern/i.test(((m.user || {}).name || '') + ' ' + ((m.user || {}).username || ''))).map(m => barcoNota_(m.note)).filter(Boolean)));
+  if (!dep.length) dep = boatLabels_(opsBk.map(nameOf).filter(n => gasBarco_(n)));
+  const strict = String(fecha || '') >= BIT_BARCO_DESDE && dep.length > 0, boats = dep.map(l => ({ label: l, S: false, R: false })), asg = {}, alerts = [];
+  opsBk.forEach(x => {
+    const r = bitBarco_(nameOf(x), dep), pk = String(x.b.pk), t = opsType_(x.b, M);
+    asg[pk] = r.barco;
+    const bt = boats.filter(b => b.label === r.barco)[0];
+    if (bt) { if (/Salida/.test(t)) bt.S = true; if (/Regreso/.test(t)) bt.R = true; }
+    if (!strict) return;
+    if (dep.length === 1 && r.match === 'otro') alerts.push('Bitácora de ' + nameOf(x) + ' en salida de ' + dep[0]);
+    else if (dep.length > 1 && !r.barco) alerts.push('¿De qué barco es esta bitácora? (#' + pk + (nameOf(x) ? ' ' + nameOf(x) : '') + ')');
+  });
+  return { boats: boats, asg: asg, alerts: alerts, strict: strict };
+}
+/** Pure: Bitácora rows → [{barco, rows}] in order of first appearance (barco = column 'Barco', '' = unassigned) */
+function bitGrupos_(bitRows) {
+  const by = {}, out = [];
+  (bitRows || []).forEach(r => { const k = String(r[BIT_BARCO] || ''); if (!by[k]) { by[k] = { barco: k, rows: [] }; out.push(by[k]); } by[k].rows.push(r); });
+  return out;
+}
+/** Pure (round 41): bitErrores_ evaluated PER BOAT. One group → as before (no boat). 2+ groups → each assigned boat on its own, entries carry `barco`; unassigned rows are skipped (the "¿De qué barco?" alert covers them). */
+function bitErroresBarcos_(bitRows, productos, M) {
+  const g = bitGrupos_(bitRows);
+  if (g.length <= 1) return bitErrores_(bitRows, productos, M);
+  const out = [];
+  g.forEach(x => { if (x.barco) bitErrores_(x.rows, productos, M).forEach(e => { e.barco = x.barco; out.push(e); }); });
+  return out;
+}
+/** Pure (round 41): regresoEnCero_ PER BOAT → boats with the problem ([''] = the single / legacy bitácora) */
+function regresoCeroBarcos_(bitRows, productos, M) {
+  const g = bitGrupos_(bitRows);
+  if (g.length <= 1) return regresoEnCero_(bitRows, productos, M) ? [''] : [];
+  return g.filter(x => x.barco && regresoEnCero_(x.rows, productos, M)).map(x => x.barco);
+}
+function regresoCeroTexto_(barco) { return barco ? REGRESO_CERO_TXT + ' (' + barco + ')' : REGRESO_CERO_TXT; }
+/** Pure: Salidas 'Bitácora barcos' text → [{barco, ida, reg}] ([] when empty) */
+function boatsFromText_(t) {
+  return String(t || '').split('|').filter(String).map(x => { const i = x.lastIndexOf(':'); const f = i < 0 ? '' : x.slice(i + 1); return { barco: i < 0 ? x : x.slice(0, i), ida: f.indexOf('S') >= 0, reg: f.indexOf('R') >= 0 }; });
+}
 function computeSalida_(avPk, list, tours, now, ing, M) {
   ing = ing || {};
   const first = (list[0] || {}).b || {};
@@ -589,12 +679,19 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
   if (custBk.length && resKnown && !resources.length && !pase) alerts.push('Sin recurso asignado');
   const sal = opsBk.filter(x => /Salida/.test(opsType_(x.b, M)));
   const reg = opsBk.filter(x => /Regreso/.test(opsType_(x.b, M)));
-  if (sal.length > 1) alerts.push('Más de una reserva de salida');
-  if (reg.length > 1) alerts.push('Más de una reserva de regreso');
+  // round 41: several OPS bookings are normal (one bitácora per boat) → no "Más de una reserva" alert. Each OPS booking's contact name is the boat.
+  const crewList0 = (((list.slice().sort((a, b) => (a.row || 0) - (b.row || 0)).pop() || {}).b || {}).availability || {}).crew_members || [];
+  const perBoat = bitBarcos_(opsBk, resources, crewList0, fecha, M);
+  perBoat.alerts.forEach(a => alerts.push(a));
+  const asg = perBoat.asg; // booking pk → boat label ('' = none)
   let bitacora = 'Sin bitácora';
   if (sal.length && reg.length) bitacora = 'Completa';
   else if (sal.length) bitacora = 'Falta regreso';
   else if (reg.length) bitacora = 'Falta salida';
+  if (perBoat.strict && perBoat.boats.length) { // every boat needs its own ida / regreso
+    const idaAll = perBoat.boats.every(b => b.S), regAll = perBoat.boats.every(b => b.R);
+    bitacora = !opsBk.length ? 'Sin bitácora' : idaAll && regAll ? 'Completa' : idaAll ? 'Falta regreso' : regAll ? 'Falta salida' : 'Incompleta';
+  }
   // Bitácora applies to every item except rentals (Tours tab 'Lleva bitácora' is no longer read)
   if (!opsBk.length && bitacoraNoAplica_(tour.tipo, tour.barco)) bitacora = 'No aplica';
 
@@ -609,7 +706,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
       const txt = (c.v.display_value !== undefined && c.v.display_value !== null) ? String(c.v.display_value) : String(c.v.value || '');
       if (n === null && !txt) return;
       const row = [avPk, fecha, hora, itemName, x.b.pk, tipo, cfName_(c.v), cfPk_(c.v),
-        n === null ? '' : n, n === null ? txt : '', c.cpk];
+        n === null ? '' : n, n === null ? txt : '', c.cpk, asg[String(x.b.pk)] || ''];
       // free text with digits ("Barco externo San Ángel: $2,500") must not be reduced to its first number (num_ → 2)
       if (n !== null && txt && txt.trim() !== String(n) && /^(costo adicional|extras)$/.test(bitUso_(row, M).uso)) row[9] = txt;
       bit.push(row);
@@ -622,8 +719,8 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
   const crew = crewList.map(m => [avPk, fecha, hora, itemName,
     (m.role && m.role.short_name) || '', (m.user && m.user.name) || '', (m.user && m.user.username) || '', m.note || '', roleKey_(m)]);
   // round 29: externals (name/username contains "extern") are never paid as staff, so a missing role is irrelevant
-  bitErrores_(bit, null, M).forEach(e => alerts.push(bitErrorTexto_(e))); // round 34: Regreso > Salida (counting error)
-  if (regresoEnCero_(bit, null, M)) alerts.push(REGRESO_CERO_TXT); // round 36: Salida had drinks, Regreso exists and every drink is 0
+  bitErroresBarcos_(bit, null, M).forEach(e => alerts.push(bitErrorTexto_(e))); // round 34: Regreso > Salida (counting error); round 41: evaluated PER BOAT
+  regresoCeroBarcos_(bit, null, M).forEach(bn => alerts.push(regresoCeroTexto_(bn))); // round 36: Salida had drinks, Regreso exists and every drink is 0; round 41: per boat
   crew.forEach(c => { if (!pase && !c[4] && !/extern/i.test(c[5] + ' ' + c[6])) alerts.push('Falta rol: ' + (c[5] || c[6] || '?')); });
 
   const salida = [avPk, item.pk || '', itemName, tour.tipo || '?', fecha, hora, av.start_at || '', av.end_at || '',
@@ -633,7 +730,8 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
     alerts.join(' | '), now, Math.round(ingreso * 100) / 100, estimados ? 'estimado' : '',
     resources.map(r => r.name + ' (' + r.n + ')').join(' · '), resources.map(r => r.pk + ':' + r.name + ':' + r.n).join('|'),
     checkinText_(ci.in, ci.n), ci.n ? ci.ns : '', resKnown ? 'sí' : 'no',
-    cancelada ? 'sí' : '', cobroCanc > 0 ? cobroCanc : '', cancelada ? cancHora : '', cancelada ? cancMin : ''];
+    cancelada ? 'sí' : '', cobroCanc > 0 ? cobroCanc : '', cancelada ? cancHora : '', cancelada ? cancMin : '',
+    perBoat.strict ? perBoat.boats.map(b => b.label + ':' + ((b.S ? 'S' : '') + (b.R ? 'R' : '') || '-')).join('|') : ''];
   return { salida: salida, bit: bit, crew: crew, hasCustomers: custBk.length > 0 };
 }
 
@@ -1457,12 +1555,14 @@ function estUpsert_(list, semana, concepto, patch) {
  * inp = {deps [{pk, fecha, ini, fin, item, barco (Tours Barco), activas, ext}], rows (estRowsFrom_), seed}. Eligible = activas > 0, barco ponton/catamaran/monocasco/hobie, not an external boat.
  * → {pk: {l, mxn, src: 'estimado', pe: false, h, sem}}
  */
+/** Pure (round 41): boat groups whose fuel a departure burns = its boats' groups (d.gb: groups of the boats with a bitácora, else of the boat resources), else the Tours Barco group */
+function gasGrupos_(d) { const g = (d.gb || []).filter(x => GAS_GRUPOS_.indexOf(x) >= 0); return g.length ? g : [d.barco]; }
 function gasolinaEstimada_(inp) {
   const el = (inp.deps || []).filter(d => Number(d.activas) > 0 && GAS_GRUPOS_.indexOf(d.barco) >= 0 && !d.ext).map(d => Object.assign({}, d));
   gasHoras_(el);
   const out = {};
   el.forEach(d => {
-    const e = estimadosDe_(inp.rows, d.fecha, inp.seed), l = d.h * (Number(e['gas_' + d.barco]) || 0);
+    const e = estimadosDe_(inp.rows, d.fecha, inp.seed), l = gasGrupos_(d).reduce((a, g) => a + d.h * (Number(e['gas_' + g]) || 0), 0); // round 41: Σ over the departure's boats
     out[d.pk] = { l: Math.round(l * 100) / 100, mxn: Math.round(l * e.gas_precio * 100) / 100, src: 'estimado', pe: false, h: Math.round(d.h * 100) / 100, sem: estLunes_(d.fecha) };
   });
   return out;
@@ -1488,8 +1588,9 @@ function cierreSemana_(inp) {
   const wk = gas.filter(d => inW(d.fecha)), cut = String(inp.cut || '');
   const real = {};
   GAS_GRUPOS_.forEach(g => {
-    const h = wk.filter(d => d.barco === g).reduce((a, d) => a + d.h, 0);
-    let l = wk.filter(d => d.barco === g && d.fecha >= cut).reduce((a, d) => a + (Number(d.bit) || 0), 0);
+    // round 41: hours of the group = tour hours × boats of that group; litres = bitácora refuels attributed to the boat's group (bitG), else the Tours Barco group (bit)
+    const h = wk.reduce((a, d) => a + d.h * gasGrupos_(d).filter(x => x === g).length, 0);
+    let l = wk.filter(d => d.fecha >= cut).reduce((a, d) => a + (d.bitG ? Number(d.bitG[g]) || 0 : (d.barco === g ? Number(d.bit) || 0 : 0)), 0);
     (inp.cargas || []).forEach(c => { if (inW(c.fecha) && c.fecha < cut && c.grupo === g) l += Number(c.litros) || 0; });
     real['gas_' + g] = h > 0 && l > 0 ? R2(l / h) : null;
   });
@@ -2032,7 +2133,7 @@ function bitErrores_(bitRows, productos, M) {
 }
 /** Pure (round 34): the Salidas alert of one counting error ("Regreso mayor que salida: Agua 1 → 4" / "Regreso sin salida: Refresco → 5") */
 function bitErrorTexto_(e) {
-  return e.sinSalida ? 'Regreso sin salida: ' + e.nombre + ' → ' + e.reg : 'Regreso mayor que salida: ' + e.nombre + ' ' + e.sal + ' → ' + e.reg;
+  return (e.sinSalida ? 'Regreso sin salida: ' + e.nombre + ' → ' + e.reg : 'Regreso mayor que salida: ' + e.nombre + ' ' + e.sal + ' → ' + e.reg) + (e.barco ? ' (' + e.barco + ')' : '');
 }
 const BIT_ERR_RE_ = /^Regreso (mayor que salida|sin salida): /;
 const REGRESO_CERO_TXT = 'Regreso en cero: revisar bitácora';
@@ -2369,7 +2470,9 @@ function rebuildFinanzas_(opts) {
     const b = bitBy[pk] || [];
     const p = payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow);
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
-    b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) gasBit += Number(x[8]); });
+    const bitG = {}; // round 41: litres per boat group (the bitácora's boat; no known boat → the Tours Barco group)
+    b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) { gasBit += Number(x[8]); const gg = gasGrupo_(x[BIT_BARCO]), g2 = GAS_GRUPOS_.indexOf(gg) >= 0 ? gg : barco; bitG[g2] = (bitG[g2] || 0) + Number(x[8]); } });
+    const gbBit = boatLabels_(b.map(x => x[BIT_BARCO]).filter(Boolean)), gb = (gbBit.length ? gbBit : gasBoatsOf_(applyResNames_(resFromText_(s[20]), M).map(r => r.name))).map(gasGrupo_); // boats with a bitácora, else the boat resources
     p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x));
     const cons = consumoSalida_(b, productos, M);
     Object.keys(cons).forEach(id => { consumoTot[id] = (consumoTot[id] || 0) + cons[id]; });
@@ -2387,7 +2490,7 @@ function rebuildFinanzas_(opts) {
     const fruP = frutaElegible_(barco, tipo) ? frutaPersonas_(b, M, productos) : 0; // round 36
     // round 37: gasolina / fruta / café are costed LATER with the estimate of the departure's week (patched below); `base` = everything else
     gasDeps.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
-      activas: Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, fp: fruP, cafe: cafeOn ? 1 : 0 });
+      activas: Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, bitG: bitG, gb: gb, fp: fruP, cafe: cafeOn ? 1 : 0 });
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
     // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
     const costoAd = Math.round((p.extMonto || 0) * 100) / 100;
@@ -2979,4 +3082,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
