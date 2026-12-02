@@ -105,6 +105,7 @@ h1{font-family:var(--serif);font-size:26px;font-weight:500;line-height:32px;marg
 h1+.group{margin-top:24px}
 .ghead{font-size:12px;color:var(--ink3);margin:0 0 8px;padding-top:4px}
 .gfoot{font-size:12px;color:var(--ink3);margin:8px 0 0}
+.cntl{font-size:12px;color:var(--ink3);margin:-14px 0 16px}.cntl.late{color:var(--orange)}
 .list{background:var(--paper);margin:0 calc(-1*var(--px));border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .list>*+*{border-top:1px solid var(--sep2)}
 .list.fin{background:var(--paper2)}
@@ -564,10 +565,10 @@ const TYPES=[['ponton','Pontón'],['catamaran','Catamarán'],['monocasco','Monoc
 const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'Aux.','Guía':'Guía'};
 const rb=r=>RB[r]||(r.length>5?r.slice(0,4)+'.':r);
 const S={role:'op',realRole:'op',user:'',date:'',wk:'',
-  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
+  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v34';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v35';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -599,7 +600,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
-  S.pend=d.pend||[];S.salud=d.salud||[];S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;
+  S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;
   S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
   TODAY=d.today;NOW=d.now;S.clk={today:d.today,now:d.now,at:Date.now()};S.fetchedAt=d.now;S.win={from:d.desde,to:d.hasta};
@@ -1035,6 +1036,7 @@ function optApply(S,q,ctx){
     S.moves.push({d:p.d,i:p.i,q:p.q,c:x.price,t:'Ajuste · '+p.motivo,ref:p.nota||p.motivo,aj:true,mot:p.motivo,nota:p.nota||'',por:ctx.user,k:q.id,noStock:!x.controlStock,pend:mark,pf:!!q.fail});
   }else if(q.fn==='addConteo'){
     const p=a[0]||{};if(has(q.id))return;
+    S.conteo=Object.assign({},S.conteo||{},{done:true,doneAt:ctx.today+'T'+ctx.hm+':00-05:00',por:ctx.user,lateHours:0});S.salud=(S.salud||[]).filter(x=>x.tipo!=='conteo');   // ronda 40: el recordatorio se apaga al instante
     S.items.filter(x=>x.controlStock&&x.active&&p.counts&&p.counts[x.id]!==undefined&&p.counts[x.id]!=='').forEach((x,n)=>{
       const cur=S.moves.filter(m=>m.i===x.id&&!m.noStock).reduce((s2,m)=>s2+m.q,0),df=Math.round((Number(p.counts[x.id])-cur)*1e6)/1e6;
       if(df)S.moves.push({d:p.d,i:x.id,q:df,c:x.price,t:'Inventario completo',ref:p.nota||'',aj:true,mot:'Inventario completo',nota:p.nota||'',por:ctx.user,k:q.id+(n?'.'+n:''),pend:mark,pf:!!q.fail})});
@@ -1083,8 +1085,8 @@ function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores')?{t:'fh'}:null;
-    out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go});
+    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores')?{t:'fh'}:null;
+    out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
   if(pn)out.unshift({id:'pend',kind:'pend',text:pn+(pn===1?' elemento por configurar':' elementos por configurar'),go:{t:'pend'}});
@@ -1295,6 +1297,15 @@ function swipeDir(dx,dy,dt,startX,vw){
   if(startX<24||startX>vw-24)return '';
   if(Math.abs(dx)<=60||Math.abs(dx)<=1.5*Math.abs(dy)||dt>=600)return '';
   return dx<0?'next':'prev';
+}
+const cfgNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+/** Ronda 40: línea del conteo semanal en Stock. c = getData().conteo → {txt, late}. 'Último conteo completo: dom 30 nov, 18:20 · Jesus' o, sin conteo esta semana, 'Sin conteo esta semana' (late). */
+function conteoLine(c){
+  if(!c)return null;
+  if(!c.done)return {txt:'Sin conteo esta semana',late:true};
+  const t=String(c.doneAt||''),d=t.slice(0,10),hm=t.slice(11,16),x=new Date(d+'T12:00:00');
+  if(!d||isNaN(x))return {txt:'Último conteo completo',late:false};
+  return {txt:'Último conteo completo: '+WD3[x.getDay()].replace('.','')+' '+x.getDate()+' '+MON[x.getMonth()]+(hm&&hm!=='00:00'?', '+hm:'')+(c.por?' · '+c.por:''),late:false};
 }
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
@@ -1544,7 +1555,8 @@ stock(){
   const groups=[...new Set(its.map(i=>i.group))];
   const value=its.reduce((a,i)=>a+stock(i.id)*i.price,0);
   const recent=sortedMoves().slice(0,8);
-  return topBar('Stock actual',{acts:[S.role==='admin'&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+`
+  const cl=conteoLine(S.conteo);
+  return topBar('Stock actual',{acts:[S.role==='admin'&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+(cl?`<div class="cntl${cl.late?' late':''}" id="cntLine">${esc(cl.txt)}</div>`:'')+`
   <label class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar" value="${esc(S.q||'')}" aria-label="Buscar producto"></label>
   ${groups.map(g=>`<div class="group"><div class="ghead">${esc(g)}</div><div class="list">
     ${its.filter(i=>i.group===g).map(i=>{const s=stock(i.id),l=level(i);return `<button class="cell" data-item="${i.id}"><span class="dot ${l}"></span><span class="ic">${i.icon}</span><span class="main"><span class="t">${esc(i.name)}</span><div class="s">${packs(i,s)}</div></span><span class="big">${num(s)}<small>${i.units}</small></span>${chev}</button>`}).join('')}
@@ -1693,9 +1705,9 @@ cfgsec(sec){
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
-    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso.</div></div>`;
+    return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
   else if(sec==='hist'){
     return bar+live+(d.historial.length?`<div class="group"><div class="list">${d.historial.map(h=>`<div class="cell"><span class="main"><span class="t">${esc(h.nombre||h.clave)} · ${esc(cfgCampoLbl(h.campo))}</span><div class="s">${esc(cfgVal(h,h.antes)||'—')} → ${esc(cfgVal(h,h.despues)||'—')}</div><div class="s">${esc(fixDates(h.fecha))} · ${esc(h.por)} · ${esc((CFG_SECS.find(x=>x[0]===h.sec)||[0,h.sec])[1])}</div></span>${h.rev?`<button type="button" class="link" data-cfgrev="${h.id}">Revertir</button>`:''}</div>`).join('')}</div>
@@ -1965,7 +1977,7 @@ function invStep1(){
 function invReview(){
   counts={};document.querySelectorAll('.ivIn').forEach(x=>{if(x.value!=='')counts[x.dataset.id]=x.value});
   const diffs=ctlItems().filter(i=>counts[i.id]!==undefined&&+counts[i.id]!==stock(i.id)).map(i=>({it:i,sys:stock(i.id),cnt:+counts[i.id]}));
-  if(!diffs.length){closeSheet();toast('Todo coincide');return}
+  if(!diffs.length){const c0=counts;counts={};closeSheet();enqueue('addConteo',[{d:TODAY,counts:c0,nota:'Sin diferencias',cid:uuid()}]);toast('Conteo registrado · todo coincide');return}
   sheet('Revisar diferencias',`<div class="group"><div class="ghead">Diferencias</div><div class="list">${diffs.map(d=>{const df=d.cnt-d.sys,sev=Math.abs(df)>=Math.max(1,d.sys*.1)?'red':'orange';return `<div class="cell w-${sev}"><span class="ic" style="color:var(--${sev})">${svgI('alert',20)}</span><span class="main"><span class="t">${d.it.icon} ${esc(d.it.name)}</span><div class="s">Sistema ${num(d.sys)} → Conteo ${num(d.cnt)} (${sg(df)})</div></span></div>`}).join('')}</div></div>
     <div class="group"><div class="ghead">Nota (obligatoria)</div>${noteBox('iNote','Por qué cambia el inventario')}<div class="gfoot">Esto reescribe el stock actual. Se guarda un ajuste por producto en el historial.</div></div>
     <div class="stack"><button class="btn" id="iGo" disabled>Confirmar y reescribir inventario</button></div>`,
@@ -2418,6 +2430,20 @@ function cfgEdit(sec,clave){
   const list={items:d.items,campos:d.campos,tipos:d.tipos,roles:d.roles}[sec],cl=k=>String(k);
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
+    if(clave==='conteo_dia'){
+      body=`<div class="group"><div class="ghead">El conteo completo de stock se hace el</div>${ceChips('valor',PAYD,c.valor,'chips')}</div><div class="gfoot">Cierra la semana de lunes a domingo (café real y, después, el reporte semanal). El recordatorio sale desde la hora indicada.</div>`;
+      sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
+    }
+    if(clave==='conteo_hora'){
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">Hora (Cancún)</label><input id="ceVal" type="time" step="60" value="${esc(c.valor)}"></div></div><div class="gfoot">A partir de esta hora del día de conteo, quienes figuran en «Recordatorio para» ven «Hoy toca conteo de stock». Un conteo hecho hasta 6 horas antes también cuenta.</div></div>`;
+      sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});ceDirty();return;
+    }
+    if(clave==='conteo_avisar'){
+      const cur=String(c.valor||'').split(',').map(x=>x.trim()).filter(Boolean),all=(d.usuarios||[]).slice();cur.forEach(n=>{if(!all.some(u=>cfgNorm(u)===cfgNorm(n)))all.push(n)});
+      ce.av=cur.slice();ce.avAll=all;
+      body=`<div class="group"><div class="ghead">Recordar a</div><div class="chips" role="group">${all.map(n=>`<button type="button" class="chip" data-ce="av:${esc(n)}" aria-pressed="${cur.some(x=>cfgNorm(x)===cfgNorm(n))}">${esc(n)}</button>`).join('')}</div><div class="gfoot">Reciben «Hoy toca conteo de stock» desde la hora del conteo. Si pasan 15 horas sin conteo, el aviso («Conteo de stock atrasado») también le llega a todos los admins. Para sumar a alguien, agrégalo primero en Más › Usuarios.</div></div>`;
+      sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
+    }
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
     if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral)/.test(clave)){
       const dt=clave==='gasolina_desde',cf=clave==='fruta_persona';
@@ -2461,7 +2487,7 @@ const ceNow=()=>{const v=ce.v;
   if(ce.sec==='campos')return v.main.indexOf('p:')===0?{uso:'producto',prod:v.main.slice(2),estado:v.estado}:{uso:v.main,prod:'',estado:v.estado};
   return v};
 function ceDirty(){if(!ce||!$('sheetOk'))return;
-  document.querySelectorAll('#sheetRoot [data-ce]').forEach(b=>{const x=b.dataset.ce,i=x.indexOf(':'),g=x.slice(0,i),k=x.slice(i+1);b.setAttribute('aria-pressed',g==='fld'?ce.v.fld.indexOf(k)>=0:ce.v[g]===k)});
+  document.querySelectorAll('#sheetRoot [data-ce]').forEach(b=>{const x=b.dataset.ce,i=x.indexOf(':'),g=x.slice(0,i),k=x.slice(i+1);b.setAttribute('aria-pressed',g==='fld'?ce.v.fld.indexOf(k)>=0:g==='av'?ce.av.some(n=>cfgNorm(n)===cfgNorm(k)):ce.v[g]===k)});
   $('sheetOk').disabled=!cfgChanges(ce.sec,ce.o,ceNow()).length}
 async function cfgSave(){
   if(!ce)return;const ch=cfgChanges(ce.sec,ce.o,ceNow()),ok=$('sheetOk'),er=$('ceErr');if(!ch.length)return;
@@ -2841,7 +2867,7 @@ function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySele
 function openNotifs(){
   const l=notifList();
   sheet('Notificaciones',`<div class="group"><div class="list">${l.map(n=>{const ic=n.kind==='pend'?'inbox':n.kind==='feedback'?'report':'alert',inner=`<span class="ic acc">${svgI(ic,20)}</span><span class="main t" style="white-space:normal">${esc(n.text)}</span>`;
-    return n.go?`<button class="cell" data-notif="${esc(n.id)}">${inner}${chev}</button>`:`<div class="cell">${inner}</div>`}).join('')||'<div class="empty">Sin notificaciones</div>'}</div></div>`,{closeLabel:'Cerrar'});
+    return n.go?`<button class="cell${n.late?' w-orange':''}" data-notif="${esc(n.id)}">${inner}${chev}</button>`:`<div class="cell${n.late?' w-orange':''}">${inner}</div>`}).join('')||'<div class="empty">Sin notificaciones</div>'}</div></div>`,{closeLabel:'Cerrar'});
 }
 // Operación en ese día, con la salida resaltada (notificaciones y Eventuales)
 function openCiSheet(k){
@@ -2860,6 +2886,7 @@ async function notifGo(id){
   if(g.t==='pend'){tab='mas';stackView={name:'pend'};render();goTop();return}
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
+  if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
 }
 // Cambiar de día o semana nunca espera al servidor: se pinta ya y, si falta rango, llega en segundo plano
@@ -2934,7 +2961,7 @@ document.addEventListener('click',e=>{
     const cn=on('[data-calnav]');if(cn){cal.m+=+cn.dataset.calnav;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}calMonth();return}
     const cd=on('[data-calday]');if(cd){S.date=cd.dataset.calday;stackView=null;tab='op';closeSheet();render();goTop();return}
     const ceb=on('[data-ce]');if(ceb&&ce){const x=ceb.dataset.ce,i=x.indexOf(':'),g=x.slice(0,i),val=x.slice(i+1);
-      if(g==='fld'){const k=ce.v.fld.indexOf(val);if(k>=0)ce.v.fld.splice(k,1);else ce.v.fld.push(val)}else ce.v[g]=val;
+      if(g==='fld'){const k=ce.v.fld.indexOf(val);if(k>=0)ce.v.fld.splice(k,1);else ce.v.fld.push(val)}else if(g==='av'){const k=ce.av.findIndex(n=>cfgNorm(n)===cfgNorm(val));if(k>=0)ce.av.splice(k,1);else ce.av.push(val);ce.v.valor=ce.av.join(', ')}else ce.v[g]=val;
       ceDirty();return}
     if(on('[data-pcadv]')&&pc){const x=pc.p;pc=null;S.cfg.next={sec:cfgSecOf(x.kind),clave:String(x.clave)};closeSheet();tab='mas';stackView={name:'cfgsec',arg:S.cfg.next.sec};render();goTop();cfgEnter().then(()=>cfgNext());return}
     const pcb=on('[data-pc]');if(pcb&&pc){const x=pcb.dataset.pc,i=x.indexOf(':'),g=x.slice(0,i),val=x.slice(i+1);

@@ -17,7 +17,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240' }; // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro' }; // round 40: weekly full stock count reminder (weekday, hour Cancún, who is reminded) // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
 const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED = [
   ['compras', 'Agregar compras', 'sí', 'sí'],
@@ -696,6 +696,21 @@ function validateConfig_(key, value) {
     if (t === '' || !isFinite(n) || n < 0 || n > 1000) throw new Error('Monto inválido (MXN por persona, 0 o más)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
   }
+  if (k === 'conteo_dia') { // round 40: weekday of the weekly full stock count (domingo … sabado)
+    if (!Object.prototype.hasOwnProperty.call(PAY_DOW_, v)) throw new Error('Día de conteo inválido (lunes … domingo)');
+    return { key: k, value: v };
+  }
+  if (k === 'conteo_hora') { // round 40: HH:mm (Cancún) from which the reminder shows
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(value === null || value === undefined ? '' : value).trim());
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error('Hora inválida (HH:mm, por ejemplo 17:00)');
+    return { key: k, value: ('0' + Number(m[1])).slice(-2) + ':' + m[2] };
+  }
+  if (k === 'conteo_avisar') { // round 40: comma-separated user names (at least one); whether they exist in Usuarios is checked on write (conteoAvisarCheck_)
+    const names = conteoLista_(value);
+    if (!names.length) throw new Error('Escribe al menos un usuario');
+    if (names.length > 10 || names.some(n => n.length > 40)) throw new Error('Demasiados usuarios o nombre muy largo');
+    return { key: k, value: names.join(', ') };
+  }
   if (k === 'estimado_umbral') { // round 37: % over which a closed week's Real vs the 4-week average raises an admin warning
     const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
     if (t === '' || !isFinite(n) || n < 0 || n > 100) throw new Error('Porcentaje inválido (0 a 100)');
@@ -712,6 +727,75 @@ function configFromRows_(rows) {
 function readConfig_(ss) {
   return ss.getSheetByName('Config') ? configFromRows_(readTab_(ss, 'Config', CONFIG_HEADERS)) : Object.assign({}, CONFIG_DEFAULTS_);
 }
+// ---------------- Round 40: weekly full stock count (Inventario completo) reminder ----------------
+const CONTEO_OFFSET_MS_ = 5 * 3600000; // Cancún is UTC−5 all year (no daylight saving since 2015)
+const CONTEO_VENTANA_H = 6;            // a count up to 6 h before the due moment still counts (done that afternoon)
+const CONTEO_ATRASO_H = 15;            // after this many hours past due and still not done: "atrasado", also shown to every admin
+/** Pure: "Jesus, Carlos Navarro" / "a;b" / array → trimmed, de-duplicated (accent/case-insensitive) names, original spelling of the first one kept. */
+function conteoLista_(value) {
+  const src = Array.isArray(value) ? value : String(value === null || value === undefined ? '' : value).split(/[,;\n]/), seen = {}, out = [];
+  src.forEach(x => { const n = String(x).trim().replace(/\s+/g, ' '); if (n && !seen[norm_(n)]) { seen[norm_(n)] = 1; out.push(n); } });
+  return out;
+}
+/** Pure: every listed name must be an ACTIVE user of Usuarios (case / accent-insensitive); rows = Usuarios rows. Throws a Spanish message. */
+function conteoAvisarCheck_(value, userRows) {
+  const act = {}; usersFromRows_(userRows).forEach(u => { if (u.activo) act[norm_(u.nombre)] = 1; });
+  conteoLista_(value).forEach(n => { if (!act[norm_(n)]) throw new Error('No hay un usuario activo llamado «' + n + '». Agrégalo primero en Más › Usuarios.'); });
+  return true;
+}
+function cancunYmd_(v) { return v instanceof Date ? new Date(v.getTime() - CONTEO_OFFSET_MS_).toISOString().slice(0, 10) : String(v || '').slice(0, 10); }
+function cancunIso_(ms) { return new Date(ms - CONTEO_OFFSET_MS_).toISOString().slice(0, 19) + '-05:00'; }
+/** Pure: ms of the most recent `conteo_dia` at `conteo_hora` (Cancún) that is <= now. */
+function conteoDueMs_(cfg, nowMs) {
+  cfg = cfg || {};
+  const dow = PAY_DOW_[norm_(cfg.conteo_dia)] === undefined ? 0 : PAY_DOW_[norm_(cfg.conteo_dia)];
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(String(cfg.conteo_hora || '17:00').trim()) || ['', '17', '00'];
+  const loc = new Date(nowMs - CONTEO_OFFSET_MS_), midnight = Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth(), loc.getUTCDate());
+  const back = (loc.getUTCDay() - dow + 7) % 7;
+  let due = midnight - back * 86400000 + (Number(hm[1]) * 60 + Number(hm[2])) * 60000 + CONTEO_OFFSET_MS_;
+  if (due > nowMs) due -= 7 * 86400000;
+  return due;
+}
+/**
+ * Pure: state of the weekly full count. cfg = config (conteo_dia, conteo_hora); ajustes = events [{mot, fecha ('yyyy-MM-dd' | Date), reg (Date | ms | ISO, optional), por}] — Ajustes rows
+ * (only Motivo 'Inventario completo' counts) and rows of tab Conteos (see conteoEventos_); now = Date | ms.
+ * due = the most recent conteo_dia at conteo_hora <= now (Cancún). done = an event with time >= due − 6 h; an event without a time (date only) counts when its date is the due date or later.
+ * → {due (ISO −05:00), done, doneAt (ISO | ''), por, lateHours (whole hours since due, 0 when done), next (ISO of the following due moment), last: {at, por} | null (latest count of any week)}
+ */
+function conteoEstado_(cfg, ajustes, now) {
+  const nowMs = now instanceof Date ? now.getTime() : Number(now), dueMs = conteoDueMs_(cfg, nowMs), dueYmd = cancunYmd_(new Date(dueMs));
+  const ev = [];
+  (ajustes || []).forEach(a => {
+    if (String(a.mot) !== 'Inventario completo') return;
+    const t = a.reg instanceof Date ? a.reg.getTime() : (a.reg === undefined || a.reg === null || a.reg === '' ? NaN : (typeof a.reg === 'number' ? a.reg : Date.parse(a.reg)));
+    const fecha = a.fecha ? cancunYmd_(a.fecha) : '';
+    if (isNaN(t) && !fecha) return;
+    const ms = !isNaN(t) ? t : Date.parse(fecha + 'T00:00:00-05:00');
+    ev.push({ ms: ms, timed: !isNaN(t), fecha: fecha, por: String(a.por || ''), ok: !isNaN(t) ? t >= dueMs - CONTEO_VENTANA_H * 3600000 : fecha >= dueYmd });
+  });
+  ev.sort((x, y) => x.ms - y.ms);
+  const good = ev.filter(e => e.ok), g = good[good.length - 1], l = ev[ev.length - 1];
+  return { due: cancunIso_(dueMs), done: !!g, doneAt: g ? cancunIso_(g.ms) : '', por: g ? g.por : '', lateHours: g ? 0 : Math.max(0, Math.floor((nowMs - dueMs) / 3600000)),
+    next: cancunIso_(dueMs + 7 * 86400000), last: l ? { at: cancunIso_(l.ms), por: l.por } : null };
+}
+/** Pure: Ajustes rows + Conteos rows → events for conteoEstado_ */
+function conteoEventos_(ajRows, conteoRows) {
+  const out = [];
+  (ajRows || []).forEach(r => { if (String(r[3]) === 'Inventario completo') out.push({ mot: 'Inventario completo', fecha: r[0], reg: r[6], por: r[5] }); });
+  (conteoRows || []).forEach(r => { if (r[0] !== '' && r[0] !== undefined) out.push({ mot: 'Inventario completo', fecha: r[0], reg: r[0], por: r[1] }); });
+  return out;
+}
+/**
+ * Pure: notifications (salud entries) of the weekly count for ONE user {nombre, rol}. Listed users (conteo_avisar): "Hoy toca conteo de stock" from the due moment until done; after 15 h
+ * (lateHours >= CONTEO_ATRASO_H) "Conteo de stock atrasado (N h)" (late: true, orange), also for every admin. Nobody else; nothing once done.
+ */
+function conteoAvisos_(est, cfg, user) {
+  if (!est || est.done || !user) return [];
+  const listed = conteoLista_(cfg && cfg.conteo_avisar).some(n => norm_(n) === norm_(user.nombre)), late = est.lateHours >= CONTEO_ATRASO_H;
+  if (late && (listed || user.rol === 'admin')) return [{ nivel: 'warn', tipo: 'conteo', texto: 'Conteo de stock atrasado (' + est.lateHours + ' h)', rol: 'todos', late: true }];
+  if (!late && listed) return [{ nivel: 'info', tipo: 'conteo', texto: 'Hoy toca conteo de stock', rol: 'todos', late: false }];
+  return [];
+}
 /** Admin only (not just the "config" permission): sets one app setting. Round 27: once a configuration code exists it also needs a live token (4th arg); the change is logged in "Cambios config". Returns the whole config. */
 function setConfig(pin, key, value, token) {
   const u = auth_(pin, 'config');
@@ -719,7 +803,9 @@ function setConfig(pin, key, value, token) {
   cfgGate_(pin, token);
   const x = validateConfig_(key, value);
   return withLock_(() => {
-    const ss = ss_(), before = cfgWrite_(ss, u, x);
+    const ss = ss_();
+    if (x.key === 'conteo_avisar') conteoAvisarCheck_(x.value, readTab_(ss, 'Usuarios', USR_HEADERS));
+    const before = cfgWrite_(ss, u, x);
     if (before !== x.value) cfgLog_(ss, u, 'config', x.key, CFG_LABELS_[x.key] || x.key, 'valor', before, x.value);
     if (x.key === 'semana_pago' && before !== x.value) setRebuildPending_(); // Eventuales / Resumen semanal are recomputed by the next rebuildFinanzas
     return { ok: true, config: readConfig_(ss) };
@@ -789,6 +875,8 @@ function getData(pin, desde, hasta) {
   });
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
   const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const cfgNow = readConfig_(ss), conteo = conteoEstado_(cfgNow, conteoEventos_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []), new Date());
+  conteoAvisos_(conteo, cfgNow, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
 
@@ -797,7 +885,7 @@ function getData(pin, desde, hasta) {
     items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
     rates: buildRates_(readTab_(ss, 'Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control,
     tours: tours, conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), u.rol === 'admin'), staff: staffFromCrew_(crewRows, today, 90),
-    comidas: comidas, fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_()
+    comidas: comidas, fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, conteo: conteo, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_()
   };
 }
 
@@ -971,27 +1059,34 @@ function addAjuste(pin, p) {
     return { ok: true };
   });
 }
-/** Full count: one Ajuste per product whose count differs from the system stock (motivo 'Inventario completo') */
+/** Full count (Inventario completo): one Ajuste per product whose count differs from the system stock (motivo 'Inventario completo') + ALWAYS one row in tab Conteos (round 40: also when nothing
+ *  differs, so the weekly reminder knows the count was done). Idempotent by cid: the first Ajustes row and the Conteos row carry it; a retry only writes what is missing. */
 function addConteo(pin, p) {
   const u = auth_(pin, 'inventario');
   return withLock_(() => {
     const ss = ss_(); p = p || {};
-    const cid = cidOf_(p.cid), shA = sheet_(ss, 'Ajustes', AJUSTE_HEADERS);
-    ensureCidCol_(shA, AJUSTE_HEADERS);
-    if (cid && cidRow_(shA, AJUSTE_HEADERS.length, cid)) return { ok: true, n: 0, dup: true }; // the first row of a count carries its id
+    const cid = cidOf_(p.cid), shA = sheet_(ss, 'Ajustes', AJUSTE_HEADERS), shC = sheet_(ss, CONTEOS_TAB, CONTEOS_HEADERS);
+    ensureCidCol_(shA, AJUSTE_HEADERS); ensureCidCol_(shC, CONTEOS_HEADERS);
+    const dupA = !!cid && !!cidRow_(shA, AJUSTE_HEADERS.length, cid), dupC = !!cid && !!cidRow_(shC, CONTEOS_HEADERS.length, cid);
+    if (dupC) return { ok: true, n: 0, dup: true }; // the Conteos row is written last: it carries the whole count
     const prodRows = readProdRows_(ss), compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS));
     const items = buildItems_(prodRows, lastCostFrom_(compras));
-    const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== ''), bit = readTab_(ss, 'Bitácora', BIT_HEADERS), bitBy = {};
-    bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
-    const moves = buildMoves_({ items: items, purchases: compras, ajustes: readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== ''), salidas: salidas, bitBy: bitBy,
-      productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss), cafeKg: cafeKgFor_(ss, salidas, bitBy, prodRows) });
-    const diffs = countDiffs_(p.counts || {}, items, stockMap_(moves));
-    if (diffs.length) {
-      const d = validYmd_(p.d) || today_(), now = new Date(), nota = clean_(p.nota, 300) || 'Conteo de inventario';
-      const sh = sheet_(ss, 'Ajustes', AJUSTE_HEADERS);
-      sh.getRange(sh.getLastRow() + 1, 1, diffs.length, AJUSTE_HEADERS.length).setValues(diffs.map((x, k) => [d, x.i, x.diff, 'Inventario completo', nota, u.nombre, now, k === 0 ? cid : (cid ? cid + '.' + k : '')]));
-      rebuildFin_();
+    let diffs = [];
+    if (!dupA) { // (a retry after a crash between the two writes: the differences are already in Ajustes)
+      const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== ''), bit = readTab_(ss, 'Bitácora', BIT_HEADERS), bitBy = {};
+      bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
+      const moves = buildMoves_({ items: items, purchases: compras, ajustes: readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== ''), salidas: salidas, bitBy: bitBy,
+        productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss), cafeKg: cafeKgFor_(ss, salidas, bitBy, prodRows) });
+      diffs = countDiffs_(p.counts || {}, items, stockMap_(moves));
     }
+    const now = new Date();
+    if (diffs.length) {
+      const d = validYmd_(p.d) || today_(), nota = clean_(p.nota, 300) || 'Conteo de inventario';
+      shA.getRange(shA.getLastRow() + 1, 1, diffs.length, AJUSTE_HEADERS.length).setValues(diffs.map((x, k) => [d, x.i, x.diff, 'Inventario completo', nota, u.nombre, now, k === 0 ? cid : (cid ? cid + '.' + k : '')]));
+    }
+    shC.getRange(shC.getLastRow() + 1, 1, 1, CONTEOS_HEADERS.length).setValues([[now, u.nombre, items.filter(i => i.controlStock && i.active).length, diffs.length, cid]]);
+    shC.getRange(shC.getLastRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm');
+    if (diffs.length) rebuildFin_();
     return { ok: true, n: diffs.length };
   });
 }
@@ -1526,7 +1621,7 @@ function cfgWrite_(ss, u, x) {
   if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.
@@ -1537,6 +1632,7 @@ function cfgApply_(ss, u, section, clave, campo, valor) {
   if (section === 'config') {
     if (campo !== 'valor') throw new Error('Campo inválido');
     const x = validateConfig_(key, valor), cfg = readConfig_(ss), before = String(cfg[x.key]);
+    if (x.key === 'conteo_avisar' && before !== x.value) conteoAvisarCheck_(x.value, readTab_(ss, 'Usuarios', USR_HEADERS));
     if (before === x.value) return { changed: false, antes: before, despues: before };
     cfgWrite_(ss, u, x);
     cfgLog_(ss, u, 'config', x.key, CFG_LABELS_[x.key] || x.key, 'valor', before, x.value);
@@ -1631,7 +1727,7 @@ function cfgAvGet(pin, token) {
   if (ss.getSheetByName('Config')) readTab_(ss, 'Config', CONFIG_HEADERS).forEach(r => { const k = String(r[0] || '').trim(); if (k && !Object.prototype.hasOwnProperty.call(CONFIG_DEFAULTS_, k)) extra.push({ key: k, valor: String(r[1] === undefined ? '' : r[1]), por: String(r[3] || '') }); });
   return { ok: true, items: items, campos: campos, tipos: tipos, roles: roles,
     conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), true),
-    config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra,
+    config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra, usuarios: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)).filter(x => x.activo).map(x => x.nombre),
     historial: cambiosFromRows_(ss.getSheetByName(CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
     opciones: { usosT: USOS_CT, usosC: USOS_CF, tarifas: tarifaRoles, barcos: Object.keys(BARCO_LABEL), tipos: ITEM_TIPOS_, prods: readProdRows_(ss).filter(r => r[0] !== '').map(r => ({ id: String(r[0]), name: String(r[1] || '') })) },
     rebuildPending: isRebuildPending_() };
@@ -1850,7 +1946,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
 if (typeof module !== 'undefined') module.exports = { estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_
 };
