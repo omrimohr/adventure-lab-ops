@@ -23,8 +23,8 @@ test('estLunes_: Monday–Sunday weeks; label', () => {
 // ---------- seed / estimate in force ----------
 const SEED = J(E.estSeed_({ gasolina_precio: '25', fruta_persona: '20', cafe_persona: '15' }));
 const R = (semana, concepto, est, real, varp, calc, nota) => ({ semana, concepto, est: est === undefined ? null : est, real: real === undefined ? null : real, varp: varp === undefined ? null : varp, prom: null, calc: calc || '', nota: nota || '' });
-test('estSeed_: fixed L/h per group + the two Config values (round 39: no café)', () => {
-  assert.deepStrictEqual(SEED, { gas_ponton: 6.1, gas_catamaran: 0.7, gas_monocasco: 0.6, gas_hobie: 0, gas_precio: 25, fruta_persona: 20 });
+test('estSeed_: fixed L/h per group + the Config values (round 39: cafe_g seed 150 g)', () => {
+  assert.deepStrictEqual(SEED, { gas_ponton: 6.1, gas_catamaran: 0.7, gas_monocasco: 0.6, gas_hobie: 0, gas_precio: 25, fruta_persona: 20, cafe_g: 150 });
   assert.strictEqual(J(E.estSeed_({ gasolina_precio: '30', fruta_persona: '12.5', cafe_persona: '0' })).fruta_persona, 12.5);
   assert.strictEqual(J(E.estSeed_({})).gas_precio, 25, 'missing Config → defaults');
 });
@@ -143,7 +143,7 @@ test('estimadosReport_: last weeks (from the first week), Estimado / Real / Δ% 
   const g = rep.semanas[0].filas.find(f => f.concepto === 'gas_ponton');
   assert.deepStrictEqual([g.est, g.real, g.varp, g.alerta, g.prox, g.unidad], [6.1, 7.32, 20, true, 7.32, 'L/h']);
   assert.strictEqual(rep.semanas[1].filas.find(f => f.concepto === 'cafe_persona'), undefined, 'café is not in the weekly table'); assert.strictEqual(rep.semanas[1].filas.find(f => f.concepto === 'gas_ponton').alerta, false, 'week not over: no alert');
-  assert.strictEqual(rep.semanas[1].filas.length, 6); assert.strictEqual(rep.actual, '2026-12-07');
+  assert.strictEqual(rep.semanas[1].filas.length, 7, 'round 39: + Café por salida'); assert.strictEqual(rep.actual, '2026-12-07');
 });
 
 // ---------- café product, config ----------
@@ -195,11 +195,11 @@ test('end to end: week closed on the first rebuild after it ends — Estimados w
   assert.deepStrictEqual([row(W, 'gas_ponton')[2], row(W, 'gas_ponton')[3], row(W, 'gas_ponton')[4], row(W, 'gas_ponton')[5]], [6.1, 6.67, 9.3, 6.1]);
   assert.strictEqual(row('2026-12-07', 'gas_ponton')[2], 6.67, "next week's estimate");
   assert.ok(/^2026-12-08 /.test(String(row(W, 'gas_ponton')[6])), 'Calculado = Cancún time of the close');
-  assert.strictEqual(est.length, 12, '6 conceptos × 2 weeks');
+  assert.strictEqual(est.length, 14, '7 conceptos × 2 weeks');
   const c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
   assert.deepStrictEqual([by('9100')[CH.indexOf('Gasolina (L)')], by('9100')[CH.indexOf('Gasolina (MXN)')], by('9100')[CH.indexOf('Gasolina fuente')]], [18.3, 457.5, 'estimado'], 'the week of 30 nov keeps ITS estimate (seed), not the new one');
   const before = JSON.stringify(est); e.G.ex.rebuildAll(); assert.strictEqual(JSON.stringify(e.rows('Estimados')), before, 'idempotent');
-  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 12);
+  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 14);
   const d = J(e.G.ex.getData('0000', '2026-11-25', '2026-12-10'));
   assert.ok(d.salud.some(a => a.tipo === 'estimado' && /Gasolina pontón: \+9% vs promedio \(sem 30 nov\)/.test(a.texto)));
   e.G.ex.saveUser('0000', { nombre: 'Jesús', pinNuevo: '3333', rol: 'op' });

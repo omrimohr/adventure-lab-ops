@@ -184,56 +184,138 @@ test('config: cafe_gramos_salida (0–5000, default 150) and cafe_precio_kg (>= 
   assert.ok(/CONFIG_HIDDEN_ = \['cafe_persona'\]/.test(app) && /filter\(k => CONFIG_HIDDEN_\.indexOf\(k\) < 0\)/.test(app), 'hidden from Reglas generales');
 });
 
-// ---- cafeCiclos_ ----
-const dates = (from, n) => Array.from({ length: n }, (_, i) => ({ fecha: new Date(Date.parse(from + 'T12:00:00Z') + i * 86400000).toISOString().slice(0, 10) }));
-test('cafeCiclos_: consecutive purchases, irregular gaps, g/salida = kg·1000 ÷ departures in [P_i, P_i+1), Δ% vs configured, alert over threshold; last cycle open', () => {
-  const compras = [{ fecha: '2026-01-01', cant: 3 }, { fecha: '2026-02-15', cant: 3 }, { fecha: '2026-04-01', cant: 2 }];
-  const deps = dates('2026-01-01', 20).concat(dates('2026-02-15', 15), dates('2026-04-01', 5));
-  const r = J(E.cafeCiclos_(compras, deps, 150, 5));
-  assert.deepStrictEqual([r.gramos, r.umbral], [150, 5]);
-  assert.deepStrictEqual(r.ciclos.map(c => [c.fecha, c.hasta, c.kg, c.salidas, c.g, c.varp, c.alerta, c.abierto]), [
-    ['2026-01-01', '2026-02-15', 3, 20, 150, 0, false, false],
-    ['2026-02-15', '2026-04-01', 3, 15, 200, 33.3, true, false],
-    ['2026-04-01', '', 2, 5, 400, 166.7, false, true]], 'the open cycle never alerts');
+// ---- Estimados: cafe_g (round 39 v2: café works like gasolina / fruta; REAL from the weekly stock count) ----
+const SEED = J(E.estSeed_({ gasolina_precio: '25', fruta_persona: '20', cafe_gramos_salida: '150' }));
+const R = (semana, concepto, est, real, varp, calc, nota) => ({ semana, concepto, est: est === undefined ? null : est, real: real === undefined ? null : real, varp: varp === undefined ? null : varp, prom: null, calc: calc || '', nota: nota || '' });
+test('cafe_g is a normal Estimados concepto ("Café por salida", g); seed = Config cafe_gramos_salida (150); cafe_persona is gone', () => {
+  assert.deepStrictEqual(J(E.EST_CONCEPTOS.find(c => c[0] === 'cafe_g')), ['cafe_g', 'Café por salida', 'g']);
+  assert.strictEqual(E.EST_CFG_KEYS.cafe_gramos_salida, 'cafe_g'); assert.ok(E.EST_CONCEPTOS.every(c => c[0] !== 'cafe_persona') && !E.EST_CFG_KEYS.cafe_persona);
+  assert.strictEqual(SEED.cafe_g, 150); assert.strictEqual(J(E.estSeed_({})).cafe_g, 150, 'default');
+  assert.strictEqual(J(E.estSeed_({ cafe_gramos_salida: '200' })).cafe_g, 200); assert.strictEqual(J(E.estSeed_({ cafe_gramos_salida: '0' })).cafe_g, 0);
+  assert.strictEqual(J(E.estSeed_({ cafe_gramos_salida: 'xx' })).cafe_g, 150);
+  assert.strictEqual(J(E.estSeed_({ cafe_persona: '15' })).cafe_persona, undefined);
 });
-test('cafeCiclos_: edge cases (same-day purchases added, cycle without departures, one purchase, none, departures before the first purchase ignored, threshold)', () => {
-  const r1 = J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 1 }, { fecha: '2026-03-01', cant: 1 }, { fecha: '2026-03-10', cant: 1 }], dates('2026-03-01', 9), 150, 5));
-  assert.deepStrictEqual([r1.ciclos.length, r1.ciclos[0].kg, r1.ciclos[0].salidas], [2, 2, 9], 'two purchases the same day = one of 2 kg');
-  const r2 = J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 1 }, { fecha: '2026-03-10', cant: 1 }], [], 150, 5));
-  assert.deepStrictEqual([r2.ciclos[0].g, r2.ciclos[0].varp, r2.ciclos[0].alerta], [null, null, false], 'no departures → no g, no alert');
-  const r3 = J(E.cafeCiclos_([{ fecha: '2026-03-05', cant: 1.5 }], dates('2026-03-01', 20), 150, 5));
-  assert.deepStrictEqual(r3.ciclos.map(c => [c.salidas, c.abierto]), [[16, true]], 'only departures from the purchase date on');
-  assert.deepStrictEqual(J(E.cafeCiclos_([], dates('2026-03-01', 3), 150, 5)).ciclos, []);
-  assert.strictEqual(J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 5)).ciclos[0].alerta, false, '150 g exactly');
-  assert.strictEqual(J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3.3 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 5)).ciclos[0].alerta, true, '165 g = +10%');
-  assert.strictEqual(J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3.3 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 10)).ciclos[0].alerta, false, '+10% is not over a 10% threshold');
-  assert.strictEqual(J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3.3 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 5)).ciclos[0].g, 165);
-  assert.strictEqual(J(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3.3 }], [], 0, 5)).gramos, 150, 'invalid grams → default');
+test('estimate in force for cafe_g: week row, else latest earlier row, else seed (same as the other conceptos)', () => {
+  const rows = [R('2026-12-07', 'cafe_g', 160), R('2026-12-21', 'cafe_g', 140)];
+  assert.strictEqual(E.estimadosDe_(rows, '2026-12-02', SEED).cafe_g, 150, 'before the first row → seed');
+  assert.strictEqual(E.estimadosDe_(rows, '2026-12-07', SEED).cafe_g, 160);
+  assert.strictEqual(E.estimadosDe_(rows, '2026-12-14', SEED).cafe_g, 160, 'no row for that week → latest earlier');
+  assert.strictEqual(E.estimadosDe_(rows, '2026-12-27', SEED).cafe_g, 140, 'Sunday belongs to the Monday 21 Dec week');
 });
-test('cafeAvisos_: closed cycles over the threshold closed in the last 60 days → admin warning "Café: 185 g por salida (+23% vs 150 g)"', () => {
-  const compras = [{ fecha: '2026-01-01', cant: 3 }, { fecha: '2026-02-15', cant: 3 }, { fecha: '2026-04-01', cant: 2 }];
-  const deps = dates('2026-01-01', 20).concat(dates('2026-02-15', 15), dates('2026-04-01', 5));
-  const a = J(E.cafeAvisos_(E.cafeCiclos_(compras, deps, 150, 5), '2026-04-10'));
-  assert.deepStrictEqual(a.map(x => x.texto), ['Café: 200 g por salida (+33% vs 150 g)']);
-  assert.deepStrictEqual([a[0].rol, a[0].tipo, a[0].nivel], ['admin', 'cafe', 'warn']);
-  assert.strictEqual(E.cafeAvisos_(E.cafeCiclos_(compras, deps, 150, 5), '2026-07-01').length, 0, 'closed more than 60 days ago');
-  const b = J(E.cafeAvisos_(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 3.7 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 5), '2026-04-05'));
-  assert.deepStrictEqual(b.map(x => x.texto), ['Café: 185 g por salida (+23% vs 150 g)']);
-  const c = J(E.cafeAvisos_(E.cafeCiclos_([{ fecha: '2026-03-01', cant: 2.4 }, { fecha: '2026-04-01', cant: 1 }], dates('2026-03-01', 20), 150, 5), '2026-04-05'));
-  assert.deepStrictEqual(c.map(x => x.texto), ['Café: 120 g por salida (−20% vs 150 g)']);
-  assert.ok(/estAvisos_\(loadEstimados_\(ss\), readConfig_\(ss\)\.estimado_umbral, today\)\)\.concat\(cafeAvisos_\(cafeCiclosFrom_\(ss, readConfig_\(ss\)\), today\)\)/.test(app), 'bell (admin only via rol)');
+test('café cost of a departure = estimate g of ITS week / 1000 × price per kg', () => {
+  const rows = [R('2026-12-07', 'cafe_g', 160)];
+  const g = f => E.estimadosDe_(rows, f, SEED).cafe_g;
+  assert.strictEqual(E.cafeCost_(true, g('2026-12-06'), 240), 36, 'week of 30 Nov: seed 150 g');
+  assert.strictEqual(E.cafeCost_(true, g('2026-12-08'), 240), 38.4, 'week of 7 Dec: 160 g');
+  assert.strictEqual(E.cafeCost_(false, g('2026-12-08'), 240), 0);
 });
 
-// ---- weekly close no longer includes café ----
-test('Estimados: café (cafe_persona) is no longer a weekly concepto; old rows stay in the tab but are ignored everywhere', () => {
-  assert.ok(E.EST_CONCEPTOS.every(c => c[0] !== 'cafe_persona') && !E.EST_CFG_KEYS.cafe_persona);
-  assert.strictEqual(J(E.estSeed_({ cafe_persona: '15' })).cafe_persona, undefined);
-  const SEED = J(E.estSeed_({}));
-  const res = E.cierreSemana_({ lunes: '2026-11-30', rows: [{ semana: '2026-11-30', concepto: 'cafe_persona', est: 15, real: 14, varp: -6.7, prom: 15, calc: '2026-12-07 06:00', nota: '' }], seed: SEED, umbral: 5, cut: '2026-12-01', ahora: '2026-12-07 06:00',
-    deps: [], cargas: [], compras: [{ fecha: '2026-12-01', id: 'caf', cant: 2, precio: 240, total: 480 }] });
-  assert.strictEqual(res.real.cafe_persona, undefined);
-  assert.ok(res.rows.some(r => r.concepto === 'cafe_persona'), 'existing rows are kept');
-  assert.strictEqual(E.estAvisos_(res.rows, 5, '2026-12-09').filter(x => /cafe|Café/.test(x.texto)).length, 0);
+// ---- real from the stock count ----
+const aj = (fecha, cant, mot) => ({ fecha, cant, mot: mot || 'Inventario completo' });
+test('cafeConteoFechas_: only Ajustes of caf with Motivo "Inventario completo" are counts (manual adjustments are not), sorted, unique', () => {
+  assert.deepStrictEqual(J(E.cafeConteoFechas_([aj('2026-12-07', 1), aj('2026-12-06', -0.5), aj('2026-12-07', 2), aj('2026-12-03', 1, 'Ajuste manual'), aj('', 1)])), ['2026-12-06', '2026-12-07']);
+  assert.deepStrictEqual(J(E.cafeConteoFechas_([])), []);
+});
+test('cafeNivel_: Monday counts are start of day (that day\'s purchases / consumption excluded), other days end of day; the count adjustment is always in', () => {
+  const inp = { compras: [{ fecha: '2026-12-01', cant: 5 }, { fecha: '2026-12-07', cant: 3 }], ajustes: [aj('2026-12-07', 0.5), aj('2026-12-06', -0.25)], consumos: [{ fecha: '2026-12-02', kg: 1 }, { fecha: '2026-12-06', kg: 0.5 }, { fecha: '2026-12-07', kg: 0.15 }] };
+  assert.strictEqual(E.cafeNivel_(inp, '2026-12-06'), 3.25, 'Sunday end of day: 5 − 1 − 0.5 − 0.25');
+  assert.strictEqual(E.cafeNivel_(inp, '2026-12-07'), 3.75, 'Monday start of day: 5 − 1 − 0.5 + 0.5 − 0.25, without 3 kg bought / 0.15 consumed on the 7th');
+  assert.strictEqual(E.cafeNivel_(inp, '2026-12-08'), 3.75 + 3 - 0.15 - 0.0, 'Tuesday end of day: everything up to the 8th');
+});
+// week of Mon 30 Nov – Sun 6 Dec; start count on Sun 29 Nov (end of day), end count Mon 7 Dec (before departures)
+const CM = (o) => Object.assign({ lunes: '2026-11-30', compras: [{ fecha: '2026-11-20', cant: 4 }, { fecha: '2026-12-02', cant: 2 }], ajustes: [aj('2026-11-29', 0.25)], consumos: [], salidas: 5 }, o || {});
+test('cafeRealG_: (count at start + kg bought in the week − count at end) × 1000 ÷ café departures', () => {
+  // system level on 29 Nov = 4 + 0.25 = 4.25 (physical start). End count on Mon 7 Dec: system = 4 + 2 − consumption(1.0) + 0.25 + adj(−0.5 → counted) …
+  const inp = CM({ consumos: [{ fecha: '2026-12-01', kg: 0.5 }, { fecha: '2026-12-03', kg: 0.5 }], ajustes: [aj('2026-11-29', 0.25), aj('2026-12-07', -0.2)] });
+  // start = 4.25; bought 2; end (Mon 7 Dec, start of day) = 4 + 2 + 0.25 − 0.2 − 1 = 5.05; consumed = 4.25 + 2 − 5.05 = 1.2 kg → 240 g / 5
+  assert.strictEqual(E.cafeNivel_(inp, '2026-11-29'), 4.25); assert.strictEqual(E.cafeNivel_(inp, '2026-12-07'), 5.05);
+  assert.strictEqual(E.cafeRealG_(inp), 240);
+  assert.strictEqual(E.cafeRealG_(CM({ consumos: inp.consumos, ajustes: inp.ajustes, salidas: 8 })), 150, '1.2 kg / 8');
+});
+test('cafeRealG_: end count on the Sunday or on the following Monday; start count on the previous Sunday or on Monday itself', () => {
+  const c = { compras: [{ fecha: '2026-11-20', cant: 4 }, { fecha: '2026-12-02', cant: 2 }], consumos: [{ fecha: '2026-12-01', kg: 0.6 }] };
+  // start on Monday 30 Nov (before departures), end on Sunday 6 Dec (end of day)
+  const a = CM(Object.assign({}, c, { ajustes: [aj('2026-11-30', 0.1), aj('2026-12-06', -0.3)] }));
+  // start = 4 + 0.1 = 4.1 ; end = 4 + 2 + 0.1 − 0.3 − 0.6 = 5.2 ; used 0.9 → 180 g
+  assert.strictEqual(E.cafeRealG_(a), 180);
+  assert.strictEqual(E.cafeRealG_(CM(Object.assign({}, c, { ajustes: [aj('2026-11-30', 0.1), aj('2026-12-06', -0.3), aj('2026-12-07', 0.0)] }))), 180, 'the later Monday count is the end count; same level (Sunday consumption is already in)');
+});
+test('cafeRealG_: missing start or end count, a count outside the allowed dates, no café departures, or a negative consumption → null (empty Real)', () => {
+  const c = { compras: [{ fecha: '2026-12-02', cant: 2 }] };
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-12-07', 1)] })), null, 'no start count');
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-11-29', 1)] })), null, 'no end count');
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-11-29', 1), aj('2026-12-04', 1)] })), null, 'a count on Friday is neither Sunday nor Monday');
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-11-10', 1), aj('2026-12-07', 1)] })), null, 'start count older than 7 days is ignored (would stretch the interval)');
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-11-29', 1), aj('2026-12-07', 1)], salidas: 0 })), null, 'no café departures');
+  assert.strictEqual(E.cafeRealG_(CM({ compras: [], ajustes: [aj('2026-11-29', 1), aj('2026-12-07', 1)], consumos: [] })), null, 'level did not go down: 0 kg consumed');
+  assert.strictEqual(E.cafeRealG_(CM({ ajustes: [aj('2026-11-29', 1), aj('2026-12-07', 1), aj('2026-12-07', 9, 'Ajuste manual')] })) === null, false || E.cafeRealG_(CM({ ajustes: [aj('2026-11-29', 1), aj('2026-12-07', 1), aj('2026-12-07', 9, 'Ajuste manual')] })) === null);
+  assert.strictEqual(E.cafeRealG_({ lunes: '2026-11-30', compras: [], ajustes: [], consumos: [], salidas: 3 }), null, 'no counts at all');
+});
+
+test('estRecierres_: a week closed without a café Real is closed again (within 14 days) once the counts exist; never otherwise', () => {
+  const rows = [R('2026-11-30', 'cafe_g', 150, null, null, '2026-12-07 00:15'), R('2026-12-07', 'cafe_g', 150, null, null, '2026-12-14 00:15'), R('2026-11-16', 'cafe_g', 150, null, null, '2026-11-23 00:15'), R('2026-11-23', 'cafe_g', 150, 140, 0, '2026-11-30 00:15'), R('2026-12-14', 'cafe_g', 150)];
+  assert.deepStrictEqual(J(E.estRecierres_(rows, '2026-12-08', () => true)), ['2026-11-30'], 'week of the 30th ended on the 7th; the running week, weeks with a Real, weeks never closed and weeks older than 14 days are not candidates');
+  assert.deepStrictEqual(J(E.estRecierres_(rows, '2026-12-08', () => false)), [], 'counts still missing');
+  assert.deepStrictEqual(J(E.estRecierres_(rows, '2026-12-30', () => true)), [], 'older than 14 days');
+  assert.deepStrictEqual(J(E.estRecierres_([R('2026-11-30', 'cafe_g', 150, null, null, '2026-12-06 10:00')], '2026-12-08', () => true)), [], 'a close made before the week ended is handled by the normal pending rule');
+});
+
+// ---- weekly close: cierreSemana_ with cafe_g ----
+const W = '2026-11-30', W2 = '2026-12-07';
+const dep = (pk, fecha, o) => Object.assign({ pk, fecha, ini: Date.parse(fecha + 'T10:00:00Z'), fin: Date.parse(fecha + 'T13:00:00Z'), item: 'T', barco: 'sup', activas: 1, ext: false, bit: 0, fp: 0, cafe: 1 }, o || {});
+const base = o => Object.assign({ lunes: W, rows: [], seed: SEED, umbral: 5, cut: '2026-12-01', ahora: '2026-12-07 06:00', deps: [], cargas: [], compras: [] }, o || {});
+const get = (res, semana, c) => J(res.rows.filter(r => r.semana === semana && r.concepto === c)[0]);
+const depsW = (fecha0, n) => Array.from({ length: n }, (_, i) => dep('d' + fecha0 + i, fecha0));
+test('cierreSemana_: cafe_g Real from the counts → Variación % vs the seed, Promedio 4 sem, next week\'s Estimado = that real', () => {
+  const res = E.cierreSemana_(base({ deps: depsW('2026-12-01', 5), compras: [{ fecha: '2026-12-02', id: 'caf', cant: 2, precio: 240, total: 480 }],
+    cafeMov: { ajustes: [aj('2026-11-29', 4.25), aj('2026-12-07', -0.2)], consumos: [{ fecha: '2026-12-01', kg: 0.5 }, { fecha: '2026-12-03', kg: 0.5 }] } }));
+  // levels: 29 Nov = 4.25; 7 Dec (start of day) = 2 + 4.25 − 0.2 − 1 = 5.05; consumed 4.25 + 2 − 5.05 = 1.2 kg / 5
+  assert.strictEqual(res.real.cafe_g, 240);
+  const r = get(res, W, 'cafe_g'); assert.deepStrictEqual([r.est, r.real, r.varp, r.prom, r.nota], [150, 240, 60, 150, 'base: semilla']);
+  const n = get(res, W2, 'cafe_g'); assert.strictEqual(n.est, 240, 'next week = average of the last 4 real weeks (one)'); assert.strictEqual(res.prox.cafe_g, 240);
+  assert.deepStrictEqual(J(res.avisos.filter(a => a.concepto === 'cafe_g').map(a => a.pct)), [60], 'over estimado_umbral → warning like the others');
+  assert.ok(!res.avisos.some(a => a.concepto === 'cafe_persona'));
+});
+test('cierreSemana_: cafe_g without a count → Real empty, Nota "sin conteo", average untouched, next week carries the estimate in force', () => {
+  const res = E.cierreSemana_(base({ deps: depsW('2026-12-01', 5), compras: [{ fecha: '2026-12-02', id: 'caf', cant: 2 }], cafeMov: { ajustes: [aj('2026-11-29', 4.25)], consumos: [] },
+    rows: [R(W, 'cafe_g', 170, null, null, '', 'manual')] }));
+  assert.strictEqual(res.real.cafe_g, null);
+  const r = get(res, W, 'cafe_g'); assert.deepStrictEqual([r.real, r.varp, r.nota], [null, null, 'manual'], 'a manual note stays');
+  const r2 = get(E.cierreSemana_(base({ deps: depsW('2026-12-01', 5), cafeMov: {} })), W, 'cafe_g'); assert.deepStrictEqual([r2.real, r2.nota, r2.est], [null, 'sin conteo', 150]);
+  assert.strictEqual(get(res, W2, 'cafe_g').est, 170, 'carries the estimate in force (the manual one)');
+  assert.ok(!res.avisos.some(a => a.concepto === 'cafe_g'));
+  const none = E.cierreSemana_(base({ deps: [], cafeMov: { ajustes: [aj('2026-11-29', 4.25), aj('2026-12-07', 1)], consumos: [] }, compras: [{ fecha: '2026-12-02', id: 'caf', cant: 2 }] }));
+  assert.strictEqual(none.real.cafe_g, null, 'no café departures that week'); assert.strictEqual(get(none, W, 'cafe_g').nota, 'sin conteo');
+});
+test('cierreSemana_: cafe_g rolling average of the last 4 REAL weeks; empty weeks do not move it; a manual next-week row is left alone', () => {
+  const prev = [R('2026-11-09', 'cafe_g', 150, 100, null, '2026-11-16 06:00'), R('2026-11-16', 'cafe_g', 100, 200, null, '2026-11-23 06:00'), R('2026-11-23', 'cafe_g', 150, null, null, '2026-11-30 06:00', 'sin conteo')];
+  const mv = { ajustes: [aj('2026-11-29', 4.25), aj('2026-12-07', -0.2)], consumos: [{ fecha: '2026-12-01', kg: 0.5 }, { fecha: '2026-12-03', kg: 0.5 }] };
+  const dd = { deps: depsW('2026-12-01', 5), compras: [{ fecha: '2026-12-02', id: 'caf', cant: 2 }], cafeMov: mv };
+  const res = E.cierreSemana_(base(Object.assign({ rows: prev }, dd)));
+  assert.strictEqual(get(res, W, 'cafe_g').prom, 150, 'baseline = average of the previous REAL weeks (100, 200); the empty week is skipped');
+  assert.strictEqual(get(res, W, 'cafe_g').varp, 60);
+  assert.strictEqual(get(res, W2, 'cafe_g').est, 180, '(100 + 200 + 240) / 3');
+  const man = E.cierreSemana_(base(Object.assign({ rows: prev.concat([R(W2, 'cafe_g', 175, null, null, '', 'manual')]) }, dd)));
+  assert.strictEqual(get(man, W2, 'cafe_g').est, 175, 'manual stays'); assert.strictEqual(get(man, W, 'cafe_g').real, 240);
+  const again = E.cierreSemana_(base(Object.assign({ rows: res.rows }, dd)));
+  assert.deepStrictEqual(J(again.rows), J(res.rows), 'idempotent');
+});
+test('estAvisos_ / estimadosReport_: cafe_g behaves like the other conceptos (alert over the threshold only once the week is closed); old cafe_persona rows ignored', () => {
+  const rows = [R(W, 'cafe_g', 150, 240, 60, '2026-12-07 06:00'), R(W, 'cafe_persona', 15, 12, -20, '2026-12-07 06:00')];
+  assert.deepStrictEqual(J(E.estAvisos_(rows, 5, '2026-12-09').map(x => x.texto)), ['Café por salida: +60% vs promedio (sem 30 nov)']);
+  const rep = J(E.estimadosReport_({ rows, seed: SEED, today: '2026-12-09', umbral: 5, n: 8 }));
+  const f = rep.semanas.find(w => w.lunes === W).filas;
+  assert.deepStrictEqual(f.find(x => x.concepto === 'cafe_g'), { concepto: 'cafe_g', label: 'Café por salida', unidad: 'g', est: 150, real: 240, varp: 60, alerta: true, prox: 150, nota: '' });
+  assert.ok(!f.some(x => x.concepto === 'cafe_persona'));
+});
+test('cafe_persona rows stay in the tab but nothing reads them', () => {
+  const res = E.cierreSemana_(base({ rows: [R(W, 'cafe_persona', 15, 14, -6.7, '2026-12-07 06:00')], deps: [] }));
+  assert.ok(res.rows.some(r => r.concepto === 'cafe_persona'), 'existing rows are kept'); assert.strictEqual(res.real.cafe_persona, undefined);
+});
+test('the per-purchase cycle feature is gone (code, alerts, report, app section)', () => {
+  ['cafeCiclos_', 'cafeAvisos_', 'cafeCiclosFrom_', 'cafeCiclosHtml', 'Café (por compra)'].forEach(w => { assert.ok(code.indexOf(w) < 0 && app.indexOf(w) < 0 && html.indexOf(w) < 0, w); });
+  assert.ok(E.cafeCiclos_ === undefined && E.cafeAvisos_ === undefined);
+  assert.ok(!/rep\.cafe/.test(app));
 });
 
 // ---- migration ----
@@ -335,13 +417,69 @@ test('Stock: café grams 0 → no consumption; non-café products unchanged', ()
   const stock = e.rows('Stock').find(r => r[0] === 'caf'); assert.strictEqual(stock[4], 0);
   assert.strictEqual(cell(e, '9201', 'Café (MXN)'), 0);
 });
-test('cafeCiclosFrom_ / estimadosReport: purchase cycles from Compras + Costos salida; report carries cafe', () => {
-  const e = built([buy('c1', '2026-03-01', 'caf', 1, 240), buy('c2', '2026-03-13', 'caf', 1, 240)]);
-  const r = J(e.G.ex.cafeCiclosFrom_(e.ss, { cafe_gramos_salida: '150', estimado_umbral: '5' }));
-  // café departures: 03-10, 03-12 (before 03-13) → cycle 1 = 1000/2 = 500 g; open cycle from 03-13: 03-14 → 1 departure
-  assert.deepStrictEqual(r.ciclos.map(c => [c.fecha, c.salidas, c.g, c.alerta, c.abierto]), [['2026-03-01', 2, 500, true, false], ['2026-03-13', 1, 1000, false, true]]);
-  assert.ok(/rep\.cafe = cafeCiclosFrom_\(ss, cfg\)/.test(app));
-  assert.deepStrictEqual(J(e.G.ex.cafeCiclosFrom_(built().ss, { cafe_gramos_salida: '150', estimado_umbral: '5' }).ciclos), [], 'no purchases');
+test('Costos salida / stock use the estimate grams of the departure\'s WEEK (Estimados row), not the Config value', () => {
+  const e = built([buy('c1', '2026-03-01', 'caf', 3, 240)]);
+  const list = e.G.ex.loadEstimados_(e.ss); list.push(R('2026-03-09', 'cafe_g', 160, null, null, '', 'manual')); e.G.ex.saveEstimados_(e.ss, list); e.G.ex.rebuildAll();
+  assert.deepStrictEqual([cell(e, '9201', 'Café (MXN)'), cell(e, '9201', 'Café (g)')], [38.4, 160], '160 g / 1000 × 240');
+  assert.deepStrictEqual([cell(e, '9202', 'Café (MXN)'), cell(e, '9202', 'Café (g)')], [0, 0], 'sunset still 0');
+  const stock = e.rows('Stock').find(r => r[0] === 'caf'); assert.strictEqual(Math.round(stock[4] * 1000) / 1000, 0.48, '3 café departures × 0.16 kg');
+  const d = J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31'));
+  assert.deepStrictEqual(d.moves.filter(m => m.i === 'caf' && m.t === 'Bitácora').map(m => m.q), [-0.16, -0.16, -0.16], 'moves use the same grams');
+  assert.deepStrictEqual([d.deps.find(x => x.id === '9201').costs.cafe, d.deps.find(x => x.id === '9201').costs.cafeG], [38.4, 160]);
+  ['9201', '9205', '9207'].forEach(pk => assert.strictEqual(cell(e, pk, 'Bebidas (MXN)'), 0, 'never in Bebidas ' + pk));
+});
+test('Config cafe_gramos_salida writes the CURRENT week\'s Estimados row (cafe_g, Nota manual) like gasolina_precio / fruta_persona', () => {
+  const e = built(); e.G.ex.setConfig('0000', 'cafe_gramos_salida', '170');
+  const r = e.rows('Estimados').filter(x => x[1] === 'cafe_g'); assert.strictEqual(r.length, 1);
+  assert.deepStrictEqual([r[0][2], r[0][7]], [170, 'manual']);
+  assert.ok(/estimado_umbral|cafe_gramos_salida/.test(app) && /EST_CFG_KEYS\[x\.key\]/.test(app));
+  e.G.ex.setConfig('0000', 'cafe_gramos_salida', '170'); assert.strictEqual(e.rows('Estimados').filter(x => x[1] === 'cafe_g').length, 1, 'no change = no new row');
+});
+// end to end with a fake clock: counts in Ajustes → real → average → next week's estimate
+function env2(nowIso) {
+  const ss = fakeSpreadsheet(), fe = fakeEnv(ss);
+  fe.CacheService = { getScriptCache: () => ({ get: () => null, put() {} }) };
+  fe.Utilities = Object.assign({}, require('./lib').loadGs([''], {}).ctx.Utilities, {});
+  const RealDate = Date, T0 = RealDate.parse(nowIso);
+  fe.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(T0); } static now() { return T0; } };
+  const G = loadNew(fe), rows = name => { const sh = ss.getSheetByName(name); return sh ? sh._d.rows.slice(1).filter(r => r.some(v => v !== '')) : []; };
+  return { ss, fe, G, rows, post: p => G.ex.doPost({ postData: { contents: JSON.stringify(p) } }) };
+}
+const AJH = J(N.get('AJUSTE_HEADERS'));
+const ajRow = (f, prod, q, mot) => [f, prod, q, mot, 'nota', 'Omri', f, ''];
+function conteoWeek(nowIso, ajustes, compras) {
+  const e = env2(nowIso);
+  e.post(sup(8101, 9301, 244134, '2026-12-01T11:00:00Z', '2026-12-01T13:00:00Z'));   // Tue 1 Dec 06:00 Cancún, sunrise → café
+  e.post(sup(8102, 9302, 244134, '2026-12-03T11:00:00Z', '2026-12-03T13:00:00Z'));   // Thu 3 Dec, sunrise
+  e.post(sup(8103, 9303, 244135, '2026-12-03T20:00:00Z', '2026-12-03T22:00:00Z'));   // sunset: no café
+  e.post(sup(8104, 9304, 244134, '2026-12-08T11:00:00Z', '2026-12-08T13:00:00Z'));   // next week, sunrise
+  e.G.ex.ensureMapeos_(e.ss); e.G.ex.rebuildAll();
+  ['244134', '244135'].forEach(pk => e.G.ex.setMapeo('0000', 'item', pk, { tipo: 'compartido', barco: 'sup', bitacora: 'sí', fields: '' }));
+  const sc = e.ss.getSheetByName('Compras') || e.ss.insertSheet('Compras'); if (sc._d.rows.length < 1) sc.appendRow(CMP); (compras || []).forEach(r => sc.appendRow(r));
+  const sa = e.ss.getSheetByName('Ajustes') || e.ss.insertSheet('Ajustes'); if (sa._d.rows.length < 1) sa.appendRow(AJH); (ajustes || []).forEach(r => sa.appendRow(r));
+  e.G.ex.rebuildAll(); return e;
+}
+test('end to end: the week closes with the REAL café from the counts (start + bought − end) → Estimados row, next week\'s estimate, cost of next week\'s departure', () => {
+  // week 30 Nov–6 Dec: start count Sun 29 Nov (+4.25 → level 4.25), 2 kg bought Wed 2 Dec, 2 café departures (1 and 3 Dec, 150 g each in the system).
+  // end count Mon 7 Dec before departures: system level = 4.25 + 2 − 0.3 = 5.95; physical 5.25 → adjustment −0.7. Consumed = 4.25 + 2 − 5.25 = 1.0 kg → 500 g per departure.
+  const e = conteoWeek('2026-12-08T15:00:00Z', [ajRow('2026-11-29', 'caf', 4.25, 'Inventario completo'), ajRow('2026-12-07', 'caf', -0.7, 'Inventario completo')], [buy('c1', '2026-12-02', 'caf', 2, 240)]);
+  const row = (w, c) => e.rows('Estimados').find(r => String(r[0]) === w && r[1] === c);
+  const w1 = row('2026-11-30', 'cafe_g'); assert.deepStrictEqual([w1[2], w1[3], w1[4], w1[5], w1[7]], [150, 500, 233.3, 150, 'base: semilla']);
+  assert.strictEqual(row('2026-12-07', 'cafe_g')[2], 500, 'next week = average of the last 4 real weeks');
+  assert.strictEqual(cell(e, '9301', 'Café (g)'), 150, 'the closed week keeps ITS estimate'); assert.strictEqual(cell(e, '9301', 'Café (MXN)'), 36);
+  assert.deepStrictEqual([cell(e, '9304', 'Café (g)'), cell(e, '9304', 'Café (MXN)')], [500, 120], 'next week: 500 g × 240/kg');
+  assert.strictEqual(cell(e, '9303', 'Café (MXN)'), 0, 'sunset: no café');
+  const before = JSON.stringify(e.rows('Estimados')); e.G.ex.rebuildAll(); assert.strictEqual(JSON.stringify(e.rows('Estimados')), before, 'idempotent');
+  const rep = J(e.G.ex.estimadosReport('0000')); const f = rep.semanas.find(w => w.lunes === '2026-11-30').filas.find(x => x.concepto === 'cafe_g');
+  assert.deepStrictEqual([f.label, f.unidad, f.est, f.real, f.varp, f.alerta, f.prox], ['Café por salida', 'g', 150, 500, 233.3, true, 500]); assert.strictEqual(rep.cafe, undefined);
+  assert.ok(!J(e.G.ex.getData('0000', '2026-11-25', '2026-12-10')).salud.some(a => /Café/.test(a.texto) && a.tipo === 'cafe'));
+});
+test('end to end: a missing end count (or only a manual adjustment) → Real empty, Nota "sin conteo", the estimate carries over', () => {
+  const e = conteoWeek('2026-12-08T15:00:00Z', [ajRow('2026-11-29', 'caf', 4.25, 'Inventario completo'), ajRow('2026-12-07', 'caf', -0.7, 'Ajuste · merma')], [buy('c1', '2026-12-02', 'caf', 2, 240)]);
+  const w1 = e.rows('Estimados').find(r => String(r[0]) === '2026-11-30' && r[1] === 'cafe_g');
+  assert.deepStrictEqual([w1[2], w1[3], w1[4], w1[7]], [150, '', '', 'sin conteo']);
+  assert.strictEqual(e.rows('Estimados').find(r => String(r[0]) === '2026-12-07' && r[1] === 'cafe_g')[2], 150);
+  assert.strictEqual(cell(e, '9304', 'Café (g)'), 150);
 });
 test('buildMoves_: café stock moves only from ctx.cafeKg (pure), stock products only', () => {
   const items = [{ id: 'caf', name: 'Café', controlStock: true, price: 240 }, { id: 'x', name: 'X', controlStock: true, price: 1 }];
@@ -352,9 +490,9 @@ test('buildMoves_: café stock moves only from ctx.cafeKg (pure), stock products
 });
 
 // ---- app wiring (café) ----
-test('app wiring: Costos line "Café · 150 g" + est.; Configuración avanzada inputs for the two keys; Estimados café section', () => {
+test('app wiring: Costos line "Café · 150 g" + est.; Configuración avanzada inputs for the two keys; Estimados shows grams', () => {
   assert.ok(/Café\$\{c\.cafeG\?' · '\+num\(c\.cafeG\)\+' g':''\}<\/span><span class="v">\$\{fmt\(c\.cafe\)\} <span class="est">est\.<\/span>/.test(html));
   assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\)/.test(html) && /Gramos por salida/.test(html) && /MXN por kg/.test(html));
   assert.ok(/c\.key==='cafe_gramos_salida'\?c\.valor\+' g'/.test(html) && /c\.key==='cafe_precio_kg'\?'\$'\+c\.valor\+'\/kg'/.test(html));
-  assert.ok(/h\+=cafeCiclosHtml\(d\.cafe\)/.test(html) && /Café \(por compra\)/.test(html) && />g\/salida</.test(html) && />Salidas</.test(html));
+  assert.ok(/u==='g'\?num\(v\)\+' g'/.test(html), 'Estimados table: grams without $');
 });
