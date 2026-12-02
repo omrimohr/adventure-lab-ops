@@ -41,10 +41,12 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
+// Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
-    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana,
+    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
@@ -57,6 +59,7 @@ function apiResponse_(p) {
     const f = map[String(p.fn)];
     if (!f) throw new Error('Función desconocida');
     out = { ok: true, result: f.apply(null, Array.isArray(p.args) ? p.args : []) };
+    if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) setFinDirty_(); // round 43: any write may change what finanzas reads
   } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -602,6 +605,26 @@ function refreshFin(pin) {
   if (!lock.tryLock(3000)) return { ran: false, busy: true };
   try { rebuildFin_(); return { ran: true }; } finally { try { lock.releaseLock(); } catch (e) {} }
 }
+/**
+ * Admin ROLE (round 43). Runs the pending full rebuild from Raw (or just finanzas) inside a web-app execution, so it works even when the
+ * 15-min trigger is paused (its daily runtime quota does not apply). Takes the script lock (20 s); busy → {ok:false, ocupado:true}.
+ */
+function recalcular(pin) {
+  const u = auth_(pin);
+  if (u.rol !== 'admin') throw new Error('Solo admin puede recalcular');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, ocupado: true };
+  const t0 = Date.now();
+  try {
+    RUN_T0_ = t0;
+    const ss = ss_();
+    try { rebuildPrep_(ss); } catch (e) { logError_(ss, 'recalcular (prep)', e, ''); } // version checks / migrations may set REBUILD_PENDING
+    const full = isRebuildPending_();
+    try { PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); } catch (e) {}
+    if (full) rebuildAll(); else rebuildFinanzas_(); // rebuildAll clears REBUILD_PENDING first and records LAST_FULL / LAST_FIN
+    return { ok: true, full: full, ms: Date.now() - t0 };
+  } finally { try { lock.releaseLock(); } catch (e) {} }
+}
 function ensureUsuarios_(ss) {
   let sh = ss.getSheetByName('Usuarios');
   if (!sh) {
@@ -877,6 +900,8 @@ function getData(pin, desde, hasta) {
       activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]) })),
     control: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), erroresHoy: fh.errores
   });
+  const sist = sistemaProps_();
+  const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
   const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const cfgNow = readConfig_(ss), conteo = conteoEstado_(cfgNow, conteoEventos_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []), new Date());
@@ -889,10 +914,19 @@ function getData(pin, desde, hasta) {
     items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
     rates: buildRates_(readTab_(ss, 'Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control,
     tours: tours, conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), u.rol === 'admin'), staff: staffFromCrew_(crewRows, today, 90),
-    comidas: comidas, fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, conteo: conteo, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_()
+    comidas: comidas, fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, conteo: conteo, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_(),
+    sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
 }
 
+/** Script properties of the rebuild bookkeeping (round 43). A pending rebuild with no PENDING_SINCE (set before this version) starts counting now. */
+function sistemaProps_() {
+  try {
+    const p = PropertiesService.getScriptProperties(), o = p.getProperties() || {};
+    if (o.REBUILD_PENDING === '1' && !o.PENDING_SINCE) { o.PENDING_SINCE = new Date().toISOString(); p.setProperty('PENDING_SINCE', o.PENDING_SINCE); }
+    return o;
+  } catch (e) { return {}; }
+}
 /** Webhook activity for the "Conexión FareHarbor" screen (reads only the last 300 Raw rows, never the JSON column) */
 function fhInfo_(ss, today) {
   const out = { ultimo: '', hoy: 0, dups: 0, errores: 0, eventos: [] };
@@ -1950,7 +1984,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
 if (typeof module !== 'undefined') module.exports = { estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_
 };

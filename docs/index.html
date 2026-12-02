@@ -566,10 +566,10 @@ const TYPES=[['ponton','Pontón'],['catamaran','Catamarán'],['monocasco','Monoc
 const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'Aux.','Guía':'Guía'};
 const rb=r=>RB[r]||(r.length>5?r.slice(0,4)+'.':r);
 const S={role:'op',realRole:'op',user:'',date:'',wk:'',
-  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
+  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v37';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v38';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -601,7 +601,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
-  S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;
+  S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
   TODAY=d.today;NOW=d.now;S.clk={today:d.today,now:d.now,at:Date.now()};S.fetchedAt=d.now;S.win={from:d.desde,to:d.hasta};
@@ -629,6 +629,18 @@ async function load(from,to){
   const d=await srv('getData',from||'',to||'');
   cacheSave(from||'',to||'',d);applyData(d);S.offline=false;   // la caché se guarda ANTES de mezclar los cambios por guardar
   if(d.stale)bgFin();
+  if(S.realRole==='admin'&&healDue(S.sistema,Date.now(),healTried)){healTried=true;recalcNow(true)}
+}
+let healTried=false;
+// Recalcular ahora (admin): corre el recálculo en el servidor aunque el disparador de 15 min esté detenido. bg = automático, sin avisos
+async function recalcNow(bg){
+  if(S.recalcBusy)return;S.recalcBusy=true;if(!bg){setBusy(1);}else setBusy(1,true);if(stackView&&stackView.name==='fh')render();
+  try{
+    const r=await srv('recalcular');
+    if(r&&r.ocupado){if(!bg)toast('Ocupado, intenta en 1 min','err');return}
+    await load(S.win.from,S.win.to);softRender();if(!bg)toast('Recalculado');
+  }catch(e){if(!bg)toast(errMsg(e),'err')}
+  finally{S.recalcBusy=false;setBusy(-1,bg);if(stackView&&stackView.name==='fh')render()}
 }
 // getData ya no recalcula finanzas: si quedó atrás (stale), se pide aquí en segundo plano y se recarga sin molestar
 async function bgFin(){
@@ -1114,7 +1126,7 @@ function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores')?{t:'fh'}:null;
+    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
@@ -1336,6 +1348,19 @@ function conteoLine(c){
   if(!d||isNaN(x))return {txt:'Último conteo completo',late:false};
   return {txt:'Último conteo completo: '+WD3[x.getDay()].replace('.','')+' '+x.getDate()+' '+MON[x.getMonth()]+(hm&&hm!=='00:00'?', '+hm:'')+(c.por?' · '+c.por:''),late:false};
 }
+// --- Recálculo automático (ronda 43) ---
+const RECALC_LATE_MIN=60,HEAL_MIN=30;
+// «hace X min» del último recálculo automático; late = más de 60 min (naranja). Sin registro → «sin registro todavía».
+function recalcAgo(iso,nowMs){
+  const t=Date.parse(iso||'');if(isNaN(t))return{txt:'sin registro todavía',late:false,min:null};
+  const m=Math.max(0,Math.floor((nowMs-t)/60000));
+  return{txt:m<1?'hace un momento':m<60?'hace '+m+' min':'hace '+Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''),late:m>RECALC_LATE_MIN,min:m};
+}
+// ¿El admin debe lanzar el recálculo en segundo plano? Pendiente desde hace más de 30 min y aún no intentado en esta sesión
+function healDue(sis,nowMs,tried){
+  if(tried||!sis||!sis.pending)return false;
+  const t=Date.parse(sis.pendingSince||'');return !isNaN(t)&&nowMs-t>HEAL_MIN*60000;
+}
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -1453,6 +1478,12 @@ const PEND_TITLE={tipo:'Customer type',campo:'Custom field',rol:'Crew role',item
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
 const notifList=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback);   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
+function recalcBlock(){
+  if(S.realRole!=='admin'||!S.sistema)return '';
+  const a=recalcAgo(S.sistema.lastRun,Date.now());
+  return `<div class="group"><div class="ghead">Recálculo</div><div class="list"><div class="cell ${a.late?'w-orange':''}"><span class="main t">Último recálculo automático: ${esc(a.txt)}</span></div>${S.sistema.pending?'<div class="cell"><span class="main t">Hay cambios pendientes por recalcular</span></div>':''}</div>
+  <div class="stack"><button type="button" class="btn plain" data-recalc ${S.recalcBusy?'disabled':''}>${S.recalcBusy?'Recalculando…':'Recalcular ahora'}</button></div></div>`;
+}
 function saludRows(){
   const l=saludList();
   return l.map(a=>`<div class="cell w-orange"><span class="main"><span class="s" style="margin:0">${WI}${esc(fixDates(a.texto))}</span></span></div>`).join('')||`<div class="cell"><span class="main t okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Todo en orden</span></div>`;
@@ -1780,6 +1811,7 @@ fh(){
     <div class="cell"><span class="main t">Duplicados ignorados hoy</span><span class="v">${f.dups||0}</span></div></div>
   <div class="gfoot">Los eventos duplicados se ignoran.</div>
   <div class="gfoot">Salida y regreso son dos reservas distintas; la app las une por salida (fecha, hora y tour).</div></div>
+  ${recalcBlock()}
   <div class="group"><div class="ghead">Últimos eventos</div><div class="list">${(f.eventos||[]).map(e=>`<div class="cell"><span class="main"><span class="t">${esc(e.t)}</span><div class="s">${esc(e.s.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g,fdt))}</div></span><span class="v" style="white-space:normal;text-align:right">${esc(fdt(e.at))}</span></div>`).join('')||'<div class="empty">Sin eventos.</div>'}</div></div>
   <div class="group"><div class="ghead">Control de días</div><div class="list">${ctl.map(c=>`<div class="cell ${/⚠/.test(c.estado)?'w-orange':''}"><span class="main"><span class="t">${sd(c.d)}</span><div class="s">${c.res} reservas · ${c.sal} salidas</div></span><span class="v" style="white-space:normal;text-align:right;max-width:55%">${esc(c.estado)}</span></div>`).join('')||'<div class="empty">Sin datos.</div>'}</div>
   <div class="gfoot">El ingreso exacto llega con el reporte diario de Comercial.</div></div>`;
@@ -3061,6 +3093,7 @@ document.addEventListener('click',e=>{
   const thb=on('[data-theme-set]');if(thb){const m=thb.dataset.themeSet;window.setTheme(m);render();return}
   if(on('[data-logout]')){logout();return}
   if(on('[data-refresh]')){refresh();return}
+  if(on('[data-recalc]')){recalcNow(false);return}
   if(on('[data-report]')){openFeedback();return}
   if(on('[data-bell]')){openNotifs();return}
   if(on('[data-fopen]')){S.fopen=!S.fopen;render();return}

@@ -130,5 +130,5 @@ test('migratePersonasPrivado: ignorar → personas + OK + "Round 26", REBUILD_PE
   assert.deepStrictEqual(J(e.G.ex.migratePersonasPrivado20261127_(e.ss)), { skipped: true });
 });
 test('rebuildFinanzas runs the Round 26 migration', () => {
-  assert.ok(/migratePersonasPrivado20261127_\(ss\)/.test(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8').split('function rebuildFinanzas')[1]));
+  assert.ok(/migratePersonasPrivado20261127_\(ss\)/.test(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8').split('function rebuildPrep_')[1]));
 });
