@@ -23,9 +23,9 @@ test('estLunes_: Monday–Sunday weeks; label', () => {
 // ---------- seed / estimate in force ----------
 const SEED = J(E.estSeed_({ gasolina_precio: '25', fruta_persona: '20', cafe_persona: '15' }));
 const R = (semana, concepto, est, real, varp, calc, nota) => ({ semana, concepto, est: est === undefined ? null : est, real: real === undefined ? null : real, varp: varp === undefined ? null : varp, prom: null, calc: calc || '', nota: nota || '' });
-test('estSeed_: fixed L/h per group + the three Config values', () => {
-  assert.deepStrictEqual(SEED, { gas_ponton: 6.1, gas_catamaran: 0.7, gas_monocasco: 0.6, gas_hobie: 0, gas_precio: 25, fruta_persona: 20, cafe_persona: 15 });
-  assert.strictEqual(J(E.estSeed_({ gasolina_precio: '30', fruta_persona: '12.5', cafe_persona: '0' })).cafe_persona, 0);
+test('estSeed_: fixed L/h per group + the two Config values (round 39: no café)', () => {
+  assert.deepStrictEqual(SEED, { gas_ponton: 6.1, gas_catamaran: 0.7, gas_monocasco: 0.6, gas_hobie: 0, gas_precio: 25, fruta_persona: 20 });
+  assert.strictEqual(J(E.estSeed_({ gasolina_precio: '30', fruta_persona: '12.5', cafe_persona: '0' })).fruta_persona, 12.5);
   assert.strictEqual(J(E.estSeed_({})).gas_precio, 25, 'missing Config → defaults');
 });
 test('estimadoDe_: its row, else the latest earlier row, else the seed', () => {
@@ -66,12 +66,12 @@ test('cierreSemana_: gas L/h = litres ÷ group tour hours (bitácora from the cu
   assert.strictEqual(res.real.gas_catamaran, 1.33, '4 L / 3 h');
   assert.strictEqual(res.real.gas_monocasco, null, 'no hours → empty'); assert.strictEqual(res.real.gas_hobie, null);
   assert.strictEqual(res.real.gas_precio, 25, '(100×24 + 50×27) / 150');
-  assert.strictEqual(res.real.fruta_persona, null); assert.strictEqual(res.real.cafe_persona, null);
+  assert.strictEqual(res.real.fruta_persona, null); assert.strictEqual(res.real.cafe_persona, undefined, 'round 39: café is not closed weekly');
 });
 test('cierreSemana_: fruta / café = purchases of the week (MXN) ÷ people; no purchases or no people → empty', () => {
   const res = E.cierreSemana_(base({ deps: [dep('1', '2026-11-30', { fp: 4, cafe: 6 }), dep('2', '2026-12-02', { fp: 6, cafe: 4 }), dep('3', '2026-12-09', { fp: 100, cafe: 100 })],
     compras: [{ fecha: '2026-12-01', id: 'fru', cant: 1, precio: 0, total: 300 }, { fecha: '2026-12-03', id: 'caf', cant: 2, precio: 75, total: 0 }, { fecha: '2026-12-08', id: 'fru', cant: 1, precio: 0, total: 9999 }] }));
-  assert.strictEqual(res.real.fruta_persona, 30, '300 / 10 people'); assert.strictEqual(res.real.cafe_persona, 15, '2 × 75 / 10 people (total from qty × price)');
+  assert.strictEqual(res.real.fruta_persona, 30, '300 / 10 people'); assert.strictEqual(res.real.cafe_persona, undefined, 'café purchases are ignored by the weekly close');
   const none = E.cierreSemana_(base({ deps: [dep('1', '2026-11-30')], compras: [{ fecha: '2026-12-01', id: 'fru', cant: 1, precio: 0, total: 300 }] }));
   assert.strictEqual(none.real.fruta_persona, null, '0 people');
 });
@@ -129,9 +129,9 @@ test('estAvisos_: admin warnings for closed weeks over the umbral, last 28 days;
   const rows = [R(W, 'gas_ponton', 6.1, 6.83, 12, '2026-12-07 06:00'), R(W, 'gas_catamaran', 0.7, 0.7, 3, '2026-12-07 06:00'), R(W, 'cafe_persona', 15, 12, -20, '2026-12-07 06:00'),
     R('2026-12-07', 'fruta_persona', 20, 30, 50, '2026-12-09 10:00'), R('2026-10-05', 'gas_precio', 25, 40, 60, '2026-10-12 06:00')];
   const a = J(E.estAvisos_(rows, 5, '2026-12-09'));
-  assert.deepStrictEqual(a.map(x => x.texto), ['Café por persona: −20% vs promedio (sem 30 nov)', 'Gasolina pontón: +12% vs promedio (sem 30 nov)']);
-  assert.deepStrictEqual([a[1].rol, a[1].tipo, a[1].nivel], ['admin', 'estimado', 'warn']);
-  assert.strictEqual(E.estAvisos_(rows, 15, '2026-12-09').length, 1, 'umbral 15 → only the −20%');
+  assert.deepStrictEqual(a.map(x => x.texto), ['Gasolina pontón: +12% vs promedio (sem 30 nov)'], 'retired cafe_persona rows raise nothing');
+  assert.deepStrictEqual([a[0].rol, a[0].tipo, a[0].nivel], ['admin', 'estimado', 'warn']);
+  assert.strictEqual(E.estAvisos_(rows, 15, '2026-12-09').length, 0, 'umbral 15 → none');
   assert.strictEqual(E.estAvisos_(rows, 5, '2027-01-20').length, 0, 'older than 28 days');
 });
 
@@ -142,8 +142,8 @@ test('estimadosReport_: last weeks (from the first week), Estimado / Real / Δ% 
   assert.deepStrictEqual(rep.semanas.map(w => [w.lunes, w.cerrada]), [[W, true], ['2026-12-07', false]], 'weeks before 2026-11-30 do not exist; 7 dic only partially closed');
   const g = rep.semanas[0].filas.find(f => f.concepto === 'gas_ponton');
   assert.deepStrictEqual([g.est, g.real, g.varp, g.alerta, g.prox, g.unidad], [6.1, 7.32, 20, true, 7.32, 'L/h']);
-  const c = rep.semanas[1].filas.find(f => f.concepto === 'cafe_persona'); assert.strictEqual(c.alerta, false, 'week not over: no alert');
-  assert.strictEqual(rep.semanas[1].filas.length, 7); assert.strictEqual(rep.actual, '2026-12-07');
+  assert.strictEqual(rep.semanas[1].filas.find(f => f.concepto === 'cafe_persona'), undefined, 'café is not in the weekly table'); assert.strictEqual(rep.semanas[1].filas.find(f => f.concepto === 'gas_ponton').alerta, false, 'week not over: no alert');
+  assert.strictEqual(rep.semanas[1].filas.length, 6); assert.strictEqual(rep.actual, '2026-12-07');
 });
 
 // ---------- café product, config ----------
@@ -195,11 +195,11 @@ test('end to end: week closed on the first rebuild after it ends — Estimados w
   assert.deepStrictEqual([row(W, 'gas_ponton')[2], row(W, 'gas_ponton')[3], row(W, 'gas_ponton')[4], row(W, 'gas_ponton')[5]], [6.1, 6.67, 9.3, 6.1]);
   assert.strictEqual(row('2026-12-07', 'gas_ponton')[2], 6.67, "next week's estimate");
   assert.ok(/^2026-12-08 /.test(String(row(W, 'gas_ponton')[6])), 'Calculado = Cancún time of the close');
-  assert.strictEqual(est.length, 14, '7 conceptos × 2 weeks');
+  assert.strictEqual(est.length, 12, '6 conceptos × 2 weeks');
   const c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
   assert.deepStrictEqual([by('9100')[CH.indexOf('Gasolina (L)')], by('9100')[CH.indexOf('Gasolina (MXN)')], by('9100')[CH.indexOf('Gasolina fuente')]], [18.3, 457.5, 'estimado'], 'the week of 30 nov keeps ITS estimate (seed), not the new one');
   const before = JSON.stringify(est); e.G.ex.rebuildAll(); assert.strictEqual(JSON.stringify(e.rows('Estimados')), before, 'idempotent');
-  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 14);
+  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 12);
   const d = J(e.G.ex.getData('0000', '2026-11-25', '2026-12-10'));
   assert.ok(d.salud.some(a => a.tipo === 'estimado' && /Gasolina pontón: \+9% vs promedio \(sem 30 nov\)/.test(a.texto)));
   e.G.ex.saveUser('0000', { nombre: 'Jesús', pinNuevo: '3333', rol: 'op' });
@@ -233,7 +233,7 @@ test('cerrarSemana / estimadosReport: admin only; Monday only; range; manual clo
 test('app wiring: Más › Estimados (admin), view with chips / table / Cerrar semana, notification go, "est." on gasolina / fruta / café, config input, Gasolina link', () => {
   assert.ok(/row\('estimados','sliders','Estimados'/.test(html) && /estimados\(\)\{/.test(html) && /data-estsem/.test(html) && /data-estcerrar/.test(html));
   assert.ok(/srv\('estimadosReport'\)/.test(html) && /srv\('cerrarSemana',lunes\)/.test(html) && /a\.tipo==='estimado'\?\{t:'est'\}/.test(html) && /g\.t==='est'/.test(html));
-  assert.ok(/Café\$\{depPax\(d\)\.n\?[^`]*<span class="est">est\.<\/span>/.test(html) && /g\.src==='estimado'/.test(html));
+  assert.ok(/Café\$\{c\.cafeG\?[^`]*<span class="est">est\.<\/span>/.test(html) && /g\.src==='estimado'/.test(html));
   assert.ok(/estimado_umbral/.test(html) && /data-view="estimados"/.test(html));
   assert.ok(/estimadosReport: estimadosReport, cerrarSemana: cerrarSemana/.test(read('apps-script/app.gs')));
   assert.ok(!/allocateGasolina_\(\{/.test(code), 'Costos salida no longer allocates refuels');

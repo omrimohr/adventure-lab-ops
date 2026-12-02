@@ -17,7 +17,8 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5' }; // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240' }; // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
+const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED = [
   ['compras', 'Agregar compras', 'sí', 'sí'],
   ['revisar', 'Marcar revisado', 'sí', 'sí'],
@@ -195,7 +196,31 @@ function buildMoves_(ctx) {
       mv.push({ d: fecha, i: id, q: -cons[id], c: p.price, t: 'Bitácora', ref: fmtDate_(s[6], 'HH:mm') + ' ' + s[2], dep: String(s[0]) });
     });
   });
+  // round 39: café = fixed kg per departure where it applies (ctx.cafeKg {availability pk: kg}); stock only, never a Bebidas cost
+  const pc = it.caf;
+  if (pc && pc.controlStock && ctx.cafeKg) ctx.salidas.forEach(s => {
+    const kg = ctx.cafeKg[String(s[0])]; if (!(kg > 0)) return;
+    const fecha = fmtDate_(s[6], 'yyyy-MM-dd'); if (!fecha || fecha > ctx.today) return;
+    mv.push({ d: fecha, i: 'caf', q: -kg, c: pc.price, t: 'Bitácora', ref: fmtDate_(s[6], 'HH:mm') + ' ' + s[2] + ' · café', dep: String(s[0]) });
+  });
   return mv.map((m, n) => ({ m: m, n: n })).sort((a, b) => a.m.d.localeCompare(b.m.d) || a.n - b.n).map(x => x.m);
+}
+/** Round 39: {availability pk: kg of café} for the departures where café applies (stock consumption only). Same rule as Costos salida (cafeSalidaAplica_). */
+function cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos) {
+  const g = Number(cfg.cafe_gramos_salida) >= 0 ? Number(cfg.cafe_gramos_salida) : CAFE_GRAMOS_DEFAULT, out = {};
+  if (!(g > 0)) return out;
+  let tours = null;
+  salidas.forEach(s => {
+    const pk = String(s[0]), bits = bitBy[pk], barco = (barcos || ensureBarco_(ss))[String(s[1])] || '';
+    if (barco !== 'sup' && !(bits && bits.length)) return; // no checkbox row and not a SUP tour → café cannot apply
+    const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0; if (!(paxN > 0)) return;
+    tours = tours || loadToursCache_(ss);
+    if (cafeSalidaAplica_(bits, M, productos, barco, (tours[String(s[1])] || {}).tipo, fmtDate_(s[6], 'HH:mm'), paxN)) out[pk] = cafeKg_(true, g);
+  });
+  return out;
+}
+function cafeKgFor_(ss, salidas, bitBy, prodRows) {
+  return cafeKgMap_(ss, salidas, bitBy, prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), loadMapeos_(ss), readConfig_(ss));
 }
 function stockMap_(moves) {
   const s = {};
@@ -442,7 +467,7 @@ function buildDeps_(inp) {
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
       nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoEnCero_(bits, inp.productos, inp.M), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
-      costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), cafe: r2_(k[22]), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
+      costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), cafe: r2_(k[22]), cafeG: r2_(k[23]), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)
         adic: r2_(k[18] - crew.filter(c => c.ext).reduce((a, c) => a + (Number(c.monto) || 0), 0)) } : null, // Costos adicionales without the external boat cost
       cn: cn,
@@ -651,7 +676,17 @@ function validateConfig_(key, value) {
     if (!isFinite(n) || n <= 0 || n > 200) throw new Error('Precio inválido (MXN por litro, mayor que 0)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
   }
-  if (k === 'cafe_persona') { // round 32: MXN per person of the sunrise coffee, number >= 0
+  if (k === 'cafe_gramos_salida') { // round 39: grams of café used per departure where café applies, number >= 0
+    const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
+    if (t === '' || !isFinite(n) || n < 0 || n > 5000) throw new Error('Gramos inválidos (0 a 5000 por salida)');
+    return { key: k, value: String(Math.round(n * 10) / 10) };
+  }
+  if (k === 'cafe_precio_kg') { // round 39: price per kg used when there is no 'caf' purchase yet, number >= 0
+    const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
+    if (t === '' || !isFinite(n) || n < 0 || n > 10000) throw new Error('Precio inválido (MXN por kg, 0 o más)');
+    return { key: k, value: String(Math.round(n * 100) / 100) };
+  }
+  if (k === 'cafe_persona') { // round 32 (obsolete since round 39): MXN per person of the sunrise coffee, number >= 0
     const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
     if (t === '' || !isFinite(n) || n < 0 || n > 1000) throw new Error('Monto inválido (MXN por persona, 0 o más)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
@@ -718,7 +753,7 @@ function getData(pin, desde, hasta) {
   const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
   const M = loadMapeos_(ss); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
   const bitBy = {}; bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
-  const moves = buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: today, M: M });
+  const moves = buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: today, M: M, cafeKg: cafeKgMap_(ss, salidas, bitBy, productos, M, readConfig_(ss), barcos) });
 
   const reservas = readTab_(ss, 'Reservas', RES_HEADERS);
   const extRows = readTab_(ss, 'Externos', EXT_HEADERS); // read once: used by the departures and by the Eventuales list
@@ -753,7 +788,7 @@ function getData(pin, desde, hasta) {
     control: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), erroresHoy: fh.errores
   });
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
-  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).concat(cafeAvisos_(cafeCiclosFrom_(ss, readConfig_(ss)), today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
 
@@ -949,7 +984,7 @@ function addConteo(pin, p) {
     const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== ''), bit = readTab_(ss, 'Bitácora', BIT_HEADERS), bitBy = {};
     bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
     const moves = buildMoves_({ items: items, purchases: compras, ajustes: readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== ''), salidas: salidas, bitBy: bitBy,
-      productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss) });
+      productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss), cafeKg: cafeKgFor_(ss, salidas, bitBy, prodRows) });
     const diffs = countDiffs_(p.counts || {}, items, stockMap_(moves));
     if (diffs.length) {
       const d = validYmd_(p.d) || today_(), now = new Date(), nota = clean_(p.nota, 300) || 'Conteo de inventario';
@@ -992,7 +1027,7 @@ function loadMoves_(ss) {
   const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== ''), bit = readTab_(ss, 'Bitácora', BIT_HEADERS), bitBy = {};
   bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
   const moves = buildMoves_({ items: items, purchases: compras, ajustes: readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== ''), salidas: salidas, bitBy: bitBy,
-    productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss) });
+    productos: prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] })), today: today_(), M: loadMapeos_(ss), cafeKg: cafeKgFor_(ss, salidas, bitBy, prodRows) });
   return { items: items, moves: moves };
 }
 /** Admin only. One date for both = "balance al día". */
@@ -1047,11 +1082,18 @@ function gasolinaReport(pin, desde, hasta) {
   return rep;
 }
 /** Admin only (round 37): weekly estimates of the last 8 weeks (Estimado, Real, Δ%, next estimate) */
+/** Sheets (round 39): café purchase cycles from Compras ('caf', kg) and the café departures of Costos salida (Café (g) > 0) */
+function cafeCiclosFrom_(ss, cfg) {
+  const compras = readTab_(ss, 'Compras', COMPRA_HEADERS).filter(r => r[0] !== '' && String(r[3]) === 'caf' && r[1] !== '' && !/anul/i.test(String(r[10]))).map(r => ({ fecha: ymd_(r[1]), cant: Number(r[4]) || 0 }));
+  if (!compras.length) return cafeCiclos_([], [], cfg.cafe_gramos_salida, cfg.estimado_umbral);
+  const deps = readTab_(ss, 'Costos salida', COSTO_HEADERS).filter(k => k[0] !== '' && Number(k[23]) > 0).map(k => ({ fecha: ymd_(k[1]) }));
+  return cafeCiclos_(compras, deps, cfg.cafe_gramos_salida, cfg.estimado_umbral);
+}
 function estimadosReport(pin) {
   const u = auth_(pin);
   if (u.rol !== 'admin') throw new Error('Solo admin puede ver los estimados');
   const ss = ss_(), cfg = readConfig_(ss), rep = estimadosReport_({ rows: loadEstimados_(ss), seed: estSeed_(cfg), today: today_(), umbral: cfg.estimado_umbral, n: 8 });
-  rep.ok = true; return rep;
+  rep.cafe = cafeCiclosFrom_(ss, cfg); rep.ok = true; return rep; // round 39: café per purchase cycle
 }
 /** Admin only (round 37): closes the week starting `lunes` now (current or past week; recalculates Real, next week's Estimado and the costs). Safe to repeat. */
 function cerrarSemana(pin, lunes) {
@@ -1487,10 +1529,11 @@ function cfgWrite_(ss, u, x) {
   const row = [x.key, x.value, new Date(), u.nombre];
   const before = k >= 0 ? String(sh.getRange(k + 2, 2).getValue()) : CONFIG_DEFAULTS_[x.key];
   if (k >= 0) sh.getRange(k + 2, 1, 1, 4).setValues([row]); else sh.appendRow(row);
+  if (before !== x.value && (x.key === 'cafe_gramos_salida' || x.key === 'cafe_precio_kg')) setRebuildPending_(); // round 39: café cost / stock recomputed
   if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (sunrise)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.
@@ -1595,7 +1638,7 @@ function cfgAvGet(pin, token) {
   if (ss.getSheetByName('Config')) readTab_(ss, 'Config', CONFIG_HEADERS).forEach(r => { const k = String(r[0] || '').trim(); if (k && !Object.prototype.hasOwnProperty.call(CONFIG_DEFAULTS_, k)) extra.push({ key: k, valor: String(r[1] === undefined ? '' : r[1]), por: String(r[3] || '') }); });
   return { ok: true, items: items, campos: campos, tipos: tipos, roles: roles,
     conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), true),
-    config: Object.keys(CONFIG_DEFAULTS_).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra,
+    config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra,
     historial: cambiosFromRows_(ss.getSheetByName(CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
     opciones: { usosT: USOS_CT, usosC: USOS_CF, tarifas: tarifaRoles, barcos: Object.keys(BARCO_LABEL), tipos: ITEM_TIPOS_, prods: readProdRows_(ss).filter(r => r[0] !== '').map(r => ({ id: String(r[0]), name: String(r[1] || '') })) },
     rebuildPending: isRebuildPending_() };
@@ -1812,7 +1855,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
 }
 
 if (typeof module !== 'undefined') module.exports = { estimadosReport, cerrarSemana,
-  pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, stockMap_, countDiffs_,
+  pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, cafeCiclosFrom_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,

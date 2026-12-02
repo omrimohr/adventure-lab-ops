@@ -208,6 +208,13 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .sheet .bar button{background:none;border:0;font:inherit;color:var(--acc);cursor:pointer;min-height:44px;padding:0;text-align:left}
 .sheet .bar .ok{font-weight:500;text-align:right}
 .sheet .bar button:disabled{color:var(--ink3)}
+.snav{display:inline-flex;align-items:center;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.snav button{background:none;border:0;color:var(--acc);font:inherit;font-size:22px;line-height:1;min-width:40px;height:44px;padding:0;text-align:center;cursor:pointer}
+.snav button:disabled{color:var(--ink3);opacity:.45;cursor:default}
+.sheet .bar .bnav{display:flex;justify-content:flex-end}.sheet .bar .snav button{text-align:center;padding:0}
+@keyframes swl{from{transform:translateX(28px);opacity:.35}to{transform:none;opacity:1}}@keyframes swr{from{transform:translateX(-28px);opacity:.35}to{transform:none;opacity:1}}
+#app.sw-l>*:not(.stk),.sheet.sw-l{animation:swl .18s ease-out}#app.sw-r>*:not(.stk),.sheet.sw-r{animation:swr .18s ease-out}
+@media (prefers-reduced-motion:reduce){#app.sw-l>*,#app.sw-r>*,.sheet.sw-l,.sheet.sw-r{animation:none!important}}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.sheet,.sw i,.sw i::after{animation:none;transition:none}}
 /* Toast */
@@ -549,7 +556,7 @@ window.addEventListener('unhandledrejection',function(e){try{var b=document.getE
 <script>
 (()=>{
 // ===== Estado. Todo viene de la hoja de Google (getData). Aquí no hay datos de ejemplo. =====
-let TODAY='',NOW='';
+let TODAY='',NOW='',bkCtx=null; // bkCtx = reserva abierta en la hoja {dep, pk} (swipe entre reservas)
 const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['config','Configuración (productos, tarifas y permisos)']];
 const ROLES=[['admin','Admin'],['op','Operación']];
 const REASONS=['Merma','Pérdida','Rotura','Error de conteo','Otro'];
@@ -560,7 +567,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v33';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v34';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1244,6 +1251,12 @@ const gasEst=g=>!!(g&&(g.src==='estimado'||g.src==='monday-est'||g.pe));   // es
 // --- Estimados semanales (ronda 37) ---
 const estNum=(v,u)=>v===null||v===undefined?'—':(u==='L/h'?num(v):'$'+num(v));
 const estPct=v=>v===null||v===undefined?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v))+'%';
+const cafeCiclosHtml=cf=>{ // ronda 39: café por compra (g por salida real vs configurado)
+  if(!cf)return '';
+  const rows=(cf.ciclos||[]).slice().reverse();
+  if(!rows.length)return `<div class="group"><div class="ghead">Café (por compra)</div><div class="list dlist"><div class="cell"><span class="main t mut">Sin compras de café registradas.</span></div></div></div><div class="gfoot">Cada salida con café usa ${num(cf.gramos)} g. Al comprar café (producto Café, en kg) se compara el uso real por ciclo de compra.</div>`;
+  return `<div class="group" style="margin-top:28px"><div class="ghead">Café (por compra)</div><div class="list dlist"><div class="cell"><span class="main estc mut" style="text-align:left;flex:1 1 auto">Compra</span><span class="estc mut">kg</span><span class="estc mut">Salidas</span><span class="estc mut">g/salida</span><span class="estc mut">Δ%</span></div>${rows.map(c=>`<div class="cell"><span class="main t">${esc(estFecha(c.fecha))}</span><span class="estc">${num(c.kg)}</span><span class="estc">${num(c.salidas)}</span><span class="estc">${c.g===null?'—':num(c.g)}</span><span class="estc${c.alerta?' warnc':''}">${c.abierto?'<span class="mut">abierta</span>':estPct(c.varp)}</span></div>`).join('')}</div></div><div class="gfoot">g/salida = kg comprados ÷ salidas con café hasta la siguiente compra (configurado: ${num(cf.gramos)} g). Se marca en naranja si pasa de ${num(cf.umbral)}%. El ciclo abierto muestra el uso hasta hoy, sin aviso.</div>`;
+};
 const estChip=(w,actual)=>w.lunes===actual?'Esta semana':w.label.replace('sem ','');
 const estFecha=t=>{const x=String(t||'');return x.length>=10?Number(x.slice(8,10))+' '+GAS_MES[Number(x.slice(5,7))-1]+(x.length>=16?' '+x.slice(11,16):''):''};
 const GAS_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1260,6 +1273,34 @@ function gasNote(desde){
   if(!desde)return '';const p=new Date(Number(desde.slice(0,4)),Number(desde.slice(5,7))-1,Number(desde.slice(8,10)));p.setDate(p.getDate()-1);
   const pv=p.getFullYear()+'-'+String(p.getMonth()+1).padStart(2,'0')+'-'+String(p.getDate()).padStart(2,'0');
   return 'Monday (estimado) hasta '+gasDay(pv)+' · Bitácora desde '+gasDay(desde);
+}
+// --- Ronda 39: swipe entre salidas / reservas ---
+/** Lista de Operación de un día: filtro + canceladas + secciones (Terminadas · En curso · Próximas). ids = el mismo orden que ve el usuario. */
+function opSections(ds0,o){
+  const ds=ds0.filter(d=>cancShow(d,o.canc,o.filter)),f=depFilter(o.filter),list=ds.filter(d=>f.test(d,{today:o.today,nowKey:o.nowKey}));
+  const SEC=[['done','Terminadas'],['live','En curso'],['next','Próximas']],by={done:[],live:[],next:[]};
+  list.forEach(d=>by[depSection(d,o.today,o.now)].push(d));
+  const used=SEC.filter(x=>by[x[0]].length);
+  return {ds:ds,list:list,by:by,used:used,ids:used.reduce((a,x)=>a.concat(by[x[0]].map(d=>d.id)),[])};
+}
+/** Secuencia para el swipe de una salida: la lista filtrada de su día; si la salida no está (otro filtro), la lista sin filtro. */
+function depSeqIds(deps,d,o){
+  const ds0=deps.filter(x=>x.date===d.date).sort((a,b)=>a.time<b.time?-1:1);
+  let ids=opSections(ds0,o).ids;
+  if(ids.indexOf(d.id)<0)ids=opSections(ds0,Object.assign({},o,{filter:'todas',canc:'todas'})).ids;
+  return ids;
+}
+/** Posición en una secuencia: {i (1-based), n, prev, next} (prev / next = id o null en los extremos); null si el id no está */
+function seqInfo(ids,cur){
+  const k=ids.indexOf(cur);if(k<0)return null;
+  return {i:k+1,n:ids.length,prev:k>0?ids[k-1]:null,next:k<ids.length-1?ids[k+1]:null};
+}
+/** Gesto: 'next' (desliza a la izquierda) | 'prev' (a la derecha) | ''. Solo horizontal (>60 px, >1.5 × el vertical, <600 ms) y no si empezó a menos de 24 px de un borde (gesto atrás del sistema). */
+function swipeDir(dx,dy,dt,startX,vw){
+  if(!isFinite(dx)||!isFinite(dy)||!isFinite(dt))return '';
+  if(startX<24||startX>vw-24)return '';
+  if(Math.abs(dx)<=60||Math.abs(dx)<=1.5*Math.abs(dy)||dt>=600)return '';
+  return dx<0?'next':'prev';
 }
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
@@ -1321,10 +1362,10 @@ $('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab" data-tab="${k}"><s
 
 const PLUS=pre=>can('compras')&&{k:'compra',l:'Gasto / Compra',s:'+',pre};
 const DOTS=pre=>menuOk()&&{k:'menu',l:'Más acciones',s:'⋯',pre};
-function topBar(title,{back,backTo,backView,backArg,acts=[],lede}={}){
+function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav=''}={}){
   const AI={'+':'plus','⋯':'dots'};
   const a=acts.filter(Boolean).map(x=>`<button class="act${x.s.length>2?' txt':''}" data-act="${x.k}" data-pre="${x.pre||''}" aria-label="${x.l}">${AI[x.s]?svgI(AI[x.s],20):x.s}</button>`).join('');
-  const nav=(back||a)?`<div class="nav">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}<span class="acts">${a}</span></div>`:'';
+  const nav=(back||a)?`<div class="nav">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}<span class="acts">${snav}${a}</span></div>`:'';
   return nav+`<h1>${esc(title)}</h1>${lede?`<p class="lede">${lede}</p>`:''}`;
 }
 function opNav(){const date=S.date;return `<div class="dnav"><button class="nx" data-day="-1" aria-label="Día anterior">${svgI('left',18)}</button><button class="dt" data-cal aria-label="Abrir calendario">${fd(date)}${svgI('cal',18)}</button><button class="nx" data-day="1" aria-label="Día siguiente">${svgI('right',18)}</button><span class="sp"></span>${date!==TODAY?'<button class="hoy" data-today>Hoy</button>':''}${can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':''}</div>`}
@@ -1395,7 +1436,7 @@ function pendRow(p,i){
 // ===== Screens =====
 const V={
 op(){
-  const date=S.date,ds0=depsOn(date),ds=ds0.filter(d=>cancShow(d,S.canc,S.filter)),fut=date>TODAY,fOn=S.filter!=='todas';   // ronda 24: canceladas visibles según Ajustes (o el filtro Canceladas)
+  const date=S.date,ds0=depsOn(date),os=opSections(ds0,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),ds=os.ds,fut=date>TODAY,fOn=S.filter!=='todas';   // ronda 24: canceladas visibles según Ajustes (o el filtro Canceladas)
   let h=`<div class="ttl"><h1>Operación</h1></div>`;
   const fr=`<div class="frow"><span class="fl">${fOn?`Filtro: <b>${esc(depFilter(S.filter).label)}</b> · <button type="button" class="link" data-filter="todas">quitar</button>`:''}</span><button type="button" class="fbtn${fOn?' on':''}" data-fopen aria-label="Filtrar salidas" aria-expanded="${S.fopen}">${svgI('filter',20)}Filtrar${fOn?'<i class="fdot"></i>':''}</button></div>`+(S.fopen?`<div class="chips fchips" role="group" aria-label="Filtro de salidas">${DEP_FILTERS.map(f=>`<button type="button" class="chip" data-filter="${f.key}" aria-pressed="${S.filter===f.key}">${f.label}</button>`).join('')}</div>`:'');
   if(!ds.length&&!ds0.some(d=>isCanc(d)&&cancMoney(d)))return h+fr+`<div class="group"><div class="list"><div class="empty">${S.loadingRange?'Cargando…':'Sin salidas este día.'}${!S.loadingRange&&pd(date).getDay()===3?' Los miércoles no hay tours.':''}</div></div></div>`;
@@ -1419,11 +1460,9 @@ op(){
     revB=`<span class="revl"><span class="${pend?'':'ok'}" style="display:inline-flex;align-items:center;gap:6px">${svgI('check',16)}${sm.rev.n}/${sm.rev.tot} revisadas</span>${pend?`<span class="k">·</span><button type="button" class="tap drev" data-filter="revisar" aria-label="${pend} por revisar. Ver las que faltan">${pend} por revisar${svgI('right',14)}</button>`:'<span class="ok">· Todo revisado</span>'}</span>`}
   const r4=(sm.rev||sm.warn)?`<div class="r f">${revB}${warnB}</div>`:'';
   h+=`<div class="dsum"><div class="r">${r1}</div><div class="r">${r2}</div>${r4}</div>`+fr;
-  const f=depFilter(S.filter),list=ds.filter(d=>f.test(d,{today:TODAY,nowKey:nowKey()}));
+  const list=os.list;
   if(!list.length)return h+`<div class="group"><div class="list"><div class="empty">Ninguna salida con este filtro.</div></div></div>`;
-  const SEC=[['done','Terminadas'],['live','En curso'],['next','Próximas']],by={done:[],live:[],next:[]};
-  list.forEach(d=>by[depSection(d,TODAY,NOW)].push(d));
-  const used=SEC.filter(x=>by[x[0]].length);
+  const by=os.by,used=os.used;
   return h+used.map(([k,l])=>`<section class="sec">${used.length>1?`<div class="sech ${k}">${l}</div>`:''}<div class="list deps${k==='done'?' fin':''}">${by[k].map(d=>depCard(d,k)).join('')}</div></section>`).join('');
 },
 dep(id){
@@ -1432,7 +1471,7 @@ dep(id){
   if(!d)return topBar('Salida',bk)+'<div class="group"><div class="list"><div class="empty">No encontré esta salida.</div></div></div>';
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
-  let h=topBar(d.item,{back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
+  let h=topBar(d.item,{back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
   if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
@@ -1456,7 +1495,7 @@ dep(id){
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.cafe?`<div class="cell"><span class="main t">Café${depPax(d).n?' · '+num(depPax(d).n)+' pers.':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
@@ -1546,6 +1585,7 @@ estimados(){
   h+=`<div class="chips sm" role="group" aria-label="Semana">${d.semanas.slice().reverse().map(x=>`<button type="button" class="chip" data-estsem="${x.lunes}" aria-pressed="${x.lunes===w.lunes}">${esc(estChip(x,d.actual))}</button>`).join('')}</div>`;
   h+=`<div class="group"><div class="list dlist"><div class="cell"><span class="main estc mut" style="text-align:left;flex:1 1 auto">Concepto</span><span class="estc mut">Estimado</span><span class="estc mut">Real</span><span class="estc mut">Δ%</span><span class="estc mut">Próx.</span></div>${w.filas.map(f=>`<div class="cell"><span class="main t">${esc(f.label)}</span><span class="estc">${estNum(f.est,f.unidad)}</span><span class="estc">${f.real===null?'—':estNum(f.real,f.unidad)}</span><span class="estc${f.alerta?' warnc':''}">${estPct(f.varp)}</span><span class="estc">${estNum(f.prox,f.unidad)}</span></div>`).join('')}</div></div>`;
   h+=`<div class="gfoot">${w.cerrada?'Semana cerrada · '+esc(estFecha(w.calculado)):'Semana abierta: el Real se calcula al cerrarla.'} Cada salida usa el estimado de su semana (lunes a domingo). Δ% compara el Real con el promedio de las 4 semanas anteriores; se marca en naranja si pasa de ${num(d.umbral)}%.</div>`;
+  h+=cafeCiclosHtml(d.cafe);
   h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
   return h;
 },
@@ -1660,7 +1700,7 @@ cfgsec(sec){
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':(c.key==='cafe_persona'||c.key==='fruta_persona')?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso.</div></div>`;
   }
@@ -1771,13 +1811,13 @@ role(k){
 // ===== Sheets =====
 
 let inFn=null;
-function sheet(title,body,{ok,okLabel='Guardar',disabled,back,input,closeLabel='Cancelar'}={}){
-  $('sheetRoot').innerHTML=`<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="bar">${back?`<button id="sheetBack">‹ ${back.label}</button>`:`<button data-close>${closeLabel}</button>`}<b>${title}</b>${ok?`<button class="ok" id="sheetOk" ${disabled?'disabled':''}>${okLabel}</button>`:'<span></span>'}</div>${body}</div></div>`;
+function sheet(title,body,{ok,okLabel='Guardar',disabled,back,input,closeLabel='Cancelar',right=''}={}){
+  $('sheetRoot').innerHTML=`<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="bar">${back?`<button id="sheetBack">‹ ${back.label}</button>`:`<button data-close>${closeLabel}</button>`}<b>${title}</b>${ok?`<button class="ok" id="sheetOk" ${disabled?'disabled':''}>${okLabel}</button>`:`<span class="bnav">${right}</span>`}</div>${body}</div></div>`;
   inFn=input||null;hSheet(true);
   if(ok)$('sheetOk').onclick=ok;
   if(back)$('sheetBack').onclick=back.fn;
 }
-function closeSheet(){if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
+function closeSheet(){bkCtx=null;if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
 const ctlItems=()=>S.items.filter(i=>i.controlStock&&i.active);
 const noteBox=(id,ph)=>`<textarea id="${id}" class="note" placeholder="${ph}" aria-label="Nota"></textarea>`;
 
@@ -2179,7 +2219,9 @@ function openBooking(depId,pk){
   const cf=String(b.campos||'').split(' | ').filter(String);
   if(cf.length)h+=`<div class="group">${gh('sliders','Campos')}<div class="list">${cf.map(x=>{const i=x.indexOf(': ');return i<0?row(esc(x),''):`<div class="cell c"><span class="main"><span class="t">${esc(x.slice(0,i))}</span><div class="s">${esc(x.slice(i+2))}</div></span></div>`}).join('')}</div></div>`;
   if(b.note)h+=`<div class="group">${gh('note','Nota')}<div class="list"><div class="cell"><span class="main t bknote">${esc(b.note)}</span></div></div></div>`;
-  sheet('Reserva',h,{closeLabel:'Cerrar'});
+  const q=seqInfo(d.bookings.map(x=>x.pk),pk);
+  sheet('Reserva',h,{closeLabel:'Cerrar',right:snavHtml(q,'Reserva')});
+  bkCtx={dep:depId,pk:pk};
 }
 
 // --- Calendario ---
@@ -2384,9 +2426,9 @@ function cfgEdit(sec,clave){
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_persona|fruta_persona|estimado_umbral)/.test(clave)){
-      const dt=clave==='gasolina_desde',cf=clave==='cafe_persona'||clave==='fruta_persona';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':cf?'Estimado base del café por persona (semilla de Estimados; cambiarlo fija la semana actual): personas × estimado de la semana. Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise (SUP que sale antes de las 8:00). Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
+    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral)/.test(clave)){
+      const dt=clave==='gasolina_desde',cf=clave==='fruta_persona';
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':cf?'Estimado base del café por persona (semilla de Estimados; cambiarlo fija la semana actual): personas × estimado de la semana. Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise (SUP que sale antes de las 8:00). Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
@@ -2722,7 +2764,7 @@ function render(){
 // ==HIST-BEGIN== Round 26: botón atrás del teléfono = botón ‹ (History API). Sin hash ni URL nueva: no toca el Apps Script ni el service worker.
 // Cada vista de detalle y cada hoja empujan UNA entrada (pushState); cambiar de pestaña NO apila (se vuelve a la base con history.go).
 // Las operaciones sobre el historial van en cola: un back() espera su popstate antes de la siguiente (closeSheet + render seguidos no se pisan).
-let hd=0,hLoc='',shOpen=false,hQ=[],hBusy=false,hTimer=0,inPop=false;
+let hd=0,hLoc='',shOpen=false,hQ=[],hBusy=false,hTimer=0,inPop=false,hSwp=false;
 const histLoc=()=>stackView?stackView.name+':'+(stackView.arg===undefined||stackView.arg===null?'':stackView.arg):'';
 function hRun(){
   while(!hBusy&&hQ.length){
@@ -2739,9 +2781,11 @@ function hSheet(open){
   if(open){if(!shOpen){shOpen=true;hPush()}}
   else if(shOpen){shOpen=false;if(!inPop)hBack(1)}
 }
+function histSwap(){hSwp=true} // ronda 39: el próximo cambio de vista REEMPLAZA la entrada actual (swipe entre salidas): ni pila nueva ni back extra
 function histSync(){ // al final de render(): ¿cambió la vista?
-  const l=histLoc();if(l===hLoc)return;
+  const l=histLoc(),sw=hSwp;hSwp=false;if(l===hLoc)return;
   hLoc=l;if(inPop)return;
+  if(sw&&l&&hd>0)return;
   if(l)hPush();else if(hd>0)hBack(hd);
 }
 function histReset(){hLoc='';shOpen=false;if(hd>0)hBack(hd)}
@@ -2759,6 +2803,43 @@ function histPop(){
 function histInit(){try{history.replaceState({hd:0},'')}catch(e){}window.addEventListener('popstate',histPop)}
 // ==HIST-END==
 histInit();
+// ===== Ronda 39: swipe entre salidas (detalle) y reservas (hoja) =====
+const snavHtml=(q,w)=>!q||q.n<2?'':`<span class="snav" role="group" aria-label="${w==='Reserva'?'Reservas de esta salida':'Salidas del día'}"><button type="button" data-sw="prev" aria-label="${w} anterior"${q.prev?'':' disabled'}>‹</button><span aria-label="${w} ${q.i} de ${q.n}">${q.i}/${q.n}</span><button type="button" data-sw="next" aria-label="${w} siguiente"${q.next?'':' disabled'}>›</button></span>`;
+function swSlide(dir,el){
+  if(!el)return;
+  el.classList.remove('sw-l','sw-r');void el.offsetWidth;el.classList.add(dir==='next'?'sw-l':'sw-r');
+  setTimeout(()=>el.classList.remove('sw-l','sw-r'),260);
+}
+function swipeGo(dir){ // 'next' | 'prev'
+  if(bkCtx){ // hoja de reserva abierta: la hoja se reemplaza (shOpen sigue true: no empuja historial)
+    const d=S.deps.find(x=>x.id===bkCtx.dep);if(!d)return;
+    const q=seqInfo(d.bookings.map(x=>x.pk),bkCtx.pk),t=q&&q[dir];if(!t)return;
+    openBooking(d.id,t);swSlide(dir,document.querySelector('#sheetRoot .sheet'));return;
+  }
+  if($('sheetRoot').innerHTML||!stackView||stackView.name!=='dep')return;
+  const d=S.deps.find(x=>x.id===stackView.arg);if(!d)return;
+  const q=seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),t=q&&q[dir];if(!t)return;
+  histSwap();stackView={name:'dep',arg:t};render();goTop();swSlide(dir,$('app'));
+}
+function swBlocked(el){ // dentro de un campo o de algo con scroll horizontal (tabla de bitácora…)
+  for(let n=el;n&&n!==document.body&&n.nodeType===1;n=n.parentElement){
+    if(/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)||n.isContentEditable)return true;
+    if(n.scrollWidth>n.clientWidth+1){const o=getComputedStyle(n).overflowX;if(o==='auto'||o==='scroll')return true}
+  }
+  return false;
+}
+let swT=null;
+document.addEventListener('touchstart',e=>{
+  swT=null;if(e.touches.length!==1)return;
+  if(!(bkCtx||(stackView&&stackView.name==='dep'&&!$('sheetRoot').innerHTML)))return;
+  if(swBlocked(e.target))return;
+  const t=e.touches[0];swT={x:t.clientX,y:t.clientY,t:Date.now()};
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  const c=swT;swT=null;if(!c)return;const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+  const dir=swipeDir(t.clientX-c.x,t.clientY-c.y,Date.now()-c.t,c.x,window.innerWidth);if(dir)swipeGo(dir);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{swT=null},{passive:true});
 function goBack(bk){const t=backTarget(bk.dataset);S.depFrom='';if(t.tab)tab=t.tab;stackView=t.sv;render();restoreScroll()}
 const goTop=()=>window.scrollTo(0,0);
 // Baja suave a la lista de salidas (primera fila filtrada) tras tocar un aviso o un filtro del resumen del día
@@ -2818,6 +2899,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)qKick();au
 document.addEventListener('click',e=>{
   const t=e.target,on=s=>t.closest(s);
   if(on('a[href]'))return; // enlaces a FareHarbor: los abre el navegador (pestaña nueva)
+  const swb=on('[data-sw]');if(swb){if(!swb.disabled)swipeGo(swb.dataset.sw);return} // ronda 39: ‹ n/N › del detalle y de la hoja de reserva
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   // Sheet layer

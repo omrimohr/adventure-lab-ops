@@ -120,8 +120,8 @@ function built() {
 }
 test('Costos salida: café follows the checkbox (default sunrise), fruta = personas × 20 est., Costos adicionales untouched by bitácora text', () => {
   const e = built(), c = e.rows('Costos salida'), get = (pk, n) => c.find(r => String(r[0]) === pk)[CH.indexOf(n)];
-  assert.deepStrictEqual([get('9301', 'Café (MXN)'), get('9301', 'Fruta (MXN)')], [30, 0], 'sunrise default café');
-  assert.deepStrictEqual([get('9302', 'Café (MXN)'), get('9302', 'Fruta (MXN)')], [30, 60], 'ticked on a sunset tour; 3 personas × 20');
+  assert.deepStrictEqual([get('9301', 'Café (MXN)'), get('9301', 'Fruta (MXN)')], [36, 0], 'sunrise default café');
+  assert.deepStrictEqual([get('9302', 'Café (MXN)'), get('9302', 'Fruta (MXN)')], [36, 60], 'ticked on a sunset tour; 3 personas × 20');
   assert.strictEqual(get('9303', 'Café (MXN)'), 0, 'sunrise unticked');
   assert.strictEqual(get('9304', 'Costos adicionales (MXN)'), 0, '"hielo extra $300" is not costed');
   assert.ok(!/Costo adicional sin monto/.test(get('9304', 'Alertas')));
@@ -165,7 +165,7 @@ test('client wiring: Notas de bitácora block + soft "+ Agregar costo" (prefille
   assert.ok(/Notas de bitácora/.test(html) && /data-ajnew="\$\{esc\(d\.id\)\}\|costo\|\|nota"/.test(html) && /btn plain" data-ajnew/.test(html) && /\+ Agregar costo/.test(html));
   assert.ok(/function openAj\(av,tipo,persona,nota\)/.test(html) && /a\[3\]==='nota'/.test(html) && /d\.nb\.monto/.test(html));
   assert.ok(/Fruta\$\{d\.fp\?' · '\+num\(d\.fp\)\+' pers\.'/.test(html) && /<span class="est">est\.<\/span><\/span><\/div>`:''}\$\{c\.des/.test(html));
-  assert.ok(/Café\$\{depPax\(d\)\.n\?/.test(html));
+  assert.ok(/Café\$\{c\.cafeG\?/.test(html));
   assert.ok(/class="crewhint">¿Cambiaste la tripulación en FareHarbor\? Agrega una nota a una reserva para actualizar\.</.test(html) && /\.crewhint\{[^}]*var\(--ink3\)/.test(html) && /\.crewhint\{font-size:12px/.test(html));
   assert.ok(!/\$\{rbRows\(d\)\}\$\{caRows\(d\)\}/.test(html));
   assert.ok(/fruta_persona/.test(html) && /fruta_persona: 'Fruta por persona \(estimado\)'/.test(app));

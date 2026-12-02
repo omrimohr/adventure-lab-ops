@@ -24,12 +24,12 @@ test('esSunrise_: SUP (not renta) starting before 08:00; 08:00 and later no; oth
   assert.strictEqual(E.esSunrise_('', '', '06:00'), false);
 });
 
-test('cafeCost_: pax × cafe_persona only on sunrise', () => {
-  assert.strictEqual(E.cafeCost_(true, 4, 15), 60);
-  assert.strictEqual(E.cafeCost_(true, 4, 0), 0);
-  assert.strictEqual(E.cafeCost_(true, 0, 15), 0);
-  assert.strictEqual(E.cafeCost_(false, 4, 15), 0);
-  assert.strictEqual(E.cafeCost_(true, 3, '12.5'), 37.5);
+test('cafeCost_ (round 39): grams/1000 × price per kg when café applies, no pax', () => {
+  assert.strictEqual(E.cafeCost_(true, 150, 240), 36);
+  assert.strictEqual(E.cafeCost_(true, 150, 0), 0);
+  assert.strictEqual(E.cafeCost_(true, 0, 240), 0);
+  assert.strictEqual(E.cafeCost_(false, 150, 240), 0);
+  assert.strictEqual(E.cafeCost_(true, '100', '12.5'), 1.25);
 });
 
 test('cafe_persona config: default 15, number >= 0, comma ok, invalid rejected, bad stored value falls back', () => {
@@ -112,28 +112,28 @@ function built() {
 }
 test('Costos salida: Café column at the END; sunrise gets café + default desayuno; sunset none; checkbox overrides; total follows', () => {
   const e = built(), c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk), col = n => CH.indexOf(n);
-  assert.strictEqual(CH[CH.length - 1], 'Café (MXN)');
+  assert.deepStrictEqual(CH.slice(-2), ['Café (MXN)', 'Café (g)']);
   const get = (pk, n) => by(pk)[col(n)];
   assert.ok(by('9201'), 'sunrise departure exists');
-  assert.deepStrictEqual([get('9201', 'Pax'), get('9201', 'Café (MXN)'), get('9201', 'Desayuno (MXN)')], [2, 30, 200], 'sunrise: 2 pax × 15 café, default desayuno 2 × 100');
+  assert.deepStrictEqual([get('9201', 'Pax'), get('9201', 'Café (MXN)'), get('9201', 'Desayuno (MXN)')], [2, 36, 200], 'sunrise: 150 g × $240/kg café (round 39), default desayuno 2 × 100');
   assert.deepStrictEqual([get('9202', 'Café (MXN)'), get('9202', 'Desayuno (MXN)')], [0, 0], 'sunset SUP: nothing (was 200 before round 32)');
   assert.deepStrictEqual([get('9203', 'Café (MXN)'), get('9203', 'Desayuno (MXN)')], [0, 200], 'sunset with ticked checkbox: desayuno, no café');
-  assert.deepStrictEqual([get('9204', 'Café (MXN)'), get('9204', 'Desayuno (MXN)')], [30, 0], 'sunrise with unticked checkbox: café stays, desayuno 0');
+  assert.deepStrictEqual([get('9204', 'Café (MXN)'), get('9204', 'Desayuno (MXN)')], [36, 0], 'sunrise with unticked checkbox: café stays, desayuno 0');
   ['9201', '9204'].forEach(pk => {
     const sum = ['Bebidas (MXN)', 'Hielo (MXN)', 'Gasolina (MXN)', 'Fruta (MXN)', 'Desayuno (MXN)', 'Café (MXN)', 'Tripulación (MXN)', 'Costos adicionales (MXN)', 'Ajustes (MXN)'].reduce((a, n) => a + (Number(get(pk, n)) || 0), 0);
     assert.ok(Math.abs(get(pk, 'Costo total (MXN)') - sum) < 0.02, 'Costo total includes café ' + pk);
   });
 });
-test('cafe_persona from config changes the café; getData costs.cafe', () => {
-  const e = built(); e.G.ex.setConfig('0000', 'cafe_persona', '20'); e.G.ex.rebuildAll();
+test('cafe_gramos_salida from config changes the café; getData costs.cafe / costs.cafeG', () => {
+  const e = built(); e.G.ex.setConfig('0000', 'cafe_gramos_salida', '200'); e.G.ex.rebuildAll();
   const d = J(e.G.ex.getData('0000', '2026-03-01', '2026-03-31')).deps;
-  assert.strictEqual(d.find(x => x.id === '9201').costs.cafe, 40);
+  assert.strictEqual(d.find(x => x.id === '9201').costs.cafe, 48); assert.strictEqual(d.find(x => x.id === '9201').costs.cafeG, 200);
   assert.strictEqual(d.find(x => x.id === '9202').costs.cafe, 0);
 });
 
-test('app wiring: Costos line "Café · N pers.", Desayuno chip, config input for cafe_persona, label', () => {
-  assert.ok(/Café\$\{depPax\(d\)\.n\?' · '\+num\(depPax\(d\)\.n\)\+' pers\.'/.test(html) && /c\.cafe\?/.test(html));
+test('app wiring: Costos line "Café · N g" (round 39), Desayuno chip, config inputs, label', () => {
+  assert.ok(/Café\$\{c\.cafeG\?' · '\+num\(c\.cafeG\)\+' g'/.test(html) && /c\.cafe\?/.test(html));
   assert.ok(/\['desayuno','Desayuno'\]/.test(html));
-  assert.ok(/\(gasolina_\|cafe_persona\|fruta_persona\|estimado_umbral\)/.test(html) && /MXN por persona/.test(html));
-  assert.ok(/cafe_persona: 'Café por persona \(sunrise\)'/.test(read('apps-script/app.gs')));
+  assert.ok(/cafe_gramos_salida/.test(html) && /MXN por persona/.test(html));
+  assert.ok(/cafe_persona: 'Café por persona \(obsoleto\)'/.test(read('apps-script/app.gs')));
 });
