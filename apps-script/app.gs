@@ -428,8 +428,9 @@ function buildDeps_(inp) {
   return wins.map(s => {
     const pk = String(s[0]), bits = bitBy[pk] || [], bq = bitQty_(bits, inp.productos, inp.M), st = String(s[11] || '');
     // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
-    const bbT = boatsFromText_(s[SAL_BOATS]), bb = bbT.length > 1 ? bbT.map(x => { const q = bitQty_(bits.filter(r => String(r[BIT_BARCO] || '') === x.barco), inp.productos, inp.M); return { barco: x.barco, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
-    if (bb.length && bits.some(r => !r[BIT_BARCO])) { const q = bitQty_(bits.filter(r => !r[BIT_BARCO]), inp.productos, inp.M); bb.push({ barco: '', ida: bits.some(r => !r[BIT_BARCO] && r[5] === 'Salida'), reg: bits.some(r => !r[BIT_BARCO] && r[5] === 'Regreso'), out: q.out, back: q.back, sin: true }); }
+    // round 42: one entry per bitácora BOOKING (assigned or not) + boats without a bitácora ({none}); [] = one bitácora for the whole departure (legacy / single boat)
+    const bbT = boatsFromText_(s[SAL_BOATS]), nBoats = Object.keys(bbT.reduce((m, x) => { if (x.barco) m[x.barco] = 1; return m; }, {})).length;
+    const bb = nBoats > 1 ? bbT.map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const q = bitQty_(bits.filter(r => String(r[4]) === x.pk), inp.productos, inp.M); return { barco: x.barco, pk: x.pk, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
     const hasOut = bb.length ? bb.some(x => x.ida) : /^(Completa|Falta regreso)$/.test(st), hasBack = bb.length ? bb.some(x => x.reg) : /^(Completa|Falta salida)$/.test(st);
     let hx = 0; bits.forEach(b => { if (bitUso_(b, inp.M).uso === 'hora extra') hx += horaExtraQty_(b); }); // hours or a checkbox (= 1 h)
     const crew = (crewBy[pk] || []).map(c => {

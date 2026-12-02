@@ -388,7 +388,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .bitrow .bpart{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .bitrow .bpart>span{display:grid;line-height:1.3}
 .bitrow .bpart small{font-size:12px;color:var(--ink2)}
-.bhd{padding-block:10px 0;font-size:14px}.bhd.tot{border-top:1px solid var(--hair);margin-top:6px}
+.bhd{padding-block:10px 0;font-size:14px}.sn.nobarco{display:block;font-size:12px;color:var(--ink3);margin-top:2px}.bhd.tot{border-top:1px solid var(--hair);margin-top:6px}
 .bitrow .chev{transition:transform .2s}
 .bitrow .bx[aria-expanded="true"] .chev{transform:rotate(90deg)}
 .bitrow .bx{background:none;border:0;color:var(--ink2);min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer;padding:0;margin:-12px -12px -12px 0}
@@ -569,7 +569,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v36';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v37';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -832,12 +832,22 @@ function advanceClock(today,now,ms){
 function bitParts(d,nowKey){
   const b=d.bit||'',na=b==='No aplica'||(b==='Sin bitácora'&&!(d.bookings||[]).length);
   const start=d.date+' '+d.time,end=d.end||start;
-  // Round 41: con 2+ barcos la bitácora es por barco (d.bb); la salida está hecha solo si TODOS los barcos la tienen
-  const bb=((d&&d.bb)||[]).filter(x=>!x.sin),mb=bb.length>1;
-  const idaOk=mb?bb.every(x=>x.ida):/^(Completa|Falta regreso)$/.test(b),regOk=mb?bb.every(x=>x.reg):/^(Completa|Falta salida)$/.test(b);
+  // Round 42: con 2+ barcos se esperan tantas bitácoras como barcos; cuenta cada bitácora (con o sin barco asignado) que tenga ese lado, tope = nº de barcos.
+  // d.bb = una entrada por reserva de bitácora {barco ('' = sin barco), pk, ida, reg} + los barcos sin bitácora {barco, none}
+  const bb=(d&&d.bb)||[],bs={};bb.forEach(x=>{if(x.barco)bs[x.barco]=1});const E=Object.keys(bs).length,mb=E>1,bits=bb.filter(x=>!x.none);
+  const idaN=Math.min(E,bits.filter(x=>x.ida).length),regN=Math.min(E,bits.filter(x=>x.reg).length);
+  const idaOk=mb?idaN>=E:/^(Completa|Falta regreso)$/.test(b),regOk=mb?regN>=E:/^(Completa|Falta salida)$/.test(b);
   const ida=idaOk?'done':nowKey>=start?'late':'wait',reg=regOk?'done':nowKey>end?'late':'wait',r={na,ida,reg};
-  if(mb){r.n=bb.length;r.idaN=bb.filter(x=>x.ida).length;r.regN=bb.filter(x=>x.reg).length;
-    r.boats=bb.map(x=>({barco:x.barco,ida:x.ida?'done':ida==='wait'?'wait':'late',reg:x.reg?'done':reg==='wait'?'wait':'late'}))}
+  if(mb){r.n=E;r.idaN=idaN;r.regN=regN;
+    // lado que falta: nombra el barco solo si se puede identificar (todas las bitácoras tienen barco y los barcos sin ese lado son justo los que faltan)
+    const miss=(side,N)=>{const m=E-N;if(m<=0)return null;const un=bits.some(x=>!x.barco),cand=Object.keys(bs).filter(k=>!bits.some(x=>x.barco===k&&x[side]));
+      return !un&&cand.length===m?{names:cand,n:m}:{names:[],n:m}};
+    r.miss={ida:miss('ida',idaN),reg:miss('reg',regN)};
+    // bloques: uno por bitácora; barcos sin bitácora solo mientras falten bitácoras (con bitácoras sin barco no se sabe cuál barco falta → bloque anónimo)
+    const st=(ok,s0)=>ok?'done':s0==='wait'?'wait':'late',falta=Math.max(0,E-bits.length),unB=bits.some(x=>!x.barco);
+    r.blocks=bits.map(x=>({barco:x.barco,pk:x.pk,ida:st(x.ida,ida),reg:st(x.reg,reg)}));
+    (unB?Array.from({length:falta},()=>({barco:'',none:true})):bb.filter(x=>x.none).slice(0,falta)).forEach(x=>r.blocks.push({barco:x.barco,none:true,ida:st(false,ida),reg:st(false,reg)}));
+  }
   return r;
 }
 // Dinero: bruto (total del recibo de FareHarbor, verde) arriba y neto (Net Revenue Collected + comisión de procesamiento, o estimado) abajo, más chico.
@@ -884,15 +894,21 @@ const isPase=d=>String((d&&d.barco)||'').toLowerCase().trim()==='otro'; // day p
 const noRes=d=>!isPase(d)&&!!(((d&&d.bookings)||[]).length&&!((d&&d.res)||[]).length&&(d&&d.resKnown)!==false); // resKnown=false: early short-form import without resource_uses → no se sabe, no se avisa
 // Falta bitácora: misma regla que los puntos rojos (ida vencida al empezar, regreso vencido al terminar). Sin nowKey no se evalúa. No aplica / sin reservas / aún no toca: nada.
 const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);if(p.na)return '';const a=p.ida==='late',r=p.reg==='late';
-  if(p.boats){ // Round 41: «Falta bitácora de ida: El Rey» (por barco)
-    const mi=p.boats.filter(x=>x.ida==='late').map(x=>x.barco),mr=p.boats.filter(x=>x.reg==='late').map(x=>x.barco);
-    if(!mi.length&&!mr.length)return '';
-    if(mi.length&&mr.length)return mi.join()===mr.join()?'Falta bitácora de ida y regreso: '+mi.join(', '):'Falta bitácora de ida: '+mi.join(', ')+' · de regreso: '+mr.join(', ');
-    return mi.length?'Falta bitácora de ida: '+mi.join(', '):'Falta bitácora de regreso: '+mr.join(', ');
+  if(p.miss){ // Round 42: «Falta bitácora de ida: El Rey» si se identifica el barco, si no «Falta 1 bitácora de ida»
+    const mi=a?p.miss.ida:null,mr=r?p.miss.reg:null;if(!mi&&!mr)return '';
+    const un=(m,l)=>(m.n===1?'Falta 1 bitácora de ':'Faltan '+m.n+' bitácoras de ')+l;
+    if(mi&&mr){
+      if(mi.names.length&&mr.names.length)return mi.names.join()===mr.names.join()?'Falta bitácora de ida y regreso: '+mi.names.join(', '):'Falta bitácora de ida: '+mi.names.join(', ')+' · de regreso: '+mr.names.join(', ');
+      if(!mi.names.length&&!mr.names.length&&mi.n===mr.n)return un(mi,'ida y regreso');
+      return [mi.names.length?'Falta bitácora de ida: '+mi.names.join(', '):un(mi,'ida'),mr.names.length?'Falta bitácora de regreso: '+mr.names.join(', '):un(mr,'regreso')].join(' · ');
+    }
+    const m=mi||mr,l=mi?'ida':'regreso';return m.names.length?'Falta bitácora de '+l+': '+m.names.join(', '):un(m,l);
   }
   return a&&r?'Falta bitácora de ida y regreso':a?'Falta bitácora de ida':r?'Falta bitácora de regreso':''};
+const QUIET_RE=/^Bitácora de .+ en salida de |^¿De qué barco es esta bitácora/; // Round 42: aviso tranquilo (no cuenta en ⚠ / filtros / notificaciones)
 const PASE_X=/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/; // round 30: day passes are just a sale
-const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
+const quietAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>QUIET_RE.test(a));
+const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
 // Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
@@ -2132,14 +2148,17 @@ function bitSection(d,fut){
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;
   const bx=`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`;
   let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
-  if(bp.boats){ // Round 41: una bitácora por barco; luego el total de la salida
-    const bbs=(d.bb||[]).filter(x=>!x.sin),sin=(d.bb||[]).filter(x=>x.sin)[0];
-    bp.boats.forEach((x,k)=>{const g=bbs[k]||{};
-      h+=`<div class="cell bhd"><span class="main t"><b>${esc(x.barco)}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}${k===0&&has?bx:''}</div>`;
-      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,x.barco)||'<div class="empty">Sin productos anotados.</div>');
+  if(bp.blocks){ // Round 42: un bloque por reserva de bitácora (sus puntos Ida / Regreso arriba y su tabla debajo); luego el total de la salida
+    const bbs=(d.bb||[]).filter(x=>!x.none),q=quietAlerts(d);
+    bp.blocks.forEach((x,k)=>{
+      if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}</div>`;return}
+      const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||'#'+x.pk;
+      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco?esc(x.barco):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}${k===0&&has?bx:''}</div>`;
+      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>');
     });
-    if(sin){h+=`<div class="cell bhd"><span class="main t mut"><b>Sin barco asignado</b></span></div>`;if(open)h+=BIT_TH+(bitRowsHtml(d,sin.out||{},sin.back||{},!!sin.ida,!!sin.reg,'')||'<div class="empty">Sin productos anotados.</div>')}
-    if(open)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null)||'<div class="empty">Sin productos anotados.</div>')+extra;
+    q.forEach(a=>{h+=`<div class="cell"><span class="main"><span class="sn nobarco">${esc(a)}</span></span></div>`});
+    if(open&&bp.blocks.filter(x=>!x.none).length>1)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null)||'<div class="empty">Sin productos anotados.</div>')+extra;
+    else if(open)h+=extra;
     return h+'</div></div>';
   }
   h+=`<div class="cell bitrow">${part('Ida',bp.ida,d.salidaUrl)}${part('Regreso',bp.reg,d.regresoUrl)}${has?bx:''}</div>`;

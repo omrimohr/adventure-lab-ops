@@ -57,7 +57,7 @@ test('one boat, old-style names ("Bitacora"): Barco column = the boat, status Co
   assert.strictEqual(status(r), 'Completa'); assert.deepStrictEqual(alerts(r), []);
   assert.ok(r.bit.length > 0 && r.bit.every(x => x[E.BIT_BARCO] === 'La Flaca'));
   assert.strictEqual(E.BIT_HEADERS[11], 'Barco'); assert.strictEqual(E.BIT_HEADERS.length, 12); assert.strictEqual(E.BIT_BARCO, 11);
-  assert.strictEqual(boatsTxt(r), 'La Flaca:SR');
+  assert.strictEqual(boatsTxt(r), 'La Flaca#7002:SR');
 });
 test('one boat, bitácora named after a DIFFERENT known boat → warning, still assigned to the departure boat', () => {
   const r = compute([guest(7001, [FLACA]), ops(7002, 'El Rey', { agu: [4, 2] })]);
@@ -69,29 +69,29 @@ test('two boats: each bitácora is assigned by its name; no "Más de una reserva
   assert.deepStrictEqual(alerts(r), []);
   const by = {}; r.bit.forEach(x => { by[x[4] + '|' + x[5]] = x[E.BIT_BARCO]; });
   assert.strictEqual(by['7002|Salida'], 'La Flaca'); assert.strictEqual(by['7003|Regreso'], 'El Rey');
-  assert.strictEqual(status(r), 'Completa'); assert.strictEqual(boatsTxt(r), 'La Flaca:SR|El Rey:SR');
+  assert.strictEqual(status(r), 'Completa'); assert.strictEqual(boatsTxt(r), 'La Flaca#7002:SR|El Rey#7003:SR');
   // old behaviour would have said "Más de una reserva de salida/regreso"
   assert.ok(!alerts(r).some(a => /Más de una reserva/.test(a)));
 });
 test('two boats, one bitácora with no matching name → "¿De qué barco es esta bitácora? (#pk name)"; unassigned counts for no boat', () => {
   const r = compute([guest(7001, [FLACA, REY]), ops(7002, 'Bitacora', { agu: [4, 2] })]);
-  assert.deepStrictEqual(alerts(r), ['¿De qué barco es esta bitácora? (#7002 Bitacora)']);
-  assert.ok(r.bit.every(x => x[E.BIT_BARCO] === '')); assert.strictEqual(status(r), 'Incompleta'); assert.strictEqual(boatsTxt(r), 'La Flaca:-|El Rey:-');
+  assert.deepStrictEqual(alerts(r), [], 'round 42: no "¿De qué barco?" alert');
+  assert.ok(r.bit.every(x => x[E.BIT_BARCO] === '')); assert.strictEqual(status(r), 'Incompleta'); assert.strictEqual(boatsTxt(r), '#7002:SR|La Flaca:-|El Rey:-');
 });
 test('two boats, a boat without bitácora: status per boat (done only when every boat has it)', () => {
   const r = compute([guest(7001, [FLACA, REY]), ops(7002, 'La Flaca', { agu: [4, 2] })]);
-  assert.strictEqual(boatsTxt(r), 'La Flaca:SR|El Rey:-'); assert.strictEqual(status(r), 'Incompleta');
+  assert.strictEqual(boatsTxt(r), 'La Flaca#7002:SR|El Rey:-'); assert.strictEqual(status(r), 'Incompleta');
   const r2 = compute([guest(7001, [FLACA, REY]), ops(7002, 'La Flaca', { agu: [4, 2] }), ops(7003, 'El Rey', { agu: [3, null] }, { reg: false })]);
-  assert.strictEqual(boatsTxt(r2), 'La Flaca:SR|El Rey:S'); assert.strictEqual(status(r2), 'Falta regreso');
+  assert.strictEqual(boatsTxt(r2), 'La Flaca#7002:SR|El Rey#7003:S'); assert.strictEqual(status(r2), 'Falta regreso');
   const r3 = compute([guest(7001, [FLACA, REY]), ops(7002, 'La Flaca', { agu: [4, 2] }), ops(7003, 'El Rey', { agu: [null, 3] }, { sal: false })]);
   assert.strictEqual(status(r3), 'Falta salida');
 });
 test('boats also come from crew notes (external captain excluded); with no boat at all the bitácora names define them', () => {
   const crew = [F.crew(F.CREW[0].role, 'Juan Pérez', 'juan', 'Barco: El Rey'), F.crew(F.CREW[0].role, 'Capitan Externo', 'capitanexterno', 'San Ángel (externo) – Juan – $3,500')];
   const r = compute([guest(7001, [FLACA], { crew: crew }), ops(7002, 'La Flaca', { agu: [4, 2] }, { crew: crew }), ops(7003, 'El Rey', { agu: [3, 1] }, { crew: crew })]);
-  assert.strictEqual(boatsTxt(r), 'La Flaca:SR|El Rey:SR', 'external boat San Ángel never needs a bitácora');
+  assert.strictEqual(boatsTxt(r), 'La Flaca#7002:SR|El Rey#7003:SR', 'external boat San Ángel never needs a bitácora');
   const r2 = compute([guest(7001, []), ops(7002, 'La Flaca', { agu: [4, 2] }), ops(7003, 'El Rey', { agu: [3, 1] })]);
-  assert.strictEqual(boatsTxt(r2), 'La Flaca:SR|El Rey:SR');
+  assert.strictEqual(boatsTxt(r2), 'La Flaca#7002:SR|El Rey#7003:SR');
 });
 test('departures before 1 Dec 2026 keep the old single-bitácora rule (no per-boat alerts / status)', () => {
   const old = (p) => { p.booking.availability.start_at = '2026-11-25T14:00:00Z'; return p; };
@@ -107,7 +107,7 @@ test('cancelled OPS bookings never create boats or alerts (9 Nov 2027 test booki
   assert.strictEqual(status(r), 'Sin bitácora');
   // a live departure with two boats and cancelled extra OPS bookings: the cancelled ones add nothing
   const live = compute([guest(7001, [FLACA, REY]), ops(7002, 'La Flaca', { agu: [4, 2] }), ops(7003, 'El Rey', { agu: [3, 1] }), ops(7004, 'Bitacora', { agu: [9, 9] }, { status: 'cancelled' }), ops(7005, 'El Rey', { agu: [9, 9] }, { status: 'cancelled' })]);
-  assert.deepStrictEqual(alerts(live), []); assert.strictEqual(live.bit.length, 4); assert.strictEqual(boatsTxt(live), 'La Flaca:SR|El Rey:SR');
+  assert.deepStrictEqual(alerts(live), []); assert.strictEqual(live.bit.length, 4); assert.strictEqual(boatsTxt(live), 'La Flaca#7002:SR|El Rey#7003:SR');
 });
 
 const M = E.mapeosFromRows_([], [['2010717', 'Agua', 'producto', 'agu', 'OK'], ['2010724', 'Agua', 'producto', 'agu', 'OK'], ['2010715', 'Cerveza', 'producto', 'cer', 'OK'], ['2010722', 'Cerveza', 'producto', 'cer', 'OK']], []);
@@ -174,7 +174,7 @@ test('end to end: Bitácora tab has the Barco column; Salidas "Bitácora barcos"
   const bit = e.rows('Bitácora').filter(r => String(r[0]) === String(AV));
   assert.ok(bit.length >= 4 && bit.every(r => r[11] === 'La Flaca' || r[11] === 'El Rey'));
   const s = e.rows('Salidas').find(r => String(r[0]) === String(AV));
-  assert.strictEqual(s[e.G.ex.SAL_BOATS], 'La Flaca:SR|El Rey:SR'); assert.strictEqual(s[e.G.ex.SAL_HEADERS.indexOf('Bitácora')], 'Completa');
+  assert.strictEqual(s[e.G.ex.SAL_BOATS], 'La Flaca#7002:SR|El Rey#7003:SR'); assert.strictEqual(s[e.G.ex.SAL_HEADERS.indexOf('Bitácora')], 'Completa');
   const al = String(s[e.G.ex.SAL_HEADERS.indexOf('Alertas')]).split(' | ');
   assert.ok(al.indexOf('Regreso mayor que salida: Agua 1 → 3 (El Rey)') >= 0, al.join(' | '));
   assert.ok(!al.some(a => /Más de una reserva/.test(a)));
