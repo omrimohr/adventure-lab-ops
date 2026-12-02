@@ -216,6 +216,12 @@ test('cafeConteoFechas_: only Ajustes of caf with Motivo "Inventario completo" a
   assert.deepStrictEqual(J(E.cafeConteoFechas_([aj('2026-12-07', 1), aj('2026-12-06', -0.5), aj('2026-12-07', 2), aj('2026-12-03', 1, 'Ajuste manual'), aj('', 1)])), ['2026-12-06', '2026-12-07']);
   assert.deepStrictEqual(J(E.cafeConteoFechas_([])), []);
 });
+test('cafeConteoFechas_ with a full session: a count row of ANY product on a date counts café too (difference 0); without session only caf rows', () => {
+  const rows = [Object.assign(aj('2026-12-07', 2), { prod: 'cer' }), Object.assign(aj('2026-11-29', 1), { prod: 'caf' }), Object.assign(aj('2026-12-03', 1, 'Ajuste manual'), { prod: 'cer' })];
+  assert.deepStrictEqual(J(E.cafeConteoFechas_(rows, true)), ['2026-11-29', '2026-12-07']);
+  assert.deepStrictEqual(J(E.cafeConteoFechas_(rows, false)), ['2026-11-29']);
+  assert.strictEqual(E.cafeNivel_({ compras: [], ajustes: rows, consumos: [] }, '2026-12-07'), 1, 'other products\' adjustments never change the café level');
+});
 test('cafeNivel_: Monday counts are start of day (that day\'s purchases / consumption excluded), other days end of day; the count adjustment is always in', () => {
   const inp = { compras: [{ fecha: '2026-12-01', cant: 5 }, { fecha: '2026-12-07', cant: 3 }], ajustes: [aj('2026-12-07', 0.5), aj('2026-12-06', -0.25)], consumos: [{ fecha: '2026-12-02', kg: 1 }, { fecha: '2026-12-06', kg: 0.5 }, { fecha: '2026-12-07', kg: 0.15 }] };
   assert.strictEqual(E.cafeNivel_(inp, '2026-12-06'), 3.25, 'Sunday end of day: 5 − 1 − 0.5 − 0.25');
@@ -495,4 +501,18 @@ test('app wiring: Costos line "Café · 150 g" + est.; Configuración avanzada i
   assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\)/.test(html) && /Gramos por salida/.test(html) && /MXN por kg/.test(html));
   assert.ok(/c\.key==='cafe_gramos_salida'\?c\.valor\+' g'/.test(html) && /c\.key==='cafe_precio_kg'\?'\$'\+c\.valor\+'\/kg'/.test(html));
   assert.ok(/u==='g'\?num\(v\)\+' g'/.test(html), 'Estimados table: grams without $');
+});
+
+test('end to end: a full inventory session with other products only (café matched the system) → café Real from the system level; no session without caf controlled', () => {
+  // Sun 29 Nov: caf +4.25 (physical start 4.25). Mon 7 Dec: session counted cer only (+1); café matched the system: 4.25 + 2 − 0.3 = 5.95 → consumed 0.3 kg → 150 g / 2
+  const A = [ajRow('2026-11-29', 'caf', 4.25, 'Inventario completo'), ajRow('2026-12-07', 'cer', 1, 'Inventario completo')], C = [buy('c1', '2026-12-02', 'caf', 2, 240)];
+  const e = conteoWeek('2026-12-08T15:00:00Z', A, C);
+  const w1 = e.rows('Estimados').find(r => String(r[0]) === '2026-11-30' && r[1] === 'cafe_g');
+  assert.deepStrictEqual([w1[2], w1[3], w1[4], w1[7]], [150, 150, 0, 'base: semilla']);
+  // caf not a controlled product → the session says nothing about café
+  const e2 = conteoWeek('2026-12-08T15:00:00Z', A, C.concat([])); // control: same data, then switch caf off
+  const sp = e2.ss.getSheetByName('Productos'); sp._d.rows.forEach(r => { if (r[0] === 'caf') r[5] = 'no'; });
+  const list = e2.G.ex.loadEstimados_(e2.ss).filter(r => !(r.concepto === 'cafe_g')); e2.G.ex.saveEstimados_(e2.ss, list); e2.G.ex.rebuildAll();
+  const w2 = e2.rows('Estimados').find(r => String(r[0]) === '2026-11-30' && r[1] === 'cafe_g');
+  assert.deepStrictEqual([w2 ? w2[3] : '', w2 ? w2[7] : 'sin conteo'], ['', 'sin conteo']);
 });

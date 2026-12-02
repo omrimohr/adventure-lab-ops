@@ -1468,7 +1468,7 @@ function gasolinaEstimada_(inp) {
  * Pure (round 37): weekly close. inp = {lunes, rows (estRowsFrom_), seed, umbral, cut (gasolina_desde), ahora ('yyyy-MM-dd HH:mm' Cancún),
  *   deps [{pk, fecha, ini, fin, item, barco, activas, ext, bit (litres of product gas in the bitácora), fp (fruta personas, 0 when not eligible), cafe (café people)}],
  *   cargas [{fecha, grupo, litros}] (Monday), compras [{fecha, id, cant, precio, total}]}.
- * cafeMov = {ajustes [{fecha, cant, mot}] of product caf, consumos [{fecha, kg}] system café consumption} (stock levels at the counts, see cafeRealG_).
+ * cafeMov = {ajustes [{fecha, cant, mot, prod}] (all products), sesion (caf is controlled + active: any count row counts as a café count), consumos [{fecha, kg}] system café consumption} (stock levels at the counts, see cafeRealG_).
  * Real per concepto: gas L/h = litres ÷ tour hours of the group (litres: bitácora refuels from `cut`, Monday cargas before it; no litres or no hours → null);
  *   gas_precio = average price of the week's 'gas' purchases weighted by quantity; fruta = week's purchases of 'fru' (MXN) ÷ people; cafe_g = grams per café departure from the stock counts (cafeRealG_). No data → null (Real stays empty).
  * Variación % = (real − baseline) / baseline, baseline = average of the previous (up to) 4 REAL weeks, else the seed. Next week's Estimado = average of the last 4 real weeks (this one included);
@@ -1491,7 +1491,7 @@ function cierreSemana_(inp) {
     real['gas_' + g] = h > 0 && l > 0 ? R2(l / h) : null;
   });
   const cafeN = all.filter(d => inW(d.fecha) && Number(d.cafe) > 0).length, cm = inp.cafeMov || {};
-  real.cafe_g = cafeRealG_({ lunes: lunes, compras: (inp.compras || []).filter(c => c.id === 'caf'), ajustes: cm.ajustes || [], consumos: cm.consumos || [], salidas: cafeN }); // round 39: from the stock count
+  real.cafe_g = cafeRealG_({ lunes: lunes, compras: (inp.compras || []).filter(c => c.id === 'caf'), ajustes: cm.ajustes || [], consumos: cm.consumos || [], salidas: cafeN, sesion: !!cm.sesion }); // round 39: from the stock count
   const buy = (id) => (inp.compras || []).filter(c => c.id === id && inW(c.fecha));
   const gp = buy('gas').filter(c => c.cant > 0 && c.precio > 0), gq = gp.reduce((a, c) => a + c.cant, 0);
   real.gas_precio = gq > 0 ? R2(gp.reduce((a, c) => a + c.cant * c.precio, 0) / gq) : null;
@@ -2136,9 +2136,13 @@ function cafePrecioKg_(compras, fecha, cfgPrecio) {
   return best ? best.pr : (isFinite(cfg) && cfg > 0 ? cfg : CAFE_PRECIO_KG_DEFAULT);
 }
 const CAFE_CONTEO_MAX_DIAS = 7; // the start count must be at most this many days before the week's Monday (a stale count would stretch the interval)
-/** Pure (round 39): dates (yyyy-MM-dd, sorted, unique) of the stock counts of café = Ajustes rows of product caf with Motivo 'Inventario completo' (addConteo only writes products whose count DIFFERS from the system stock). ajustes = [{fecha, cant, mot}] */
-function cafeConteoFechas_(ajustes) {
-  const o = {}; (ajustes || []).forEach(a => { if (String(a.mot) === 'Inventario completo' && a.fecha) o[ymd_(a.fecha)] = 1; });
+/**
+ * Pure (round 39): dates (yyyy-MM-dd, sorted, unique) of the stock counts of café = Ajustes rows with Motivo 'Inventario completo'. addConteo only writes products whose count DIFFERS from the system stock, but the
+ * app's Inventario completo screen lists EVERY controlled active product (blank = same as the system), so with `sesion` true (caf is a controlled, active product) a row of ANY product on a date means café was
+ * counted that date (no caf row = difference 0 = counted level = system level). Without `sesion` only rows of caf count. ajustes = [{fecha, cant, mot, prod?}] (rows without prod are caf)
+ */
+function cafeConteoFechas_(ajustes, sesion) {
+  const o = {}; (ajustes || []).forEach(a => { if (String(a.mot) === 'Inventario completo' && a.fecha && (sesion || a.prod === undefined || a.prod === 'caf')) o[ymd_(a.fecha)] = 1; });
   return Object.keys(o).sort();
 }
 /**
@@ -2150,7 +2154,7 @@ function cafeNivel_(inp, D) {
   const start = estLunes_(D) === D, inc = f => start ? f < D : f <= D;
   let n = 0;
   (inp.compras || []).forEach(c => { if (inc(ymd_(c.fecha))) n += Number(c.cant) || 0; });
-  (inp.ajustes || []).forEach(a => { if (ymd_(a.fecha) <= D) n += Number(a.cant) || 0; });
+  (inp.ajustes || []).forEach(a => { if ((a.prod === undefined || a.prod === 'caf') && ymd_(a.fecha) <= D) n += Number(a.cant) || 0; });
   (inp.consumos || []).forEach(c => { if (inc(ymd_(c.fecha))) n -= Number(c.kg) || 0; });
   return Math.round(n * 1e6) / 1e6;
 }
@@ -2161,7 +2165,7 @@ function cafeNivel_(inp, D) {
  * inp = {lunes, compras, ajustes, consumos (see cafeNivel_), salidas (café departures of the week)}
  */
 function cafeRealG_(inp) {
-  const lunes = inp.lunes, dom = addDays_(lunes, 6), sig = addDays_(lunes, 7), fechas = cafeConteoFechas_(inp.ajustes), lo = addDays_(lunes, -CAFE_CONTEO_MAX_DIAS);
+  const lunes = inp.lunes, dom = addDays_(lunes, 6), sig = addDays_(lunes, 7), fechas = cafeConteoFechas_(inp.ajustes, inp.sesion), lo = addDays_(lunes, -CAFE_CONTEO_MAX_DIAS);
   const ini = fechas.filter(f => f <= lunes && f >= lo).pop(), fin = fechas.filter(f => f === dom || f === sig).pop();
   if (!ini || !fin || !(Number(inp.salidas) > 0)) return null;
   const bought = (inp.compras || []).filter(c => ymd_(c.fecha) >= lunes && ymd_(c.fecha) <= dom).reduce((a, c) => a + (Number(c.cant) || 0), 0);
@@ -2398,19 +2402,20 @@ function rebuildFinanzas_(opts) {
   let estRows = loadEstimados_(ss), estDirty = false;
   const cierres = estSemanasPendientes_(estRows, today); if (opts && opts.forzar && cierres.indexOf(opts.forzar) < 0) cierres.push(opts.forzar);
   const estCompras = compras.filter(c => c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: String(c[3]), cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
-  const cafeAj = ajustes.filter(a => String(a[1]) === 'caf' && a[0] !== '').map(a => ({ fecha: ymd_(a[0]), cant: Number(a[2]) || 0, mot: String(a[3] || '') }));
+  const cafeAj = ajustes.filter(a => a[0] !== '' && (String(a[1]) === 'caf' || String(a[3] || '') === 'Inventario completo')).map(a => ({ fecha: ymd_(a[0]), cant: Number(a[2]) || 0, mot: String(a[3] || ''), prod: String(a[1]) }));
+  const cafeSesion = productos.some(p => p.id === 'caf' && p.stock); // loadProductos_ = active products; the conteo screen lists every controlled active one
   // round 39: system café consumption (grams of each departure's week / 1000) → stock level at the counts; weeks <= the one being closed are already fixed (closing only writes NEXT week's row)
   const cafeConsumos = () => gasDeps.filter(d => d.cafe > 0 && d.fecha <= today).map(d => ({ fecha: d.fecha, kg: cafeKg_(true, estimadosDe_(estRows, d.fecha, estSeed).cafe_g) }));
   if (cafeAj.length) { // a week closed before its end count existed is closed again once the counts are there
     const cc = cafeConsumos();
-    estRecierres_(estRows, today, w => cafeRealG_({ lunes: w, compras: estCompras.filter(c => c.id === 'caf'), ajustes: cafeAj, consumos: cc, salidas: gasDeps.filter(d => d.cafe > 0 && d.fecha >= w && d.fecha <= addDays_(w, 6)).length }) !== null)
+    estRecierres_(estRows, today, w => cafeRealG_({ lunes: w, compras: estCompras.filter(c => c.id === 'caf'), ajustes: cafeAj, consumos: cc, salidas: gasDeps.filter(d => d.cafe > 0 && d.fecha >= w && d.fecha <= addDays_(w, 6)).length, sesion: cafeSesion }) !== null)
       .forEach(w => { if (cierres.indexOf(w) < 0) cierres.push(w); });
   }
   if (cierres.length) {
     const cargas = loadGasCargas_(ss), ahora = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
     cierres.sort().forEach(lunes => {
       const consumos = cafeConsumos();
-      try { estRows = cierreSemana_({ lunes: lunes, rows: estRows, seed: estSeed, umbral: umbral, cut: cfgG.gasolina_desde, ahora: ahora, deps: gasDeps, cargas: cargas, compras: estCompras, cafeMov: { ajustes: cafeAj, consumos: consumos } }).rows; estDirty = true; }
+      try { estRows = cierreSemana_({ lunes: lunes, rows: estRows, seed: estSeed, umbral: umbral, cut: cfgG.gasolina_desde, ahora: ahora, deps: gasDeps, cargas: cargas, compras: estCompras, cafeMov: { ajustes: cafeAj, consumos: consumos, sesion: cafeSesion } }).rows; estDirty = true; }
       catch (e) { logError_(ss, 'cierreSemana_', e, lunes); }
     });
     if (estDirty) saveEstimados_(ss, estRows);
