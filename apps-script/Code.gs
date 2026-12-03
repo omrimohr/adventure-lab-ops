@@ -2160,6 +2160,99 @@ function migrateTarifas4h20261202_(ss) {
   return { inserted: plan.inserts.length };
 }
 
+// ---------- Round 47: conteo inicial (Jesús lo registró como 5 compras el 1 dic 2026) ----------
+const MIG_R47_CI = 'MIG_R47_CI';
+const CI_MOMENT_ISO = '2026-12-01T10:13:00-05:00', CI_FECHA = '2026-12-01', CI_MOTIVO = 'Conteo inicial';
+const CI_NOTA = 'Conteo inicial de Jesus (registrado como compra por error)', CI_RAZON = 'Round 47: era conteo inicial (inventario), no compra';
+// Compra ID, product, counted qty, unit price
+const CI_COMPRAS = [['C1796138010919', 'cer', 301, 15.41], ['C1796138146188', 'agu', 189, 2.728], ['C1796138194499', 'ref', 344, 10.74], ['C1796138227208', 'vin', 36, 180], ['C1796138248796', 'gas', 280, 23.99]];
+/**
+ * Pure: counted quantities vs the SYSTEM stock at the count moment → Ajustes rows (AJUSTE_HEADERS): Fecha | Producto ID | Cantidad (counted − system) | Motivo 'Conteo inicial' | Nota | Por | Registrado | ID cliente 'mig-r47-<id>'.
+ * counts {id: counted}, systemStock {id: n}, registrado {id: Date|string}. A difference of 0 writes nothing.
+ */
+function conteoInicialPlan_(counts, systemStock, registrado) {
+  const out = [];
+  Object.keys(counts || {}).forEach(id => {
+    const diff = Math.round((Number(counts[id]) - (Number((systemStock || {})[id]) || 0)) * 1e6) / 1e6;
+    if (!isFinite(diff) || diff === 0) return;
+    out.push([CI_FECHA, id, diff, CI_MOTIVO, CI_NOTA, 'Jesus', (registrado || {})[id] || '', 'mig-r47-' + id]);
+  });
+  return out;
+}
+/** Sheets: system stock per product right before the count moment, EXCLUDING the given purchases (and earlier migration rows): purchases − bitácora consumption of departures that started before the moment ± Ajustes before it (same ledger as the Stock tab, buildMoves_). */
+function conteoInicialSistema_(ss, excluirIds, momentMs) {
+  const prodRows = readProdRows_(ss);
+  const ex = {}; excluirIds.forEach(i => { ex[i] = 1; });
+  const regMs = v => (v instanceof Date) ? v.getTime() : (v ? new Date(v).getTime() : NaN);
+  const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS).filter(r => r[0] !== '' && !ex[String(r[0])] && !(regMs(r[11]) >= momentMs)));
+  const ajustes = readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => {
+    if (r[1] === '' || /^mig-r47-/.test(String(r[7] || ''))) return false;
+    const t = regMs(r[6]); return isFinite(t) ? t < momentMs : ymd_(r[0]) < CI_FECHA;
+  });
+  const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== '' && r[6] && new Date(r[6]).getTime() < momentMs);
+  const bitBy = {}; readTab_(ss, 'Bitácora', BIT_HEADERS).forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
+  const items = buildItems_(prodRows, lastCostFrom_(compras));
+  const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
+  return stockMap_(buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: CI_FECHA, M: loadMapeos_(ss) }));
+}
+/**
+ * One time (script property MIG_R47_CI): the 5 purchases Jesús registered as his first stock count become an opening count. Annuls them like the app (Estado 'anulada' + note 'Anulada <date>: <reason>'),
+ * writes one Ajustes row per product (Motivo 'Conteo inicial', cid mig-r47-<id>, difference vs system stock), sets Productos unit costs and Config gasolina_precio, sets REBUILD_PENDING.
+ * A Compra ID not found → that product is skipped, one Errores row, the guard stays unset (retry next run). Idempotent and append-only.
+ */
+function migrateConteoInicial20261201_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R47_CI) === '1') return { skipped: true };
+  const shC = ss.getSheetByName('Compras');
+  if (!shC) return { found: false };
+  const momentMs = new Date(CI_MOMENT_ISO).getTime();
+  const found = {}, missing = [];
+  CI_COMPRAS.forEach(c => {
+    const rows = compraRows_(shC, c[0]);
+    if (!rows.length || rows.some(x => String(x.v[3]) !== c[1])) missing.push(c[0]); else found[c[0]] = rows;
+  });
+  if (missing.length) {
+    const sig = missing.join(',');
+    if (props.getProperty('MIG_R47_CI_ERR') !== sig) { props.setProperty('MIG_R47_CI_ERR', sig); logError_(ss, 'migrateConteoInicial20261201_', new Error('Compra no encontrada: ' + sig), ''); }
+  }
+  const todo = CI_COMPRAS.filter(c => found[c[0]]);
+  if (!todo.length) return { annulled: 0, ajustes: 0, missing: missing.length };
+  // 1) system stock first (the 5 purchases excluded, so the order of the steps does not matter)
+  const sys = conteoInicialSistema_(ss, CI_COMPRAS.map(c => c[0]), momentMs);
+  const counts = {}, reg = {};
+  todo.forEach(c => { counts[c[1]] = c[2]; reg[c[1]] = found[c[0]][0].v[11]; });
+  // 2) annul (skip rows already annulled)
+  let annulled = 0;
+  todo.forEach(c => {
+    const open = found[c[0]].filter(x => !/anul/i.test(String(x.v[10])));
+    if (open.length) { markCompra_(shC, open, 'Anulada ' + today_() + ': ' + CI_RAZON); annulled++; }
+  });
+  // 3) Ajustes (one per product, dedupe by cid)
+  const shA = sheet_(ss, 'Ajustes', AJUSTE_HEADERS); ensureCidCol_(shA, AJUSTE_HEADERS);
+  let added = 0;
+  conteoInicialPlan_(counts, sys, reg).forEach(row => {
+    if (cidRow_(shA, AJUSTE_HEADERS.length, row[7])) return;
+    shA.getRange(shA.getLastRow() + 1, 1, 1, AJUSTE_HEADERS.length).setValues([row]); added++;
+  });
+  // 4) Productos unit costs (col I) + Config gasolina_precio through the config path (estManual_ + Cambios config)
+  const shP = ss.getSheetByName('Productos');
+  if (shP && shP.getLastRow() >= 2) {
+    const ids = shP.getRange(2, 1, shP.getLastRow() - 1, 1).getValues();
+    todo.forEach(c => {
+      const k = ids.findIndex(r => String(r[0]) === c[1]);
+      if (k < 0) return;
+      const cur = shP.getRange(k + 2, 9).getValue();
+      if (cur === '' || Number(cur) !== c[3]) shP.getRange(k + 2, 9).setValue(c[3]);
+    });
+  }
+  if (found[CI_COMPRAS[4][0]]) {
+    try { cfgApply_(ss, { nombre: 'Round 47 (Omri)' }, 'config', 'gasolina_precio', 'valor', String(CI_COMPRAS[4][3])); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_ gasolina_precio', e, ''); }
+  }
+  setRebuildPending_();
+  if (!missing.length) props.setProperty(MIG_R47_CI, '1');
+  return { annulled: annulled, ajustes: added, missing: missing.length };
+}
+
 // ---------- Ajustes de salida (round 20) ----------
 /** Pure: Ajustes salida rows → active (not annulled) adjustments [{id, creado, av, fecha, item, tipo, persona, concepto, monto, motivo, por, cid}] */
 function ajustesActivos_(rows) {
@@ -2565,6 +2658,7 @@ function rebuildPrep_(ss) {
   try { migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
   try { migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
   try { migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
+  try { migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   return seeded;
 }
@@ -3271,4 +3365,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
