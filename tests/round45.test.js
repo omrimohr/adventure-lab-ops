@@ -18,8 +18,8 @@ test('costCls boundaries 32 / 40 / 60', () => {
 test('summary: Ingreso / Costo only over tours, extra line for rentals and day passes', () => {
   assert.ok(html.indexOf('const isTour=d=>!isRenta(d)&&!isPase(d)') >= 0);
   assert.ok(/forEach\(d=>\{if\(!isTour\(d\)\)\{/.test(html));
-  assert.ok(html.indexOf("+ Rentas y day pass: ${fmt(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt(xNet)}`)") >= 0);
-  assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xg)} reservado') >= 0);
+  assert.ok(html.indexOf("+ Rentas/pases ${fmt0(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt0(xNet)}`)") >= 0);
+  assert.ok(html.indexOf('+ Rentas/pases ${fmt0(xg)} reservado') >= 0);
   assert.ok(html.indexOf('dact.filter(isTour).reduce') >= 0);
   assert.ok(/class="bigv\$\{costCls\(pct\)/.test(html) && html.indexOf("pct+' %'") >= 0 && html.indexOf("'neto '+fmt(netSum)") >= 0 && /class="bigv g">\$\{fmt\(grossSum\)\}/.test(html));
 });

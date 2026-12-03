@@ -288,7 +288,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dsum .bigv.g{color:var(--green)}
 .dsum .sub{font-size:11px;color:var(--ink2)}
 .dsum .sub.pend{color:var(--orange)}
-.dsum .r.x{display:block;padding-block:6px;border-top:0}.dsum .xtra{font-size:12px;color:var(--ink3)}
+.dsum .r.x{display:block;padding-block:6px;border-top:0}.dsum .xtra{font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .cp-q{color:var(--ink3)}.drow .nt{color:var(--ink3)}.drow .l3 .cpl{flex:none;margin-left:auto;white-space:nowrap;text-align:right;font-weight:500;font-variant-numeric:tabular-nums}.drow .nt .pend{color:var(--orange)}.est{font-style:normal}
 .cp-ok{color:var(--green)!important}.cp-warn{color:var(--orange)!important}.cp-bad{color:var(--red)!important}
 .dsum .cnt{font-size:14px}.dsum .cnt b{font-weight:500;color:var(--ink2)}
@@ -1516,14 +1516,14 @@ op(){
   let r1;
   if(fut)r1=`<div class="c"><div class="k">Reservado</div><div class="bigv g">${fmt(dact.filter(isTour).reduce((a,d)=>a+(d.gross||0),0))}</div><div class="sub">aún sin neto ni costos</div></div><div class="c"><div class="k">Personas</div><div class="bigv">${dact.filter(d=>!isPase(d)).reduce((a,d)=>a+paxOf(d),0)}</div><div class="sub">reservadas${(()=>{const dp=dact.filter(isPase).reduce((a,d)=>a+paxOf(d),0);return dp?' · day pass '+dp:''})()}</div></div>`; // round 45: day passes are an add-on for people already on a tour → not in Personas, shown apart
   let xr='';
-  if(fut){const xg=dact.filter(d=>!isTour(d)).reduce((a,d)=>a+(d.gross||0),0);if(dact.some(d=>!isTour(d)))xr=`+ Rentas y day pass: ${fmt(xg)} reservado`}
+  if(fut){const xg=dact.filter(d=>!isTour(d)).reduce((a,d)=>a+(d.gross||0),0);if(dact.some(d=>!isTour(d)))xr=`+ Rentas/pases ${fmt0(xg)} reservado`}
   else{
     let netSum=0,netMiss=0,costSum=0,a=0,b=0,costMiss=0,est=false,grossSum=0,xNet=0,xGross=0,xN=0,xMiss=0;
     // ronda 24: el ingreso de canceladas con dinero y sus costos cuentan siempre (aunque Ajustes las oculte); no cuentan como Tours ni pax
     dact.concat(ds0.filter(isCanc)).forEach(d=>{if(!isTour(d)){const n0=netOf(d);xN++;xGross+=grossOf(d);if(n0===null)xMiss++;else xNet+=n0;return}   // round 45: rentas y day pass aparte
       grossSum+=grossOf(d);const n=netOf(d),c=cost(d);if(n===null)netMiss++;else{netSum+=n;if(d.netSource==='estimado')est=true}if(c)costSum+=c.tot;else if(status(d)!=='prog'&&!isCanc(d))costMiss++;if(n!==null&&n>0&&c){a+=c.tot;b+=n}});
     const pct=b?Math.round(a/b*100):null;
-    if(xN)xr=`+ Rentas y day pass: ${fmt(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt(xNet)}`);
+    if(xN)xr=`+ Rentas/pases ${fmt0(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt0(xNet)}`);
     r1=`<div class="c"><div class="k">Ingreso</div><div class="bigv g">${fmt(grossSum)}</div><div class="sub${netMiss&&!netSum?' pend':''}">${netMiss?(netSum?'neto parcial '+fmt(netSum):'neto pendiente'):'neto '+fmt(netSum)+(est?' est.':'')}</div></div>
       <div class="c"><div class="k">Costo${costMiss?' · parcial':''}</div><div class="bigv${costCls(pct)?' cp-'+costCls(pct):''}">${pct===null?'—':pct+' %'}</div><div class="sub">costo ${fmt(costSum)}</div></div>`;
   }
