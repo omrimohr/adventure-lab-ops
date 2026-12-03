@@ -74,13 +74,13 @@ test('UI: bitácora Ida/Regreso states — done / late (started / ended) / wait;
   assert.strictEqual(U.bitParts(dep({ end: '' , bit: 'Sin bitácora' }), '2026-11-24 10:30').reg, 'late', 'no end time → falls back to the start');
 });
 
-test('UI: money2 — gross (green) + net (gray, "neto", "est.") one component', () => {
+test('UI: money2 — net big (green, "est.") + "bruto" small when net known; gross big when pending', () => {
   const a = U.money2(2500, 2100, false), b = U.money2(2500, 2100, true), c = U.money2(2500, null), d = U.money2(2500, undefined), e = U.money2(undefined, 5);
-  assert.ok(/class="mg">\$2,500</.test(a) && /<small>neto<\/small> \$2,100/.test(a) && !/est\./.test(a));
-  assert.ok(/neto<\/small> \$2,100 <em>est\.<\/em>/.test(b));
-  assert.ok(/neto pendiente/.test(c) && !/class="mn"/.test(c));
-  assert.ok(!/mn/.test(d.replace('m2', '')) , 'net hidden when undefined');
-  assert.ok(/class="mg">—</.test(e));
+  assert.ok(/class="mg">\$2,100</.test(a) && /<small>bruto<\/small> \$2,500/.test(a) && !/est\./.test(a));
+  assert.ok(/class="mg">\$2,100 <em class="est">est\.<\/em>/.test(b));
+  assert.ok(/class="mg">\$2,500</.test(c) && /neto pendiente/.test(c));
+  assert.ok(/class="mg">\$2,500</.test(d) && !/mn/.test(d.replace('m2', '')), 'net hidden when undefined');
+  assert.ok(/class="mg">\$5</.test(e) && /bruto<\/small> —/.test(e));
   assert.ok(/m2 big/.test(U.money2(1, 1, false, true)));
 });
 

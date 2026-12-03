@@ -289,6 +289,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dsum .sub{font-size:11px;color:var(--ink2)}
 .dsum .sub.pend{color:var(--orange)}
 .dsum .r.x{display:block;padding-block:6px;border-top:0}.dsum .xtra{font-size:12px;color:var(--ink3)}
+.cp-q{color:var(--ink3)}.drow .nt .pend{color:var(--orange)}.est{font-style:normal}
 .cp-ok{color:var(--green)!important}.cp-warn{color:var(--orange)!important}.cp-bad{color:var(--red)!important}
 .dsum .cnt{font-size:14px}.dsum .cnt b{font-weight:500;color:var(--ink2)}
 .dsum .tap{display:inline-flex;align-items:center;gap:4px;background:none;border:0;font:inherit;font-weight:500;min-height:44px;padding:0;color:var(--orange);cursor:pointer;white-space:nowrap}
@@ -864,11 +865,12 @@ function bitParts(d,nowKey){
   }
   return r;
 }
-// Dinero: bruto (total del recibo de FareHarbor, verde) arriba y neto (Net Revenue Collected + comisión de procesamiento, o estimado) abajo, más chico.
+// Dinero: bruto (round 45 invierte el orden): con neto conocido el NETO es la cifra grande (verde, "est." si es estimado) y el bruto la línea chica ("bruto $X"); con neto pendiente (null) o no mostrar (undefined) se queda el bruto grande como antes.
 // net: número | null (pendiente) | undefined (no mostrar). est: el neto es estimado.
 function money2(gross,net,est,big){
   const g=(gross===null||gross===undefined||gross==='')?'—':fmt(gross);
-  const n=net===undefined?'':net===null?'<span class="mn pend">neto pendiente</span>':`<span class="mn"><small>neto</small> ${fmt(net)}${est?' <em>est.</em>':''}</span>`;
+  if(net!==undefined&&net!==null)return `<span class="m2${big?' big':''}"><span class="mg">${fmt(net)}${est?' <em class="est">est.</em>':''}</span><span class="mn"><small>bruto</small> ${g}</span></span>`;
+  const n=net===undefined?'':'<span class="mn pend">neto pendiente</span>';
   return `<span class="m2${big?' big':''}"><span class="mg">${g}</span>${n}</span>`;
 }
 // Detalle de dinero de una reserva (como en FareHarbor; el neto ya incluye la comisión de procesamiento que se ve en su propia línea). Valores desconocidos (null/undefined) se ocultan; '—' solo en Subtotal/IVA.
@@ -1523,8 +1525,8 @@ op(){
       grossSum+=grossOf(d);const n=netOf(d),c=cost(d);if(n===null)netMiss++;else{netSum+=n;if(d.netSource==='estimado')est=true}if(c)costSum+=c.tot;else if(status(d)!=='prog'&&!isCanc(d))costMiss++;if(n!==null&&n>0&&c){a+=c.tot;b+=n}});
     const pct=b?Math.round(a/b*100):null;
     if(xN)xr=xMiss?`+ Rentas y day pass: ${fmt(xGross)}`:`+ Rentas y day pass: ${fmt(xNet)} neto`;
-    r1=`<div class="c"><div class="k">Ingreso</div><div class="bigv g">${fmt(grossSum)}</div><div class="sub${netMiss&&!netSum?' pend':''}">${netMiss?(netSum?'neto parcial '+fmt(netSum):'neto pendiente'):'neto '+fmt(netSum)+(est?' est.':'')}</div></div>
-      <div class="c"><div class="k">Costo${costMiss?' · parcial':''}</div><div class="bigv">${fmt(costSum)}</div><div class="sub${costCls(pct)?' cp-'+costCls(pct):''}">${pct===null?'—':pct+' % del neto'}</div></div>`;
+    r1=`<div class="c"><div class="k">Ingreso</div><div class="bigv g">${netMiss?fmt(grossSum):fmt(netSum)+(est?' <small class="est">est.</small>':'')}</div><div class="sub${netMiss&&!netSum?' pend':''}">${netMiss?(netSum?'neto parcial '+fmt(netSum):'neto pendiente'):'bruto '+fmt(grossSum)}</div></div>
+      <div class="c"><div class="k">Costo${costMiss?' · parcial':''}</div><div class="bigv${costCls(pct)?' cp-'+costCls(pct):''}">${pct===null?'—':pct+' %'}</div><div class="sub">costo ${fmt(costSum)}</div></div>`;
   }
   const cs=sm.cs||{},cp=(k,o,nm)=>o?`<button type="button" class="tap ci2 ${k==='r'&&o.st==='ok'?'q':'s-'+o.st}" data-cisheet="${k}" aria-label="Check-in ${nm} ${o.in} de ${o.n}${o.st==='ok'?', completo':''}. Ver los que faltan">Check-in ${o.in}/${o.n}${o.st==='ok'&&!o.ns?svgI('check',14):''}${o.ns?` · ${o.ns} no show`:''}</button>`:'';
   const r2=`<div class="c cnt"><div><b>Tours</b> ${sm.t.n} · ${sm.t.pax} pax</div>${cp('t',cs.t,'Tours')}</div><div class="c cnt"><div><b>Rentas</b> ${sm.r.n} · ${sm.r.pax} pax</div>${cp('r',cs.r,'Rentas')}</div>`;
@@ -2276,8 +2278,10 @@ function depCard(d,sec){
   // Líneas 3 y 4 (round 28): A = barco + recursos, B = personas + tripulación. Cada una en UNA línea con elipsis; altura fija aunque falte el texto.
   const lnA=res?`<span class="lt">${res}</span>`:nores?`<span class="lt nores">Sin recurso</span>`:'';
   const lnB=crew?`<span class="lt">${crew}</span>`:rent?'':'<span class="lt nores">Sin tripulación</span>';
-  const cc=cost(d),cpc=!fut&&cc&&n!==null&&n>0&&isTour(d)?Math.round(cc.tot/n*100):null,cpk=costCls(cpc);   // round 45: costo % en la línea 2, junto al neto
-  const netT=fut?'':n===null?'<span class="nt pend">neto pendiente</span>':`<span class="nt">neto ${fmt(n)}${est?' est.':''}${cpc!==null?` · <span${cpk?` class="cp-${cpk}"`:''}>costo ${cpc} %</span>`:''}</span>`;
+  const cc=cost(d),cpc=!fut&&cc&&n!==null&&n>0&&isTour(d)?Math.round(cc.tot/n*100):null,cpk=costCls(cpc);   // round 45: costo % SIEMPRE en la línea 2 (derecha); "costo —" si aún no se sabe
+  const cpT=cpc!==null?`<span${cpk?` class="cp-${cpk}"`:''}>costo ${cpc} %</span>`:'<span class="cp-q">costo —</span>';
+  const bigM=fut||n===null?(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)):fmt(n)+(est?' <small class="est">est.</small>':'');
+  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'bruto '+(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross))} · ${cpT}</span>`;
   if(rent||d.barco==='otro'){
     // Rentas y pases: una sola línea gris (hora · nombre · pax ..... bruto). Solo el ⚠ conserva color.
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
@@ -2286,7 +2290,7 @@ function depCard(d,sec){
     <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span></span></button>`;
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span></span>
+    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
     <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:''}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>

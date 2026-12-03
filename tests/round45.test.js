@@ -21,9 +21,13 @@ test('summary: Ingreso / Costo only over tours, extra line for rentals and day p
   assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xNet)} neto') >= 0);
   assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xg)} reservado') >= 0);
   assert.ok(html.indexOf('dact.filter(isTour).reduce') >= 0);
-  assert.ok(/class="sub\$\{costCls\(pct\)/.test(html));
+  assert.ok(/class="bigv\$\{costCls\(pct\)/.test(html) && html.indexOf("pct+' %'") >= 0 && html.indexOf("'bruto '+fmt(grossSum)") >= 0);
 });
 test('card and detail colour the cost % with costCls (tours only)', () => {
   assert.ok(/isTour\(d\)\?Math\.round\(cc\.tot\/n\*100\)/.test(html));
   assert.ok(/Costo %<\/span><span class="v\$\{n&&isTour\(d\)&&costCls/.test(html));
+});
+test('card: cost slot always on line 2 ("costo —" when unknown); money2 net-first', () => {
+  assert.ok(html.indexOf('<span class="cp-q">costo —</span>') >= 0 && /bruto '\+\(d\.gross/.test(html));
+  assert.ok(html.indexOf('<small>bruto</small>') >= 0);
 });
