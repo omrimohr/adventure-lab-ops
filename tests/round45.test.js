@@ -18,18 +18,19 @@ test('costCls boundaries 32 / 40 / 60', () => {
 test('summary: Ingreso / Costo only over tours, extra line for rentals and day passes', () => {
   assert.ok(html.indexOf('const isTour=d=>!isRenta(d)&&!isPase(d)') >= 0);
   assert.ok(/forEach\(d=>\{if\(!isTour\(d\)\)\{/.test(html));
-  assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xNet)} neto') >= 0);
+  assert.ok(html.indexOf("+ Rentas y day pass: ${fmt(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt(xNet)}`)") >= 0);
   assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xg)} reservado') >= 0);
   assert.ok(html.indexOf('dact.filter(isTour).reduce') >= 0);
-  assert.ok(/class="bigv\$\{costCls\(pct\)/.test(html) && html.indexOf("pct+' %'") >= 0 && html.indexOf("'bruto '+fmt(grossSum)") >= 0);
+  assert.ok(/class="bigv\$\{costCls\(pct\)/.test(html) && html.indexOf("pct+' %'") >= 0 && html.indexOf("'neto '+fmt(netSum)") >= 0 && /class="bigv g">\$\{fmt\(grossSum\)\}/.test(html));
 });
 test('card and detail colour the cost % with costCls (tours only)', () => {
   assert.ok(/isTour\(d\)\?Math\.round\(cc\.tot\/n\*100\)/.test(html));
   assert.ok(/Costo %<\/span><span class="v\$\{n&&isTour\(d\)&&costCls/.test(html));
 });
-test('card: cost slot always on line 2 ("costo —" when unknown); money2 net-first', () => {
-  assert.ok(html.indexOf("'costo —'") >= 0 && /class="cpl \$\{cpc!==null/.test(html) && /bruto '\+\(d\.gross/.test(html));
+test('card: bruto big, neto small beneath, costo on line 3; quiet rows stack bruto / neto', () => {
+  assert.ok(html.indexOf("const bigM=d.gross===null") >= 0 && html.indexOf("'neto '+fmt(n)+(est?' est.':'')") >= 0);
+  assert.ok(html.indexOf("'costo —'") >= 0 && /class="cpl \$\{cpc!==null/.test(html));
   assert.ok(/<span class="l3 l3a">[^`]*\$\{cpT\}<\/span>/.test(html), 'costo label lives on line 3 (resources row)');
-  assert.ok(!/\} · \$\{cpT\}/.test(html), 'bruto and costo are not on the same line');
-  assert.ok(html.indexOf('<small>bruto</small>') >= 0);
+  assert.ok(html.indexOf('<span class="mst">') >= 0 && html.indexOf('class="mns">neto ${fmt(nq)}') >= 0 && html.indexOf("fut?'':nq===null") >= 0);
+  assert.ok(html.indexOf('<small>bruto</small>') < 0, 'no net-first money2 left');
 });

@@ -328,7 +328,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .ri svg{width:18px;height:18px}.ri.ok{color:var(--green)}
 /* Rentas y pases de día: fila compacta de 2 líneas (ícono + hora + nombre en sistema 14 + etiqueta «Renta»); los tours conservan las 4 líneas con serif */
 .drow.dcompact{padding-block:8px}
-.drow.dquiet{padding-block:6px;background:var(--paper2)}.drow.dquiet .cn,.drow.dquiet .mq,.drow.dquiet .ki{color:var(--ink3);font-size:13px}.drow.dquiet .mq{flex:none;display:inline-flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.drow.dquiet .aw{color:var(--orange);display:inline-flex;align-items:center;gap:2px}.drow.dquiet .l1{min-height:20px}.drow.dquiet .px{flex:none;color:var(--ink3);font-size:13px;white-space:nowrap}
+.drow.dquiet{padding-block:6px;background:var(--paper2)}.drow.dquiet .cn,.drow.dquiet .mq,.drow.dquiet .ki{color:var(--ink3);font-size:13px}.drow.dquiet .mq{flex:none;display:inline-flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.drow.dquiet .mst{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25}.drow.dquiet .mns{font-size:11px;color:var(--ink3)}.drow.dquiet .mns.pend{color:var(--orange)}.drow.dquiet .aw{color:var(--orange);display:inline-flex;align-items:center;gap:2px}.drow.dquiet .l1{min-height:20px}.drow.dquiet .px{flex:none;color:var(--ink3);font-size:13px;white-space:nowrap}
 .drow.dcanc .ln{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1}.drow.dcanc .cn s{text-decoration-thickness:1px}.drow.dcanc .l2c{display:block;font-size:12px;line-height:16px;margin-top:2px;color:var(--ink3);font-variant-numeric:tabular-nums}.drow.dcanc .ql{color:var(--orange);font-weight:500}
 .cpill{flex:none;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink2);font-weight:500;white-space:nowrap}.cpill.q{background:none;box-shadow:inset 0 0 0 1px var(--orange);color:var(--orange)}
 .cancact{display:flex;gap:8px;padding:8px var(--px) 12px}.cancact .gbtn{flex:1;padding:0 8px;display:flex;align-items:center;justify-content:center}.cancact .gbtn.n{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink2)}
@@ -865,12 +865,11 @@ function bitParts(d,nowKey){
   }
   return r;
 }
-// Dinero: bruto (round 45 invierte el orden): con neto conocido el NETO es la cifra grande (verde, "est." si es estimado) y el bruto la línea chica ("bruto $X"); con neto pendiente (null) o no mostrar (undefined) se queda el bruto grande como antes.
+// Dinero: bruto (total del recibo de FareHarbor, verde) arriba y neto (Net Revenue Collected + comisión de procesamiento, o estimado) abajo, más chico. (Round 45: el dueño probó neto arriba y volvió a bruto arriba, en TODAS partes.)
 // net: número | null (pendiente) | undefined (no mostrar). est: el neto es estimado.
 function money2(gross,net,est,big){
   const g=(gross===null||gross===undefined||gross==='')?'—':fmt(gross);
-  if(net!==undefined&&net!==null)return `<span class="m2${big?' big':''}"><span class="mg">${fmt(net)}${est?' <em class="est">est.</em>':''}</span><span class="mn"><small>bruto</small> ${g}</span></span>`;
-  const n=net===undefined?'':'<span class="mn pend">neto pendiente</span>';
+  const n=net===undefined?'':net===null?'<span class="mn pend">neto pendiente</span>':`<span class="mn"><small>neto</small> ${fmt(net)}${est?' <em>est.</em>':''}</span>`;
   return `<span class="m2${big?' big':''}"><span class="mg">${g}</span>${n}</span>`;
 }
 // Detalle de dinero de una reserva (como en FareHarbor; el neto ya incluye la comisión de procesamiento que se ve en su propia línea). Valores desconocidos (null/undefined) se ocultan; '—' solo en Subtotal/IVA.
@@ -1524,8 +1523,8 @@ op(){
     dact.concat(ds0.filter(isCanc)).forEach(d=>{if(!isTour(d)){const n0=netOf(d);xN++;xGross+=grossOf(d);if(n0===null)xMiss++;else xNet+=n0;return}   // round 45: rentas y day pass aparte
       grossSum+=grossOf(d);const n=netOf(d),c=cost(d);if(n===null)netMiss++;else{netSum+=n;if(d.netSource==='estimado')est=true}if(c)costSum+=c.tot;else if(status(d)!=='prog'&&!isCanc(d))costMiss++;if(n!==null&&n>0&&c){a+=c.tot;b+=n}});
     const pct=b?Math.round(a/b*100):null;
-    if(xN)xr=xMiss?`+ Rentas y day pass: ${fmt(xGross)}`:`+ Rentas y day pass: ${fmt(xNet)} neto`;
-    r1=`<div class="c"><div class="k">Ingreso</div><div class="bigv g">${netMiss?fmt(grossSum):fmt(netSum)+(est?' <small class="est">est.</small>':'')}</div><div class="sub${netMiss&&!netSum?' pend':''}">${netMiss?(netSum?'neto parcial '+fmt(netSum):'neto pendiente'):'bruto '+fmt(grossSum)}</div></div>
+    if(xN)xr=`+ Rentas y day pass: ${fmt(xGross)}`+(xMiss?' · neto pendiente':` · neto ${fmt(xNet)}`);
+    r1=`<div class="c"><div class="k">Ingreso</div><div class="bigv g">${fmt(grossSum)}</div><div class="sub${netMiss&&!netSum?' pend':''}">${netMiss?(netSum?'neto parcial '+fmt(netSum):'neto pendiente'):'neto '+fmt(netSum)+(est?' est.':'')}</div></div>
       <div class="c"><div class="k">Costo${costMiss?' · parcial':''}</div><div class="bigv${costCls(pct)?' cp-'+costCls(pct):''}">${pct===null?'—':pct+' %'}</div><div class="sub">costo ${fmt(costSum)}</div></div>`;
   }
   const cs=sm.cs||{},cp=(k,o,nm)=>o?`<button type="button" class="tap ci2 ${k==='r'&&o.st==='ok'?'q':'s-'+o.st}" data-cisheet="${k}" aria-label="Check-in ${nm} ${o.in} de ${o.n}${o.st==='ok'?', completo':''}. Ver los que faltan">Check-in ${o.in}/${o.n}${o.st==='ok'&&!o.ns?svgI('check',14):''}${o.ns?` · ${o.ns} no show`:''}</button>`:'';
@@ -2280,14 +2279,14 @@ function depCard(d,sec){
   const lnB=crew?`<span class="lt">${crew}</span>`:rent?'':'<span class="lt nores">Sin tripulación</span>';
   const cc=cost(d),cpc=!fut&&cc&&n!==null&&n>0&&isTour(d)?Math.round(cc.tot/n*100):null,cpk=costCls(cpc);   // round 45: costo % SIEMPRE en la línea 2 (derecha); "costo —" si aún no se sabe
   const cpT=fut?'':`<span class="cpl ${cpc!==null?(cpk?'cp-'+cpk:''):'cp-q'}">${cpc!==null?'costo '+cpc+' %':'costo —'}</span>`;   // línea 3 (derecha), siempre en tours pasados / de hoy
-  const bigM=fut||n===null?(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)):fmt(n)+(est?' <small class="est">est.</small>':'');
-  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'bruto '+(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross))}</span>`;
+  const bigM=d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross);
+  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'neto '+fmt(n)+(est?' est.':'')}</span>`;
   if(rent||d.barco==='otro'){
     // Rentas y pases: una sola línea gris (hora · nombre · pax ..... bruto). Solo el ⚠ conserva color.
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
-    const an=depAlertN(d,nowKey());
+    const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span></span></button>`;
+    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span></button>`;
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
