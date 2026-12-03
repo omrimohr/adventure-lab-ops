@@ -569,7 +569,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v38';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v39';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1509,7 +1509,7 @@ op(){
   // Resumen del día: un grupo plano. Todo se cuenta SOLO sobre salidas con reservas activas.
   const sm=daySummary(ds,nowKey(),TODAY,date),dact=ds.filter(hasBk);
   let r1;
-  if(fut)r1=`<div class="c"><div class="k">Reservado</div><div class="bigv g">${fmt(dact.reduce((a,d)=>a+(d.gross||0),0))}</div><div class="sub">aún sin neto ni costos</div></div><div class="c"><div class="k">Personas</div><div class="bigv">${dact.reduce((a,d)=>a+paxOf(d),0)}</div><div class="sub">reservadas</div></div>`;
+  if(fut)r1=`<div class="c"><div class="k">Reservado</div><div class="bigv g">${fmt(dact.reduce((a,d)=>a+(d.gross||0),0))}</div><div class="sub">aún sin neto ni costos</div></div><div class="c"><div class="k">Personas</div><div class="bigv">${dact.filter(d=>!isPase(d)).reduce((a,d)=>a+paxOf(d),0)}</div><div class="sub">reservadas${(()=>{const dp=dact.filter(isPase).reduce((a,d)=>a+paxOf(d),0);return dp?' · day pass '+dp:''})()}</div></div>`; // round 45: day passes are an add-on for people already on a tour → not in Personas, shown apart
   else{
     let netSum=0,netMiss=0,costSum=0,a=0,b=0,costMiss=0,est=false,grossSum=0;
     // ronda 24: el ingreso de canceladas con dinero y sus costos cuentan siempre (aunque Ajustes las oculte); no cuentan como Tours ni pax
