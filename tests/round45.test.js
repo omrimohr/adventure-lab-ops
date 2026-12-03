@@ -6,3 +6,24 @@ test('Personas excludes day passes and shows them apart', () => {
   assert.ok(/<div class="k">Personas<\/div><div class="bigv">\$\{dact\.filter\(d=>!isPase\(d\)\)/.test(html));
   assert.ok(html.indexOf("' · day pass '+dp") >= 0);
 });
+
+// Cost % is measured on TOURS only (rentals and day passes shown apart); colour rule.
+const vm = require('vm');
+const cc = vm.runInNewContext(/const costCls=[^\n]*/.exec(html)[0].replace(/\/\/.*$/, '') + '\ncostCls');
+test('costCls boundaries 32 / 40 / 60', () => {
+  assert.strictEqual(cc(null), ''); assert.strictEqual(cc(0), 'ok'); assert.strictEqual(cc(32), 'ok');
+  assert.strictEqual(cc(33), ''); assert.strictEqual(cc(40), ''); assert.strictEqual(cc(41), 'warn');
+  assert.strictEqual(cc(60), 'warn'); assert.strictEqual(cc(61), 'bad');
+});
+test('summary: Ingreso / Costo only over tours, extra line for rentals and day passes', () => {
+  assert.ok(html.indexOf('const isTour=d=>!isRenta(d)&&!isPase(d)') >= 0);
+  assert.ok(/forEach\(d=>\{if\(!isTour\(d\)\)\{/.test(html));
+  assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xNet)} neto') >= 0);
+  assert.ok(html.indexOf('+ Rentas y day pass: ${fmt(xg)} reservado') >= 0);
+  assert.ok(html.indexOf('dact.filter(isTour).reduce') >= 0);
+  assert.ok(/class="sub\$\{costCls\(pct\)/.test(html));
+});
+test('card and detail colour the cost % with costCls (tours only)', () => {
+  assert.ok(/isTour\(d\)\?Math\.round\(cc\.tot\/n\*100\)/.test(html));
+  assert.ok(/Costo %<\/span><span class="v\$\{n&&isTour\(d\)&&costCls/.test(html));
+});
