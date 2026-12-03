@@ -289,7 +289,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dsum .sub{font-size:11px;color:var(--ink2)}
 .dsum .sub.pend{color:var(--orange)}
 .dsum .r.x{display:block;padding-block:6px;border-top:0}.dsum .xtra{font-size:12px;color:var(--ink3)}
-.cp-q{color:var(--ink3)}.drow .nt .pend{color:var(--orange)}.est{font-style:normal}
+.cp-q{color:var(--ink3)}.drow .nt{color:var(--ink3)}.drow .l3 .cpl{flex:none;margin-left:auto;white-space:nowrap;text-align:right;font-weight:500;font-variant-numeric:tabular-nums}.drow .nt .pend{color:var(--orange)}.est{font-style:normal}
 .cp-ok{color:var(--green)!important}.cp-warn{color:var(--orange)!important}.cp-bad{color:var(--red)!important}
 .dsum .cnt{font-size:14px}.dsum .cnt b{font-weight:500;color:var(--ink2)}
 .dsum .tap{display:inline-flex;align-items:center;gap:4px;background:none;border:0;font:inherit;font-weight:500;min-height:44px;padding:0;color:var(--orange);cursor:pointer;white-space:nowrap}
@@ -2279,9 +2279,9 @@ function depCard(d,sec){
   const lnA=res?`<span class="lt">${res}</span>`:nores?`<span class="lt nores">Sin recurso</span>`:'';
   const lnB=crew?`<span class="lt">${crew}</span>`:rent?'':'<span class="lt nores">Sin tripulación</span>';
   const cc=cost(d),cpc=!fut&&cc&&n!==null&&n>0&&isTour(d)?Math.round(cc.tot/n*100):null,cpk=costCls(cpc);   // round 45: costo % SIEMPRE en la línea 2 (derecha); "costo —" si aún no se sabe
-  const cpT=cpc!==null?`<span${cpk?` class="cp-${cpk}"`:''}>costo ${cpc} %</span>`:'<span class="cp-q">costo —</span>';
+  const cpT=fut?'':`<span class="cpl ${cpc!==null?(cpk?'cp-'+cpk:''):'cp-q'}">${cpc!==null?'costo '+cpc+' %':'costo —'}</span>`;   // línea 3 (derecha), siempre en tours pasados / de hoy
   const bigM=fut||n===null?(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)):fmt(n)+(est?' <small class="est">est.</small>':'');
-  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'bruto '+(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross))} · ${cpT}</span>`;
+  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'bruto '+(d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross))}</span>`;
   if(rent||d.barco==='otro'){
     // Rentas y pases: una sola línea gris (hora · nombre · pax ..... bruto). Solo el ⚠ conserva color.
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
@@ -2292,7 +2292,7 @@ function depCard(d,sec){
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
     <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>
-    <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:''}</span>
+    <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>
     <span class="l4">${bits}<span class="rt">${rt}</span></span></button>`;
 }

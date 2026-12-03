@@ -28,6 +28,8 @@ test('card and detail colour the cost % with costCls (tours only)', () => {
   assert.ok(/Costo %<\/span><span class="v\$\{n&&isTour\(d\)&&costCls/.test(html));
 });
 test('card: cost slot always on line 2 ("costo —" when unknown); money2 net-first', () => {
-  assert.ok(html.indexOf('<span class="cp-q">costo —</span>') >= 0 && /bruto '\+\(d\.gross/.test(html));
+  assert.ok(html.indexOf("'costo —'") >= 0 && /class="cpl \$\{cpc!==null/.test(html) && /bruto '\+\(d\.gross/.test(html));
+  assert.ok(/<span class="l3 l3a">[^`]*\$\{cpT\}<\/span>/.test(html), 'costo label lives on line 3 (resources row)');
+  assert.ok(!/\} · \$\{cpT\}/.test(html), 'bruto and costo are not on the same line');
   assert.ok(html.indexOf('<small>bruto</small>') >= 0);
 });
