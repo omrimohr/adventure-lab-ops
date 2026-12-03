@@ -573,7 +573,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v40';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v41';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1841,7 +1841,7 @@ fh(){
     <div class="state">${f.ultimo?'Último evento '+esc(fdt(f.ultimo))+' · ':''}${f.errores||0} errores hoy</div></section>
   <div class="group"><div class="list">
     <div class="cell"><span class="main t">Eventos de hoy</span><span class="v">${f.hoy||0}</span></div>
-    <div class="cell"><span class="main t">Errores de hoy</span><span class="v">${f.errores||0}</span></div>
+    <div class="cell"><span class="main t">Errores de hoy</span><span class="v">${f.errores||0}</span></div>${f.esperas?`<div class="cell"><span class="main t">En espera (aplicados después)</span><span class="v">${f.esperas}</span></div>`:''}
     <div class="cell"><span class="main t">Duplicados ignorados hoy</span><span class="v">${f.dups||0}</span></div></div>
   <div class="gfoot">Los eventos duplicados se ignoran.</div>
   <div class="gfoot">Salida y regreso son dos reservas distintas; la app las une por salida (fecha, hora y tour).</div></div>

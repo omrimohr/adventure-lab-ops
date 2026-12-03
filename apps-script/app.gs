@@ -43,6 +43,9 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
 const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+/** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
+function esperaErr_(txt) { return /^Sin candado/i.test(String(txt || '')); }
+
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
@@ -952,7 +955,7 @@ function sistemaProps_() {
 }
 /** Webhook activity for the "Conexión FareHarbor" screen (reads only the last 300 Raw rows, never the JSON column) */
 function fhInfo_(ss, today) {
-  const out = { ultimo: '', hoy: 0, dups: 0, errores: 0, eventos: [] };
+  const out = { ultimo: '', hoy: 0, dups: 0, errores: 0, esperas: 0, eventos: [] };
   try {
     const raw = sheet_(ss, 'Raw', RAW_HEADERS), last = raw.getLastRow();
     if (last >= 2) {
@@ -969,7 +972,7 @@ function fhInfo_(ss, today) {
     const er = ss.getSheetByName('Errores');
     if (er && er.getLastRow() >= 2) {
       const f = Math.max(2, er.getLastRow() - 99);
-      er.getRange(f, 1, er.getLastRow() - f + 1, 1).getValues().forEach(r => { if (r[0] && fmtDate_(r[0], 'yyyy-MM-dd') === today) out.errores++; });
+      er.getRange(f, 1, er.getLastRow() - f + 1, 3).getValues().forEach(r => { if (r[0] && fmtDate_(r[0], 'yyyy-MM-dd') === today) { if (esperaErr_(r[2])) out.esperas++; else out.errores++; } }); // round 46c: 'Sin candado' = saved in Raw, applied later → not an error
     }
   } catch (e) {}
   return out;
@@ -2004,7 +2007,7 @@ function setFeedbackEstado(pin, id, estado, nota) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { pairBits_, estimadosReport, cerrarSemana,
+if (typeof module !== 'undefined') module.exports = { esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
