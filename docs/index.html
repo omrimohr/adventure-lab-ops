@@ -400,6 +400,8 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .trow{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:4px;padding:12px var(--px);position:relative;font-variant-numeric:tabular-nums;align-items:center}
 .trow>span:not(:first-child){text-align:right}
 .trow.th{font-size:12px;color:var(--ink3);padding-block:8px}
+.trow>span.pend{color:var(--ink3)}
+.pendn{font-size:12px;color:var(--ink3);padding:4px var(--px) 10px}
 .trow.c{padding-block:8px}
 .trow.c.th{font-size:12px}
 .trow .berr{color:var(--orange);font-weight:500}
@@ -573,7 +575,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v41';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v42';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2197,10 +2199,13 @@ const bitErr=(d,id,barco)=>((d&&d.be)||[]).some(e=>e.prod===id&&(barco===undefin
 // Filas de producto de una bitácora (out/back = {prodId: cantidad}). barco: solo marca errores de ese barco (null = ninguno, p. ej. en el total).
 function bitRowsHtml(d,out,back,hasO,hasB,barco){
   const ids=S.items.filter(i=>out[i.id]!==undefined||back[i.id]!==undefined);
-  return ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(hasB?(back[i]||0):null):0;
-    const used=!hasO?null:bev?(hasB?Math.max(0,o-bk):null):o;
+  let anyPend=false; // ronda 48: sin regreso todavía = todo lo que salió cuenta como consumido (igual que el servidor), en gris
+  const html=ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(hasB?(back[i]||0):null):0;
+    const pend=bev&&hasO&&!hasB&&o>0; if(pend)anyPend=true;
+    const used=!hasO?null:bev?(hasB?Math.max(0,o-bk):o):o;
     const er=barco===null?false:bitErr(d,i,barco);  // ronda 34: regreso > salida = error de conteo (no suma al consumo)
-    return `<div class="trow c"><span>${esc(it.name)}</span><span>${hasO&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span>${used===null?'…':(used?num(used):'—')}</span><span>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
+    return `<div class="trow c"><span>${esc(it.name)}</span><span>${hasO&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span${pend?' class="pend"':''}>${used===null?'…':(used?num(used):'—')}</span><span${pend?' class="pend"':''}>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
+  return html+(anyPend?'<div class="pendn">Sin regreso todavía: se cuenta como consumido todo lo que salió.</div>':'');
 }
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 function bitSection(d,fut){
