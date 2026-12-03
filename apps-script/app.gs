@@ -641,6 +641,7 @@ function recalcular(pin) {
     const full = isRebuildPending_();
     try { PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); } catch (e) {}
     if (full) rebuildAll(); else rebuildFinanzas_(); // rebuildAll clears REBUILD_PENDING first and records LAST_FULL / LAST_FIN
+    tiempoRec_('T_RECALC', Date.now() - t0); // round 46
     return { ok: true, full: full, ms: Date.now() - t0 };
   } finally { try { lock.releaseLock(); } catch (e) {} }
 }
@@ -860,6 +861,7 @@ function setConfig(pin, key, value, token) {
 
 /** Everything the app needs, in the shape of the prototype's S. desde/hasta: 'yyyy-MM-dd' window for departures. */
 function getData(pin, desde, hasta) {
+  const tGet0 = Date.now(); // round 46
   const u = auth_(pin);
   const ss = ss_();
   const today = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
@@ -928,7 +930,7 @@ function getData(pin, desde, hasta) {
   const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
 
-  return {
+  const out = {
     ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u) }, perms: perms, today: today, now: now, desde: desde, hasta: hasta,
     items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
     rates: buildRates_(readTab_(ss, 'Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control,
@@ -936,6 +938,8 @@ function getData(pin, desde, hasta) {
     comidas: comidas, fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, conteo: conteo, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_(),
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
+  tiempoRec_('T_GETDATA', Date.now() - tGet0); // round 46 (never throws; shown on the next load)
+  return out;
 }
 
 /** Script properties of the rebuild bookkeeping (round 43). A pending rebuild with no PENDING_SINCE (set before this version) starts counting now. */

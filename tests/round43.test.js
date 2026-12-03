@@ -199,8 +199,8 @@ test('recalcular picks up a stale BITACORA_RULE_V (the incident: version bumped,
 
 // ---------- sistema + health ----------
 test('sistemaInfo_ / recalcAviso_ pure', () => {
-  assert.deepStrictEqual(J(E.sistemaInfo_({ LAST_RUN: 'a', LAST_FIN: 'b', LAST_FULL: 'c', REBUILD_PENDING: '1', PENDING_SINCE: 'd' })), { lastRun: 'a', lastFin: 'b', lastFull: 'c', pending: true, pendingSince: 'd' });
-  assert.deepStrictEqual(J(E.sistemaInfo_({ PENDING_SINCE: 'old' })), { lastRun: '', lastFin: '', lastFull: '', pending: false, pendingSince: '' });
+  assert.deepStrictEqual(J(E.sistemaInfo_({ LAST_RUN: 'a', LAST_FIN: 'b', LAST_FULL: 'c', REBUILD_PENDING: '1', PENDING_SINCE: 'd' })), Object.assign({ lastRun: 'a', lastFin: 'b', lastFull: 'c', pending: true, pendingSince: 'd' }, { tiempos: J(E.tiemposInfo_({})) }));
+  assert.deepStrictEqual(J(E.sistemaInfo_({ PENDING_SINCE: 'old' })), { lastRun: '', lastFin: '', lastFull: '', pending: false, pendingSince: '', tiempos: J(E.tiemposInfo_({})) });
   assert.strictEqual(E.recalcAviso_('', NOW), null, 'no record yet: no warning');
   assert.strictEqual(E.recalcAviso_(iso(NOW - 119 * 60000), NOW), null);
   const w = J(E.recalcAviso_(iso(NOW - 5 * 3600000 - 60000), NOW));
@@ -210,7 +210,7 @@ test('getData: admin gets sistema (lastRun / lastFin / lastFull / pending / pend
   const e = env(), G = e.G.ex; G.rebuildFinanzas(); G.getData(PIN, '', '');
   e.ss.getSheetByName('Usuarios')._d.rows.push(['Pepe', '1234', 'op', 'sí']);
   let d = J(G.getData(PIN, '', ''));
-  assert.deepStrictEqual(Object.keys(d.sistema).sort(), ['lastFin', 'lastFull', 'lastRun', 'pending', 'pendingSince']);
+  assert.deepStrictEqual(Object.keys(d.sistema).sort(), ['lastFin', 'lastFull', 'lastRun', 'pending', 'pendingSince', 'tiempos']);
   assert.ok(d.sistema.lastRun && d.sistema.lastFin && d.sistema.lastFull); assert.strictEqual(d.sistema.pending, false);
   assert.ok(!d.salud.some(a => a.tipo === 'recalculo'));
   assert.strictEqual(J(G.getData('1234', '', '')).sistema, null);

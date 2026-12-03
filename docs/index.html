@@ -188,6 +188,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .warn{background:color-mix(in srgb,var(--orange) 12%,var(--paper));margin:0 calc(-1*var(--px)) 28px;border-top:1px solid color-mix(in srgb,var(--orange) 40%,var(--hair));border-bottom:1px solid color-mix(in srgb,var(--orange) 40%,var(--hair));padding:12px var(--px)}
 .warn ul{margin:4px 0 0;padding-left:16px}.warn li{margin:4px 0}
 .warn .link{padding:0;margin-top:0}
+.cell.tmp{min-height:0;padding-top:7px;padding-bottom:7px}.cell.tmp .main{font-size:12px;color:var(--ink3)}.cell.tmp.w-orange{box-shadow:none}.cell.tmp.w-orange .main{color:var(--orange)}
 .cell.w-orange{box-shadow:inset 3px 0 0 var(--orange)}.cell.w-orange .s{color:var(--orange)}
 .cell.w-red{box-shadow:inset 3px 0 0 var(--red)}.cell.w-red .s{color:var(--red)}
 .wi{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -572,7 +573,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v39';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v40';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1366,6 +1367,30 @@ function healDue(sis,nowMs,tried){
   if(tried||!sis||!sis.pending)return false;
   const t=Date.parse(sis.pendingSince||'');return !isNaN(t)&&nowMs-t>HEAL_MIN*60000;
 }
+// --- Tiempos del servidor (ronda 46) ---
+const TIEMPO_LIM={getData:8000,fin:120000,full:240000};
+// 2100 → «2.1 s» (menos de 10 s con un decimal, si no enteros); null / inválido → ''
+function segTxt(ms){const n=Number(ms);if(ms==null||!isFinite(n)||n<0)return'';const s=n/1000;return(s<10?s.toFixed(1):String(Math.round(s)))+' s'}
+// t = {last, max24}: «2.1 s · máx 4.0 s» (el máximo solo si es mayor que el último); desconocido → ''
+function tiempoTxt(t){if(!t||t.last==null||!isFinite(Number(t.last)))return'';const a=segTxt(t.last);return Number(t.max24)>Number(t.last)?a+' · máx '+segTxt(t.max24):a}
+// naranja cuando el último o el máximo de 24 h pasan el límite (getData 8 s, recálculo de costos 120 s, completo 240 s)
+function tiempoCls(key,t){const lim=TIEMPO_LIM[key];if(!lim||!t||t.last==null)return'';return Math.max(Number(t.last)||0,Number(t.max24)||0)>lim?'w-orange':''}
+function nTxt(n){return String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+// {fin, full, getData, post, recalc, size} → [{txt, cls}] solo con lo conocido
+function tiemposRows(ti){
+  if(!ti)return[];const o=[];
+  [['getData','Cargar datos'],['fin','Recálculo de costos'],['full','Recálculo completo'],['post','Webhook'],['recalc','Recalcular ahora']].forEach(k=>{
+    const t=tiempoTxt(ti[k[0]]);if(t)o.push({txt:k[1]+': '+t,cls:tiempoCls(k[0],ti[k[0]])});
+  });
+  const z=ti.size;if(z){const p=[];[['raw','eventos'],['res','reservas'],['sal','salidas']].forEach(k=>{if(z[k[0]]!=null&&isFinite(Number(z[k[0]])))p.push(nTxt(z[k[0]])+' '+k[1])});if(p.length)o.push({txt:'Datos: '+p.join(' · '),cls:''})}
+  return o;
+}
+// ¿Toca actualizar en segundo plano? Visible, sin otra carga, sin hoja abierta, sin escribir, y la última carga buena tiene ≥ minAge ms (60 s)
+function autoRefreshDue(lastOkMs,nowMs,visible,busy,sheetOpen,typing,minAge){
+  if(!visible||busy||sheetOpen||typing)return false;
+  const m=minAge==null?60000:minAge;
+  return !(nowMs-(Number(lastOkMs)||0)<m);
+}
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -1486,7 +1511,7 @@ const notifList=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S
 function recalcBlock(){
   if(S.realRole!=='admin'||!S.sistema)return '';
   const a=recalcAgo(S.sistema.lastRun,Date.now());
-  return `<div class="group"><div class="ghead">Recálculo</div><div class="list"><div class="cell ${a.late?'w-orange':''}"><span class="main t">Último recálculo automático: ${esc(a.txt)}</span></div>${S.sistema.pending?'<div class="cell"><span class="main t">Hay cambios pendientes por recalcular</span></div>':''}</div>
+  return `<div class="group"><div class="ghead">Recálculo</div><div class="list"><div class="cell ${a.late?'w-orange':''}"><span class="main t">Último recálculo automático: ${esc(a.txt)}</span></div>${S.sistema.pending?'<div class="cell"><span class="main t">Hay cambios pendientes por recalcular</span></div>':''}${tiemposRows(S.sistema.tiempos).map(r=>`<div class="cell tmp ${r.cls}"><span class="main t">${esc(r.txt)}</span></div>`).join('')}</div>
   <div class="stack"><button type="button" class="btn plain" data-recalc ${S.recalcBusy?'disabled':''}>${S.recalcBusy?'Recalculando…':'Recalcular ahora'}</button></div></div>`;
 }
 function saludRows(){
@@ -3002,10 +3027,13 @@ document.addEventListener('keydown',e=>{
   if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('del');
 });
 // Al volver a la app, o cada 2 minutos, se actualizan los datos (si no hay un formulario abierto)
+let autoBusy=false;
 function autoRefresh(){
-  if(!PIN||saving||document.hidden||$('sheetRoot').innerHTML||Date.now()-lastLoad<60000)return;
-  const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  lastLoad=Date.now();refresh(true);
+  const a=document.activeElement,typing=!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
+  const busy=autoBusy||saving||finBusy||!!S.recalcBusy||!!S.loadingRange||busyN>0;
+  if(!PIN||!autoRefreshDue(lastLoad,Date.now(),!document.hidden,busy,!!$('sheetRoot').innerHTML,typing))return;
+  autoBusy=true;                                      // lastLoad solo avanza con una carga buena (applyData): un fallo se reintenta en el próximo ciclo
+  refresh(true).finally(()=>{autoBusy=false});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)qKick();autoRefresh();paintStatus()});setInterval(autoRefresh,120000);setInterval(paintStatus,60000);setInterval(tickClock,60000);
 document.addEventListener('click',e=>{

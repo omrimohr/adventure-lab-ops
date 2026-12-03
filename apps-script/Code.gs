@@ -131,6 +131,7 @@ function doPost(e) {
   let locked = false;
   try { lock.waitLock(25000); locked = true; } catch (err) { locked = false; }
   if (!locked) return rawOnly_(body); // never drop data: Raw first, derived tabs later
+  const tPost0 = Date.now(); let tPostRaw = 0; // round 46: timing of the booking path (recorded after the lock is released, never throws)
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const raw = sheet_(ss, 'Raw', RAW_HEADERS);
@@ -158,6 +159,7 @@ function doPost(e) {
     const dup = isDuplicate_(raw, hash);
     raw.appendRow(rawRowFor_(now, hash, dup, b, body));
     const rawRow = raw.getLastRow();
+    tPostRaw = rawRow;
 
     if (!dup) setFinDirty_(); // round 43: the 15-min run only rebuilds finanzas when something changed
     if (!dup && b.pk) {
@@ -179,6 +181,7 @@ function doPost(e) {
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'doPost', err, body); } catch (e2) {}
   } finally {
     try { lock.releaseLock(); } catch (e3) {}
+    try { if (tPostRaw) tiempoPost_(Date.now() - tPost0, tPostRaw); } catch (e4) {} // round 46
   }
   return ContentService.createTextOutput('ok');
 }
@@ -239,10 +242,58 @@ function finDebeCorrer_(props, nowMs) {
   if (String(props.LAST_FIN_DAY || '') !== Utilities.formatDate(new Date(nowMs), TZ, 'yyyy-MM-dd')) return true;
   return false;
 }
+// ---- Round 46: how long the heavy steps take (Script Properties T_FIN / T_FULL / T_GETDATA / T_POST / T_RECALC, T_SIZE) ----
+const TIEMPO_VENTANA_MS = 24 * 3600000;
+/** Pure: previous record {last, max24, at} (or null / JSON text) + a new duration (ms) → new record. The max covers the last 24 h (resets when the previous record is older). */
+function tiempoUpd_(prev, ms, nowIso) {
+  if (typeof prev === 'string') { try { prev = JSON.parse(prev); } catch (e) { prev = null; } }
+  ms = Math.max(0, Math.round(Number(ms) || 0));
+  const t = Date.parse(nowIso || ''), p = prev && Date.parse(prev.at || '');
+  const fresh = prev && !isNaN(p) && !isNaN(t) && t - p <= TIEMPO_VENTANA_MS && t >= p && isFinite(Number(prev.max24));
+  return { last: ms, max24: fresh ? Math.max(Number(prev.max24), ms) : ms, at: String(nowIso || '') };
+}
+/** Pure: previous size record + patch ({raw?, res?, sal?}) → {raw, res, sal, at}; absent values keep the previous one. */
+function sizeUpd_(prev, patch, nowIso) {
+  if (typeof prev === 'string') { try { prev = JSON.parse(prev); } catch (e) { prev = null; } }
+  prev = prev || {}; patch = patch || {};
+  const o = { at: String(nowIso || '') };
+  ['raw', 'res', 'sal'].forEach(k => { const v = patch[k] != null ? Number(patch[k]) : Number(prev[k]); o[k] = isFinite(v) && v >= 0 ? Math.round(v) : null; });
+  return o;
+}
+/** Records a duration in property `key`. Never throws. */
+function tiempoRec_(key, ms) {
+  try {
+    const p = PropertiesService.getScriptProperties();
+    p.setProperty(key, JSON.stringify(tiempoUpd_(p.getProperty(key), ms, new Date().toISOString())));
+  } catch (e) {}
+}
+/** Records sizes in T_SIZE. Never throws. */
+function tamanoRec_(patch) {
+  try {
+    const p = PropertiesService.getScriptProperties();
+    p.setProperty('T_SIZE', JSON.stringify(sizeUpd_(p.getProperty('T_SIZE'), patch, new Date().toISOString())));
+  } catch (e) {}
+}
+/** Webhook path: duration + Raw size in ONE properties write. Never throws. */
+function tiempoPost_(ms, rawRows) {
+  try {
+    const p = PropertiesService.getScriptProperties(), now = new Date().toISOString();
+    p.setProperties({ T_POST: JSON.stringify(tiempoUpd_(p.getProperty('T_POST'), ms, now)), T_SIZE: JSON.stringify(sizeUpd_(p.getProperty('T_SIZE'), { raw: rawRows }, now)) });
+  } catch (e) {}
+}
+function tiempoParse_(txt) {
+  try { const o = JSON.parse(txt); return o && isFinite(Number(o.last)) ? { last: Number(o.last), max24: Number(o.max24) || Number(o.last), at: String(o.at || '') } : null; } catch (e) { return null; }
+}
+/** Pure: script properties → {fin, full, getData, post, recalc, size} (null when unknown). */
+function tiemposInfo_(props) {
+  props = props || {};
+  let size = null; try { size = props.T_SIZE ? JSON.parse(props.T_SIZE) : null; } catch (e) {}
+  return { fin: tiempoParse_(props.T_FIN), full: tiempoParse_(props.T_FULL), getData: tiempoParse_(props.T_GETDATA), post: tiempoParse_(props.T_POST), recalc: tiempoParse_(props.T_RECALC), size: size && typeof size === 'object' ? size : null };
+}
 /** Pure: script properties → what the admin sees (round 43). pendingSince '' when none. */
 function sistemaInfo_(props) {
   props = props || {};
-  return { lastRun: String(props.LAST_RUN || ''), lastFin: String(props.LAST_FIN || ''), lastFull: String(props.LAST_FULL || ''),
+  return { tiempos: tiemposInfo_(props), lastRun: String(props.LAST_RUN || ''), lastFin: String(props.LAST_FIN || ''), lastFull: String(props.LAST_FULL || ''),
     pending: props.REBUILD_PENDING === '1', pendingSince: props.REBUILD_PENDING === '1' ? String(props.PENDING_SINCE || '') : '' };
 }
 /** Pure: lastRun (ISO) older than 2 h → admin health warning, else null (no record yet = no warning). */
@@ -1032,6 +1083,7 @@ function rebuildReservas() {
 
 // ---------------- Salidas / Bitácora / Tripulación ----------------
 function rebuildAll() {
+  const tFull0 = Date.now();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   clearRebuildPending_(); // a full rebuild from Raw covers whatever was pending (a webhook arriving meanwhile sets it again)
   const latest = rebuildReservas();
@@ -1056,6 +1108,8 @@ function rebuildAll() {
   writeTab_(ss, 'Tripulación', CREW_HEADERS, crew);
   rebuildFinanzas_(); // also refreshes Control días
   recProp_('LAST_FULL'); // round 43
+  tiempoRec_('T_FULL', Date.now() - tFull0); // round 46
+  try { const rs = ss.getSheetByName('Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: Object.keys(latest).length, sal: sal.length }); } catch (eS) {}
   return sal.length;
 }
 
@@ -2544,6 +2598,7 @@ function rebuildFinanzas() {
 }
 
 function rebuildFinanzas_(opts) {
+  const tFin0 = Date.now(); // round 46
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const M = loadMapeos_(ss);
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
@@ -2691,6 +2746,7 @@ function rebuildFinanzas_(opts) {
   writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos);
   rebuildControl();
   try { const pp = PropertiesService.getScriptProperties(); pp.setProperty('LAST_FIN', new Date().toISOString()); pp.setProperty('LAST_FIN_DAY', today); } catch (e) {} // round 43
+  tiempoRec_('T_FIN', Date.now() - tFin0); // round 46
   try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
   return { eventuales: ev.length, costos: costos.length, stock: stock.length };
 }
@@ -3197,4 +3253,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, finDebeCorrer_, sistemaInfo_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, finDebeCorrer_, sistemaInfo_, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
