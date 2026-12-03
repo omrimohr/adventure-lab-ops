@@ -83,6 +83,7 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Hora extra field 2021180 is NOT on the bitácora (26 Nov): hora extra pay comes from duration rates / a manual Ajuste (Round 20 migration keeps working if the field ever appears).
 - Phase 2 FareHarbor (chat side): Fruta on SUP items, full bitácora on 703536 Hobbie Cat Sailing Lesson, kayak field subset.
 - Next app work: simplify colours per Omri's comments; QuickBooks later.
+- Pending (Omri agreed 3 Dec): (1) per-departure finance recalculation on the webhook (Round 46 timings first, then build; full 15-min run stays the source of truth); (2) archive closed Raw history to an archive spreadsheet + recalculate only recent months, when a full recalculation passes ~3–4 min or Raw ~30,000 rows (watch Más › Conexión FareHarbor tiempos).
 
 ## Round 13 (25 Nov 2026)
 - Stock list: every product uses the SAME unit icon 🥫 (`packs`); 📦 only for boxes; no boxes = 🥫 + number.
