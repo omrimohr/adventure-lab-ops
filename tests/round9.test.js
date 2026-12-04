@@ -13,7 +13,7 @@ test('validateConfig_: semana_pago accepts lunes…domingo (case/accents ignored
   ['lunes', 'martes', 'jueves', 'viernes', 'domingo'].forEach(d => assert.strictEqual(E.validateConfig_('semana_pago', d).value, d));
   assert.throws(() => E.validateConfig_('semana_pago', 'hoy'), /inválido/);
   assert.throws(() => E.validateConfig_('semana_pago', ''), /inválido/);
-  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro' });
+  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80' });
   assert.strictEqual(E.configFromRows_([['semana_pago', 'lunes']]).semana_pago, 'lunes');
   assert.strictEqual(E.configFromRows_([['semana_pago', 'xx']]).semana_pago, 'jueves');
   assert.throws(() => E.validateConfig_('semana_inicio', 'martes'), /inválido/);

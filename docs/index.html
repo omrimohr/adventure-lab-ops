@@ -575,7 +575,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v44';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v45';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1290,7 +1290,7 @@ const backTarget=ds=>({tab:ds.back||'',sv:ds.backview?(ds.backarg!==undefined&&d
 // Round 30: detalle de salida abierto desde Eventuales › persona ('ev|<persona>'): ‹ vuelve a esa persona con su id y su scroll
 const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock',backTo:'stock'};if(f.indexOf('ev|')===0&&f.length>3)return {back:f.slice(3),backTo:'ev',backView:'person',backArg:f.slice(3)};return {back:'Operación',backTo:'op'}};
 // --- Configuración avanzada (ronda 27) ---
-const CFG_FIELD={tipos:'uso',roles:'tarifa',config:'valor'};
+const CFG_FIELD={tipos:'uso',roles:'tarifa',config:'valor',afiliados:'tipo'};
 const cfgCode6=c=>/^\d{6}$/.test(String(c==null?'':c));
 const cfgOk=(c,now)=>!!(c&&c.tok&&c.exp>now);
 // qué cambió entre la fila original (o) y lo elegido (v) → [[campo,valor]] (una llamada al servidor por campo)
@@ -1510,8 +1510,9 @@ const sortedMoves=()=>S.moves.map((m,n)=>({m,n})).filter(x=>!x.m.noStock).sort((
 
 // ===== Avisos de salud y Por configurar =====
 const USO_T=[['pax','Cuenta como persona'],['no cuenta','No cuenta'],['ops salida','Bitácora salida'],['ops regreso','Bitácora regreso']];
-const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['cafe','Café'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
+const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['cafe','Café'],['transporte','Transporte'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
+const AFIL_T=[['billing','Billing'],['referral','Referral']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
 const PEND_GROUPS=[['tipo','Customer types','tag'],['campo','Custom fields','sliders'],['rol','Crew roles','crew'],['item','Items','item']];
 const PEND_TITLE={tipo:'Customer type',campo:'Custom field',rol:'Crew role',item:'Item nuevo'};
@@ -1605,7 +1606,7 @@ dep(id){
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}${c.tr&&c.tr.mxn>0?`<div class="cell"><span class="main t">Transporte · ${c.tr.n} ${c.tr.n===1?'hotel':'hoteles'}</span><span class="v">${fmt(c.tr.mxn)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
@@ -1792,7 +1793,7 @@ cfgav(){
   const bar=topBar('Configuración avanzada',{back:'Más',backTo:'mas'});
   if(S.role!=='admin'||!S.cfgAv)return bar+'<div class="empty">No disponible para tu usuario.</div>';
   if(!cfgOk(S.cfg,Date.now()))return cfgLock('Configuración avanzada');
-  const d=S.cfg.d,sub={items:d&&d.items.length+' items',campos:d&&d.campos.length+' campos',tipos:d&&d.tipos.length+' tipos',roles:d&&d.roles.length+' roles',conceptos:(S.conceptos||[]).filter(c=>c.a).length+' activos',config:d&&d.config.length+' reglas',hist:d&&d.historial.length+' cambios'};
+  const d=S.cfg.d,sub={items:d&&d.items.length+' items',campos:d&&d.campos.length+' campos',tipos:d&&d.tipos.length+' tipos',roles:d&&d.roles.length+' roles',afiliados:d&&(d.afiliados||[]).length+' afiliados · '+(d.afiliados||[]).filter(a=>a.tipo==='referral').length+' referral',conceptos:(S.conceptos||[]).filter(c=>c.a).length+' activos',config:d&&d.config.length+' reglas',hist:d&&d.historial.length+' cambios'};
   const row=([k,t,ic])=>`<button class="cell" data-cfgsec="${k}"><span class="ic acc">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${d?`<div class="s">${esc(sub[k])}</div>`:''}</span>${chev}</button>`;
   return topBar('Configuración avanzada',{back:'Más',backTo:'mas',lede:'Lo que FareHarbor manda y cómo lo entiende la app. Cada cambio recalcula el historial y queda anotado.'})
    +(S.rebuildPending?'<div class="live">Recalculando… (puede tardar hasta 15 min)</div>':'')
@@ -1817,9 +1818,10 @@ cfgsec(sec){
   if(sec==='items')body=d.items.map(x=>rowE(x.pk,x.nombre,'pk '+x.pk+(x.fields.length?' · personas '+x.fields.join(', '):''),[cap(x.tipo||'sin tipo'),cfgLbl(TYPES,x.barco)].filter(Boolean).join(' · '),x.estado)).join('');
   else if(sec==='campos')body=d.campos.map(x=>rowE(x.clave,x.nombre,(x.clave.indexOf('n:')===0?'':'pk '+x.clave)+(x.ejemplo?' · '+x.ejemplo:''),x.uso==='producto'?(item(x.prod).name||x.prod):cfgLbl(USO_C,x.uso),x.estado)).join('');
   else if(sec==='tipos')body=d.tipos.map(x=>rowE(x.clave,x.nombre,x.clave.indexOf('n:')===0?'':'pk '+x.clave,cfgLbl(USO_T,x.uso),x.estado)).join('');
+  else if(sec==='afiliados')body=(d.afiliados||[]).map(x=>rowE(x.clave,x.nombre,x.visto?'visto '+String(x.visto).slice(0,10):'',cfgLbl(AFIL_T,x.tipo),'')).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
@@ -2495,7 +2497,7 @@ function saveConc(){
 }
 // ===== Configuración avanzada (código de 6 dígitos, solo Omri) =====
 const ESTADO_NUEVO_C='Nuevo – revisar';
-const CFG_SECS=[['items','Items','item'],['campos','Custom fields','sliders'],['tipos','Customer types','tag'],['roles','Roles → Rol tarifa','crew'],['conceptos','Conceptos de ajuste','tag'],['config','Reglas generales','sliders'],['hist','Historial de cambios','clock']];
+const CFG_SECS=[['items','Items','item'],['campos','Custom fields','sliders'],['tipos','Customer types','tag'],['roles','Roles → Rol tarifa','crew'],['afiliados','Afiliados','tag'],['conceptos','Conceptos de ajuste','tag'],['config','Reglas generales','sliders'],['hist','Historial de cambios','clock']];
 const CFG_CAMPO={uso:'Uso',tipo:'Tipo',barco:'Barco',fields:'Campo de personas',estado:'Estado',tarifa:'Rol tarifa',valor:'Valor',nuevo:'Nuevo',monto:'Monto sugerido',activo:'Activo',nombre:'Nombre',bitacora:'Bitácora'};
 const cfgCampoLbl=k=>CFG_CAMPO[k]||k;
 const cfgLbl=(list,k)=>k?(list.find(x=>x[0]===k)||['',k])[1]:'';
@@ -2504,6 +2506,7 @@ const payDayLbl=v=>cfgLbl(PAYD,v)||v;
 function cfgVal(h,v){
   if(v===''||v==null)return '';
   if(h.campo==='barco')return cfgLbl(TYPES,v);
+  if(h.campo==='tipo'&&h.sec==='afiliados')return cfgLbl(AFIL_T,v);
   if(h.campo==='tipo')return cfgLbl(TIPOS_T,v);
   if(h.campo==='uso'&&h.sec==='tipos')return cfgLbl(USO_T,v);
   if(h.campo==='uso'&&h.sec==='campos'){if(v.indexOf('producto:')===0){const it=item(v.slice(9));return it&&it.name?it.name:v}return cfgLbl(USO_C,v)}
@@ -2566,7 +2569,7 @@ const CE_ESTADOS=[['OK','Confirmado'],[ESTADO_NUEVO_C,'Por revisar']];
 const ceFldChips=()=>{const cs=ce.camp||[];return cs.length?`<div class="chips" role="group">${cs.map(c=>`<button type="button" class="chip" data-ce="fld:${esc(c.pk)}" aria-pressed="${ce.v.fld.indexOf(String(c.pk))>=0}">${esc((c.name?c.name+' · ':'')+c.pk)}${c.ejemplo?' ('+esc(c.ejemplo)+')':''}</button>`).join('')}</div>`:'<div class="list"><div class="empty">No vi campos en las reservas de este item.</div></div>'};
 function cfgEdit(sec,clave){
   const d=S.cfg.d;if(!d||!cfgOk(S.cfg,Date.now()))return;
-  const list={items:d.items,campos:d.campos,tipos:d.tipos,roles:d.roles}[sec],cl=k=>String(k);
+  const list={items:d.items,campos:d.campos,tipos:d.tipos,roles:d.roles,afiliados:d.afiliados}[sec],cl=k=>String(k);
   let r,title,info='',body='';
   if(sec==='config'){const c=d.config.find(x=>x.key===clave);if(!c)return;r=c;title=c.label;ce={sec,clave,o:{valor:c.valor},v:{valor:c.valor},fld:[]};
     if(clave==='conteo_dia'){
@@ -2584,18 +2587,18 @@ function cfgEdit(sec,clave){
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral)/.test(clave)){
+    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel)/.test(clave)){
       const dt=clave==='gasolina_desde',cf=clave==='fruta_persona';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
     body=`<div class="group"><div class="ghead">${clave==='semana_pago'?'La semana empieza el':'La semana del reporte empieza el'}</div>${ceChips('valor',opts,c.valor,clave==='semana_pago'?'chips':'chips')}</div>
       <div class="gfoot">${clave==='semana_pago'?'Cambia cómo se agrupan Eventuales, Resumen semanal y Pagos. Recalcula el historial.':'Solo cambia «Esta semana» y «Semana pasada» del reporte de stock.'}</div>`;
   }else{
-    r=(list||[]).find(x=>(x.pk||x.clave)===clave);if(!r)return;title={items:'Item',campos:'Custom field',tipos:'Customer type',roles:'Crew role'}[sec];
+    r=(list||[]).find(x=>(x.pk||x.clave)===clave);if(!r)return;title={items:'Item',campos:'Custom field',tipos:'Customer type',roles:'Crew role',afiliados:'Afiliado'}[sec];
     const nm=r.nombre||clave;
-    info=`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">${esc(nm)}</span><div class="s">${clave.indexOf('n:')===0?'sin pk':'pk '+esc(clave)}${r.en?' · '+esc(r.en):''}${r.ejemplo?' · Ejemplo: '+esc(r.ejemplo):''}</div></span></div></div></div>`;
+    info=`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">${esc(nm)}</span><div class="s">${sec==='afiliados'?'Afiliado':clave.indexOf('n:')===0?'sin pk':'pk '+esc(clave)}${r.en?' · '+esc(r.en):''}${r.ejemplo?' · Ejemplo: '+esc(r.ejemplo):''}</div></span></div></div></div>`;
     const est=ceChips('estado',CE_ESTADOS,r.estado,'chips');
     if(sec==='items'){
       ce={sec,clave,o:{tipo:r.tipo,barco:r.barco,fields:r.fields.join(','),estado:r.estado},v:{tipo:r.tipo,barco:r.barco,fld:r.fields.map(String),estado:r.estado},camp:r.fields.map(f=>({pk:String(f),name:'',ejemplo:''}))};
@@ -2609,6 +2612,9 @@ function cfgEdit(sec,clave){
       const main=r.uso==='producto'?'p:'+r.prod:r.uso;
       ce={sec,clave,o:{uso:r.uso,prod:r.prod,estado:r.estado},v:{main:main,estado:r.estado}};
       body=`<div class="group"><div class="ghead">Uso</div>${ceChips('main',prods.concat(USO_C),main,'chipsel')}</div><div class="group"><div class="ghead">Estado</div>${est}</div>`;
+    }else if(sec==='afiliados'){
+      ce={sec,clave,o:{tipo:r.tipo},v:{tipo:r.tipo}};
+      body=`<div class="group"><div class="ghead">Tipo de afiliado</div>${ceChips('tipo',AFIL_T,r.tipo,'chips')}<div class="gfoot">Billing: le facturamos al afiliado y el ingreso neto estimado es el invoice. Referral: el huésped nos pagó a nosotros y el estimado es lo pagado menos reembolsos. El reporte de Comercial manda cuando existe. Recalcula el historial.</div></div>`;
     }else if(sec==='tipos'){
       ce={sec,clave,o:{uso:r.uso,estado:r.estado},v:{uso:r.uso,estado:r.estado}};
       body=`<div class="group"><div class="ghead">Uso</div>${ceChips('uso',USO_T,r.uso,'chipsel')}</div><div class="group"><div class="ghead">Estado</div>${est}</div>`;
