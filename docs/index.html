@@ -575,7 +575,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v42';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v43';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1201,6 +1201,14 @@ function userCheck(p,users,orig){
 }
 // --- Ajustes de salida (ronda 20): pagos manuales a una persona (tipo pago) y costos extra de la salida (tipo costo). Sumas y restas se cuentan al instante. ---
 const rateAlert=x=>/pendiente|sin tarifa/i.test(x.alert||'');
+// ronda 48 (PURE): costo provisional mientras el servidor no calculó la salida: pago de la tripulación (sin externos) + bebidas (salió − regresó; sin regreso = todo) + hielo, a precio de producto
+function provCost(d){
+  const ev=r2c((d.crew||[]).filter(c=>!c.ext).reduce((a,c)=>a+(Number((c.pay||{}).tot)||0),0));
+  const out=d.out||{},back=d.back||{};let beb=0,hie=0;
+  (S.items||[]).forEach(it=>{const o=Number(out[it.id])||0;if(!o)return;const pr=Number(it.price)||0;
+    if(it.group==='Bebidas')beb+=Math.max(0,o-(d.back?(Number(back[it.id])||0):0))*pr;else if(it.id==='hie')hie+=o*pr;});
+  return {ev,beb:r2c(beb),hie:r2c(hie)};
+}
 const payLine=(d,c)=>c.pay||{base:0,hx:0,tot:0};
 // Ronda 21: traslado (casillas de la bitácora) — pay.tr = {ida, regreso, monto}; monto ya está incluido en pay.tot
 const trWays=t=>[t&&t.ida?'ida':'',t&&t.regreso?'regreso':''].filter(Boolean).join(' + ');
@@ -1604,7 +1612,16 @@ dep(id){
     <div class="cell"><span class="main t">Ingreso</span><span class="v">${money2(grossOf(d),n,est)}</span></div>
     <div class="cell"><span class="main t">Costo %</span><span class="v${n&&isTour(d)&&costCls(Math.round(c.tot/n*100))?' cp-'+costCls(Math.round(c.tot/n*100)):''}">${n?Math.round(c.tot/n*100)+'%':'—'}</span></div></div></div>`;
   else if(cAj||rbRows(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list">${rbRows(d)}${cAj}</div></div>`;
-  else if(!fut&&!isCanc(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list"><div class="empty">El costo se calcula cuando la bitácora tiene salida y regreso.</div></div></div>`;
+  else if(!fut&&!isCanc(d)){ // ronda 48: el servidor aún no calculó esta salida → costo provisional en la app (tripulación + bebidas/hielo de la bitácora + ajustes)
+    const pv=provCost(d),cAjS=ajSum(ajCosto(d)),tot=r2c(pv.ev+pAj+pv.beb+pv.hie+cAjS);
+    h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list dlist">
+    <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(pv.beb)}</span></div>
+    ${pv.hie?`<div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(pv.hie)}</span></div>`:''}
+    <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(pv.ev+pAj)}</span></div>
+    ${rbRows(d)}${cAj}
+    <div class="cell tot"><span class="main"><span class="t"><b>Costo total</b></span><div class="sn">Calculando… gasolina, fruta y café se suman en unos minutos.</div></span><span class="big">${fmt(tot)}</span></div>
+    <div class="cell"><span class="main t">Ingreso</span><span class="v">${money2(grossOf(d),n,est)}</span></div>
+    <div class="cell"><span class="main t">Costo %</span><span class="v${n&&isTour(d)&&costCls(Math.round(tot/n*100))?' cp-'+costCls(Math.round(tot/n*100)):''}">${n?Math.round(tot/n*100)+'%':'—'}</span></div></div></div>`;}
   if(!fut&&!isCanc(d)){
     if(d.rev)h+=`<div class="group"><div class="list"><div class="cell"><span class="main t okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Revisado · ${esc(d.rev.by)} ${esc(revAt(d.rev))}${d.rev.pend?` <span class="sv${d.rev.pf?' bad':''}">${d.rev.pend}</span>`:''}</span></div></div></div>`;
     else if(okish(d)&&!miss.length&&can('revisar'))h+=`<div class="stack"><button class="btn" data-rev="${d.id}">Marcar revisado</button></div>`;
