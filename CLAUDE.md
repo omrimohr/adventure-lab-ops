@@ -21,6 +21,7 @@ Owner: Omri (Adventure Lab, Bacalar). FareHarbor company `thegaiaexperience`. Sp
 - Bitácora applies to EVERY item except rentals (Tours tipo = `renta`) and day passes (Tours Barco = `otro`); "No aplica" only then, and only without OPS bookings. Rule v3 also marked "Lleva bitácora = sí" (sheet record only) for the items that got bitácora fields on 24 Nov: 244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935. The Tours column "Lleva bitácora" is still in the sheet but is **no longer read** (computeSalida_, saludAlerts_). Departures with customer bookings but no resource get the alert "Sin recurso asignado". Script property `BITACORA_RULE_V` ('4'): the first `rebuildFinanzas` of this version sets REBUILD_PENDING once so Salidas, Costos salida and Externos are recomputed (bump it whenever history must be recalculated).
 - Rates live in tab Tarifas (first matching row wins). Pay week start = Config `semana_pago` (default jueves; Ajustes in the app). Changing it sets REBUILD_PENDING; Pagos rows keep their stored date and attach to the week that contains it.
 - Ask Omri before risky/irreversible actions; concise answers; always give FareHarbor IDs with their names.
+- Never invent IDs (booking #, availability pk, item pk), not even in demo data: use real ones from Raw or the Sheet. Check every FareHarbor link opens the right page before shipping.
 - FareHarbor configuration changes are logged in the Claude Docs "Adventure Lab — FareHarbor Setup Definition" (Change log tab), not here.
 
 ## Installable app (PWA)
