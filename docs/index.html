@@ -575,7 +575,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v43';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v44';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1421,7 +1421,7 @@ function status(d){
 const okish=d=>{const s=status(d);return s==='ok'||s==='na'||s==='canc'};
 const needBit=d=>{const s=status(d);return s==='none'||s==='sal'||s==='fsal'||s==='inc'};
 const missingRole=d=>isPase(d)?[]:d.crew.filter(c=>!c.r&&!c.ext);
-const cost=d=>okish(d)?d.costs:null;                // costos de la hoja "Costos salida"
+const cost=d=>d.costs||null;                // costos de la hoja "Costos salida" (ronda 48c: también con bitácora incompleta: sin regreso = todo consumido)
 const netOf=d=>d.bookings.some(b=>b.net===null)?null:d.bookings.reduce((a,b)=>a+b.net,0)+(d.cn?(Number(d.cn.net)||0):0);   // ronda 24: + ingreso de canceladas que se quedaron con dinero
 const paxOf=d=>d.bookings.reduce((a,b)=>a+b.pax,0);
 function dayState(date){
