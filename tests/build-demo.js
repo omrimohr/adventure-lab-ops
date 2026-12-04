@@ -3,7 +3,20 @@
 const fs = require('fs'), path = require('path');
 const out = process.env.DEMO_OUT || '/home/claude/demo/index.html';
 const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
-const stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
+let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
+// round 38: the weekly report of the demo is produced by the REAL server code (rptBuild_) over a realistic week (tests/report-fixture.js)
+{
+  const { loadNew, J } = require('./lib'), RF = require('./report-fixture'), E = loadNew().ex;
+  const L = E.estLunes_(new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10));
+  const prev = [1, 2, 3, 4].map(i => { const l = RF.day(L, -7 * i); return { lunes: l, fuente: i === 1 ? 'cerrada' : 'viva', flat: J(E.rptBuild_({ lunes: l, deps: RF.week(l, i === 1 ? 0.85 : 0.9), prev: [], compras: [], items: [], estRows: [], seed: {}, umbral: 5 })).flat }; });
+  const dirty = RF.week(L, 1); dirty[2].alerts = 'No show: 1'; dirty[2].rev = null; dirty[3].res = [];
+  const items = [{ id: 'mnt', group: 'Mantenimiento' }], C = (id, d, v, mant, barco) => ({ id, d, annulled: false, mant, barco, lines: [{ i: 'mnt', q: 1, p: v }] });
+  const compras = [C('a', RF.day(L, 1), 1800, 'Preventivo', 'Huracán'), C('b', RF.day(L, 3), 950, 'Correctivo', 'La Flaca')];
+  const estRows = [{ semana: L, concepto: 'gas_ponton', est: 6.1, real: 6.9, varp: 13.1, prom: 6.1, calc: RF.day(L, 7) + ' 08:00', nota: '' }, { semana: L, concepto: 'fruta_persona', est: 20, real: 21, varp: 5, prom: 20, calc: RF.day(L, 7) + ' 08:00', nota: '' }, { semana: L, concepto: 'cafe_g', est: 150, real: 171, varp: 14, prom: 150, calc: RF.day(L, 7) + ' 08:00', nota: '' }, { semana: L, concepto: 'gas_precio', est: 25, real: 24.4, varp: -2.4, prom: 25, calc: RF.day(L, 7) + ' 08:00', nota: '' }];
+  const rep = J(E.rptBuild_({ lunes: L, deps: dirty, prev: prev, compras: compras, items: items, estRows: estRows, seed: J(E.estSeed_({})), umbral: 5, nowKey: RF.day(L, 8) + ' 12:00' }));
+  rep.gate = J(E.rptGate_(dirty, RF.day(L, 8) + ' 12:00')); rep.gate.conteo = { req: true, done: false, falta: true, texto: 'Falta el conteo de stock del domingo' }; rep.gate.ok = false;
+  stub = 'window.__DEMO_REPORT=' + JSON.stringify(rep) + ';\n' + stub;
+}
 const marker = '<script>\n(()=>{\n// ===== Estado.';
 if (html.indexOf(marker) < 0) throw new Error('main <script> marker not found in docs/index.html');
 const built = html.replace(marker, '<script>\n' + stub + '\n</script>\n' + marker).replace('<title>Adventure Lab Ops</title>', '<title>Adventure Lab Ops · Demo</title>');

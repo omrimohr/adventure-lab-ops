@@ -218,7 +218,7 @@ test('app wiring: grouped Bitácora section with "Total de la salida", card "Ida
 test('+ Gasto sheet: "Ticket" (no "(opcional)"), no "Cubre hasta" field; old purchases still show their stored value; the server keeps the column', () => {
   assert.ok(!/Ticket \(opcional\)/.test(html) && /<span id="tkName">Ticket<\/span>/.test(html) && /textContent=cart\.ticket\?'Cambiar ticket':'Ticket'/.test(html));
   assert.ok(!/sHasta|hastaF/.test(html), 'the input is gone');
-  assert.ok(/payload=\{cid:uuid\(\),d,sup,note,hasta:'',ticket/.test(html), 'new purchases send no date');
+  assert.ok(/payload=\{cid:uuid\(\),d,sup,note,barco:mn\?\$\('sBarco'\)\.value:'',mant:mn\?\$\('sMant'\)\.value:'',hasta:'',ticket/.test(html), 'new purchases send no date');
   assert.ok(/c\.hasta\?`<div class="cell"><span class="main t">Cubre hasta/.test(html), 'old values stay visible in the purchase detail');
   assert.ok(/'Cubre hasta \(fecha\)'/.test(fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8')), 'Compras column kept');
 });
