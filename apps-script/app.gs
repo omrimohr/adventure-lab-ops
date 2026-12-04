@@ -62,8 +62,8 @@ function apiResponse_(p) {
     const f = map[String(p.fn)];
     if (!f) throw new Error('Función desconocida');
     out = { ok: true, result: f.apply(null, Array.isArray(p.args) ? p.args : []) };
-    if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) setFinDirty_(); // round 43: any write may change what finanzas reads
-  } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
+    if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) { setFinDirty_(); bumpDataVer_(); } // round 43: any write may change what finanzas reads; round 51: and what getData caches
+  } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); } // a write that failed half-way may still have changed a tab
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -213,9 +213,9 @@ function buildMoves_(ctx) {
   return mv.map((m, n) => ({ m: m, n: n })).sort((a, b) => a.m.d.localeCompare(b.m.d) || a.n - b.n).map(x => x.m);
 }
 /** Round 39: {availability pk: kg of café} for the departures where café applies (stock consumption only). Same rule as Costos salida (cafeSalidaAplica_); grams = the Estimados cafe_g of the departure's week. */
-function cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos) {
-  const out = {}, estRows = loadEstimados_(ss), seed = estSeed_(cfg);
-  let tours = null;
+function cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos, estRows0, tours0) { // round 51: getData passes the Estimados rows and the Tours map it already read
+  const out = {}, estRows = estRows0 || loadEstimados_(ss), seed = estSeed_(cfg);
+  let tours = tours0 || null;
   salidas.forEach(s => {
     const pk = String(s[0]), bits = bitBy[pk], barco = (barcos || ensureBarco_(ss))[String(s[1])] || '';
     if (barco !== 'sup' && !(bits && bits.length)) return; // no checkbox row and not a SUP tour → café cannot apply
@@ -351,11 +351,7 @@ function windowTest_(desde, hasta) {
   };
 }
 /** Salidas rows 'Actualizado' newer than FIN_AT (ms) → the finance tabs (Eventuales, Costos…) are behind: the app asks refreshFin in the background */
-function staleFin_(salidas, finAt) {
-  let max = 0;
-  salidas.forEach(r => { const t = r[16] instanceof Date ? r[16].getTime() : Date.parse(r[16]); if (t > max) max = t; });
-  return max > Number(finAt || 0);
-}
+function staleFin_(salidas, finAt) { return salMaxT_(salidas) > Number(finAt || 0); }
 /** Pure: Reservas 'Check-in' / 'No show' / 'Check-in detalle' → {in, n, ns, det:[{t, s: in|pending|noshow}]} or null (no pax customers / not computed yet) */
 function ciFrom_(text, ns, det) {
   const k = parseCheckin_(text); if (!k) return null;
@@ -616,6 +612,7 @@ function withLock_(fn) {
 function rebuildFin_() {
   const r = rebuildFinanzas_(); // not rebuildFinanzas(): a pending full rebuild is left to the 15-min trigger
   try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {}
+  bumpDataVer_(); // round 51
   return r;
 }
 /**
@@ -875,10 +872,149 @@ function setConfig(pin, key, value, token) {
   });
 }
 
-/** Everything the app needs, in the shape of the prototype's S. desde/hasta: 'yyyy-MM-dd' window for departures. */
-function getData(pin, desde, hasta) {
+// ---------------- Round 51: getData in two parts (shared data cached by DATA_VER + per-request part) ----------------
+const GD_TTL = 600, GD_CHUNK = 90000, GD_MAX_CHUNKS = 40; // CacheService: ≤ 100 KB per value; 10 min safety TTL (DATA_VER is bumped by every write)
+/** Pure: adds a step to the list [name, ms, info] */
+function gdStepAdd_(list, name, ms, info) { list.push([String(name), Math.max(0, Math.round(Number(ms) || 0)), info === undefined || info === null ? '' : String(info)]); return list; }
+/** Pure: step recorder {list, time(name, fn, infoFn)}; time() runs fn, records its duration (also when it throws) and returns its value. infoFn(result) → text (e.g. rows×cols). */
+function gdSteps_() {
+  const list = [];
+  return { list: list, time: function (name, fn, infoFn) {
+    const t0 = Date.now(); let r, info = '';
+    try { r = fn(); try { if (infoFn) info = infoFn(r); } catch (e) {} return r; } finally { gdStepAdd_(list, name, Date.now() - t0, info); }
+  } };
+}
+/** Pure: JSON text for Script Property T_GD_STEPS (≤ 8,500 chars: the longest steps are kept when it would not fit) */
+function gdStepsJson_(list, totalMs, mode, atIso) {
+  let l = (list || []).slice();
+  const mk = x => JSON.stringify({ at: String(atIso || ''), total: Math.round(Number(totalMs) || 0), mode: String(mode || ''), steps: x });
+  let s = mk(l);
+  if (s.length > 8500) { l = l.slice().sort((a, b) => b[1] - a[1]).slice(0, 60); s = mk(l); }
+  while (s.length > 8500 && l.length > 1) { l = l.slice(0, l.length - 1); s = mk(l); }
+  return s;
+}
+/** Pure: [rows][cols] → "RxC" */
+function gdDim_(v) { return (v ? v.length : 0) + 'x' + (v && v[0] ? v[0].length : 0); }
+/** Pure: cache key of the shared part */
+function gdKey_(ver, desde, hasta, today) { return 'gd:' + String(ver || '0') + ':' + desde + ':' + hasta + ':' + today; }
+/** Pure: text → chunks of at most n chars */
+function gdChunks_(s, n) { const out = []; for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out.length ? out : ['']; }
+/** Script cache: gzip + base64, chunks of ≤ 90 KB under key:nonce:i, a pointer key written LAST ("n|nonce"). Any problem → false / null (the caller computes normally). */
+function gdCachePut_(key, obj) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const enc = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(obj))).getBytes());
+    const parts = gdChunks_(enc, GD_CHUNK);
+    if (parts.length > GD_MAX_CHUNKS) return false;
+    const nonce = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), all = {};
+    parts.forEach((p, i) => { all[key + ':' + nonce + ':' + i] = p; });
+    cache.putAll(all, GD_TTL);
+    cache.put(key, parts.length + '|' + nonce, GD_TTL);
+    return true;
+  } catch (e) { return false; }
+}
+function gdCacheGet_(key) {
+  try {
+    const cache = CacheService.getScriptCache(), ptr = cache.get(key);
+    const m = ptr ? /^(\d+)\|([a-z0-9]+)$/.exec(String(ptr)) : null;
+    if (!m) return null;
+    const keys = []; for (let i = 0; i < Number(m[1]); i++) keys.push(key + ':' + m[2] + ':' + i);
+    const got = cache.getAll(keys), parts = keys.map(k => got[k]);
+    if (parts.some(p => typeof p !== 'string')) return null; // a chunk was evicted
+    return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(parts.join('')), 'application/x-gzip')).getDataAsString());
+  } catch (e) { return null; }
+}
+/** Pure: events of the weekly count for conteoEstado_ with Dates reduced to JSON-safe values (fecha → 'yyyy-MM-dd' Cancún, reg → ms): same result as with the raw Dates. */
+function gdConteoEv_(ajustes, conteoRows) {
+  return conteoEventos_(ajustes, conteoRows).map(e => ({ mot: e.mot, fecha: e.fecha ? cancunYmd_(e.fecha) : '', reg: e.reg instanceof Date ? e.reg.getTime() : e.reg, por: e.por }));
+}
+/** Pure: latest 'Actualizado' of the Salidas rows (ms, 0 when none) → staleFin_ is salMaxT_ > FIN_AT */
+function salMaxT_(salidas) {
+  let max = 0;
+  salidas.forEach(r => { const t = r[16] instanceof Date ? r[16].getTime() : Date.parse(r[16]); if (t > max) max = t; });
+  return max;
+}
+
+/**
+ * The part of getData that does NOT depend on who asks or on the clock (round 51): every sheet read and heavy computation, plus the inputs of the
+ * parts that are decided per request (health warnings by the clock, the weekly count, feedback and concepts by user). JSON-safe: it is what the cache holds.
+ */
+function gdShared_(ss, desde, hasta, today, st) {
+  const T = (name, fn, info) => st.time(name, fn, info);
+  const rd = (name, headers) => T('read ' + name, () => readTab_(ss, name, headers), v => gdDim_(v) + ' (cols ' + headers.length + ')');
+  if (!ss.getSheetByName('Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
+  seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED);
+  const salidas = rd('Salidas', SAL_HEADERS).filter(r => r[0] !== '');
+  const perms = T('perms', () => loadPerms_(ss));
+  const cfg = T('read Config', () => readConfig_(ss)); // once (it used to be read ~7 times)
+  const prodRows = T('read Productos', () => readProdRows_(ss), gdDim_);
+  const compras = groupCompras_(rd('Compras', COMPRA_HEADERS));
+  const ajustes = rd('Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== '');
+  const bit = rd('Bitácora', BIT_HEADERS);
+  const barcos = T('ensureBarco_ (Tours)', () => ensureBarco_(ss));
+
+  const items = buildItems_(prodRows, lastCostFrom_(compras));
+  const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
+  const M = T('loadMapeos_', () => loadMapeos_(ss)); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
+  const bitBy = {}; bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
+  const toursRows0 = rd('Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR]));
+  const estRows = T('loadEstimados_', () => loadEstimados_(ss)); // once (cafeKgMap_ and the warnings both used to read it)
+  const moves = T('buildMoves_ (+ cafeKgMap_)', () => buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: today, M: M,
+    cafeKg: cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos, estRows, toursFromRows_(toursRows0)) }));
+
+  const reservas = rd('Reservas', RES_HEADERS);
+  const extRows = rd('Externos', EXT_HEADERS); // read once: used by the departures and by the Eventuales list
+  const ajRows = ajustesActivos_(rd(AJS_TAB, AJS_HEADERS));
+  const crewRows = rd('Tripulación', CREW_HEADERS);
+  const itemNames = {}; toursRows0.forEach(r => { if (r[0] !== '' && String(r[1] || '').trim()) itemNames[String(r[0])] = String(r[1]).trim(); });
+  const evRows = rd('Eventuales', EV_HEADERS), costRows = rd('Costos salida', COSTO_HEADERS), revRows = rd('Revisiones', REV_HEADERS);
+  const deps = T('buildDeps_', () => buildDeps_({
+    itemNames: itemNames, ajs: ajRows, trTarifa: Number(cfg.transporte_hotel),
+    desde: desde, hasta: hasta, today: today, salidas: salidas, bit: bit, barcos: barcos, productos: productos, M: M,
+    reservas: reservas, crew: crewRows,
+    ev: evRows, ext: extRows, costos: costRows,
+    revs: latestRevs_(revRows, today)
+  }));
+
+  const paid = {};
+  const pdw = payDow_(cfg); // payments made under another week setting attach to the week that contains their stored date
+  rd('Pagos', PAGO_HEADERS).filter(r => r[1] !== '').forEach(r => { paid[weekStart_(ymd_(r[0]), pdw) + '|' + r[1]] = ymd_(r[3]); });
+  const weekly = rd('Resumen semanal', RESUMEN_HEADERS).map(r => ({ w: ymd_(r[0]), n: String(r[1]), s: Number(r[2]) || 0, t: Number(r[3]) || 0, paid: Number(r[4]) || 0, pend: Number(r[5]) || 0, alerts: String(r[6] || '') }));
+  const externos = extRows.map(r => ({ d: ymd_(r[0]), time: String(r[1]), item: String(r[2]), pk: String(r[3]), r: String(r[4]), n: String(r[5]), note: String(r[6] || ''), alert: String(r[7] || ''), monto: r[8] === '' || r[8] === undefined ? null : r2_(r[8]) }));
+  const control = rd('Control días', CTRL_HEADERS).map(r => ({ d: ymd_(r[0]), dia: String(r[1]), sal: Number(r[2]) || 0, res: Number(r[3]) || 0, ex: Number(r[4]) || 0, est: Number(r[5]) || 0, estado: String(r[6]) }));
+  const toursRows = toursRows0.filter(r => r[0] !== '');
+  const tours = toursRows.map(r => ({ pk: String(r[0]), name: String(r[1]), tipo: String(r[2]), barco: norm_(r[6]) || barcos[String(r[0])] || '' }));
+  const pend = T('buildPend_ (+ seenFieldsFor_)', () => buildPend_({ M: M, toursRows: toursRows, barcos: barcos,
+    seen: seenFieldsFor_(ss, toursRows.filter(r => tourEstado_(r[7], r[5]) === ESTADO_NUEVO).map(r => String(r[0])), reservas) }));
+  const fh = T('fhInfo_ (Raw tail, Errores)', () => fhInfo_(ss, today));
+  const inRecent = windowTest_(addDays_(today, -8), '9999-12-30');
+  const salSlim = salidas.filter(r => inRecent(r[6])).map(r => ({ av: String(r[0]), fecha: fmtDate_(r[6], 'yyyy-MM-dd'), hora: fmtDate_(r[6], 'HH:mm'), item: String(r[2]),
+    activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]) }));
+  const lastRawMs = T('lastRawMs_', () => lastRawMs_(ss));
+  const cancelAl = cancelAlerts_(deps, today), bitErrAl = bitErrAlerts_(deps, today), estAv = estAvisos_(estRows, cfg.estimado_umbral, today);
+  const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
+  const comidas = rd('Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
+    .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
+  const concRows = T('read Conceptos', () => readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), gdDim_);
+  let fbRows = null;
+  T('read Feedback', () => { try { if (ss.getSheetByName('Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
+
+  return {
+    perms: perms, cfg: cfg, items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
+    rates: buildRates_(rd('Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control, tours: tours,
+    concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
+    // inputs of the per-request parts
+    salSlim: salSlim, ctrlSlim: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), lastRawMs: lastRawMs,
+    cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv
+  };
+}
+
+/** Everything the app needs, in the shape of the prototype's S. desde/hasta: 'yyyy-MM-dd' window for departures.
+ *  Round 51: the role/clock-independent part is cached (CacheService, key = DATA_VER + window + Cancún day); opts.nocache forces the full computation. Output is identical either way. */
+function getData(pin, desde, hasta, opts) {
   const tGet0 = Date.now(); // round 46
-  const u = auth_(pin);
+  const st = gdSteps_();
+  const u = st.time('auth_ (Usuarios)', () => auth_(pin));
   const ss = ss_();
   const today = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
   desde = validYmd_(desde) || addDays_(today, -21);
@@ -886,76 +1022,47 @@ function getData(pin, desde, hasta) {
   if (hasta < desde) { const t = desde; desde = hasta; hasta = t; }
   if (hasta > addDays_(desde, 400)) hasta = addDays_(desde, 400);
 
-  if (!ss.getSheetByName('Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
-  seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED);
-  const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== '');
-  let finAt = 0;
-  try { finAt = Number(PropertiesService.getScriptProperties().getProperty('FIN_AT') || 0); } catch (e) {}
-  const stale = staleFin_(salidas, finAt);
-  const perms = loadPerms_(ss);
-  const prodRows = readProdRows_(ss);
-  const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS));
-  const ajustes = readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== '');
-  const bit = readTab_(ss, 'Bitácora', BIT_HEADERS);
-  const barcos = ensureBarco_(ss);
+  const sist = st.time('script properties', () => sistemaProps_());
+  const useCache = !(opts && opts.nocache), key = gdKey_(sist.DATA_VER, desde, hasta, today);
+  let sh = useCache ? st.time('cache get', () => gdCacheGet_(key)) : null, mode = useCache ? 'hit' : 'off';
+  if (!sh) {
+    if (useCache) mode = 'miss';
+    sh = gdShared_(ss, desde, hasta, today, st);
+    if (useCache) st.time('cache put', () => gdCachePut_(key, sh));
+  }
 
-  const items = buildItems_(prodRows, lastCostFrom_(compras));
-  const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
-  const M = loadMapeos_(ss); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
-  const bitBy = {}; bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
-  const moves = buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: today, M: M, cafeKg: cafeKgMap_(ss, salidas, bitBy, productos, M, readConfig_(ss), barcos) });
-
-  const reservas = readTab_(ss, 'Reservas', RES_HEADERS);
-  const extRows = readTab_(ss, 'Externos', EXT_HEADERS); // read once: used by the departures and by the Eventuales list
-  const ajRows = ajustesActivos_(readTab_(ss, AJS_TAB, AJS_HEADERS));
-  const crewRows = readTab_(ss, 'Tripulación', CREW_HEADERS);
-  const toursRows0 = readTab_(ss, 'Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR]));
-  const itemNames = {}; toursRows0.forEach(r => { if (r[0] !== '' && String(r[1] || '').trim()) itemNames[String(r[0])] = String(r[1]).trim(); });
-  const deps = buildDeps_({
-    itemNames: itemNames, ajs: ajRows, trTarifa: Number(readConfig_(ss).transporte_hotel),
-    desde: desde, hasta: hasta, today: today, salidas: salidas, bit: bit, barcos: barcos, productos: productos, M: M,
-    reservas: reservas, crew: crewRows,
-    ev: readTab_(ss, 'Eventuales', EV_HEADERS), ext: extRows, costos: readTab_(ss, 'Costos salida', COSTO_HEADERS),
-    revs: latestRevs_(readTab_(ss, 'Revisiones', REV_HEADERS), today)
-  });
-
-  const paid = {};
-  const pdw = payDow_(readConfig_(ss)); // payments made under another week setting attach to the week that contains their stored date
-  readTab_(ss, 'Pagos', PAGO_HEADERS).filter(r => r[1] !== '').forEach(r => { paid[weekStart_(ymd_(r[0]), pdw) + '|' + r[1]] = ymd_(r[3]); });
-  const weekly = readTab_(ss, 'Resumen semanal', RESUMEN_HEADERS).map(r => ({ w: ymd_(r[0]), n: String(r[1]), s: Number(r[2]) || 0, t: Number(r[3]) || 0, paid: Number(r[4]) || 0, pend: Number(r[5]) || 0, alerts: String(r[6] || '') }));
-  const externos = extRows.map(r => ({ d: ymd_(r[0]), time: String(r[1]), item: String(r[2]), pk: String(r[3]), r: String(r[4]), n: String(r[5]), note: String(r[6] || ''), alert: String(r[7] || ''), monto: r[8] === '' || r[8] === undefined ? null : r2_(r[8]) }));
-  const control = readTab_(ss, 'Control días', CTRL_HEADERS).map(r => ({ d: ymd_(r[0]), dia: String(r[1]), sal: Number(r[2]) || 0, res: Number(r[3]) || 0, ex: Number(r[4]) || 0, est: Number(r[5]) || 0, estado: String(r[6]) }));
-  const toursRows = toursRows0.filter(r => r[0] !== '');
-  const tours = toursRows.map(r => ({ pk: String(r[0]), name: String(r[1]), tipo: String(r[2]), barco: norm_(r[6]) || barcos[String(r[0])] || '' }));
-  const pend = buildPend_({ M: M, toursRows: toursRows, barcos: barcos,
-    seen: seenFieldsFor_(ss, toursRows.filter(r => tourEstado_(r[7], r[5]) === ESTADO_NUEVO).map(r => String(r[0])), reservas) });
-  const fh = fhInfo_(ss, today);
-  const inRecent = windowTest_(addDays_(today, -8), '9999-12-30');
+  const stale = Number(sh.salMaxT || 0) > Number(sist.FIN_AT || 0);
   const saludAll = saludAlerts_({
-    nowMs: Date.now(), today: today, hhmm: now, dow: new Date(today + 'T00:00:00Z').getUTCDay(), lastRawMs: lastRawMs_(ss),
-    salidas: salidas.filter(r => inRecent(r[6])).map(r => ({ av: String(r[0]), fecha: fmtDate_(r[6], 'yyyy-MM-dd'), hora: fmtDate_(r[6], 'HH:mm'), item: String(r[2]),
-      activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]) })),
-    control: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), erroresHoy: fh.errores
+    nowMs: Date.now(), today: today, hhmm: now, dow: new Date(today + 'T00:00:00Z').getUTCDay(), lastRawMs: sh.lastRawMs,
+    salidas: sh.salSlim, control: sh.ctrlSlim, pendMs: sh.pendMs, erroresHoy: sh.fh.errores
   });
-  const sist = sistemaProps_();
   const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
-  const salud = saludAll.concat(cancelAlerts_(deps, today)).concat(bitErrAlerts_(deps, today)).concat(estAvisos_(loadEstimados_(ss), readConfig_(ss).estimado_umbral, today)).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
-  const cfgNow = readConfig_(ss), conteo = conteoEstado_(cfgNow, conteoEventos_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []), new Date());
-  conteoAvisos_(conteo, cfgNow, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
-  const comidas = readTab_(ss, 'Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
-    .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
+  const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).concat(sh.estAv).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const conteo = conteoEstado_(sh.cfg, sh.conteoEv, new Date());
+  conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
+  let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }
 
   const out = {
-    ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u) }, perms: perms, today: today, now: now, desde: desde, hasta: hasta,
-    items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
-    rates: buildRates_(readTab_(ss, 'Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control,
-    tours: tours, conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), u.rol === 'admin'), staff: staffFromCrew_(crewRows, today, 90),
-    comidas: comidas, boats: mantBarcos_(), fh: fh, pend: u.rol === 'admin' ? pend : [], salud: salud, conteo: conteo, feedback: feedbackData_(ss, u), fhOk: fhOk, config: readConfig_(ss), stale: stale, rebuildPending: isRebuildPending_(),
+    ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u) }, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
+    items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
+    rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
+    tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff,
+    comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1',
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
-  tiempoRec_('T_GETDATA', Date.now() - tGet0); // round 46 (never throws; shown on the next load)
+  const total = Date.now() - tGet0;
+  tiempoRec_('T_GETDATA', total); // round 46 (never throws; shown on the next load)
+  gdStepsRec_(st.list, total, mode); // round 51: breakdown in T_GD_STEPS (last run) / T_GD_MISS (last run that computed the shared part)
   return out;
+}
+/** Writes the step breakdown once, at the end. Never throws. */
+function gdStepsRec_(list, totalMs, mode) {
+  try {
+    const p = PropertiesService.getScriptProperties(), o = { T_GD_STEPS: gdStepsJson_(list, totalMs, mode, new Date().toISOString()) };
+    if (mode !== 'hit') o.T_GD_MISS = o.T_GD_STEPS;
+    p.setProperties(o);
+  } catch (e) {}
 }
 
 /** Script properties of the rebuild bookkeeping (round 43). A pending rebuild with no PENDING_SINCE (set before this version) starts counting now. */
@@ -2415,7 +2522,7 @@ function guardarReunion(pin, lunes, notas, acuerdos) {
 if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
   mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,

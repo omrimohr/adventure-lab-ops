@@ -189,6 +189,7 @@ function doPost(e) {
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'doPost', err, body); } catch (e2) {}
   } finally {
     try { lock.releaseLock(); } catch (e3) {}
+    bumpDataVer_(); // round 51: Raw / derived tabs / Ingresos changed → getData's cached part is stale (never throws)
     try { if (tPostRaw) tiempoPost_(Date.now() - tPost0, tPostRaw); } catch (e4) {} // round 46
   }
   return ContentService.createTextOutput('ok');
@@ -216,13 +217,20 @@ function rawOnly_(body) {
     raw.appendRow(rawRowFor_(new Date(), hash, isDuplicate_(raw, hash), parsed.booking || {}, body));
     setRebuildPending_();
     logError_(ss, 'doPost', 'Sin candado: guardado en Raw, se recalcula en el próximo ciclo', body);
+    bumpDataVer_(); // round 51
   } catch (err) {
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'doPost (sin candado)', err, body); } catch (e2) {}
   }
   return ContentService.createTextOutput('ok');
 }
 
+/** Round 51: every write that can change what getData returns calls this AFTER the write (apiResponse_ for every API write, doPost, the rebuilds, migrations, logError_).
+ *  getData's shared part is cached under the current DATA_VER, so a new value = cache miss. Never throws. */
+function bumpDataVer_() {
+  try { PropertiesService.getScriptProperties().setProperty('DATA_VER', Date.now() + '.' + Math.floor(Math.random() * 1e6)); } catch (e) {}
+}
 function setRebuildPending_() {
+  bumpDataVer_();
   try {
     const p = PropertiesService.getScriptProperties();
     if (p.getProperty('REBUILD_PENDING') !== '1') p.setProperty('PENDING_SINCE', new Date().toISOString()); // round 43: since when it waits
@@ -1113,6 +1121,7 @@ function rebuildReservas() {
   const rows = Object.values(latest).map(x => reservaRow_(x.b, x.t, x.row, tours, ing, M, x.tc));
   rows.sort((a, b) => String(a[11]).localeCompare(String(b[11])) || (a[0] - b[0]));
   writeTab_(ss, 'Reservas', RES_HEADERS, rows);
+  bumpDataVer_(); // round 51 (menu run)
   return latest;
 }
 
@@ -1145,6 +1154,7 @@ function rebuildAll() {
   recProp_('LAST_FULL'); // round 43
   tiempoRec_('T_FULL', Date.now() - tFull0); // round 46
   try { const rs = ss.getSheetByName('Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: Object.keys(latest).length, sal: sal.length }); } catch (eS) {}
+  bumpDataVer_(); // round 51
   return sal.length;
 }
 
@@ -1368,6 +1378,7 @@ function importFromDrive() {
     out.push(f.getName() + ': ' + JSON.stringify(r));
     if (r.ok) f.moveTo(done);
   }
+  bumpDataVer_(); // round 51 (menu run)
   return out.length ? out.join('\n') : 'No hay reportes nuevos';
 }
 
@@ -1431,6 +1442,7 @@ function rebuildControl() {
   const yesterday = Utilities.formatDate(new Date(Date.now() - 86400000), TZ, 'yyyy-MM-dd');
   const rows = controlRows_(get('Reservas', RES_HEADERS), get('Salidas', SAL_HEADERS), CTRL_FROM, yesterday);
   writeTab_(ss, 'Control días', CTRL_HEADERS, rows.reverse());
+  bumpDataVer_(); // round 51 (menu run)
   return rows.length;
 }
 
@@ -2786,11 +2798,12 @@ function rebuildPrep_(ss) {
   try { migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
   try { migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
+  bumpDataVer_(); // round 51: seeds / migrations / header repairs may have written tabs that getData reads
   return seeded;
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'DATA_VER'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -2991,6 +3004,7 @@ function rebuildFinanzas_(opts) {
   try { const pp = PropertiesService.getScriptProperties(); pp.setProperty('LAST_FIN', new Date().toISOString()); pp.setProperty('LAST_FIN_DAY', today); } catch (e) {} // round 43
   tiempoRec_('T_FIN', Date.now() - tFin0); // round 46
   try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
+  bumpDataVer_(); // round 51: after every finance write (tabs + FIN_AT), so a reader that sees the new version sees the new data
   return { eventuales: ev.length, costos: costos.length, stock: stock.length };
 }
 function r2_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
@@ -3497,6 +3511,7 @@ function saveToDrive_(pk, now, body) {
 function logError_(ss, where, err, body) {
   sheet_(ss, 'Errores', ['Fecha', 'Dónde', 'Error', 'Inicio del payload'])
     .appendRow([new Date(), where, String(err), String(body || '').slice(0, 500)]);
+  bumpDataVer_(); // round 51: the connection screen counts today's Errores
 }
 function sha1_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, s, Utilities.Charset.UTF_8)
@@ -3516,4 +3531,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, TRANSPORTE_RE, RES_TR, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  bumpDataVer_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, TRANSPORTE_RE, RES_TR, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };

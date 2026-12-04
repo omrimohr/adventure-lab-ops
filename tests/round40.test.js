@@ -205,7 +205,7 @@ test('wiring: Stock line, notification navigation, "all matches" still records t
   assert.ok(/S\.conteo=d\.conteo\|\|null/.test(html));
   assert.ok(/clave==='conteo_dia'/.test(html) && /clave==='conteo_hora'/.test(html) && /clave==='conteo_avisar'/.test(html) && /g==='av'/.test(html));
   assert.ok(/usuarios: usersFromRows_\(readTab_\(ss, 'Usuarios', USR_HEADERS\)\)\.filter\(x => x\.activo\)/.test(app), 'cfgAvGet returns the active user names for the chips');
-  assert.ok(/conteoAvisos_\(conteo, cfgNow, u\)\.forEach\(a => salud\.push\(a\)\)/.test(app) && /conteo: conteo,/.test(app), 'getData: reminder + conteo exposed');
+  assert.ok(/conteoAvisos_\(conteo, sh\.cfg, u\)\.forEach\(a => salud\.push\(a\)\)/.test(app) && /conteo: conteo,/.test(app), 'getData: reminder + conteo exposed');
   assert.ok(/Día de conteo de stock/.test(app) && /Hora del recordatorio/.test(app) && /Recordatorio para/.test(app));
 });
 test('cfgChanges on the avisar list: only a real difference enables Guardar', () => {

@@ -101,7 +101,7 @@ function fakeEnv(ss) {
   return {
     props, setLockBusy: busy => { lockFree = !busy; },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; }, getProperties: () => Object.assign({}, props), setProperties: o => { Object.keys(o).forEach(k => { props[k] = String(o[k]); }); } }) },
     LockService: { getScriptLock: () => { let held = false; return {
       waitLock: () => { if (!lockFree) throw new Error('Lock timeout'); held = true; }, tryLock: () => { if (!lockFree) return false; held = true; return true; },
       hasLock: () => held, releaseLock: () => { held = false; } }; } },
