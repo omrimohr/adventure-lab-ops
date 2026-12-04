@@ -267,6 +267,11 @@ function evReport(desde,hasta){
   ['ganado','pagado','pendiente'].forEach(k=>{t[k]=R(t[k])});
   return {ok:true,desde:desde,hasta:hasta,rows:out,totals:t};
 }
+// ---------- Reporte semanal (ronda 38): the report body is computed at build time by the real server code (tests/build-demo.js) ----------
+const RPT={closed:{},meet:{'2026-11-30':{notas:'Revisar gasolina del pontón.\nBarco externo San Ángel: renegociar renta.',acuerdos:'1. Comprar café a granel (Jesús)\n2. Mantenimiento preventivo Huracán antes del 15 dic'}},
+ view(me,l){const B=window.__DEMO_REPORT||{},cur=B.lunes,wk=[];for(let i=0;i<8;i++){const d=new Date(cur+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-7*i);const k=d.toISOString().slice(0,10);wk.push({lunes:k,label:'sem '+Number(k.slice(8))+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(k.slice(5,7))-1],estado:RPT.closed[k]?'cerrada':'abierta'})}
+  l=l||cur;const m=RPT.meet[l]||{notas:'',acuerdos:''},c=RPT.closed[l],o=JSON.parse(JSON.stringify(B));o.lunes=l;o.label=(wk.find(x=>x.lunes===l)||wk[0]).label;
+  o.estado=c?'cerrada':'abierta';o.cerradoPor=c?c.por:'';o.cerrado=c?c.at:'';o.notas=m.notas;o.acuerdos=m.acuerdos;o.semanas=wk;o.admin=me.rol==='admin';o.terminada=true;o.ok=true;if(c)o.gate={n:0,deps:[],ok:true,conteo:{req:false,done:true,falta:false,texto:''}};return o}};
 // ---------- API ----------
 const API={
  login:(pin)=>{const u=D.users.find(x=>x.activo&&String(x.pin)===String(pin));return u?{ok:true,nombre:u.nombre,rol:u.rol,perms:D.perms,cfgAv:u.rol==='admin'&&u.nombre==='Omri'}:{ok:false}},
@@ -277,6 +282,10 @@ const API={
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
      tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
+ reporteSemanal:(pin,l)=>RPT.view(who(pin),l),
+ cerrarReporte:(pin,l)=>{const me=who(pin);if(me.rol!=='admin')throw new Error('Solo admin puede cerrar la semana');RPT.closed[l]={por:me.nombre,at:'2026-12-08 08:30'};return RPT.view(me,l)},
+ reabrirReporte:(pin,l,m)=>{if(!m)throw new Error('El motivo es obligatorio');delete RPT.closed[l];return RPT.view(who(pin),l)},
+ guardarReunion:(pin,l,n,a)=>{RPT.meet[l]={notas:n,acuerdos:a};return {ok:true,notas:n,acuerdos:a}},
  refreshFin:()=>({ran:true}),
  eventualesReport:(pin,a,b)=>evReport(a,b),
  listUsers:(pin)=>({users:usersOut()}),

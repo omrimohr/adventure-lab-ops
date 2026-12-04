@@ -57,12 +57,13 @@ function env() {
   return { ss, fe, G, rows };
 }
 const PIN = '0000';
-test('addCompra with the same client id twice → one purchase, the retry answers with the original id; "ID cliente" is the LAST column', () => {
+test('addCompra with the same client id twice → one purchase, the retry answers with the original id; "ID cliente" stays before the round-38 END columns', () => {
   const e = env(), p = { cid: 'u-1', d: '2026-11-20', sup: 'Depósito', lines: [{ i: 'cer', q: 24, p: 18 }, { i: 'agu', q: 12, p: 9 }] };
   const a = J(e.G.ex.addCompra(PIN, p)), b = J(e.G.ex.addCompra(PIN, p));
   assert.strictEqual(a.ok, true); assert.strictEqual(b.dup, true); assert.strictEqual(b.id, a.id);
   const rows = e.rows('Compras'); assert.strictEqual(rows.length, 2, 'two lines, written once');
-  assert.deepStrictEqual(J(e.ss.getSheetByName('Compras')._d.rows[0].slice(-2)), ['Por', 'ID cliente']);
+  assert.deepStrictEqual(J(e.ss.getSheetByName('Compras')._d.rows[0].slice(-4, -2)), ['Por', 'ID cliente']); // round 38: Barco + Tipo mantenimiento come after it
+  assert.deepStrictEqual(J(e.ss.getSheetByName('Compras')._d.rows[0].slice(-2)), ['Barco', 'Tipo mantenimiento']);
   assert.ok(rows.every(r => r[13] === 'u-1'));
   for (const t0 = Date.now(); Date.now() - t0 < 3;); // purchase ids are 'C'+ms: never two in the same millisecond in real life (script lock)
   const c = J(e.G.ex.addCompra(PIN, Object.assign({}, p, { cid: 'u-2' })));
