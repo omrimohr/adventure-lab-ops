@@ -38,7 +38,7 @@ test('transporteBookings_: only active (Cuenta sí), non-OPS, ticked bookings; c
   const b = E.transporteBookings_([r(1, 'sí', '', 'sí'), r(2, 'no', '', 'sí'), r(3, 'sí', 'Salida', 'sí'), r(4, 'sí', '', '')]);
   assert.deepStrictEqual(J(b.map(x => x.pk)), ['1']);
   assert.strictEqual(E.RES_HEADERS[E.RES_TR], 'Transporte (hotel)'); assert.strictEqual(E.RES_HEADERS.length, E.RES_TR + 1);
-  assert.strictEqual(E.COSTO_HEADERS[E.COSTO_HEADERS.length - 1], 'Transporte (MXN)');
+  assert.strictEqual(E.COSTO_HEADERS[E.COSTO_HEADERS.length - 2], 'Transporte (MXN)');
 });
 test('cfvTicked_ / Uso transporte / name rule (conservative)', () => {
   [true, 'true', 'Yes', 'sí', 'checked', 'x', '1', 2].forEach(v => assert.strictEqual(E.cfvTicked_({ value: v }), true, String(v)));
@@ -61,7 +61,7 @@ test('config transporte_hotel: default 80, number >= 0, label, wiring in the app
   assert.deepStrictEqual(J(E.validateConfig_('transporte_hotel', '0')), { key: 'transporte_hotel', value: '0' });
   ['-1', 'abc', ''].forEach(v => assert.throws(() => E.validateConfig_('transporte_hotel', v), /inválido/));
   assert.ok(/transporte_hotel: 'Transporte por hotel'/.test(app));
-  assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\)/.test(html) && /\['transporte','Transporte'\]/.test(html));
+  assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\)/.test(html) && /\['transporte','Transporte'\]/.test(html));
   assert.ok(/Transporte · \$\{c\.tr\.n\}/.test(html));
 });
 

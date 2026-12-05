@@ -309,6 +309,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .drow .l1 .hr{font-size:16px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .drow .l1 .mg{font-size:14px;font-weight:500;color:var(--green);font-variant-numeric:tabular-nums;white-space:nowrap}
 .drow .l2{min-height:24px;margin-top:2px}
+.hlt{font-size:12px;color:var(--ink3);margin:-2px 0 4px;line-height:16px}.drow .hl2{font-family:var(--font);font-size:12px;font-weight:400;color:var(--ink3)}
 .drow .tn{flex:1;min-width:0;font-family:var(--serif);font-size:16px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drow .tn .lbl{font-family:var(--font);font-size:12px;font-weight:400;color:var(--ink2)}
 .drow .nt{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -605,7 +606,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v46';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v47';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1507,11 +1508,11 @@ $('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab" data-tab="${k}"><s
 
 const PLUS=pre=>can('compras')&&{k:'compra',l:'Gasto / Compra',s:'+',pre};
 const DOTS=pre=>menuOk()&&{k:'menu',l:'Más acciones',s:'⋯',pre};
-function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav=''}={}){
+function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav='',sub=''}={}){
   const AI={'+':'plus','⋯':'dots'};
   const a=acts.filter(Boolean).map(x=>`<button class="act${x.s.length>2?' txt':''}" data-act="${x.k}" data-pre="${x.pre||''}" aria-label="${x.l}">${AI[x.s]?svgI(AI[x.s],20):x.s}</button>`).join('');
   const nav=(back||a)?`<div class="nav">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}<span class="acts">${snav}${a}</span></div>`:'';
-  return nav+`<h1>${esc(title)}</h1>${lede?`<p class="lede">${lede}</p>`:''}`;
+  return nav+`<h1>${esc(title)}</h1>${sub?`<div class="hlt">${esc(sub)}</div>`:''}${lede?`<p class="lede">${lede}</p>`:''}`;
 }
 function opNav(){const date=S.date;return `<div class="dnav"><button class="nx" data-day="-1" aria-label="Día anterior">${svgI('left',18)}</button><button class="dt" data-cal aria-label="Abrir calendario">${fd(date)}${svgI('cal',18)}</button><button class="nx" data-day="1" aria-label="Día siguiente">${svgI('right',18)}</button><span class="sp"></span>${date!==TODAY?'<button class="hoy" data-today>Hoy</button>':''}${can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':''}</div>`}
 function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
@@ -1555,7 +1556,7 @@ const sortedMoves=()=>S.moves.map((m,n)=>({m,n})).filter(x=>!x.m.noStock).sort((
 
 // ===== Avisos de salud y Por configurar =====
 const USO_T=[['pax','Cuenta como persona'],['no cuenta','No cuenta'],['ops salida','Bitácora salida'],['ops regreso','Bitácora regreso']];
-const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['cafe','Café'],['transporte','Transporte'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
+const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['desayuno cliente','Desayuno clientes'],['desayuno instructor','Desayuno instructores'],['cafe','Café'],['transporte','Transporte'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
 const AFIL_T=[['billing','Billing'],['referral','Referral']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
@@ -1627,7 +1628,7 @@ dep(id){
   if(!d)return topBar('Salida',bk)+'<div class="group"><div class="list"><div class="empty">No encontré esta salida.</div></div></div>';
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
-  let h=topBar(d.item,{back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
+  let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
   if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
@@ -1651,7 +1652,7 @@ dep(id){
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
-    ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno</span><span class="v">${fmt(c.des)}</span></div>`:''}${c.tr&&c.tr.mxn>0?`<div class="cell"><span class="main t">Transporte · ${c.tr.n} ${c.tr.n===1?'hotel':'hoteles'}</span><span class="v">${fmt(c.tr.mxn)}</span></div>`:''}
+    ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno${desTxt(c.desD,d)}</span><span class="v">${fmt(c.des)}</span></div>`:''}${c.tr&&c.tr.mxn>0?`<div class="cell"><span class="main t">Transporte · ${c.tr.n} ${c.tr.n===1?'hotel':'hoteles'}</span><span class="v">${fmt(c.tr.mxn)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
@@ -1716,7 +1717,7 @@ stock(){
   const value=its.reduce((a,i)=>a+stock(i.id)*i.price,0);
   const recent=sortedMoves().slice(0,8);
   const cl=conteoLine(S.conteo);
-  return topBar('Stock actual',{acts:[S.role==='admin'&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+(cl?`<div class="cntl${cl.late?' late':''}" id="cntLine">${esc(cl.txt)}</div>`:'')+`
+  return topBar('Stock actual',{acts:[(S.role==='admin'||S.role==='op')&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+(cl?`<div class="cntl${cl.late?' late':''}" id="cntLine">${esc(cl.txt)}</div>`:'')+`
   <label class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar" value="${esc(S.q||'')}" aria-label="Buscar producto"></label>
   ${groups.map(g=>`<div class="group"><div class="ghead">${esc(g)}</div><div class="list">
     ${its.filter(i=>i.group===g).map(i=>{const s=stock(i.id),l=level(i);return `<button class="cell" data-item="${i.id}"><span class="dot ${l}"></span><span class="ic">${i.icon}</span><span class="main"><span class="t">${esc(i.name)}</span><div class="s">${packs(i,s)}</div></span><span class="big">${num(s)}<small>${i.units}</small></span>${chev}</button>`}).join('')}
@@ -1915,7 +1916,7 @@ cfgsec(sec){
   else if(sec==='afiliados')body=(d.afiliados||[]).map(x=>rowE(x.clave,x.nombre,x.visto?'visto '+String(x.visto).slice(0,10):'',cfgLbl(AFIL_T,x.tipo),'')).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'?gasDay(c.valor):c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
@@ -2404,6 +2405,8 @@ function cancCard(d,sec){
     <span class="l1"><span class="ln"><span class="cn"><s>${d.time} ${esc(d.item)}</s></span><span class="cpill${pend?' q':''}">${d.cn.salio?'Cancelada · salió':'Cancelada'}</span></span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}</span></span>
     <span class="l2c">Cobrado sin reembolso ${fmt(d.cn.kept)} · Costo ${fmt(c?c.tot:0)}${pend?' · <span class="ql">¿se paga?</span>':''}</span></button>`;
 }
+// round 52: text of the Desayuno cost line from Costos salida 'Desayuno detalle' ("14 cli + 2 ins" | "tick" | '')
+function desTxt(t,d){const m=/^(\d+) cli \+ (\d+) ins$/.exec(String(t||''));if(m){const a=+m[1],b=+m[2];return ' · '+[a?a+(a===1?' cliente':' clientes'):'',b?b+(b===1?' instr.':' instr.'):''].filter(Boolean).join(' + ')}if(t==='tick'){const n=d?depPax(d).n:0;return n?' · '+n+' pers.':''}return ''}
 function depCard(d,sec){
   if(isCanc(d))return cancCard(d,sec);
   const st=status(d),n=netOf(d),fut=st==='prog',est=d.netSource==='estimado',bp=bitParts(d,nowKey());
@@ -2433,11 +2436,11 @@ function depCard(d,sec){
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
     const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span></button>`;
+    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}${d.hl?` · ${esc(d.hl)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span></button>`;
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
-    <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>
+    <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}${d.hl?` <span class="hl2">· ${esc(d.hl)}</span>`:''}</span>${netT}</span>
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>
     <span class="l4">${bits}<span class="rt">${rt}</span></span></button>`;
@@ -2685,8 +2688,8 @@ function cfgEdit(sec,clave){
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel)/.test(clave)){
-      const dt=clave==='gasolina_desde',cf=clave==='fruta_persona';
+    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_)/.test(clave)){
+      const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde',cf=clave==='fruta_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
       body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
@@ -2823,7 +2826,7 @@ function srPreset(k){
   return {sem:[ws,addD(ws,6)],sempas:[addD(ws,-7),addD(ws,-1)],mes:[ymd(y,m,1),ymd(y,m,last(y,m))],mespas:[ymd(py,pm,1),ymd(py,pm,last(py,pm))],hoy:[TODAY,TODAY],ayer:[addD(TODAY,-1),addD(TODAY,-1)]}[k];
 }
 function openReport(){
-  if(S.role!=='admin')return;
+  if(S.role!=='admin'&&S.role!=='op')return;
   if(!S.sr){const [a,b]=srPreset('sem');S.sr={desde:a,hasta:b,data:null,err:'',tk:0}}
   stackView={name:'sreport'};render();goTop();srFetch();
 }

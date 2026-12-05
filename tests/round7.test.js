@@ -115,7 +115,8 @@ test('stockReport API: admin only; one date = balance al día; needs a valid dat
   assert.strictEqual(one.desde, one.hasta);
   assert.throws(() => G.stockReport(PIN, 'x', 'y'), /fechas/);
   const us = e.ss.getSheetByName('Usuarios'); us.appendRow(['Jesús', '1111', 'op', 'sí']);
-  assert.throws(() => G.stockReport('1111', '2026-11-01', '2026-11-30'), /admin/);
+  assert.ok(J(G.stockReport('1111', '2026-11-01', '2026-11-30')).ok, 'round 52: op users may read the stock report');
+  assert.throws(() => G.stockReport('9999', '2026-11-01', '2026-11-30'), /PIN|permiso|incorrecto/i);
 });
 test('getData: purchases carry cid; ajuste moves carry detail (aj, mot, nota, por, k)', () => {
   const e = env(), G = e.G.ex;

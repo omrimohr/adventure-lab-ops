@@ -135,7 +135,7 @@ function built() {
 }
 test('Costos salida: Gasolina (MXN) = allocation (Monday estimate, placeholder price), new END columns Gasolina (L) / Gasolina fuente, Costo total follows; stock consumption of gas unchanged', () => {
   const e = built(), c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
-  assert.deepStrictEqual(CH.slice(-5, -3), ['Gasolina (L)', 'Gasolina fuente']);
+  assert.deepStrictEqual(CH.slice(-6, -4), ['Gasolina (L)', 'Gasolina fuente']);
   const a = by('9100'), b = by('9101');
   assert.deepStrictEqual([a[CH.indexOf('Gasolina (L)')], b[CH.indexOf('Gasolina (L)')]], [18.3, 18.3], 'round 37: 3 h × 6.1 L/h (pontón seed) — Monday / camioneta litres no longer drive the cost');
   assert.deepStrictEqual([a[CH.indexOf('Gasolina (MXN)')], a[CH.indexOf('Gasolina fuente')]], [457.5, 'estimado']);
@@ -191,6 +191,6 @@ test('client helpers: est. when monday-est or price estimated; month chips (this
 test('app wiring: Costos line "Gasolina · N L" + est., Más › Gasolina (admin), view, fetch, config input sheet', () => {
   assert.ok(/Gasolina\$\{c\.gas&&c\.gas\.l\?' · '\+num\(c\.gas\.l\)\+' L':''\}/.test(html) && /gasEst\(c\.gas\)\?' <span class="est">est\.<\/span>'/.test(html));
   assert.ok(/adm\?row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srv\('gasolinaReport',m\.desde,m\.hasta\)/.test(html) && /gasolina:'Gasolina'/.test(html));
-  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\)\/.test\(clave\)/.test(html));
+  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\)\/.test\(clave\)/.test(html));
   assert.ok(/gasolinaReport: gasolinaReport/.test(read('apps-script/app.gs')));
 });

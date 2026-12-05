@@ -112,7 +112,7 @@ function built() {
 }
 test('Costos salida: Café column at the END; sunrise gets café + default desayuno; sunset none; checkbox overrides; total follows', () => {
   const e = built(), c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk), col = n => CH.indexOf(n);
-  assert.deepStrictEqual(CH.slice(-3, -1), ['Café (MXN)', 'Café (g)']);
+  assert.deepStrictEqual(CH.slice(-4, -2), ['Café (MXN)', 'Café (g)']);
   const get = (pk, n) => by(pk)[col(n)];
   assert.ok(by('9201'), 'sunrise departure exists');
   assert.deepStrictEqual([get('9201', 'Pax'), get('9201', 'Café (MXN)'), get('9201', 'Desayuno (MXN)')], [2, 36, 200], 'sunrise: 150 g × $240/kg café (round 39), default desayuno 2 × 100');

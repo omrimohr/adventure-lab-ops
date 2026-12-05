@@ -2,7 +2,7 @@
 // Dates are relative to the real current date at view time. Writes update the in-memory data.
 (function(){
 'use strict';
-try{localStorage.setItem('adv_ops_pin','0000')}catch(e){}   // auto-login as admin "Omri" (no PIN screen)
+try{localStorage.setItem('adv_ops_pin',window.__PIN||'0000')}catch(e){}   // auto-login as admin "Omri" (no PIN screen)
 const p2=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return ymd(d)};
@@ -23,6 +23,7 @@ const ITEMS=[
  {id:'fru',name:'Fruta',icon:'🍉',unitIcon:'',controlStock:false,group:'Consumo directo',unit:'persona',units:'personas',pack:1,packName:'persona',price:18,min:0,field:'Fruta',active:true},
  {id:'cde',name:'Desayuno Staff',icon:'🍳',unitIcon:'',controlStock:false,group:'Comida empleado',unit:'comida',units:'comidas',pack:1,packName:'comida',price:40,min:0,field:'',active:true},
  {id:'cda',name:'Almuerzo Staff',icon:'🍽️',unitIcon:'',controlStock:false,group:'Comida empleado',unit:'comida',units:'comidas',pack:1,packName:'comida',price:50,min:0,field:'',active:true}];
+const gr0=bk=>bk.reduce((a,x)=>a+x.net,0);
 const TOURS=[
  {pk:'258806',name:'Bacalar Lagoon Boat Tour',tipo:'compartido',barco:'ponton'},
  {pk:'274513',name:'Shared Sailing Tour',tipo:'compartido',barco:'catamaran'},
@@ -92,11 +93,12 @@ function makeDeps(){
     let costs=null;
     if(idaDone&&regDone){const b=out.cer*17.5-back.cer*17.5+(out.agu-back.agu)*9+(out.ref-back.ref)*14,g=out.gas*24.8,h=90,ev=crew.reduce((a,c)=>a+c.pay.tot,0);
       const f=pax*18,tot=b+g+h+f+ev+ca.total;const gr=bookings.reduce((a,x)=>a+x.net,0);costs={b:b,g:g,h:h,f:f,des:0,ev:ev,ca:ca.total,tot:tot,pct:gr?tot/gr*100:null}}
+    if(tour.pk==='244134'&&ended){costs=costs||{b:240,g:0,h:90,f:0,ev:400,ca:0,aj:0,ext:[],adic:0,tot:730,pct:null};costs.des=1480;costs.desD='14 cli + 2 ins';costs.tot+=1480;costs.pct=gr0(bookings)?costs.tot/gr0(bookings)*100:null}
     const resObjs=res.map(n=>({pk:String(RPK[n]),name:n,n:ti===2?pax:ti>=3?pax:Math.min(pax,10)}));
     // second resource gets the overflow
     if(resObjs.length>1){resObjs[1].n=Math.max(1,Math.floor(pax/3));resObjs[0].n=pax-resObjs[1].n}
     return {id:String(9000+i),itemPk:tour.pk,date:date,time:time,end:endKey,item:(off===0&&time==='14:00')?LONGNAME:tour.name,label:'',boat:BARCO[tour.barco]||'',barco:tour.barco,tipo:tour.tipo,
-      crew:crew,bookings:bookings,out:out,back:back,extras:idaDone&&i%3===0?'Jugo y botanas':'',ca:ca,hx:0,rev:(off<0&&i%2===0)?{by:'Jesús',at:'16:20',day:date,hm:'16:20'}:null,
+      hl:tour.pk==='258806'?'Morning Splash · 2 h':tour.pk==='244134'?'Sunrise Paddle · 2 h':'',crew:crew,bookings:bookings,out:out,back:back,extras:idaDone&&i%3===0?'Jugo y botanas':'',ca:ca,hx:0,rev:(off<0&&i%2===0)?{by:'Jesús',at:'16:20',day:date,hm:'16:20'}:null,
       bit:bit,alerts:'',netSource:bookings.some(b=>b.est)?'estimado':'',costs:costs,paxTxt:String(pax),
       salidaPk:'',regresoPk:'',salidaId:idaDone?'#'+(393010200+i):'',regresoId:regDone?'#'+(393010300+i):'',salidaUrl:idaDone?FHB+(364800000+i)+'/bookings/ops-ida-'+i+'/':'',regresoUrl:regDone?FHB+(364900000+i)+'/bookings/ops-reg-'+i+'/':'',
       gross:bookings.reduce((a,b)=>a+b.gross,0),res:resObjs};
