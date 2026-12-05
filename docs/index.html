@@ -606,7 +606,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v47';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v48';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -648,8 +648,8 @@ function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fh
 // Caché local de la última respuesta (por usuario y rango): se pinta al instante y luego se pide lo nuevo
 function cacheSave(from,to,d){
   try{
-    const key=cacheKey(PIN,from,to),txt=JSON.stringify({at:Date.now(),d});
-    if(txt.length>CACHE_MAX){localStorage.removeItem(key);return}
+    const key=cacheKey(PIN,from,to),txt=cacheEnvelope(d,PIN,APP_VER,Date.now(),CACHE_MAX);
+    if(!txt){localStorage.removeItem(key);return}
     localStorage.setItem(key,txt);
     const ik='adv_ops_cidx:'+strHash(PIN);let idx=[];try{idx=JSON.parse(localStorage.getItem(ik)||'[]')}catch(e){}
     idx=[key].concat(idx.filter(k=>k!==key));
@@ -659,7 +659,7 @@ function cacheSave(from,to,d){
 }
 function cacheRead(pin,from,to){
   try{const c=JSON.parse(localStorage.getItem(cacheKey(pin,from,to))||'null');
-    if(!c||!c.d||!c.d.user||Date.now()-c.at>3*86400000)return null;return c}catch(e){return null}
+    if(!cacheUsable(c,Date.now(),APP_VER,pin))return null;return c}catch(e){return null}
 }
 function cacheClear(){try{Object.keys(localStorage).filter(k=>k.indexOf('adv_ops_c')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 async function load(from,to){
@@ -675,7 +675,7 @@ async function recalcNow(bg){
   try{
     const r=await srv('recalcular');
     if(r&&r.ocupado){if(!bg)toast('Ocupado, intenta en 1 min','err');return}
-    await load(S.win.from,S.win.to);softRender();if(!bg)toast('Recalculado');
+    await load(S.win.from,S.win.to);softRender();if(!bg)toast(r&&r.parcial?'Recálculo en curso: sigue solo en unos minutos':'Recalculado');
   }catch(e){if(!bg)toast(errMsg(e),'err')}
   finally{S.recalcBusy=false;setBusy(-1,bg);if(stackView&&stackView.name==='fh')render()}
 }
@@ -927,6 +927,12 @@ function moneyRows(b){
 const strHash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
 const cacheKey=(pin,from,to)=>'adv_ops_c:'+strHash(String(pin))+':'+(from||'')+'|'+(to||'');
 const CACHE_MAX=2000000;
+// Ronda 54 (PURE): apertura instantánea. La caché de la última respuesta va por usuario (hash del PIN) y rango; solo se usa si es de ESTE usuario, de esta versión de la app y reciente;
+// se guarda solo si cabe (≤ ~2 MB) y se borra al cerrar sesión. Mientras llega lo nuevo la barra de estado dice «Actualizando…»; sin red, «Sin conexión».
+const CACHE_MAX_AGE=3*86400000;
+const cacheUsable=(c,nowMs,ver,pin)=>!!(c&&c.d&&c.d.user&&c.v===ver&&c.k===strHash(String(pin))&&nowMs-c.at<=CACHE_MAX_AGE&&nowMs>=c.at-60000);
+const cacheEnvelope=(d,pin,ver,nowMs,max)=>{const txt=JSON.stringify({at:nowMs,v:ver,k:strHash(String(pin)),d});return txt.length>(max||CACHE_MAX)?null:txt};
+const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actualizando…':(ago||'');
 // Enlaces a FareHarbor. UN solo lugar para el formato de la URL de una disponibilidad (availability): si FareHarbor usa otro formato, se cambia aquí.
 // (Formato por verificar: https://fareharbor.com/thegaiaexperience/dashboard/?overlay=/items/<item pk>/availability/<availability pk>/ )
 const FH_DASH='https://fareharbor.com/thegaiaexperience/dashboard/';
@@ -1518,7 +1524,7 @@ function opNav(){const date=S.date;return `<div class="dnav"><button class="nx" 
 function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
 // Control de estado (arriba a la derecha): punto de conexión con FareHarbor, botón de actualizar y hora de los datos mostrados
 function statusHtml(){
-  const ok=S.fhOk!==false&&!S.offline,ago=S.dataAt?relAgo(S.dataAt,Date.now()):'';
+  const ok=S.fhOk!==false&&!S.offline,ago=agoLabel(!!S.updating,!!S.offline,S.dataAt?relAgo(S.dataAt,Date.now()):'');
   const qn=Q.length,qf=Q.some(x=>x.fail);
   return `<span class="stat${busyN>0||bgN>0||finBusy||(qn&&!qf)?' spin':''}"><i class="dot${ok?'':' mid'}" role="img" aria-label="${ok?'FareHarbor conectado':S.offline?'Sin conexión con el servidor':'Revisa la conexión con FareHarbor'}"></i><span class="rfw"><button type="button" class="rfb" data-refresh aria-label="Actualizar datos">${svgI('refresh',18)}</button>${qn?`<button type="button" class="qb${qf?' bad':''}" data-qopen aria-label="${qn} ${qn===1?'cambio':'cambios'} por guardar">${qn}</button>`:''}</span><span class="ago">${esc(ago)}</span></span>`;
 }
@@ -3011,7 +3017,8 @@ function start(){
     const a=advanceClock(c.d.today,c.d.now,Date.now()-c.at);
     applyData(Object.assign({},c.d,{today:a.today,now:a.now}),c.at);
     $('pin').hidden=true;$('boot').hidden=true;tab='op';stackView=null;render();pump();
-    setBusy(1,true);load('','').then(()=>softRender()).catch(e=>{S.offline=/Sin conexión/.test(errMsg(e));paintStatus();if(PIN)toast(S.offline?'Sin conexión. Mostrando los últimos datos.':errMsg(e),'err')}).finally(()=>setBusy(-1,true));
+    S.updating=true;paintStatus();
+    setBusy(1,true);load('','').then(()=>softRender()).catch(e=>{S.offline=/Sin conexión/.test(errMsg(e));paintStatus();if(PIN)toast(S.offline?'Sin conexión. Mostrando los últimos datos.':errMsg(e),'err')}).finally(()=>{S.updating=false;setBusy(-1,true);paintStatus()});
     return;
   }
   setBusy(1);

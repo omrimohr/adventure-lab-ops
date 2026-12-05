@@ -75,7 +75,7 @@ test('wiring: server records timings, doPost timing is inside try/catch and afte
   assert.ok(dp.indexOf('releaseLock') < dp.indexOf('tiempoPost_('));
   assert.ok(/function tiempoRec_[\s\S]*?catch \(e\) \{\}\n\}/.test(code) && /function tiempoPost_[\s\S]*?catch \(e\) \{\}\n\}/.test(code));
   assert.ok(/sistema: u\.rol === 'admin' \? sistemaInfo_\(sist\)/.test(app));
-  assert.ok(/res: Object\.keys\(latest\)\.length, sal: sal\.length/.test(code));
+  assert.ok(/res: latest \? Object\.keys\(latest\)\.length : null, sal: salN/.test(code)); // round 54: bookkeeping moved to rebuildCierre_
 });
 test('wiring: app shows tiempos in the Recálculo group; auto refresh uses autoRefreshDue and refresh(true)', () => {
   assert.ok(/tiemposRows\(S\.sistema\.tiempos\)/.test(html));

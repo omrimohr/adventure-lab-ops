@@ -45,8 +45,10 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
 const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
-function esperaErr_(txt) { return /^Sin candado/i.test(String(txt || '')); }
+function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google/i.test(String(txt || '')); }
 
+/** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
+const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
@@ -64,7 +66,8 @@ function apiResponse_(p) {
     if (!f) throw new Error('Función desconocida');
     out = { ok: true, result: f.apply(null, Array.isArray(p.args) ? p.args : []) };
     if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) { setFinDirty_(); bumpDataVer_(); } // round 43: any write may change what finanzas reads; round 51: and what getData caches
-  } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); } // a write that failed half-way may still have changed a tab
+    if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); // round 54: belt and braces: the writers themselves bump too
+  } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); } // a write that failed half-way may still have changed a tab
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -645,9 +648,10 @@ function recalcular(pin) {
     try { rebuildPrep_(ss); } catch (e) { logError_(ss, 'recalcular (prep)', e, ''); } // version checks / migrations may set REBUILD_PENDING
     const full = isRebuildPending_();
     try { PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); } catch (e) {}
-    if (full) rebuildAll(); else rebuildFinanzas_(); // rebuildAll clears REBUILD_PENDING first and records LAST_FULL / LAST_FIN
+    const r = full ? rebuildAll({ fases: true }) : (rebuildFinanzas_(), { completo: true }); // round 54: phased (checkpoint); the last phase clears REBUILD_PENDING and records LAST_FULL / LAST_FIN
     tiempoRec_('T_RECALC', Date.now() - t0); // round 46
-    return { ok: true, full: full, ms: Date.now() - t0 };
+    if (r.completo) gdWarm_(ss, t0); // round 54
+    return { ok: true, full: full, ms: Date.now() - t0, parcial: !r.completo };
   } finally { try { lock.releaseLock(); } catch (e) {} }
 }
 function ensureUsuarios_(ss) {
@@ -658,6 +662,7 @@ function ensureUsuarios_(ss) {
     sh.setFrozenRows(1);
     sh.getRange(2, 2, 200, 1).setNumberFormat('@'); // keep leading zeros
     sh.getRange(2, 1, 1, 4).setValues([['Omri', '0000', 'admin', 'sí']]); // seed: owner changes the PIN
+    bumpMapVer_(); // round 54
   }
   return sh;
 }
@@ -677,12 +682,39 @@ function bad_() {
   const c = CacheService.getScriptCache();
   c.put('badpin', String(Number(c.get('badpin') || 0) + 1), 600);
 }
+// ---- Round 54: Usuarios rows and the mapping tabs (loadMapeos_) cached in CacheService under MAP_VER (10 min). Any cache problem → normal read. ----
+/** Pure: rows → JSON text that keeps Date cells (tagged {"$d": ms}) */
+function rowsEnc_(v) {
+  return JSON.stringify(v, function (k, x) { const raw = this[k]; return raw instanceof Date ? { $d: isNaN(raw.getTime()) ? null : raw.getTime() } : x; });
+}
+/** Pure: inverse of rowsEnc_ */
+function rowsDec_(s) {
+  return JSON.parse(s, function (k, x) { return x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length === 1 && '$d' in x ? new Date(x.$d === null ? NaN : x.$d) : x; });
+}
+function mapVer_() { try { return PropertiesService.getScriptProperties().getProperty('MAP_VER') || '0'; } catch (e) { return '0'; } }
+/** Cached value of `key` (an object {enc}) → decoded, or null. Never throws. */
+function mapCacheGet_(key) {
+  try { const c = gdCacheGet_(key); return c && typeof c.enc === 'string' ? rowsDec_(c.enc) : null; } catch (e) { return null; }
+}
+function mapCachePut_(key, v) { try { return gdCachePut_(key, { enc: rowsEnc_(v) }); } catch (e) { return false; } }
+/** Usuarios rows: from the cache when present (unless fresh), else read the tab (creating it on first run) and cache. */
+function usersRows_(ss, fresh) {
+  const key = 'usr:' + mapVer_();
+  if (!fresh) { const c = mapCacheGet_(key); if (c) return c; }
+  ensureUsuarios_(ss);
+  const rows = readTab_(ss, 'Usuarios', USR_HEADERS);
+  mapCachePut_(key, rows);
+  return rows;
+}
+/** Exact same PIN check as before (findUser_) over the cached rows; a miss is re-checked against a fresh read, so a user added by hand in the sheet works at once. */
+function findUserCached_(ss, pin) {
+  return findUser_(usersRows_(ss, false), pin) || findUser_(usersRows_(ss, true), pin);
+}
 /** Valid PIN (and permission) or throws a Spanish error. Returns {nombre, rol} */
 function auth_(pin, perm) {
   guard_();
   const ss = ss_();
-  ensureUsuarios_(ss);
-  const u = findUser_(readTab_(ss, 'Usuarios', USR_HEADERS), pin);
+  const u = findUserCached_(ss, pin);
   if (!u) { bad_(); throw new Error('PIN incorrecto'); }
   if (perm && !permOk_(loadPerms_(ss), u.rol, perm)) throw new Error('Tu rol no puede hacer esto');
   return u;
@@ -698,8 +730,7 @@ function login(pin) {
   try {
     guard_();
     const ss = ss_();
-    ensureUsuarios_(ss);
-    const u = findUser_(readTab_(ss, 'Usuarios', USR_HEADERS), pin);
+    const u = findUserCached_(ss, pin);
     if (!u) { bad_(); return { ok: false }; }
     return { ok: true, nombre: u.nombre, rol: u.rol, perms: loadPerms_(ss), cfgAv: isCfgOwner_(u) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
@@ -887,7 +918,7 @@ function setConfig(pin, key, value, token) {
 }
 
 // ---------------- Round 51: getData in two parts (shared data cached by DATA_VER + per-request part) ----------------
-const GD_TTL = 600, GD_CHUNK = 90000, GD_MAX_CHUNKS = 40; // CacheService: ≤ 100 KB per value; 10 min safety TTL (DATA_VER is bumped by every write)
+const GD_WARM_TTL = 1200, GD_TTL = 600, GD_CHUNK = 90000, GD_MAX_CHUNKS = 40; // CacheService: ≤ 100 KB per value; 10 min safety TTL (DATA_VER is bumped by every write)
 /** Pure: adds a step to the list [name, ms, info] */
 function gdStepAdd_(list, name, ms, info) { list.push([String(name), Math.max(0, Math.round(Number(ms) || 0)), info === undefined || info === null ? '' : String(info)]); return list; }
 /** Pure: step recorder {list, time(name, fn, infoFn)}; time() runs fn, records its duration (also when it throws) and returns its value. infoFn(result) → text (e.g. rows×cols). */
@@ -909,12 +940,40 @@ function gdStepsJson_(list, totalMs, mode, atIso) {
 }
 /** Pure: [rows][cols] → "RxC" */
 function gdDim_(v) { return (v ? v.length : 0) + 'x' + (v && v[0] ? v[0].length : 0); }
+/** Pure: the window getData uses (default = what the app asks on start: today-21 … today+7; swapped when reversed; max 400 days) → [desde, hasta] */
+function gdVentana_(desde, hasta, today) {
+  desde = validYmd_(desde) || addDays_(today, -21);
+  hasta = validYmd_(hasta) || addDays_(today, 7);
+  if (hasta < desde) { const t = desde; desde = hasta; hasta = t; }
+  if (hasta > addDays_(desde, 400)) hasta = addDays_(desde, 400);
+  return [desde, hasta];
+}
+/** Pure: may the warm-up still run? (the run has used at most `limitMs`) */
+function gdWarmOk_(t0, now, limitMs) { return !!t0 && now - t0 <= (limitMs || 240000); }
+/**
+ * Round 54: leaves the getData shared part in the cache for the default window (what the app requests when it opens), so the first open after a
+ * rebuild / write is a hit. Called at the end of the 15-min run (and of recalcular), never from doPost. Skipped when DATA_VER (+ Cancún day) did not change since
+ * the last warm-up, or when the run already used > 4 min. Records T_WARM. Never throws. → {omitido} | {ok, ms, cached}
+ */
+function gdWarm_(ss, t0) {
+  try {
+    const p = PropertiesService.getScriptProperties(), ver = p.getProperty('DATA_VER') || '', today = today_(), tag = ver + '|' + today;
+    if (p.getProperty('WARM_VER') === tag) return { omitido: 'igual' };
+    if (!gdWarmOk_(t0, Date.now())) return { omitido: 'tiempo' };
+    const tw = Date.now(), w = gdVentana_('', '', today);
+    const sh = gdShared_(ss, w[0], w[1], today, gdSteps_());
+    const cached = gdCachePut_(gdKey_(ver, w[0], w[1], today), sh, GD_WARM_TTL); // lives until the next 15-min run (DATA_VER already guards correctness)
+    p.setProperty('WARM_VER', tag);
+    tiempoRec_('T_WARM', Date.now() - tw);
+    return { ok: true, ms: Date.now() - tw, cached: cached };
+  } catch (e) { return { omitido: 'error' }; }
+}
 /** Pure: cache key of the shared part */
 function gdKey_(ver, desde, hasta, today) { return 'gd:' + String(ver || '0') + ':' + desde + ':' + hasta + ':' + today; }
 /** Pure: text → chunks of at most n chars */
 function gdChunks_(s, n) { const out = []; for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out.length ? out : ['']; }
 /** Script cache: gzip + base64, chunks of ≤ 90 KB under key:nonce:i, a pointer key written LAST ("n|nonce"). Any problem → false / null (the caller computes normally). */
-function gdCachePut_(key, obj) {
+function gdCachePut_(key, obj, ttl) {
   try {
     const cache = CacheService.getScriptCache();
     const enc = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(obj))).getBytes());
@@ -922,8 +981,8 @@ function gdCachePut_(key, obj) {
     if (parts.length > GD_MAX_CHUNKS) return false;
     const nonce = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), all = {};
     parts.forEach((p, i) => { all[key + ':' + nonce + ':' + i] = p; });
-    cache.putAll(all, GD_TTL);
-    cache.put(key, parts.length + '|' + nonce, GD_TTL);
+    cache.putAll(all, ttl || GD_TTL);
+    cache.put(key, parts.length + '|' + nonce, ttl || GD_TTL);
     return true;
   } catch (e) { return false; }
 }
@@ -969,7 +1028,7 @@ function gdShared_(ss, desde, hasta, today, st) {
 
   const items = buildItems_(prodRows, lastCostFrom_(compras));
   const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
-  const M = T('loadMapeos_', () => loadMapeos_(ss)); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
+  const M = T('loadMapeos_', () => loadMapeos_(ss, { cache: true })); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
   const bitBy = {}; bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
   const toursRows0 = rd('Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR]));
   const estRows = T('loadEstimados_', () => loadEstimados_(ss)); // once (cafeKgMap_ and the warnings both used to read it)
@@ -1031,10 +1090,7 @@ function getData(pin, desde, hasta, opts) {
   const u = st.time('auth_ (Usuarios)', () => auth_(pin));
   const ss = ss_();
   const today = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
-  desde = validYmd_(desde) || addDays_(today, -21);
-  hasta = validYmd_(hasta) || addDays_(today, 7);
-  if (hasta < desde) { const t = desde; desde = hasta; hasta = t; }
-  if (hasta > addDays_(desde, 400)) hasta = addDays_(desde, 400);
+  const win = gdVentana_(desde, hasta, today); desde = win[0]; hasta = win[1];
 
   const sist = st.time('script properties', () => sistemaProps_());
   const useCache = !(opts && opts.nocache), key = gdKey_(sist.DATA_VER, desde, hasta, today);
@@ -1567,6 +1623,7 @@ function saveUser(pin, p) {
         if (v.pinChanged) sh.getRange(row, 2).setValue(v.pin);
       }
     }
+    if (!v.dup) bumpMapVer_(); // round 54: the cached Usuarios rows (login / PIN check) are now stale
     return { ok: true, dup: v.dup || undefined, users: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)) };
   });
 }
@@ -1739,6 +1796,7 @@ function mapeoWrite_(ss, u, kind, rd, val, estado) {
     row[d.estado - 1] = estado; row[d.por - 1] = u.nombre; row[d.por] = now;
     rd.sh.getRange(rd.r, 1, 1, d.h.length).setValues([row]);
   }
+  bumpMapVer_(); // round 54: loadMapeos_ is cached under MAP_VER
 }
 /** Pure: field-by-field difference of two value objects of a kind → [[campo, antes, después]] as text (campos: uso shows "producto:<id>"). */
 function mapeoDiff_(kind, a, b) {
@@ -1896,6 +1954,7 @@ function cfgApply_(ss, u, section, clave, campo, valor) {
     if (antes === tipo) return { changed: false, antes: antes, despues: tipo };
     sh.getRange(r, 3).setValue(tipo);
     sh.getRange(r, 5).setValue(appendNote_(String(row[4] || ''), 'Configurado por ' + u.nombre + ' ' + today_()));
+    bumpMapVer_(); // round 54
     cfgLog_(ss, u, 'afiliados', key, String(row[1] || ''), 'tipo', antes, tipo);
     return { changed: true, antes: antes, despues: tipo };
   }
@@ -2550,7 +2609,7 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
-  eventualesReport_, eventualesReport, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
+  eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
   mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
   reporteSemanal, cerrarReporte, reabrirReporte, guardarReunion

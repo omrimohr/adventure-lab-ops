@@ -249,7 +249,7 @@ test('client: notification for the health warning goes to Conexión FareHarbor; 
   assert.deepStrictEqual(J(U.notifBuild([{ tipo: 'recalculo', texto: 'x', rol: 'admin' }], [], 'op', [])), [], 'op never sees it');
   assert.ok(/Último recálculo automático: \$\{esc\(a\.txt\)\}/.test(html) && /w-orange/.test(html.split('function recalcBlock')[1].split('function saludRows')[0]));
   assert.ok(/data-recalc/.test(html) && /Recalcular ahora/.test(html) && /on\('\[data-recalc\]'\)\)\{recalcNow\(false\)/.test(html));
-  assert.ok(/Ocupado, intenta en 1 min/.test(html) && /toast\('Recalculado'\)/.test(html));
+  assert.ok(/Ocupado, intenta en 1 min/.test(html) && /toast\(r&&r\.parcial\?'Recálculo en curso[^']*':'Recalculado'\)/.test(html));
   assert.ok(/srv\('recalcular'\)/.test(html) && /S\.sistema=d\.sistema\|\|null/.test(html));
   assert.ok(/recalcBlock\(\)/.test(html.split('fh(){')[1].split('feedback(){')[0]), 'block is in the fh view');
   assert.ok(/S\.realRole!=='admin'\|\|!S\.sistema/.test(html), 'admin only');

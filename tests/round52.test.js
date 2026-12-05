@@ -9,8 +9,8 @@ const N = loadNew(), E = N.ex;
 const CH = J(N.get('COSTO_HEADERS'));
 
 test('versions: APP_VER = CACHE = v47, BITACORA_RULE_V bumped by one (23)', () => {
-  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], 'v47');
-  assert.ok(sw.indexOf("const CACHE = 'al-ops-v47'") >= 0);
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(Number(v.slice(1)) >= 47); // round 54: generic
+  assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
   assert.strictEqual(E.BITACORA_RULE_V, '23'); assert.ok(E.bitacoraRuleStale_('22'));
 });
 

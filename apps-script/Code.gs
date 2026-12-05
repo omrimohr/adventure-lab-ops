@@ -231,13 +231,19 @@ function rawOnly_(body) {
 function bumpDataVer_() {
   try { PropertiesService.getScriptProperties().setProperty('DATA_VER', Date.now() + '.' + Math.floor(Math.random() * 1e6)); } catch (e) {}
 }
+/** Round 54: version of the mapping tabs (Tipos de cliente, Campos, Roles, Recursos, Afiliados) and Usuarios. getData caches loadMapeos_ and the Usuarios rows under it
+ *  (CacheService, 10 min). EVERY writer of those tabs calls this AFTER writing. Never throws. */
+function bumpMapVer_() {
+  try { PropertiesService.getScriptProperties().setProperty('MAP_VER', Date.now() + '.' + Math.floor(Math.random() * 1e6)); } catch (e) {}
+}
 function setRebuildPending_() {
   bumpDataVer_();
+  bumpMapVer_(); // round 54: a pending rebuild usually follows a mapping change; bumping is cheap and safe
   try {
     const p = PropertiesService.getScriptProperties();
-    if (p.getProperty('REBUILD_PENDING') !== '1') p.setProperty('PENDING_SINCE', new Date().toISOString()); // round 43: since when it waits
-    p.setProperty('REBUILD_PENDING', '1');
-    p.setProperty('FIN_DIRTY', '1');
+    const o = { REBUILD_PENDING: '1', FIN_DIRTY: '1', PENDING_GEN: Date.now() + '.' + Math.floor(Math.random() * 1e6) }; // round 54: PENDING_GEN changes on EVERY set → a phased rebuild notices a new request
+    if (p.getProperty('REBUILD_PENDING') !== '1') o.PENDING_SINCE = new Date().toISOString(); // round 43: since when it waits
+    p.setProperties(o);
   } catch (e) {}
 }
 function isRebuildPending_() {
@@ -1134,11 +1140,27 @@ function rebuildReservas() {
 }
 
 // ---------------- Salidas / Bitácora / Tripulación ----------------
-function rebuildAll() {
-  const tFull0 = Date.now();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  clearRebuildPending_(); // a full rebuild from Raw covers whatever was pending (a webhook arriving meanwhile sets it again)
-  const latest = rebuildReservas();
+// ---- Round 54: rebuildAll in phases with a checkpoint (Script Properties), so a run never has to be killed by the 6-min limit ----
+// Phase 1 = Reservas (from Raw) · phase 2 = Salidas / Bitácora / Tripulación · phase 3 = finanzas (Costos, Externos, Eventuales…, Control días).
+// Each phase writes its tabs in one go (clear + write), so stopping BETWEEN phases leaves consistent tabs.
+var REBUILD_BUDGET_MS = 240000;                 // a phase is only started while the run has used less than this (minus its reserve)
+const REBUILD_RESERVE_MS = { 2: 0, 3: 30000 };    // phase 3 (finanzas) is started earlier: it is the longest single step
+/** Pure: where does the next phased run start? props = Script Properties. Resume (fase 2 / 3) only when a rebuild is still pending and nothing asked for a new one since
+ *  (PENDING_GEN unchanged = the generation seen when the run began); otherwise phase 1. → {fase, gen, reinicio} */
+function rebuildEstado_(props) {
+  props = props || {};
+  const gen = String(props.PENDING_GEN === undefined || props.PENDING_GEN === null ? '' : props.PENDING_GEN);
+  const seen = String(props.REBUILD_GEN === undefined || props.REBUILD_GEN === null ? '' : props.REBUILD_GEN);
+  const n = Number(props.REBUILD_PHASE);
+  if (props.REBUILD_PENDING === '1' && (n === 2 || n === 3) && seen === gen) return { fase: n, gen: gen, reinicio: false };
+  return { fase: 1, gen: gen, reinicio: n === 2 || n === 3 };
+}
+/** Pure: may phase `fase` start now? */
+function rebuildPuedeIniciar_(fase, elapsedMs, primeraDeLaCorrida) {
+  if (primeraDeLaCorrida) return true;
+  return elapsedMs < REBUILD_BUDGET_MS - (REBUILD_RESERVE_MS[fase] || 0);
+}
+function rebuildFase2_(ss, latest) {
   const tours = loadTours_(ss);
   const ing = loadIngresos_(ss);
   const M = loadMapeos_(ss);
@@ -1158,12 +1180,63 @@ function rebuildAll() {
   writeTab_(ss, 'Salidas', SAL_HEADERS, sal);
   writeTab_(ss, 'Bitácora', BIT_HEADERS, bit);
   writeTab_(ss, 'Tripulación', CREW_HEADERS, crew);
-  rebuildFinanzas_(); // also refreshes Control días
-  recProp_('LAST_FULL'); // round 43
-  tiempoRec_('T_FULL', Date.now() - tFull0); // round 46
-  try { const rs = ss.getSheetByName('Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: Object.keys(latest).length, sal: sal.length }); } catch (eS) {}
-  bumpDataVer_(); // round 51
   return sal.length;
+}
+function rebuildCierre_(ss, latest, salN, ms) { // end of a complete rebuild: bookkeeping
+  recProp_('LAST_FULL'); // round 43
+  tiempoRec_('T_FULL', ms); // round 46
+  try { const rs = ss.getSheetByName('Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: latest ? Object.keys(latest).length : null, sal: salN }); } catch (eS) {}
+  bumpDataVer_(); // round 51
+}
+/**
+ * Full rebuild from Raw. Without options (menu, tests, old callers) it runs the three phases in one go exactly as before.
+ * rebuildAll({fases: true}) (15-min trigger, recalcular): resumes from the checkpoint (REBUILD_PHASE), runs phases while the run has time and stops BETWEEN
+ * phases; REBUILD_PENDING stays set until the last phase is done, and is NOT cleared when a new request arrived meanwhile (PENDING_GEN changed).
+ * → one-shot: number of departures; phased: {completo, fase (next phase or 0), ms, sal}.
+ */
+function rebuildAll(opts) {
+  const tFull0 = Date.now();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const fases = !!(opts && opts.fases);
+  if (!fases) {
+    clearRebuildPending_(); // a full rebuild from Raw covers whatever was pending (a webhook arriving meanwhile sets it again)
+    try { const p0 = PropertiesService.getScriptProperties(); p0.deleteProperty('REBUILD_PHASE'); } catch (e0) {}
+    const latest = rebuildReservas();
+    const salN = rebuildFase2_(ss, latest);
+    rebuildFinanzas_(); // also refreshes Control días
+    rebuildCierre_(ss, latest, salN, Date.now() - tFull0);
+    return salN;
+  }
+  const p = PropertiesService.getScriptProperties();
+  const t0 = RUN_T0_ || tFull0;
+  let est = rebuildEstado_(p.getProperties());
+  if (est.fase === 1) { // fresh start (or restart because something new asked for a rebuild)
+    if (p.getProperty('REBUILD_PENDING') !== '1') setRebuildPending_(); // seeded / forced run: mark it pending first, it stays set until the last phase
+    est = { fase: 1, gen: String(p.getProperty('PENDING_GEN') || ''), reinicio: est.reinicio };
+    p.setProperties({ REBUILD_GEN: est.gen, REBUILD_ACC: '0' });
+    p.deleteProperty('REBUILD_PHASE');
+  }
+  const seen = est.gen;
+  let fase = est.fase, latest = null, salN = null, primera = true;
+  while (fase <= 3) {
+    if (!rebuildPuedeIniciar_(fase, Date.now() - t0, primera)) break;
+    primera = false;
+    const tF = Date.now();
+    if (fase === 1) latest = rebuildReservas();
+    else if (fase === 2) { latest = latest || latestFromRaw_(ss); salN = rebuildFase2_(ss, latest); }
+    else rebuildFinanzas_();
+    fase++;
+    bumpDataVer_(); // round 51: each phase wrote tabs that getData reads
+    const acc = Number(p.getProperty('REBUILD_ACC') || 0) + (Date.now() - tF);
+    if (fase <= 3) p.setProperties({ REBUILD_PHASE: String(fase), REBUILD_ACC: String(acc) }); else p.setProperty('REBUILD_ACC', String(acc));
+  }
+  if (fase <= 3) return { completo: false, fase: fase, ms: Date.now() - tFull0 };
+  const total = Number(p.getProperty('REBUILD_ACC') || 0);
+  p.deleteProperty('REBUILD_PHASE'); p.deleteProperty('REBUILD_ACC'); p.deleteProperty('REBUILD_GEN');
+  if (String(p.getProperty('PENDING_GEN') || '') === seen) { clearRebuildPending_(); p.deleteProperty('FIN_DIRTY'); } // nothing new asked for a rebuild while this one ran (phase 3 just ran the finance step too)
+  if (!salN && salN !== 0) { try { const sh = ss.getSheetByName('Salidas'); salN = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e1) { salN = 0; } }
+  rebuildCierre_(ss, latest, salN, total || Date.now() - tFull0);
+  return { completo: true, fase: 0, ms: Date.now() - tFull0, sal: salN };
 }
 
 // Recompute only some departures (used by each webhook)
@@ -1496,6 +1569,7 @@ function ensureStaffMeals_(ss) {
   const plan = planStaffMeals_(rows);
   plan.renames.forEach(x => sh.getRange(x.idx + 2, 2).setValue(x.name));
   plan.appends.forEach(r => sh.getRange(sh.getLastRow() + 1, 1, 1, r.length).setValues([r]));
+  return plan.renames.length + plan.appends.length > 0; // round 54
 }
 const TAR_HEADERS = ['Rol (FareHarbor)', 'Barco', 'Desde (h)', 'Hasta (h)', 'Item contiene', 'Persona', 'Monto (MXN)',
   'Unidad (salida/hora)', 'Notas'];
@@ -2806,7 +2880,13 @@ function loadProductos_(ss) {
  */
 var RUN_T0_ = 0; // start of the current rebuildFinanzas run (time guard)
 /** Cheap checks and one-time migrations (run by the trigger and by recalcular). → true when the mapping tabs were just seeded. */
+/** Pure: the bookkeeping properties a migration / version check changes when it does something (guards MIG_*, rule version, pending flag + generation) → comparable text */
+function prepSnap_(props) {
+  props = props || {};
+  return Object.keys(props).filter(k => /^(MIG_|BITACORA_RULE_V$|REBUILD_PENDING$|PENDING_GEN$)/.test(k)).sort().map(k => k + '=' + props[k]).join('|');
+}
 function rebuildPrep_(ss) {
+  let snap0 = ''; try { snap0 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e0) {}
   const seeded = ensureMapeos_(ss);
   try { // bitácora rule v2 (all items except rentals) + 'Sin recurso asignado': recompute Salidas once
     const props = PropertiesService.getScriptProperties();
@@ -2819,7 +2899,8 @@ function rebuildPrep_(ss) {
     if (rsv && rsv.getLastRow() >= 1 && rsv.getMaxColumns() >= RES_HEADERS.length && resHeaderStale_(rsv.getRange(1, 1, 1, RES_HEADERS.length).getValues()[0])) setRebuildPending_();
     else if (rsv && rsv.getMaxColumns() < RES_HEADERS.length) setRebuildPending_();
   } catch (e) {}
-  try { ensureStaffMeals_(ss); } catch (e) { logError_(ss, 'ensureStaffMeals_', e, ''); }
+  let staffCh = false;
+  try { staffCh = ensureStaffMeals_(ss) === true; } catch (e) { logError_(ss, 'ensureStaffMeals_', e, ''); }
   try { migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
   try { migrateCafeUnidad20261202_(ss); } catch (e) { logError_(ss, 'migrateCafeUnidad20261202_', e, ''); } // round 39: Productos 'caf' unit → kg (after the round 37 row exists)
   try { migrateMantProducto20261201_(ss); } catch (e) { logError_(ss, 'migrateMantProducto20261201_', e, ''); } // round 38: Productos 'mnt' (mantenimiento, no stock) when missing
@@ -2830,12 +2911,14 @@ function rebuildPrep_(ss) {
   try { migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
   try { migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
-  bumpDataVer_(); // round 51: seeds / migrations / header repairs may have written tabs that getData reads
+  // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
+  let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}
+  if (seeded || staffCh || snap1 !== snap0) bumpDataVer_();
   return seeded;
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -2850,7 +2933,25 @@ function sistemaTab_(ss) {
   } catch (e) {}
 }
 
+/** Pure: is this error one of Google's transient service failures (the next 15-min run simply retries)? */
+function esErrorTemporal_(err) {
+  const m = String((err && err.message) || err || '');
+  return /Service Spreadsheets failed|Service (Spreadsheets|Drive|Properties|Cache|Lock)\b[^]*\b(failed|timed out|unavailable)|Service error: (Spreadsheets|Drive)|Service timed out|Server error occurred|Internal error encountered|temporarily unavailable|Too many simultaneous invocations/i.test(m);
+}
+const ERROR_TEMPORAL_TXT = 'Error temporal de Google (se reintenta)';
+/** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
 function rebuildFinanzas() {
+  let r;
+  try { r = rebuildFinanzasCuerpo_(); }
+  catch (err) {
+    if (!esErrorTemporal_(err)) throw err;
+    try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200), ''); } catch (e2) {}
+    return { temporal: true };
+  }
+  if (!(r && (r.aplazado || r.temporal || r.parcial))) { try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} } // round 54: leave a warm getData cache for the first open
+  return r;
+}
+function rebuildFinanzasCuerpo_() {
   RUN_T0_ = Date.now();
   recProp_('LAST_RUN');
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2860,14 +2961,14 @@ function rebuildFinanzas() {
   // Beneficios de Afiliados: sales from Raw. Skipped in a run that does a full rebuild (it catches up next run) to stay inside the 6-min limit.
   if (!fullRebuild) { try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } }
   if (seeded || isRebuildPending_()) {
-    if (Date.now() - RUN_T0_ > 60000) { setRebuildPending_(); return { aplazado: true }; } // too late in this run: the next trigger starts it fresh
+    const enCurso = rebuildEnCurso_();
+    if (!enCurso && Date.now() - RUN_T0_ > 60000) { setRebuildPending_(); return { aplazado: true }; } // too late in this run: the next trigger starts it fresh
     const lock = LockService.getScriptLock();
     const had = lock.hasLock();
     if (had || lock.tryLock(20000)) {
       try {
-        clearRebuildPending_(); // clear first: a webhook arriving during the rebuild sets it again
-        rebuildAll(); // calls rebuildFinanzas_ itself
-        return { reconstruido: true };
+        const r = rebuildAll({ fases: true }); // round 54: phased with a checkpoint; REBUILD_PENDING is cleared by the last phase only
+        return r && r.completo ? { reconstruido: true } : { reconstruido: false, parcial: true, fase: r ? r.fase : 0 };
       } finally { if (!had) { try { lock.releaseLock(); } catch (e) {} } }
     }
     setRebuildPending_(); // couldn't get the lock: try again next time
@@ -2878,6 +2979,10 @@ function rebuildFinanzas() {
     PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); // cleared at the start: a webhook arriving meanwhile sets it again
   } catch (e) {}
   return rebuildFinanzas_();
+}
+/** A phased rebuild is half done (checkpoint saved and still pending)? */
+function rebuildEnCurso_() {
+  try { const o = PropertiesService.getScriptProperties().getProperties(); const n = Number(o.REBUILD_PHASE); return o.REBUILD_PENDING === '1' && (n === 2 || n === 3); } catch (e) { return false; }
 }
 
 function rebuildFinanzas_(opts) {
@@ -3162,13 +3267,25 @@ function mapeosFromRows_(ctRows, cfRows, rolRows, resRows, afRows) {
   return M;
 }
 /** Sheets: M from the three tabs, or null if any tab doesn't exist yet */
-function loadMapeos_(ss) {
-  if (!ss.getSheetByName(CT_TAB) || !ss.getSheetByName(CF_TAB) || !ss.getSheetByName(ROL_TAB)) return null;
-  return mapeosFromRows_(readTab_(ss, CT_TAB, CT_HEADERS), readTab_(ss, CF_TAB, CF_HEADERS), readTab_(ss, ROL_TAB, ROL_HEADERS),
-    ss.getSheetByName(RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
-    ss.getSheetByName(AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : []); // round 49: Afiliados
+function loadMapeos_(ss, opts) {
+  if (opts && opts.cache) { // round 54: getData's read path: the 5 tabs' rows come from the cache (key = MAP_VER); mapeosFromRows_ always builds a fresh object
+    const key = 'map:' + mapVer_(), hit = mapCacheGet_(key);
+    if (hit && hit.ct && hit.cf && hit.rol) return mapeosFromRows_(hit.ct, hit.cf, hit.rol, hit.res || [], hit.afil || []);
+    const rows = loadMapeosRows_(ss);
+    if (!rows) return null;
+    mapCachePut_(key, rows);
+    return mapeosFromRows_(rows.ct, rows.cf, rows.rol, rows.res, rows.afil);
+  }
+  const rows0 = loadMapeosRows_(ss);
+  return rows0 ? mapeosFromRows_(rows0.ct, rows0.cf, rows0.rol, rows0.res, rows0.afil) : null;
 }
-
+/** Sheets: the rows of the 5 mapping tabs, or null if the first three do not exist yet */
+function loadMapeosRows_(ss) {
+  if (!ss.getSheetByName(CT_TAB) || !ss.getSheetByName(CF_TAB) || !ss.getSheetByName(ROL_TAB)) return null;
+  return { ct: readTab_(ss, CT_TAB, CT_HEADERS), cf: readTab_(ss, CF_TAB, CF_HEADERS), rol: readTab_(ss, ROL_TAB, ROL_HEADERS),
+    res: ss.getSheetByName(RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
+    afil: ss.getSheetByName(AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : [] };
+}
 // ---- round 25: always show the CURRENT FareHarbor name (display only; everything still matches by pk) ----
 /** Pure: clean resource name from a resource_uses[].resource ('' when none) */
 function resName_(r) { return String((r && (r.name || r.short_name)) || '').replace(/[:|]/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -3238,6 +3355,7 @@ function registerNames_(ss, acc, tours, M) {
         const nuevos = afilNuevos_(keys, ao);
         if (nuevos.length) {
           ash.getRange(ash.getLastRow() + 1, 1, nuevos.length, AFIL_HEADERS.length).setValues(nuevos);
+          bumpMapVer_(); // round 54
           if (M) { M.afil = M.afil || {}; nuevos.forEach(r => { M.afil[r[0]] = { nombre: r[1], tipo: 'billing', visto: r[3], notas: '', row: 0 }; }); }
         }
       }
@@ -3250,6 +3368,7 @@ function registerNames_(ss, acc, tours, M) {
     const m = mergeResNames_(cur, obs);
     if (m.changed) {
       rsh.getRange(2, 1, m.rows.length, RECURSOS_HEADERS.length).setValues(m.rows);
+      bumpMapVer_(); // round 54
       if (M) { M.res = M.res || {}; m.rows.forEach(r => { M.res[r[0]] = { nombre: r[1], visto: r[2], antes: r[3] }; }); }
       const was = {}; cur.forEach(r => { was[String(r[0])] = String(r[1] || ''); });
       if (m.rows.some(r => was[r[0]] !== undefined && was[r[0]] !== r[1])) changed = true; // renamed (a brand-new pk needs no history refresh)
@@ -3357,6 +3476,7 @@ function registerUnknowns_(ss, bookings, M, ctx, now) {
       const c = sh.getRange(r.row, d.notas), old = String(c.getValue() || '');
       c.setValue((old ? old + ' | ' : '') + 'Antes: ' + r.antes);
     });
+    if (n || all.renames.length) bumpMapVer_(); // round 54
   }); } catch (err) { logError_(ss, 'Mapeos', err, ''); return 0; } // kept in Raw; the next rebuild adds them
   return n;
 }
@@ -3473,6 +3593,7 @@ function ensureMapeos_(ss) {
       sh.setFrozenRows(1);
       did = true;
     });
+    if (did) bumpMapVer_(); // round 54
     return did;
     }, 25000);
   } catch (err) { logError_(ss, 'Mapeos (semilla)', err, ''); return false; } // no lock: try again next time
@@ -3565,4 +3686,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  bumpDataVer_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, TRANSPORTE_RE, RES_TR, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rebuildEnCurso_, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, TRANSPORTE_RE, RES_TR, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
