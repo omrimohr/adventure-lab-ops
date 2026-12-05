@@ -45,10 +45,10 @@ test('end to end: webhook with availability.headline → Salidas Titular → get
 });
 test('app: headline under the serif name (detail), after the name on the card (ellipsis, same height), quiet rows, hidden when empty', () => {
   assert.ok(/sub:d\.hl\|\|''/.test(html) && /\$\{sub\?`<div class="hlt">/.test(html), 'detail: topBar sub');
-  assert.ok(/\$\{d\.hl\?` <span class="hl2">· \$\{esc\(d\.hl\)\}<\/span>`:''\}/.test(html), 'card line 2 inside .tn (ellipsis)');
-  assert.ok(/\$\{d\.hl\?` · \$\{esc\(d\.hl\)\}`:''\}<\/span>\$\{pax/.test(html), 'rentals / day pass: same quiet text');
+  assert.ok(/\$\{d\.hl\?`<span class="hl2">\$\{esc\(d\.hl\)\}<\/span>`:''\}/.test(html), 'headline on its own line under the name');
+  assert.ok(/\$\{d\.hl\?`<span class="hl2 hlq">\$\{esc\(d\.hl\)\}<\/span>`:''\}<\/button>/.test(html), 'rentals / day pass: headline on its own line');
   assert.ok(/\.hlt\{font-size:12px;color:var\(--ink3\)/.test(html) && /\.drow \.hl2\{[^}]*color:var\(--ink3\)/.test(html));
-  assert.ok(!/\.hl2\{[^}]*(height|display:block)/.test(html), 'no card height change');
+  assert.ok(/\.drow \.hl2\{display:block;[^}]*text-overflow:ellipsis/.test(html), 'own line, ellipsis');
 });
 
 // ---------- 2. desayuno por cantidad ----------

@@ -309,7 +309,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .drow .l1 .hr{font-size:16px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .drow .l1 .mg{font-size:14px;font-weight:500;color:var(--green);font-variant-numeric:tabular-nums;white-space:nowrap}
 .drow .l2{min-height:24px;margin-top:2px}
-.hlt{font-size:12px;color:var(--ink3);margin:-2px 0 4px;line-height:16px}.drow .hl2{font-family:var(--font);font-size:12px;font-weight:400;color:var(--ink3)}
+.hlt{font-size:12px;color:var(--ink3);margin:-2px 0 4px;line-height:16px}.drow .hl2.hlq{padding-left:22px;margin-top:0}.drow .hl2{display:block;font-family:var(--font);font-size:12px;font-weight:400;line-height:16px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-2px}
 .drow .tn{flex:1;min-width:0;font-family:var(--serif);font-size:16px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drow .tn .lbl{font-family:var(--font);font-size:12px;font-weight:400;color:var(--ink2)}
 .drow .nt{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -2436,11 +2436,11 @@ function depCard(d,sec){
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
     const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}${d.hl?` · ${esc(d.hl)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span></button>`;
+    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${d.hl?`<span class="hl2 hlq">${esc(d.hl)}</span>`:''}</button>`;
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
-    <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}${d.hl?` <span class="hl2">· ${esc(d.hl)}</span>`:''}</span>${netT}</span>
+    <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>${d.hl?`<span class="hl2">${esc(d.hl)}</span>`:''}
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>
     <span class="l4">${bits}<span class="rt">${rt}</span></span></button>`;
