@@ -216,9 +216,11 @@ function buildMoves_(ctx) {
 /** Round 39: {availability pk: kg of café} for the departures where café applies (stock consumption only). Same rule as Costos salida (cafeSalidaAplica_); grams = the Estimados cafe_g of the departure's week. */
 function cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos, estRows0, tours0) { // round 51: getData passes the Estimados rows and the Tours map it already read
   const out = {}, estRows = estRows0 || loadEstimados_(ss), seed = estSeed_(cfg);
-  let tours = tours0 || null;
+  let tours = tours0 || null, bar = barcos || null; // round 53: Tours barco map read ONCE (was one ensureBarco_ sheet read per departure: ~2 min in the stock report)
   salidas.forEach(s => {
-    const pk = String(s[0]), bits = bitBy[pk], barco = (barcos || ensureBarco_(ss))[String(s[1])] || '';
+    const pk = String(s[0]), bits = bitBy[pk];
+    bar = bar || ensureBarco_(ss);
+    const barco = bar[String(s[1])] || '';
     if (barco !== 'sup' && !(bits && bits.length)) return; // no checkbox row and not a SUP tour → café cannot apply
     const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0; if (!(paxN > 0)) return;
     tours = tours || loadToursCache_(ss);
@@ -1314,6 +1316,9 @@ function addConteo(pin, p) {
 function stockReport_(items, moves, desde, hasta) {
   if (hasta < desde) { const t = desde; desde = hasta; hasta = t; }
   const R = n => Math.round(n * 1e6) / 1e6, M = n => Math.round(n * 100) / 100, by = {}, rows = [];
+  // round 53: an annulled purchase is left out of the report on both sides (its +q and its 'Compra anulada' −q), so Inicial / Compras never show it; Final is unchanged (net 0)
+  const anul = {}; moves.forEach(m => { if (m.t === 'Compra anulada' && m.cid) anul[m.cid] = 1; });
+  moves = moves.filter(m => !(m.cid && anul[m.cid] && /^Compra/.test(m.t)));
   items.filter(i => i.controlStock).forEach(i => { by[i.id] = { i: i.id, name: i.name, icon: i.icon, group: i.group, unit: i.unit, units: i.units, price: i.price, active: i.active, ini: 0, com: 0, con: 0, aj: 0, comV: 0, conV: 0 }; rows.push(by[i.id]); });
   moves.forEach(m => {
     const r = by[m.i]; if (!r || m.noStock) return;

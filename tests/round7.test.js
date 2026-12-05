@@ -45,7 +45,7 @@ test('stockReport_: annulled purchases net to zero (Compra + Compra anulada) and
   const r = J(E.stockReport_(IT, mv, '2026-11-01', '2026-11-30')).rows[0];
   assert.deepStrictEqual([r.com, r.fin, r.val], [0, 0, 0]);
   const r2 = J(E.stockReport_(IT, mv, '2026-11-03', '2026-11-30')).rows[0];
-  assert.deepStrictEqual([r2.ini, r2.com, r2.fin], [10, -10, 0], 'annulment dated inside the period');
+  assert.deepStrictEqual([r2.ini, r2.com, r2.fin], [0, 0, 0], 'round 53: an annulled purchase is left out on both sides');
 });
 
 // ---------- server: idempotent writes + API ----------
