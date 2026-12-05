@@ -606,7 +606,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v48';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v49';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1006,7 +1006,9 @@ const cancTot=d=>d&&d.costs?(Number(d.costs.tot)||0):0;
 const cancMoney=d=>isCanc(d)&&(Number(d.cn.kept)>0||cancTot(d)!==0||cancPend(d));   // se muestra si cobró sin reembolso, tiene algún costo o espera decisión
 const CANC_MODES=[['dinero','Solo con dinero'],['todas','Todas'],['ocultar','Ocultar']];
 const cancMode=m=>CANC_MODES.some(x=>x[0]===m)?m:'dinero';
-const cancShow=(d,mode,filt)=>!isCanc(d)||filt==='canc'||mode==='todas'||(cancMode(mode)==='dinero'&&cancMoney(d));
+// round 55: a departure with NO active customer bookings that is not 'cancelled' (all rebooked / empty slot with crew) was not operated: hidden like a cancelled one
+const noOp=d=>!!d&&Array.isArray(d.bookings)&&!d.bookings.length&&!isCanc(d);
+const cancShow=(d,mode,filt)=>noOp(d)?(filt==='canc'||mode==='todas'||cancTot(d)!==0):!isCanc(d)||filt==='canc'||mode==='todas'||(cancMode(mode)==='dinero'&&cancMoney(d));
 const grossOf=d=>(Number(d&&d.gross)||0)+(d&&d.cn?Number(d.cn.kept)||0:0);
 // Cantidad en bodega, SIEMPRE con íconos: 📦 cajas + 🥫 sueltas (el mismo ícono para todos los productos). Sin cajas (pack 1): solo 🥫 y el total.
 function packs(it,s){
@@ -1061,7 +1063,7 @@ const DEP_FILTERS=[
   {key:'checkin',label:'Sin check-in',test:(d,c)=>depStarted(d,c&&c.nowKey)&&ciPend(d.ci)>0},
   {key:'tours',label:'Tours',test:d=>!isCanc(d)&&!isRenta(d)},
   {key:'rentas',label:'Rentas',test:d=>!isCanc(d)&&isRenta(d)},
-  {key:'canc',label:'Canceladas',test:d=>isCanc(d)}];
+  {key:'canc',label:'Canceladas',test:d=>isCanc(d)||noOp(d)}];
 const depFilter=k=>DEP_FILTERS.find(f=>f.key===k)||DEP_FILTERS[0];
 // Resumen del día: solo salidas con reservas activas. Tours = todo lo que no es renta.
 function dayCounts(ds){
@@ -1461,7 +1463,7 @@ const depsOn=d=>S.deps.filter(x=>x.date===d).sort((a,b)=>a.time<b.time?-1:1);
 // Estado de la bitácora (viene de la columna "Bitácora" de Salidas)
 const isFut=d=>d.date>TODAY||(d.date===TODAY&&d.time>NOW&&d.bit==='Sin bitácora');
 function status(d){
-  if(isCanc(d))return 'canc';   // cancelada: no hay bitácora que exigir ni revisión
+  if(isCanc(d)||noOp(d))return 'canc';   // cancelada (o no operada, round 55): no hay bitácora que exigir ni revisión
   if(isFut(d))return 'prog';
   if(d.bit==='Completa')return 'ok';
   if(d.bit==='Falta regreso')return 'sal';
@@ -2413,7 +2415,14 @@ function cancCard(d,sec){
 }
 // round 52: text of the Desayuno cost line from Costos salida 'Desayuno detalle' ("14 cli + 2 ins" | "tick" | '')
 function desTxt(t,d){const m=/^(\d+) cli \+ (\d+) ins$/.exec(String(t||''));if(m){const a=+m[1],b=+m[2];return ' · '+[a?a+(a===1?' cliente':' clientes'):'',b?b+(b===1?' instr.':' instr.'):''].filter(Boolean).join(' + ')}if(t==='tick'){const n=d?depPax(d).n:0;return n?' · '+n+' pers.':''}return ''}
+function noOpCard(d,sec){
+  const c=cost(d);
+  return `<button class="drow dquiet dcanc dcard s-${sec||'x'}" data-dep="${d.id}">
+    <span class="l1"><span class="ln"><span class="cn"><s>${d.time} ${esc(d.item)}</s></span><span class="cpill">No operada</span></span><span class="mq"></span></span>
+    <span class="l2c">Sin reservas activas (reprogramadas o canceladas) · Costo ${fmt(c?c.tot:0)}</span></button>`;
+}
 function depCard(d,sec){
+  if(noOp(d))return noOpCard(d,sec);
   if(isCanc(d))return cancCard(d,sec);
   const st=status(d),n=netOf(d),fut=st==='prog',est=d.netSource==='estimado',bp=bitParts(d,nowKey());
   const first=x=>String(x||'').trim().split(/\s+/)[0];

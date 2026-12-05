@@ -46,7 +46,7 @@ test('seqInfo: position, prev / next, null at the ends, null when the id is not 
 });
 
 // departures of one day (today = 2026-12-02, now 12:00): time order ≠ section order (Terminadas · En curso · Próximas)
-const dp = (id, time, end, o) => Object.assign({ id: id, date: '2026-12-02', time: time, end: '2026-12-02 ' + end, tipo: 'compartido', bookings: [], cn: null }, o || {});
+const dp = (id, time, end, o) => Object.assign({ id: id, date: '2026-12-02', time: time, end: '2026-12-02 ' + end, tipo: 'compartido', bookings: [{ pk: 1 }], cn: null }, o || {});
 const DEPS = [dp('A', '06:00', '08:00'), dp('B', '09:00', '14:00'), dp('C', '10:00', '11:00'), dp('D', '15:00', '17:00'), dp('R', '16:00', '18:00', { tipo: 'renta' }), dp('X', '09:30', '10:30', { date: '2026-12-03' })];
 const O = o => Object.assign({ canc: 'dinero', filter: 'todas', today: '2026-12-02', now: '12:00', nowKey: '2026-12-02 12:00' }, o || {});
 test('opSections: sections keep the Operación order (Terminadas, En curso, Próximas), time order inside each', () => {
