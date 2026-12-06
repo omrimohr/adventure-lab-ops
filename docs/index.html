@@ -39,6 +39,7 @@
 body{margin:0}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 img{max-width:100%}
+.ntrow{padding:0!important;align-items:stretch}.ntrow .ntgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px 12px var(--px);background:none;border:0;color:inherit;font:inherit;text-align:left}.ntrow .ntok{flex:none;width:52px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-left:1px solid var(--hair);color:var(--acc)}.ntfoot{padding:10px 16px 0}.ntbtns{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 8px 0}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -606,7 +607,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v52';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v53';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1180,6 +1181,11 @@ function notifBuild(salud,pend,role,fb){
   if(pn)out.unshift({id:'pend',kind:'pend',text:pn+(pn===1?' elemento por configurar':' elementos por configurar'),go:{t:'pend'}});
   return out;
 }
+// Ronda 59: notificaciones atendidas. La clave es el aviso (tipo + texto, sin el contador de horas): si el aviso cambia (otra cifra, otra salida) vuelve a salir.
+const ND_DIAS=7;
+const notifKey=n=>String((n&&n.kind)||'')+'|'+String((n&&n.text)||'').replace(/\(\d+ h\)/g,'').replace(/\s+/g,' ').trim();
+function notifPrune(nd,nowMs){const o={};Object.keys(nd||{}).forEach(k=>{if(nowMs-Number(nd[k])<ND_DIAS*86400000)o[k]=nd[k]});return o}
+const notifSplit=(l,nd,nowMs)=>{const d=notifPrune(nd,nowMs),v=[],h=[];(l||[]).forEach(n=>(d[notifKey(n)]?h:v).push(n));return {v,h}};
 // --- Reportar (errores y sugerencias) ---
 const FB_ESTADOS=['Nuevo','En curso','Resuelto','Descartado'];
 const FB_FILTERS=[['nuevo','Nuevos',['Nuevo']],['curso','En curso',['En curso']],['resuelto','Resueltos',['Resuelto','Descartado']]];
@@ -1572,7 +1578,11 @@ const PEND_GROUPS=[['tipo','Customer types','tag'],['campo','Custom fields','sli
 const PEND_TITLE={tipo:'Customer type',campo:'Custom field',rol:'Crew role',item:'Item nuevo'};
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
-const notifList=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback);   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
+const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback);   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
+const ndKey=()=>'adv_ops_nd:'+strHash(String(S.user||''));
+function ndGet(){try{return JSON.parse(localStorage.getItem(ndKey())||'{}')||{}}catch(e){return {}}}
+function ndSet(o){try{localStorage.setItem(ndKey(),JSON.stringify(notifPrune(o,Date.now())))}catch(e){}}
+const notifList=()=>notifSplit(notifAll(),ndGet(),Date.now()).v;   // ronda 59: sin las atendidas (por usuario, en este dispositivo)
 function recalcBlock(){
   if(S.realRole!=='admin'||!S.sistema)return '';
   const a=recalcAgo(S.sistema.lastRun,Date.now());
@@ -3142,10 +3152,16 @@ const goTop=()=>window.scrollTo(0,0);
 const goList=()=>requestAnimationFrame(()=>{const el=document.querySelector('.list.deps')||document.querySelector('.dsum');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySelectorAll('.drow[data-dep]')].find(x=>x.dataset.dep===String(av));if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),2000)})}
 function openNotifs(){
-  const l=notifList();
-  sheet('Notificaciones',`<div class="group"><div class="list">${l.map(n=>{const ic=n.kind==='pend'?'inbox':n.kind==='feedback'?'report':'alert',inner=`<span class="ic acc">${svgI(ic,20)}</span><span class="main t" style="white-space:normal">${esc(n.text)}</span>`;
-    return n.go?`<button class="cell${n.late?' w-orange':''}" data-notif="${esc(n.id)}">${inner}${chev}</button>`:`<div class="cell${n.late?' w-orange':''}">${inner}</div>`}).join('')||'<div class="empty">Sin notificaciones</div>'}</div></div>`,{closeLabel:'Cerrar'});
+  const sp=notifSplit(notifAll(),ndGet(),Date.now()),l=sp.v;
+  const row=n=>{const ic=n.kind==='pend'?'inbox':n.kind==='feedback'?'report':'alert',inner=`<span class="ic acc">${svgI(ic,20)}</span><span class="main t" style="white-space:normal">${esc(n.text)}</span>`;
+    const main=n.go?`<button type="button" class="ntgo" data-notif="${esc(n.id)}">${inner}${chev}</button>`:`<span class="ntgo">${inner}</span>`;
+    return `<div class="cell ntrow${n.late?' w-orange':''}">${main}<button type="button" class="ntok" data-ndis="${esc(n.id)}" aria-label="Marcar como atendida">${svgI('check',18)}</button></div>`};
+  const foot=(l.length>1?`<button type="button" class="btn plain" data-nclear>Marcar todas como atendidas</button>`:'')+(sp.h.length?`<button type="button" class="btn plain" data-nrest>Ver atendidas (${sp.h.length})</button>`:'');
+  sheet('Notificaciones',`<div class="group"><div class="list">${l.map(row).join('')||'<div class="empty">Sin notificaciones</div>'}</div><div class="sn ntfoot">Toca ✓ cuando ya lo atendiste. Vuelve a salir si el aviso cambia; pasados ${ND_DIAS} días vuelve si sigue pendiente.</div>${foot?`<div class="ntbtns">${foot}</div>`:''}</div>`,{closeLabel:'Cerrar'});
 }
+function bellSync(){const n=notifList().length;document.querySelectorAll('[data-bell]').forEach(b=>{const i=b.querySelector('.nb');if(i)i.remove();if(n)b.insertAdjacentHTML('beforeend',`<i class="nb">${n>9?'9+':n}</i>`);b.setAttribute('aria-label',n?'Notificaciones, '+n:'Notificaciones')})}
+function notifDismiss(ids){const all=notifAll(),nd=ndGet(),t=Date.now();all.filter(n=>ids==='*'||ids.indexOf(n.id)>=0).forEach(n=>{nd[notifKey(n)]=t});ndSet(nd);openNotifs();bellSync()}
+function notifRestore(){ndSet({});openNotifs();bellSync()}
 // Operación en ese día, con la salida resaltada (notificaciones y Eventuales)
 function openCiSheet(k){
   const cs=ciSplit(depsOn(S.date).filter(hasBk),nowKey()),o=cs[k]||{miss:[]};
@@ -3206,6 +3222,9 @@ document.addEventListener('click',e=>{
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
     const cid=on('[data-cidep]');if(cid){const id=cid.dataset.cidep;closeSheet();S.depFrom='';stackView={name:'dep',arg:id};render();goTop();return}
+    const nd0=on('[data-ndis]');if(nd0){notifDismiss([nd0.dataset.ndis]);return}
+    if(on('[data-nclear]')){notifDismiss('*');return}
+    if(on('[data-nrest]')){notifRestore();return}
     const nt0=on('[data-notif]');if(nt0){notifGo(nt0.dataset.notif);return}
     const m=on('[data-m]');if(m){const k=m.dataset.m,pre=menuPre;closeSheet();
       if(k==='inv'){counts={};invStep1()}else if(k==='aj')openAjuste(pre);else if(k==='edit')openEditCompra(pre);else if(k==='anul')openAnular(pre);return}

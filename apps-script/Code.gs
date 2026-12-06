@@ -209,6 +209,7 @@ function rawRowFor_(now, hash, dup, b, body) {
 
 // Lock not available: still write Raw (append-only, atomic) and ask the next 15-min run to derive everything.
 function rawOnly_(body) {
+  let saved = false;
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let parsed = {};
@@ -217,11 +218,15 @@ function rawOnly_(body) {
     const raw = sheet_(ss, 'Raw', RAW_HEADERS);
     const hash = sha1_(body);
     raw.appendRow(rawRowFor_(new Date(), hash, isDuplicate_(raw, hash), parsed.booking || {}, body));
+    saved = true; // round 59: from here the event is safe in Raw
     setRebuildPending_();
     logError_(ss, 'doPost', 'Sin candado: guardado en Raw, se recalcula en el próximo ciclo', body);
     bumpDataVer_(); // round 51
   } catch (err) {
-    try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'doPost (sin candado)', err, body); } catch (e2) {}
+    // round 59: a transient Google error AFTER the Raw row was written loses nothing (the next run applies it) → logged as an espera, not an error
+    const msg = saved && esErrorTemporal_(err) ? 'Error temporal de Google (ya guardado en Raw, se aplica en el próximo ciclo): ' + String((err && err.message) || err) : err;
+    try { if (saved) setRebuildPending_(); } catch (e3) {}
+    try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'doPost (sin candado)', msg, body); } catch (e2) {}
   }
   return ContentService.createTextOutput('ok');
 }
