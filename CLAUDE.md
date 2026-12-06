@@ -426,3 +426,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 
 ## Round 57 (5 Dec 2026): links de bitácora por barco
 - Since Round 42 the per-bitácora blocks (2+ boats) rendered Ida / Regreso with no ↗ FareHarbor link. getData `bb` entries now carry `url` (Reservas "Link FareHarbor" of that OPS booking, `firstUrl(pks)`); each block's Ida and Regreso ↗ open that booking (`fhBookUrl`, day grid); no url → gray ↗ to the departure. "<boat> · sin bitácora" / "Falta una bitácora" blocks get the gray departure ↗. `APP_VER` = 'v52', CACHE `al-ops-v52`.
+
+## Round 58 (6 Dec 2026): campos de desayuno y café (FareHarbor 6 Dec)
+- FareHarbor created (all private, on 244134 Sunrise Paddleboard Tour, 243654 Private Paddleboard Tour, 398153 Private Sunrise SUP [AMNH], 337343 Sunrise SUP Tour [HBTS], 703654 Carmelita Sunrise Paddleboard Tour): 2030239 "Desayuno clientes (Yak)" (dropdown 0–25, OPS · Regreso), 2030240 "Desayuno instructores" (dropdown 0–5, OPS · Regreso), 2030238 "Café" (checkbox, OPS · Salida). 2010487 renamed "Notas y gastos · regreso" (pk unchanged).
+- `migrateCamposR58_` (script property `MIG_R58_CF` = done pks, from `rebuildPrep_`; pure `planCamposR58_`): 2030239 → `desayuno cliente`, 2030240 → `desayuno instructor`, 2030238 → `cafe`, Estado OK, Notas "Round 58", only when the Uso is `ignorar`/empty or still Nuevo – revisar; waits for rows not seen yet; REBUILD_PENDING + MAP_VER.
+- Old checkbox 2027414 "Desayuno" is ticked by default in FareHarbor: `desayunoCosto_` no longer has the 'tick' transition; from `desayuno_cant_desde` breakfast = quantities only (empty = 0). Before the cutover unchanged. `BITACORA_RULE_V` = '24'. Round 38 close-gate test now uses next week (date-independent). Tests: `tests/round58.test.js`.

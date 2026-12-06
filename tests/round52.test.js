@@ -11,7 +11,7 @@ const CH = J(N.get('COSTO_HEADERS'));
 test('versions: APP_VER = CACHE = v47, BITACORA_RULE_V bumped by one (23)', () => {
   const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(Number(v.slice(1)) >= 47); // round 54: generic
   assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
-  assert.strictEqual(E.BITACORA_RULE_V, '23'); assert.ok(E.bitacoraRuleStale_('22'));
+  assert.ok(Number(E.BITACORA_RULE_V) >= 23); assert.ok(E.bitacoraRuleStale_('22')); // round 58: generic
 });
 
 // ---------- 1. titular ----------
@@ -84,9 +84,9 @@ test('desayunoCosto_: quantities cli × 100 + ins × 40; Regreso wins over Salid
   assert.strictEqual(D([bit('4000001', 'c', 'Salida', 4), bit('4000001', 'c', 'Regreso', 4)]).cli, 4, 'same value on both sides counts once');
   assert.strictEqual(D([bit('4000001', 'c', 'Regreso', 6), bit('4000001', 'c', 'Salida', 6), bit('4000002', 'i', 'Salida', 1)]).mxn, 640);
 });
-test('desayunoCosto_: quantities empty/0 → old checkbox (pax × des); else 0, NO sunrise default from the cutover date', () => {
-  assert.deepStrictEqual(D([bit('3000001', 'Desayuno', 'Regreso', '', 'true')], { pax: 5 }), { mxn: 500, cli: 0, ins: 0, src: 'tick' });
-  assert.strictEqual(D([bit('4000001', 'c', 'Regreso', 0), bit('3000001', 'Desayuno', 'Regreso', '', 'true')], { pax: 3 }).mxn, 300, 'qty 0 → checkbox');
+test('desayunoCosto_: quantities empty/0 → 0 (round 58: the old checkbox is never read from the cutover), NO sunrise default from the cutover date', () => {
+  assert.deepStrictEqual(D([bit('3000001', 'Desayuno', 'Regreso', '', 'true')], { pax: 5 }), { mxn: 0, cli: 0, ins: 0, src: 'none' });
+  assert.strictEqual(D([bit('4000001', 'c', 'Regreso', 0), bit('3000001', 'Desayuno', 'Regreso', '', 'true')], { pax: 3 }).mxn, 0, 'qty 0 + ticked checkbox → 0');
   assert.strictEqual(D([bit('4000001', 'c', 'Regreso', 2), bit('3000001', 'Desayuno', 'Regreso', '', 'true')], { pax: 3 }).src, 'qty', 'quantities win over the checkbox');
   assert.deepStrictEqual(D([], { sunrise: true }), { mxn: 0, cli: 0, ins: 0, src: 'none' });
   assert.strictEqual(D([bit('3000001', 'Desayuno', 'Regreso', '', 'false')], { sunrise: true }).mxn, 0);
@@ -133,7 +133,7 @@ test('end to end: quantities from the bitácora rule from 5 Dec; before it the o
   assert.deepStrictEqual([g('9401', 'Desayuno (MXN)'), g('9401', 'Desayuno detalle')], [200, ''], 'before the cutover: old default for sunrise');
   assert.deepStrictEqual([g('9402', 'Desayuno (MXN)'), g('9402', 'Desayuno detalle')], [0, ''], 'from the cutover: nothing filled = 0, no sunrise default');
   assert.deepStrictEqual([g('9403', 'Desayuno (MXN)'), g('9403', 'Desayuno detalle')], [1480, '14 cli + 2 ins']);
-  assert.deepStrictEqual([g('9404', 'Desayuno (MXN)'), g('9404', 'Desayuno detalle')], [200, 'tick'], 'transition: old checkbox × des cost');
+  assert.deepStrictEqual([g('9404', 'Desayuno (MXN)'), g('9404', 'Desayuno detalle')], [0, ''], 'round 58: ticked old checkbox alone → no breakfast');
   assert.deepStrictEqual([g('9405', 'Desayuno (MXN)'), g('9405', 'Desayuno detalle')], [300, '3 cli + 0 ins'], 'any tour type may fill it');
   ['9403', '9405'].forEach(pk => {
     const sum = ['Bebidas (MXN)', 'Hielo (MXN)', 'Gasolina (MXN)', 'Fruta (MXN)', 'Desayuno (MXN)', 'Café (MXN)', 'Tripulación (MXN)', 'Costos adicionales (MXN)', 'Ajustes (MXN)', 'Transporte (MXN)'].reduce((a, n) => a + (Number(g(pk, n)) || 0), 0);

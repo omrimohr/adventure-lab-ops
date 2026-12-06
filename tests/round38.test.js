@@ -218,7 +218,9 @@ test('guardarReunion saves Notas + Acuerdos (visible to all); cerrarReporte free
 });
 test('cerrarReporte refuses weeks that have not reached Sunday and weeks with open warnings (gate)', () => {
   const e = env(), ex = e.G.ex, cur = J(ex.reporteSemanal('0000', '')).lunes;
-  assert.throws(() => ex.cerrarReporte('0000', cur), /aún no termina|avisos abiertos/);
+  // next week's Monday: never reached its Sunday, whatever weekday the tests run on (the current week can be closable on a Sunday)
+  const nx = new Date(cur + 'T12:00:00Z'); nx.setUTCDate(nx.getUTCDate() + 7); const nxt = nx.toISOString().slice(0, 10);
+  assert.throws(() => ex.cerrarReporte('0000', nxt), /aún no termina|avisos abiertos|semana/i);
   assert.ok(/No se puede cerrar: ' \+ (rep|g0)\.(gate\.)?n/.test(app) || /No se puede cerrar/.test(app));
 });
 
