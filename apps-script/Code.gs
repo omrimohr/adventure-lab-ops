@@ -1149,7 +1149,7 @@ function rebuildReservas() {
 // Phase 1 = Reservas (from Raw) · phase 2 = Salidas / Bitácora / Tripulación · phase 3 = finanzas (Costos, Externos, Eventuales…, Control días).
 // Each phase writes its tabs in one go (clear + write), so stopping BETWEEN phases leaves consistent tabs.
 var REBUILD_BUDGET_MS = 240000;                 // a phase is only started while the run has used less than this (minus its reserve)
-const REBUILD_RESERVE_MS = { 2: 0, 3: 30000 };    // phase 3 (finanzas) is started earlier: it is the longest single step
+const REBUILD_RESERVE_MS = { 2: 0, 3: 150000 };   // round 61: phase 3 (finanzas) only starts in the same run when < 90 s were used (it took up to 262 s on a slow Google day; was 30 s reserve)
 /** Pure: where does the next phased run start? props = Script Properties. Resume (fase 2 / 3) only when a rebuild is still pending and nothing asked for a new one since
  *  (PENDING_GEN unchanged = the generation seen when the run began); otherwise phase 1. → {fase, gen, reinicio} */
 function rebuildEstado_(props) {
@@ -2981,7 +2981,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -3048,8 +3048,21 @@ function rebuildEnCurso_() {
   try { const o = PropertiesService.getScriptProperties().getProperties(); const n = Number(o.REBUILD_PHASE); return o.REBUILD_PENDING === '1' && (n === 2 || n === 3); } catch (e) { return false; }
 }
 
+/** Round 61: step recorder for rebuildFinanzas_. fm(name) marks the time since the previous mark; fm(null) stores {at,total,steps} in Script Property T_FIN_STEPS. Never throws. */
+function finMarks_(t0) {
+  let last = t0; const steps = [];
+  return function (name) {
+    try {
+      const now = Date.now();
+      if (name === null) { PropertiesService.getScriptProperties().setProperty('T_FIN_STEPS', JSON.stringify({ at: new Date().toISOString(), total: now - t0, steps: steps })); return; }
+      steps.push([String(name), now - last]); last = now;
+    } catch (e) {}
+  };
+}
+
 function rebuildFinanzas_(opts) {
   const tFin0 = Date.now(); // round 46
+  const fm = finMarks_(tFin0); // round 61: step timings → Script Property T_FIN_STEPS (Sistema tab)
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const M = loadMapeos_(ss);
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
@@ -3085,6 +3098,7 @@ function rebuildFinanzas_(opts) {
   let trAsg = {};
   try { trAsg = transporteAsignar_(transporteBookings_(readTab_(ss, 'Reservas', RES_HEADERS)), trTarifa); } catch (eT) { logError_(ss, 'Transporte', eT, ''); }
   const cafeCompras = compras.filter(c => String(c[3]) === 'caf' && c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: 'caf', cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
+  fm('lecturas');
   const done = salidas.filter(s => fmtDate_(s[6], 'yyyy-MM-dd') <= today);
   // round 36: Fruta (MXN) = fruta personas × Config fruta_persona (estimate); the real purchases stay in Compras (allocateFruta_ is no longer used for the cost)
 
@@ -3129,6 +3143,7 @@ function rebuildFinanzas_(opts) {
       r2_(trip), r2_(total), ingreso ? Math.round(total / ingreso * 1000) / 10 : '', det.join(', '), alerts.join(' | '), costoAd, r2_(aj), '', '', 0, 0, r2_(trD.mxn), desayunoDetalle_(desD)];
     costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk, fruP: fruP, cafeOn: cafeOn, dia: fmtDate_(s[6], 'yyyy-MM-dd') });
   });
+  fm('salidas (' + costos.length + ')');
   // Round 37: gasolina / fruta / café = ESTIMATE of the departure's week (Estimados tab). Closed weeks are closed first (idempotent), so next week's estimate is already in force.
   const estSeed = estSeed_(cfgG), umbral = Number(cfgG.estimado_umbral) >= 0 ? Number(cfgG.estimado_umbral) : EST_UMBRAL_DEFAULT;
   let estRows = loadEstimados_(ss), estDirty = false;
@@ -3163,6 +3178,7 @@ function rebuildFinanzas_(opts) {
     x.row[20] = g ? g.l : ''; x.row[21] = gasFuenteText_(g);
   });
 
+  fm('estimados');
   // Stock
   const stock = productos.filter(p => p.stock).map(p => {
     const comp = compras.filter(c => String(c[3]) === p.id).reduce((a, c) => a + (Number(c[4]) || 0), 0);
@@ -3195,14 +3211,16 @@ function rebuildFinanzas_(opts) {
   ev.sort((a, b) => (b[1] + b[2]).localeCompare(a[1] + a[2]));
   costos.sort((a, b) => (b[1] + b[2]).localeCompare(a[1] + a[2]));
   ext.sort((a, b) => (b[0] + b[1]).localeCompare(a[0] + a[1]));
-  writeTab_(ss, 'Stock', STOCK_HEADERS, stock);
-  writeTab_(ss, 'Eventuales', EV_HEADERS, ev);
-  writeTab_(ss, 'Resumen semanal', RESUMEN_HEADERS, resumen);
-  writeTab_(ss, 'Externos', EXT_HEADERS, ext);
-  writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos);
-  rebuildControl();
+  fm('cálculo');
+  writeTab_(ss, 'Stock', STOCK_HEADERS, stock); fm('escribir Stock');
+  writeTab_(ss, 'Eventuales', EV_HEADERS, ev); fm('escribir Eventuales');
+  writeTab_(ss, 'Resumen semanal', RESUMEN_HEADERS, resumen); fm('escribir Resumen semanal');
+  writeTab_(ss, 'Externos', EXT_HEADERS, ext); fm('escribir Externos');
+  writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos); fm('escribir Costos salida');
+  rebuildControl(); fm('Control días');
   try { const pp = PropertiesService.getScriptProperties(); pp.setProperty('LAST_FIN', new Date().toISOString()); pp.setProperty('LAST_FIN_DAY', today); } catch (e) {} // round 43
   tiempoRec_('T_FIN', Date.now() - tFin0); // round 46
+  fm(null); // round 61: write T_FIN_STEPS
   try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
   bumpDataVer_(); // round 51: after every finance write (tabs + FIN_AT), so a reader that sees the new version sees the new data
   return { eventuales: ev.length, costos: costos.length, stock: stock.length };

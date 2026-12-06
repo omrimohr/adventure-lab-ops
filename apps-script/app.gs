@@ -949,7 +949,7 @@ function gdVentana_(desde, hasta, today) {
   return [desde, hasta];
 }
 /** Pure: may the warm-up still run? (the run has used at most `limitMs`) */
-function gdWarmOk_(t0, now, limitMs) { return !!t0 && now - t0 <= (limitMs || 240000); }
+function gdWarmOk_(t0, now, limitMs) { return !!t0 && now - t0 <= (limitMs || 120000); } // round 61: 120 s (was 240): on a slow Google day the warm-up itself took 169 s and pushed a run past the 6-min limit
 /**
  * Round 54: leaves the getData shared part in the cache for the default window (what the app requests when it opens), so the first open after a
  * rebuild / write is a hit. Called at the end of the 15-min run (and of recalcular), never from doPost. Skipped when DATA_VER (+ Cancún day) did not change since

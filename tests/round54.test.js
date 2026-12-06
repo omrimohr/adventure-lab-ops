@@ -75,7 +75,7 @@ test('warm: skipped when nothing changed since the last warm; redone after a wri
   assert.strictEqual(J(e.G.ctx.gdWarm_(e.ss, Date.now() - 5 * 60000)).omitido, 'tiempo');
   assert.strictEqual(e.fe.props.WARM_VER.split('|')[0] === e.fe.props.DATA_VER, false, 'not warmed');
   assert.ok(e.G.ctx.gdWarm_(e.ss, Date.now()).ok);
-  assert.strictEqual(e.G.ctx.gdWarmOk_(1000, 1000 + 239000), true); assert.strictEqual(e.G.ctx.gdWarmOk_(1000, 1000 + 241000), false);
+  assert.strictEqual(e.G.ctx.gdWarmOk_(1000, 1000 + 119000), true); assert.strictEqual(e.G.ctx.gdWarmOk_(1000, 1000 + 121000), false); // round 61: 120 s
   const dp = code.slice(code.indexOf('function doPost(e)'), code.indexOf('/** One Raw row'));
   assert.ok(!/gdWarm_/.test(dp), 'the webhook never warms');
   assert.ok(/gdWarm_\(SpreadsheetApp\.getActiveSpreadsheet\(\), RUN_T0_\)/.test(code) && /gdWarm_\(ss, t0\)/.test(app));
@@ -200,7 +200,7 @@ test('pure: rebuildEstado_ resumes only when pending + same generation; puede in
   const X = loadGs([code]).ex;
   assert.strictEqual(X.rebuildPuedeIniciar_(2, 1e9, true), true, 'the first phase of a run always starts');
   assert.strictEqual(X.rebuildPuedeIniciar_(2, 239000, false), true); assert.strictEqual(X.rebuildPuedeIniciar_(2, 241000, false), false);
-  assert.strictEqual(X.rebuildPuedeIniciar_(3, 215000, false), false, 'finanzas starts earlier (reserve)'); assert.strictEqual(X.rebuildPuedeIniciar_(3, 200000, false), true);
+  assert.strictEqual(X.rebuildPuedeIniciar_(3, 95000, false), false, 'finanzas starts earlier (reserve, round 61: < 90 s)'); assert.strictEqual(X.rebuildPuedeIniciar_(3, 85000, false), true);
 });
 test('phased rebuild: 3 runs, checkpoint after each, pending cleared only at the end, result == one-shot rebuildAll', () => {
   const a = env(), b = env();
