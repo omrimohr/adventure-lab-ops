@@ -78,7 +78,7 @@ function validYmd_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? Str
 function yes_(v) { return /^s/i.test(String(v || '')); }
 function notNo_(v) { return !/^n/i.test(String(v || '')); }
 function clean_(s, max) { return String(s === null || s === undefined ? '' : s).replace(/\s*\|\s*/g, ' / ').trim().slice(0, max || 300); }
-function pluralEs_(s) { s = String(s || ''); return /[aeiouáéíóú]$/i.test(s) ? s + 's' : /s$/i.test(s) ? s : s + 'es'; }
+function pluralEs_(s) { s = String(s || ''); if (/^(kg|g|gr|mg|l|lt|ml|oz|lb|cm|m|km|pz|pza)\.?$/i.test(s.trim())) return s; return /[aeiouáéíóú]$/i.test(s) ? s + 's' : /s$/i.test(s) ? s : s + 'es'; }
 // PINs can come back from Sheets as numbers (leading zeros lost)
 function pinStr_(v) { return typeof v === 'number' ? String(v).padStart(4, '0') : String(v === null || v === undefined ? '' : v).trim(); }
 
