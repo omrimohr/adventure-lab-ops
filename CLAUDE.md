@@ -419,3 +419,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 
 ## Round 55 (5 Dec 2026): salidas no operadas
 - Real case: 4 Dec 06:00 Private Paddleboard Tour (availability 2098129933, item 243654): all 3 bookings rebooked, crew still assigned in FareHarbor → it showed as a normal departure. Client `noOp(d)` = `d.bookings` is an (empty) array and not `isCanc` (all rebooked / empty slot). Hidden by default like cancelled ones (`cancShow`: shown with filter Canceladas, mode Todas, or when it has a cost); own quiet card `noOpCard` (struck name, pill "No operada", "Sin reservas activas (reprogramadas o canceladas) · Costo $X"); `status` = 'canc' (no bitácora / revisión demands). Server unchanged (crew pay is already 0 without a Salida bitácora, Round 24). `APP_VER` = 'v49', CACHE `al-ops-v49`. Tests: `tests/round55.test.js` (round 39 fixtures now carry one booking).
+
+## Round 56 (5 Dec 2026): icono de café
+- `guessIcon_` (app.gs): `caf` → ☕, `mnt` → 🔧 (café showed 🧊 from the 'Consumo directo' group fallback because its Productos Icono cell is empty). ☕ and 🔧 added to the icon picker (`ICONS`). A stored Icono still wins. `APP_VER` = 'v50', CACHE `al-ops-v50`. Round 51 equivalence test ignores the caf / mnt icon.

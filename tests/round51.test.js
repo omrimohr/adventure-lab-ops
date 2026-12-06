@@ -41,7 +41,7 @@ function env(copts) {
 // results of the same request on different calls differ only by the clock/timing fields
 const norm = d => { const o = J(d); delete o.now; if (o.sistema) o.sistema.tiempos = null; return o; };
 // round 52 added getData fields (dep.hl, costs.desD, three Config keys): removed from the NEW output before comparing it with the old code
-const norm52 = d => { const o = norm(d); (o.deps || []).forEach(x => { delete x.hl; if (x.costs) delete x.costs.desD; }); if (o.config && !Array.isArray(o.config)) ['desayuno_cliente', 'desayuno_instructor', 'desayuno_cant_desde'].forEach(k => delete o.config[k]); if (Array.isArray(o.config)) o.config = o.config.filter(c => !/^desayuno_/.test(c.key)); return o; };
+const norm52 = d => { const o = norm(d); (o.deps || []).forEach(x => { delete x.hl; if (x.costs) delete x.costs.desD; }); if (o.config && !Array.isArray(o.config)) ['desayuno_cliente', 'desayuno_instructor', 'desayuno_cant_desde'].forEach(k => delete o.config[k]); if (Array.isArray(o.config)) o.config = o.config.filter(c => !/^desayuno_/.test(c.key)); const unIco = v => { if (Array.isArray(v)) v.forEach(unIco); else if (v && typeof v === 'object') { if ((v.id === 'caf' || v.id === 'mnt' || v.i === 'caf' || v.i === 'mnt') && 'icon' in v) delete v.icon; Object.keys(v).forEach(k => unIco(v[k])); } }; unIco(o); return o; };
 const steps = e => JSON.parse(e.fe.props.T_GD_STEPS);
 
 test('round 51: cold / warm / after a write: cached getData equals the no-cache result, for admin and op', () => {
@@ -186,7 +186,7 @@ test('round 51: new getData (no-cache, cold, warm) equals the pre-round-51 getDa
   const fe2 = fakeEnv(e.ss); Object.assign(fe2.props, e.fe.props); // same script properties (FIN_AT, LAST_FIN…)
   const old = loadGs([gs('Code.gs'), gs('app.gs'), gs('vendedores.gs')], Object.assign(fe2, { CacheService: cacheFake().svc, Utilities: utils() }));
   for (const pin of ['0000', '1234']) {
-    const ref = norm(old.ex.getData(pin, W[0], W[1]));
+    const ref = norm52(old.ex.getData(pin, W[0], W[1]));
     assert.deepStrictEqual(norm52(e.G.ex.getData(pin, W[0], W[1], { nocache: true })), ref);
     assert.deepStrictEqual(norm52(e.G.ex.getData(pin, W[0], W[1])), ref);
     assert.deepStrictEqual(norm52(e.G.ex.getData(pin, W[0], W[1])), ref);

@@ -16,5 +16,5 @@ test('wiring: hidden by default, shown with filter Canceladas / mode Todas / whe
   assert.ok(/const cancShow=\(d,mode,filt\)=>noOp\(d\)\?\(filt==='canc'\|\|mode==='todas'\|\|cancTot\(d\)!==0\)/.test(html));
   assert.ok(/test:d=>isCanc\(d\)\|\|noOp\(d\)/.test(html) && /if\(noOp\(d\)\)return noOpCard/.test(html) && /No operada/.test(html));
   assert.ok(/if\(isCanc\(d\)\|\|noOp\(d\)\)return 'canc'/.test(html));
-  assert.ok(/const APP_VER='v49'/.test(html) && sw.indexOf("al-ops-v49") >= 0);
+  assert.ok(/const APP_VER='v\d+'/.test(html) && /al-ops-v\d+/.test(sw));
 });

@@ -106,7 +106,7 @@ function permOk_(perms, rol, perm) {
 
 // Product / purchase mapping
 function guessIcon_(id, group) {
-  const m = { cer: '🍺', agu: '💧', ref: '🥤', coc: '🥤', vin: '🍷', jug: '🧃', gas: '⛽', hie: '🧊', fru: '🍉', des: '🍳', cde: '🍽️', cda: '🍽️' };
+  const m = { cer: '🍺', agu: '💧', ref: '🥤', coc: '🥤', vin: '🍷', jug: '🧃', gas: '⛽', hie: '🧊', fru: '🍉', des: '🍳', caf: '☕', mnt: '🔧', cde: '🍽️', cda: '🍽️' };
   if (m[id]) return m[id];
   const g = { 'Bebidas': '🥤', 'Combustible': '⛽', 'Consumo directo': '🧊', 'Comida empleado': '🍽️', 'Mantenimiento': '🔧' };
   return g[group] || '📦';
