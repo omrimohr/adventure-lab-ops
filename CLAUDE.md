@@ -423,3 +423,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 ## Round 56 (5 Dec 2026): icono de café
 - `guessIcon_` (app.gs): `caf` → ☕, `mnt` → 🔧 (café showed 🧊 from the 'Consumo directo' group fallback because its Productos Icono cell is empty). ☕ and 🔧 added to the icon picker (`ICONS`). A stored Icono still wins. `APP_VER` = 'v50', CACHE `al-ops-v50`. Round 51 equivalence test ignores the caf / mnt icon.
 - **Units (v51).** `pluralEs_` (app.gs) and client `plural` keep abbreviations unchanged (kg, g, gr, mg, l, lt, ml, oz, lb, cm, m, km, pz, pza): "5 kg", never "kges". `APP_VER` = 'v51', CACHE `al-ops-v51`.
+
+## Round 57 (5 Dec 2026): links de bitácora por barco
+- Since Round 42 the per-bitácora blocks (2+ boats) rendered Ida / Regreso with no ↗ FareHarbor link. getData `bb` entries now carry `url` (Reservas "Link FareHarbor" of that OPS booking, `firstUrl(pks)`); each block's Ida and Regreso ↗ open that booking (`fhBookUrl`, day grid); no url → gray ↗ to the departure. "<boat> · sin bitácora" / "Falta una bitácora" blocks get the gray departure ↗. `APP_VER` = 'v52', CACHE `al-ops-v52`.

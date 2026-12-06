@@ -496,7 +496,7 @@ function buildDeps_(inp) {
       gross: r2_(bookings.reduce((a, x) => a + x.gross, 0)), res: applyResNames_(resFromText_(s[20]), inp.M), resKnown: String(s[23] || '') !== 'no', // round 25: current resource names (Recursos tab); round 38: resKnown was swallowed by this comment since round 25
       hl: String(s[SAL_TITULAR] || ''), // round 52: public short name (FareHarbor availability headline)
       boat: BARCO_LABEL[barco] || '', barco: barco, tipo: String(s[3] || ''), crew: crew, bookings: bookings,
-      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb, // round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
+      out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb.map(x => x.none ? x : Object.assign({}, x, { url: firstUrl((x.pks || [x.pk]).map(String)) })), // round 57: each bitácora carries its FareHarbor link; round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
       nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoCeroBarcos_(bits, inp.productos, inp.M).length > 0, rcb: regresoCeroBarcos_(bits, inp.productos, inp.M).filter(Boolean), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),

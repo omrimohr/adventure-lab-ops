@@ -606,7 +606,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v51';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v52';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2348,9 +2348,10 @@ function bitSection(d,fut){
   if(bp.blocks){ // Round 42: un bloque por reserva de bitácora (sus puntos Ida / Regreso arriba y su tabla debajo); luego el total de la salida
     const bbs=(d.bb||[]).filter(x=>!x.none),q=quietAlerts(d);
     bp.blocks.forEach((x,k)=>{
-      if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}</div>`;return}
+      if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,'')}${part('Regreso',x.reg,'')}</div>`;return}
       const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||'#'+x.pk;
-      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco?esc(x.barco):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,null)}${part('Regreso',x.reg,null)}${k===0&&has?bx:''}</div>`;
+      const bu=g.url||'';  // round 57: ↗ de cada bitácora (misma reserva OPS para ida y regreso); sin link → gris a la salida
+      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco?esc(x.barco):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:''}</div>`;
       if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>');
     });
     q.forEach(a=>{h+=`<div class="cell"><span class="main"><span class="sn nobarco">${esc(a)}</span></span></div>`});
