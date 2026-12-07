@@ -474,7 +474,8 @@ function buildDeps_(inp) {
       net: r[30] === '' || r[30] === null ? null : Number(r[30]), est: r[31] === 'estimado', alert: String(r[28] || ''),
       url: String(r[32] || ''), // FareHarbor dashboard link of the booking ('' until the Reservas rebuild fills it)
       pk: String(r[0]), note: String(r[21] || ''), paid: r2_(numOr_(r[23], 0)), aff: String(r[18] || ''), src: String(r[19] || ''), by: String(r[20] || ''),
-      created: r[25] ? fmtDate_(r[25], 'yyyy-MM-dd HH:mm') : '', ci: ciFrom_(r[33], r[34], r[35]), campos: String(r[36] || ''), tel: String(r[37] || '')
+      created: r[25] ? fmtDate_(r[25], 'yyyy-MM-dd HH:mm') : '', ci: ciFrom_(r[33], r[34], r[35]), campos: String(r[36] || ''), tel: String(r[37] || ''),
+      res: applyResNames_(resFromText_(r[RES_REC]), inp.M).map(x => ({ pk: x.pk, n: x.n, c: x.name })) // round 64: this booking's resources (current names)
     }, moneyFrom_(r)));
     // round 24: cancelled CUSTOMER bookings (money kept counts as income; never pax). need = all cancelled, crew with a rate, no Salida bitácora, date reached
     const cancRows = (resBy[pk] || []).filter(r => r[2] === 'cancelled' && !r[13]).sort((a, b) => Number(a[0]) - Number(b[0]));

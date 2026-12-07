@@ -14,8 +14,8 @@ function env() {
   return { ss, fe, G, E, rows, post: p => E.doPost({ postData: { contents: JSON.stringify(p) } }) };
 }
 
-test('versions: APP_VER = CACHE = v55', () => {
-  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], 'v55'); assert.ok(sw.indexOf("const CACHE = 'al-ops-v55'") >= 0);
+test('versions: APP_VER = CACHE', () => {
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });
 
 // ---------- 1. hints ----------

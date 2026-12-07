@@ -39,7 +39,7 @@ test('moneyCells_: 7 values in order; absent keys → "" (short-form backfill pa
 
 test('RES_HEADERS: new columns appended at the END in order; earlier columns did not move; stale header triggers recompute', () => {
   const H = E.RES_HEADERS;
-  assert.deepStrictEqual(J(H.slice(-12, -5)), ['Subtotal (MXN)', 'IVA (MXN)', 'Descuentos', 'Cargos extra', 'Pagos', 'Reembolsado (MXN)', 'Comisión procesamiento (MXN)']);
+  assert.deepStrictEqual(J(H.slice(-13, -6)), ['Subtotal (MXN)', 'IVA (MXN)', 'Descuentos', 'Cargos extra', 'Pagos', 'Reembolsado (MXN)', 'Comisión procesamiento (MXN)']);
   assert.strictEqual(H.indexOf('Teléfono'), 37);
   assert.strictEqual(E.resHeaderStale_(H.slice(0, H.length - 11)), true);
   assert.strictEqual(E.resHeaderStale_(H), false);

@@ -39,7 +39,7 @@ function env(copts) {
   return { ss, fe, G, cache, post, api: (fn, args) => JSON.parse(G.ctx.apiResponse_({ fn, args }).text) };
 }
 // results of the same request on different calls differ only by the clock/timing fields
-const norm = d => { const o = J(d); delete o.now; if (o.sistema) o.sistema.tiempos = null; return o; };
+const norm = d => { const o = J(d); delete o.now; (o.deps || []).forEach(x => (x.bookings || []).forEach(b => { delete b.res; })); if (o.sistema) o.sistema.tiempos = null; return o; };
 // round 52 added getData fields (dep.hl, costs.desD, three Config keys): removed from the NEW output before comparing it with the old code
 const norm52 = d => { const o = norm(d); (o.deps || []).forEach(x => { delete x.hl; if (x.costs) delete x.costs.desD; }); if (o.config && !Array.isArray(o.config)) ['desayuno_cliente', 'desayuno_instructor', 'desayuno_cant_desde'].forEach(k => delete o.config[k]); if (Array.isArray(o.config)) o.config = o.config.filter(c => !/^desayuno_/.test(c.key)); const unIco = v => { if (Array.isArray(v)) v.forEach(unIco); else if (v && typeof v === 'object') { if ((v.id === 'caf' || v.id === 'mnt' || v.i === 'caf' || v.i === 'mnt') && 'icon' in v) delete v.icon; if ('units' in v && /^(kg|g|l|ml)$/i.test(String(v.unit || ''))) v.units = v.unit; Object.keys(v).forEach(k => unIco(v[k])); } }; unIco(o); return o; };
 const steps = e => JSON.parse(e.fe.props.T_GD_STEPS);

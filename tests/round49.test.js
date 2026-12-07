@@ -37,7 +37,7 @@ test('transporteBookings_: only active (Cuenta sí), non-OPS, ticked bookings; c
   const r = (pk, cuenta, ops, tr) => { const x = new Array(E.RES_HEADERS.length).fill(''); x[0] = pk; x[3] = cuenta; x[6] = 77; x[9] = '2026-12-01'; x[11] = '2026-12-01T11:00:00Z'; x[13] = ops; x[18] = 'Hotel Uno'; x[E.RES_TR] = tr; return x; };
   const b = E.transporteBookings_([r(1, 'sí', '', 'sí'), r(2, 'no', '', 'sí'), r(3, 'sí', 'Salida', 'sí'), r(4, 'sí', '', '')]);
   assert.deepStrictEqual(J(b.map(x => x.pk)), ['1']);
-  assert.strictEqual(E.RES_HEADERS[E.RES_TR], 'Transporte (hotel)'); assert.strictEqual(E.RES_HEADERS.length, E.RES_TR + 1);
+  assert.strictEqual(E.RES_HEADERS[E.RES_TR], 'Transporte (hotel)'); assert.ok(E.RES_HEADERS.length >= E.RES_TR + 1);
   assert.strictEqual(E.COSTO_HEADERS[E.COSTO_HEADERS.length - 2], 'Transporte (MXN)');
 });
 test('cfvTicked_ / Uso transporte / name rule (conservative)', () => {

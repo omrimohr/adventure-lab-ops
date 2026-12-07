@@ -368,6 +368,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .cbtns .gbtn{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .bknote{white-space:pre-wrap;overflow-wrap:anywhere}
 .sn{font-size:12px;color:var(--ink2);margin-top:2px}
+.dlist .cell .s.bkr{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}.bkr svg{flex:none}.bkr .bkrt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.hintt{padding:0 16px 8px}
 .notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
 .gh .tlink{margin:-12px 0 -12px auto;font-size:14px}
@@ -612,7 +613,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v55';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v56';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1193,6 +1194,8 @@ function notifPrune(nd,nowMs){const o={};Object.keys(nd||{}).forEach(k=>{if(nowM
 const notifSplit=(l,nd,nowMs)=>{const d=notifPrune(nd,nowMs),v=[],h=[];(l||[]).forEach(n=>(d[notifKey(n)]?h:v).push(n));return {v,h}};
 // Ronda 62: ¿el recurso es un barco? (nombre que contiene uno de los barcos conocidos; mayúsculas, acentos y signos no importan)
 const resNorm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+// Round 64: recursos de UNA reserva (b.res [{pk,n,c}]) → "El Cormoran · Tablas de SUP [Yak] · 2 tablas"; barcos solo el nombre; '' sin recursos
+const bkResTxt=b=>(b&&b.res||[]).map(r=>{const nm=String(r.c||'').trim()||('Recurso '+r.pk),tb=tablasDe(nm,r.n);return tb===null?nm:nm+' · '+tablasTxt(tb)}).join(' · ');
 const esBarcoRes=(name,boats)=>{const n=' '+resNorm(name)+' ';return (boats||[]).some(b=>{const k=resNorm(b);return k&&k!=='general'&&n.indexOf(' '+k+' ')>=0})};
 // --- Reportar (errores y sugerencias) ---
 const FB_ESTADOS=['Nuevo','En curso','Resuelto','Descartado'];
@@ -1676,7 +1679,7 @@ dep(id){
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
-    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
+    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
     ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);

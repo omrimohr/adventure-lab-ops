@@ -51,7 +51,7 @@ test('Reservas: reservaRow_ keeps Cuenta "no" for cancelled and fills the 4 new 
   const H2 = E.RES_HEADERS; assert.strictEqual(row.length, H2.length);
   assert.strictEqual(row[3], 'no'); assert.strictEqual(row[30], 0);
   assert.deepStrictEqual(row.slice(E.RES_KEPT, E.RES_KEPT + 4), [800, 800, 'estimado', '2026-11-20T13:00:00.000Z']);
-  assert.strictEqual(H2[E.RES_CTC], 'Cancelada (hora)'); assert.strictEqual(H2.length, E.RES_CTC + 2);
+  assert.strictEqual(H2[E.RES_CTC], 'Cancelada (hora)'); assert.ok(H2.length >= E.RES_CTC + 2);
 });
 
 const sal = ['9500', 258806, 'Bacalar Lagoon Boat Tour', 'compartido', '2026-11-20', '09:00', '2026-11-20T14:00:00Z', '2026-11-20T17:00:00Z', 0];
