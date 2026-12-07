@@ -574,7 +574,7 @@ function saludAlerts_(inp) {
   const from = addDays_(today, -7), miss = [];
   (inp.salidas || []).forEach(s => {
     const past = s.fecha < today || (s.fecha === today && hhmm >= '21:00');
-    if (!past || s.fecha < from || !(s.activas > 0) || (s.bitacora === 'No aplica' && !s.hasOps) || s.bitacora === 'Completa') return;
+    if (!past || s.fecha < from || !(s.activas > 0) || (s.bitacora === 'No aplica' && !s.hasOps) || bitNoAplicaAv_(s.av) || s.bitacora === 'Completa') return;
     miss.push(s);
   });
   miss.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
@@ -2443,6 +2443,18 @@ function rptGate_(deps, nowKey) {
   return { n: out.reduce((a, x) => a + x.n, 0), deps: out };
 }
 /**
+ * Pure (round 63): every operated departure of the week must be Revisada before the week can close. Same set as the day summary's "revisadas" (departures with active bookings, `hasBk`),
+ * without day passes and without fully cancelled ones (those have no active bookings anyway). d.rev = latest Revisión of the departure (undone = null).
+ * → {req, total, done, falta (number of departures not revisadas), texto "N salidas sin revisar" | '', deps [{av, date, time, item}]}
+ */
+function rptRevisadas_(deps) {
+  const need = (deps || []).filter(d => (d.bookings || []).length && !rptPase_(d) && !rptCanc_(d));
+  const miss = need.filter(d => !d.rev);
+  const n = miss.length;
+  return { req: true, total: need.length, done: need.length - n, falta: n, texto: n ? n + (n === 1 ? ' salida sin revisar' : ' salidas sin revisar') : '',
+    deps: miss.map(d => ({ av: d.id, date: d.date, time: d.time, item: d.item })).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) };
+}
+/**
  * Pure (round 50): is the weekly stock count of the week done? The count due in Monday–Sunday `lunes` (Config conteo_dia at conteo_hora, Round 40 `conteoEstado_`) must exist before the week can be closed.
  * eventos = conteoEventos_(Ajustes rows, Conteos rows); nowMs = now. → {req, done, falta, due (ISO), doneAt, por, texto}. Not required (req false) while that week's count moment has not arrived yet.
  * Events of the NEXT week's count (time >= due + 7 d − 6 h) never satisfy this week.
@@ -2534,12 +2546,13 @@ function rptLive_(ss, lunes) {
   const rep = mk(lunes, prev); rep.gate = rptGate_(deps.filter(d => d.date >= lunes && d.date <= addDays_(lunes, 6)), today + ' ' + now);
   const cont = ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : [];
   rep.gate.conteo = rptConteo_(cfg, conteoEventos_(readTab_(ss, 'Ajustes', AJUSTE_HEADERS), cont), lunes, Date.now());
-  rep.gate.ok = rep.gate.n === 0 && !rep.gate.conteo.falta;
+  rep.gate.rev = rptRevisadas_(deps.filter(d => d.date >= lunes && d.date <= addDays_(lunes, 6))); // round 63
+  rep.gate.ok = rep.gate.n === 0 && !rep.gate.conteo.falta && rep.gate.rev.falta === 0;
   return rep;
 }
 function rptView_(ss, u, lunes) {
   const today = today_(), rows = rptRows_(ss), row = rows.filter(r => r.semana === lunes)[0], snap = rptSnap_(row);
-  const rep = snap ? Object.assign(snap, { gate: { n: 0, deps: [], ok: true, conteo: { req: false, done: true, falta: false, texto: '' } } }) : rptLive_(ss, lunes);
+  const rep = snap ? Object.assign(snap, { gate: { n: 0, deps: [], ok: true, conteo: { req: false, done: true, falta: false, texto: '' }, rev: { req: false, total: 0, done: 0, falta: 0, texto: '', deps: [] } } }) : rptLive_(ss, lunes);
   const est = rows.reduce((m, r) => { m[r.semana] = r.estado; return m; }, {});
   rep.estado = snap ? 'cerrada' : 'abierta'; rep.cerradoPor = row ? row.por : ''; rep.cerrado = row ? row.cerrado : '';
   rep.notas = row ? row.notas : ''; rep.acuerdos = row ? row.acuerdos : '';
@@ -2572,10 +2585,12 @@ function cerrarReporte(pin, lunes) {
     const g0 = rptLive_(ss, l).gate;
     if (g0.conteo.falta) throw new Error('No se puede cerrar: ' + g0.conteo.texto);
     if (g0.n > 0) throw new Error('No se puede cerrar: ' + g0.n + ' avisos abiertos');
+    if (g0.rev.falta > 0) throw new Error('No se puede cerrar: ' + g0.rev.texto);
     if (l >= EST_PRIMERA) rebuildFinanzas_({ forzar: l }); // estimates close (Real, next week's Estimado, costs)
     const rep = rptLive_(ss, l);
     if (rep.gate.n > 0) throw new Error('No se puede cerrar: ' + rep.gate.n + ' avisos abiertos');
     if (rep.gate.conteo.falta) throw new Error('No se puede cerrar: ' + rep.gate.conteo.texto);
+    if (rep.gate.rev.falta > 0) throw new Error('No se puede cerrar: ' + rep.gate.rev.texto);
     delete rep.gate;
     const json = JSON.stringify(rep);
     if (json.length > RPT_MAX_JSON) throw new Error('El reporte es demasiado grande para guardarse');
@@ -2611,6 +2626,6 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
-  mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
+  mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
   reporteSemanal, cerrarReporte, reabrirReporte, guardarReunion
 };

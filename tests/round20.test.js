@@ -206,16 +206,16 @@ test('Conceptos: seeded once with the agreed list, getData returns them (admin a
   const e = built(), G = e.G.ex;
   const d = J(G.getData('0000', '2026-03-01', '2026-03-31'));
   assert.deepStrictEqual(d.conceptos.filter(c => c.t === 'pago').map(c => [c.n, c.m]), [['Día festivo', 150], ['Cancelación 50%', null], ['Bono', null], ['Descuento', null], ['Otro', null]]);
-  assert.deepStrictEqual(d.conceptos.filter(c => c.t === 'costo').map(c => c.n), ['Hielo extra', 'Gasolina extra', 'Comida tripulación', 'Reparación', 'Otro']);
-  assert.strictEqual(e.rows('Conceptos').length, 10);
+  assert.deepStrictEqual(d.conceptos.filter(c => c.t === 'costo').map(c => c.n), ['Hielo extra', 'Gasolina extra', 'Comida tripulación', 'Reparación', 'Otro', 'Consumo barra Yak']);
+  assert.strictEqual(e.rows('Conceptos').length, 11);
   assert.deepStrictEqual(d.perms.admin.ajustes, true); assert.deepStrictEqual(d.perms.op.ajustes, true);
   // staff = crew of the last 90 days (these fixtures are from March: out of range) → empty here, and not including externals
   assert.deepStrictEqual(d.staff, []);
   const r = J(G.saveConcepto('0000', { concepto: 'Propina', tipo: 'pago', monto: '', activo: true }));
-  assert.ok(r.ok && r.conceptos.some(c => c.n === 'Propina')); assert.strictEqual(e.rows('Conceptos').length, 11);
+  assert.ok(r.ok && r.conceptos.some(c => c.n === 'Propina')); assert.strictEqual(e.rows('Conceptos').length, 12);
   G.saveConcepto('0000', { concepto: 'Bono', tipo: 'pago', monto: 300, activo: false, original: { concepto: 'Bono', tipo: 'pago' } });
   assert.deepStrictEqual(e.rows('Conceptos').find(r => r[0] === 'Bono').slice(0, 4), ['Bono', 'pago', 300, 'no']);
-  assert.strictEqual(e.rows('Conceptos').length, 11, 'edit updates in place');
+  assert.strictEqual(e.rows('Conceptos').length, 12, 'edit updates in place');
   assert.ok(!J(G.getData('0000', '2026-03-01', '2026-03-31')).conceptos.find(c => c.n === 'Bono' && !c.a) === false, 'admin sees inactive');
   G.saveUser('0000', { nombre: 'Jesús', pinNuevo: '3333', rol: 'op' });
   assert.throws(() => G.saveConcepto('3333', { concepto: 'X', tipo: 'pago' }), /Solo el admin/);

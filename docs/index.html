@@ -368,7 +368,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .cbtns .gbtn{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .bknote{white-space:pre-wrap;overflow-wrap:anywhere}
 .sn{font-size:12px;color:var(--ink2);margin-top:2px}
-.crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}
+.crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.hintt{padding:0 16px 8px}
 .notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
 .gh .tlink{margin:-12px 0 -12px auto;font-size:14px}
 .cell.aj{padding-left:calc(var(--px) + 16px)}.cell.aj .t{font-size:14px}.cell.aj .v{font-size:14px;font-weight:500}.dlist .cell.aj{min-height:34px;padding-top:5px;padding-bottom:5px}
@@ -490,6 +490,11 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 .rfoot{font-size:12px;color:var(--ink3);margin:8px 0 0}.rfoot sup,.rpp sup{font-size:11px}
 .rline{display:flex;justify-content:space-between;gap:12px;font-size:13px;border-top:1px solid var(--hair);padding:9px 0;font-variant-numeric:tabular-nums}.rline span:last-child{text-align:right;color:var(--ink)}
 .rvar{font-size:13px;color:var(--orange);margin:0}.rst0{font-size:12px;color:var(--ink3);margin:0}
+#nominaPrint{display:none}
+@media print{body.pr-nom>*{display:none!important}body.pr-nom>#nominaPrint{display:block!important;font:12px/1.4 var(--font);color:#111;padding:16px}
+#nominaPrint h1{font:500 18px/1.3 Georgia,serif;margin:0 0 14px}#nominaPrint h2{font:500 14px/1.3 var(--font);margin:0 0 4px}.nmp{break-inside:avoid;margin:0 0 14px}
+#nominaPrint table{width:100%;border-collapse:collapse}#nominaPrint th,#nominaPrint td{border-bottom:1px solid #ddd;padding:3px 4px;text-align:left;vertical-align:top}#nominaPrint th{font-weight:500;color:#444}
+#nominaPrint .r{text-align:right;white-space:nowrap}#nominaPrint tfoot td{font-weight:500;border-bottom:0}#nominaPrint .nn{font-size:11px;color:#555}#nominaPrint .nmt{font-size:14px;margin:12px 0 4px}#nominaPrint .nmf{font-size:11px;color:#555}}
 @media print{
   :root{--sand:#fff;--paper:#fff;--paper2:#fff;--hair:#ddd;--ink:#111;--ink2:#444;--ink3:#666;--orange:#8a5a10;--green:#1d5a2a;--ground:#fff;--row:#fff;color-scheme:light}
   html,body{background:#fff!important;color:#111!important}
@@ -607,7 +612,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v54';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v55';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1299,6 +1304,17 @@ function paySlipText(p,label){
   L.push('','Total: '+fmt(p.tot));
   return L.join('\n');
 }
+// Round 63: PDF de nómina (vista de impresión de la semana de pago). ps = weekPeopleOf(...); label = wkLabel; user + gen = quién y cuándo la generó
+function nominaHtml(ps,label,user,gen){
+  const hrs=l=>{const x=durH(l.d);return x?num(x)+' h':''};
+  const tot=r2c((ps||[]).reduce((a,p)=>a+p.tot,0));
+  const blocks=(ps||[]).map(p=>{
+    const rows=p.lines.slice().sort(byDt).map(l=>{const nt=[hrs(l),l.pl.hx?'Hora extra '+fmt(l.pl.hx):'',trTxt(l.pl.tr,l.d.barco)].filter(Boolean).join(' · ');
+      return `<tr><td>${esc(wdd(l.d.date))}</td><td>${esc(l.d.time)}</td><td>${esc(l.d.item)}${nt?`<div class="nn">${esc(nt)}</div>`:''}</td><td>${esc(l.c.r||'Sin rol')}</td><td class="r">${fmt(l.pl.tot)}</td></tr>`}).join('');
+    const adj=p.adj.slice().sort(byDt).map(x=>`<tr><td>${esc(wdd(x.d.date))}</td><td></td><td>Ajuste · ${esc(x.a.concepto)}${x.a.motivo?`<div class="nn">${esc(x.a.motivo)}</div>`:''}</td><td></td><td class="r">${ajMoney(x.a.monto)}</td></tr>`).join('');
+    return `<section class="nmp"><h2>${esc(p.n)}</h2><table><thead><tr><th>Fecha</th><th>Hora</th><th>Salida</th><th>Rol</th><th class="r">Monto</th></tr></thead><tbody>${rows}${adj}</tbody><tfoot><tr><td colspan="4">Total ${esc(p.n)}</td><td class="r">${fmt(p.tot)}</td></tr></tfoot></table></section>`}).join('');
+  return `<h1>Nómina eventuales · ${esc(label)}</h1>${blocks||'<p>Sin salidas en esta semana.</p>'}<p class="nmt"><b>Total general</b> · ${(ps||[]).length} ${(ps||[]).length===1?'persona':'personas'} · <b>${fmt(tot)}</b></p><p class="nmf">Generado ${esc(gen)} · ${esc(user)} · Los externos se pagan aparte.</p>`;
+}
 // Hoja «Ajuste» / «Costo»: lo que falta para poder guardar (null = listo). a = {tipo, persona, concepto, monto (valor absoluto escrito)}
 function ajCheck(a){
   if(a.tipo==='pago'&&!String(a.persona||'').trim())return 'Elige la persona';
@@ -1457,9 +1473,11 @@ const rpVs=k=>!k||k.dAvg===null||k.dAvg===undefined?'sin promedio':rpPct(k.dAvg)
 const rpWarn=(k,um)=>!!k&&k.dAvg!==null&&k.dAvg!==undefined&&Math.abs(k.dAvg)>Number(um)&&Number(um)>=0;
 const rpWeekChip=(w,cur)=>w.lunes===cur?'Esta semana':w.label.replace(/^sem /,'');
 // Puerta de cierre → texto del banner: avisos abiertos y/o falta el conteo de stock del domingo
-const rpBanner=g=>{if(!g)return '';const p=[];if(g.n>0)p.push(g.n+(g.n===1?' aviso abierto':' avisos abiertos'));if(g.conteo&&g.conteo.falta&&g.conteo.texto)p.push(g.conteo.texto);return p.length?'No se puede cerrar: '+p.join(' · '):''};
+// round 63: lista del «Ver» = salidas con avisos + salidas sin revisar (mismas filas, una por salida)
+const rpGateList=g=>{const m={},o=[];((g&&g.deps)||[]).forEach(x=>{const e=Object.assign({},x,{avisos:(x.avisos||[]).slice()});m[x.av]=e;o.push(e)});((g&&g.rev&&g.rev.deps)||[]).forEach(x=>{const e=m[x.av];if(e){e.avisos.push('Sin revisar');e.n+=1}else{const f=Object.assign({},x,{n:1,avisos:['Sin revisar']});m[x.av]=f;o.push(f)}});return o.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))};
+const rpBanner=g=>{if(!g)return '';const p=[];if(g.n>0)p.push(g.n+(g.n===1?' aviso abierto':' avisos abiertos'));if(g.rev&&g.rev.falta>0&&g.rev.texto)p.push(g.rev.texto);if(g.conteo&&g.conteo.falta&&g.conteo.texto)p.push(g.conteo.texto);return p.length?'No se puede cerrar: '+p.join(' · '):''};
 // ¿Se puede cerrar? (el servidor lo vuelve a comprobar). Devuelve el motivo si no.
-const rpWhyNot=(d)=>{if(!d)return '';if(!d.terminada)return 'Se puede cerrar desde el domingo.';const g=d.gate||{};if(g.n>0&&g.conteo&&g.conteo.falta)return 'Resuelve los avisos y haz el conteo de stock para cerrar.';if(g.n>0)return 'Resuelve los avisos abiertos para cerrar.';if(g.conteo&&g.conteo.falta)return g.conteo.texto+'.';return ''};
+const rpWhyNot=(d)=>{if(!d)return '';if(!d.terminada)return 'Se puede cerrar desde el domingo.';const g=d.gate||{},rv=g.rev&&g.rev.falta>0;if(rv&&(g.n>0||(g.conteo&&g.conteo.falta)))return 'Resuelve los pendientes (avisos, salidas sin revisar y conteo) para cerrar.';if(rv)return 'Marca como revisadas las salidas pendientes para cerrar.';if(g.n>0&&g.conteo&&g.conteo.falta)return 'Resuelve los avisos y haz el conteo de stock para cerrar.';if(g.n>0)return 'Resuelve los avisos abiertos para cerrar.';if(g.conteo&&g.conteo.falta)return g.conteo.texto+'.';return ''};
 // Mantenimiento de la semana (aparte, no entra en el Costo %): «Mantenimiento $X (prev. $A · corr. $B) · aparte»; vacío si no hay
 const rpMantTxt=m=>!m||!(m.total>0)?'':'Mantenimiento '+fmt0(m.total)+' (prev. '+fmt0(m.preventivo)+' · corr. '+fmt0(m.correctivo)+(m.sinTipo>0?' · sin tipo '+fmt0(m.sinTipo):'')+') · aparte';
 // Variaciones: «Costo % +9% · Gasolina +12%» (una línea)
@@ -1650,6 +1668,8 @@ dep(id){
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
+  const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d); // round 63: cambios en FareHarbor que no envían webhook
+  if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
   if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
@@ -1657,7 +1677,7 @@ dep(id){
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
     return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
-    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div></div>`;
+    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
   if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
@@ -1705,6 +1725,7 @@ ev(){
   if(!ps.length&&!ext.length)return h+`<div class="group"><div class="list"><div class="empty">Sin salidas en esta semana.</div></div></div>`;
   if(ps.length)h+=evSumLine(evSummary('week',{tot,n:ps.length,paid}))+`<div class="group"><div class="list">${ps.map(p=>{const pg=S.paid[ws+'|'+p.n];return `<button class="cell" data-person="${esc(p.n)}"><span class="main"><span class="t">${esc(p.n)}</span><div class="s">${[...p.roles].join(', ')||(p.adj.length&&!p.lines.length?'Solo ajustes':'Sin rol')} · ${p.lines.length} ${p.lines.length===1?'salida':'salidas'}${p.adj.length?' · '+pl(p.adj.length,'ajuste','ajustes'):''}${p.hx?` · ${p.hx} h extra`:''}</div>${p.miss?`<div class="s" style="color:var(--orange)">${WI}Falta rol en una salida</div>`:''}${p.rate?`<div class="s" style="color:var(--orange)">${WI}Tarifa pendiente o sin tarifa</div>`:''}</span><span class="v" style="text-align:right">${fmt(p.tot)}${pg?'<div class="s" style="color:var(--green)">Pagado</div>':''}</span>${chev}</button>`}).join('')}</div></div>`;
   if(ext.length)h+=`<div class="group">${gh('crew','Externos (se pagan aparte)')}<div class="list">${ext.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${sd(x.d)} · ${esc(x.time)} · ${esc(x.item)}</div>${x.note?`<div class="s">Se debe a: ${esc(x.note)}</div>`:`<div class="s" style="color:var(--orange)">${WI}Falta nota: ¿a quién se debe?</div>`}${extAlerts(x).map(a=>`<div class="s" style="color:var(--orange)">${WI}${esc(a)}</div>`).join('')}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:''}</div>`).join('')}</div></div>`;
+  if(ps.length&&evOk())h+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina</button></div>';
   return h;
 },
 evrange(){
@@ -1775,8 +1796,8 @@ reporte(){
   h+=`<div class="chips sm rpchips rpno" role="group" aria-label="Semana">${d.semanas.map(x=>`<button type="button" class="chip" data-rpsem="${x.lunes}" aria-pressed="${x.lunes===d.lunes}">${esc(rpWeekChip(x,d.semanas[0].lunes))}${x.estado==='cerrada'?' ✓':''}</button>`).join('')}</div>`;
   h+=`<p class="rpst">${esc(d.label)} · ${closed?'Cerrada'+(d.cerradoPor?' por '+esc(d.cerradoPor):'')+(d.cerrado?' el '+esc(d.cerrado):''):'Abierta · cálculo en vivo'}</p>`;
   // 2. puerta de cierre
-  const ban=rpBanner(gt);
-  if(!closed&&ban)h+=`<div class="warn rpban rpno"><b>${esc(ban)}</b>${gt.n>0?` · <button class="link" data-rpver>${g.ver?'Ocultar':'Ver'}</button>`:''}</div>${g.ver&&gt.n>0?`<div class="group"><div class="list dlist">${gt.deps.map(x=>`<button type="button" class="cell" data-rpdep="${esc(x.av)}"><span class="main"><span class="t">${esc(fdate(x.date,true))} · ${esc(x.time)} ${esc(x.item)}</span><span class="sn" style="margin:0">${x.avisos.map(esc).join(' · ')}</span></span><span class="rv warnc">${x.n}</span></button>`).join('')}</div></div>`:''}`;
+  const ban=rpBanner(gt),gtL=rpGateList(gt);
+  if(!closed&&ban)h+=`<div class="warn rpban rpno"><b>${esc(ban)}</b>${gtL.length?` · <button class="link" data-rpver>${g.ver?'Ocultar':'Ver'}</button>`:''}</div>${g.ver&&gtL.length?`<div class="group"><div class="list dlist">${gtL.map(x=>`<button type="button" class="cell" data-rpdep="${esc(x.av)}"><span class="main"><span class="t">${esc(fdate(x.date,true))} · ${esc(x.time)} ${esc(x.item)}</span><span class="sn" style="margin:0">${x.avisos.map(esc).join(' · ')}</span></span><span class="rv warnc">${x.n}</span></button>`).join('')}</div></div>`:''}`;
   // 3. Tours: 4 datos (bruto grande, neto chico)
   const tile=(l,big,sub,subCls)=>`<div class="rtile"><span class="rl">${l}</span><span class="rbig">${big}</span><span class="rsub${subCls?' '+subCls:''}">${sub}</span></div>`;
   h+=`<div class="group"><div class="ghead">Tours</div><div class="rtiles">`+
@@ -2892,6 +2913,13 @@ function srApply(){
 }
 // ===== Eventuales por periodo =====
 const evOk=()=>S.realRole==='admin'||can('pagar');
+function printNomina(){
+  let el=document.getElementById('nominaPrint');if(!el){el=document.createElement('div');el.id='nominaPrint';document.body.appendChild(el)}
+  el.innerHTML=nominaHtml(weekPeople(S.wk),wkLabel(S.wk),S.user||'',fdate(TODAY,true)+' '+TODAY.slice(0,4)+' '+NOW);
+  document.body.classList.add('pr-nom');
+  const done=()=>{document.body.classList.remove('pr-nom');window.removeEventListener('afterprint',done)};
+  window.addEventListener('afterprint',done);setTimeout(done,180000);window.print();
+}
 function evHead(){
   const mode=evMode(S.evp),nb=(attr,l,ch,dis)=>`<button type="button" class="nx" ${attr} aria-label="${l}" ${dis?'disabled':''}>${ch}</button>`;
   let a='',z='';
@@ -3291,6 +3319,7 @@ document.addEventListener('click',e=>{
   const rc=on('[data-rpcerrar]');if(rc&&S.rep){rpAct('cerrarReporte',[rc.dataset.rpcerrar],'Cerrando semana…');return}
   const rr=on('[data-rpreabrir]');if(rr&&S.rep){const m=prompt('Motivo para reabrir la semana');if(m&&m.trim())rpAct('reabrirReporte',[rr.dataset.rpreabrir,m.trim()],'Reabriendo…');return}
   if(on('[data-rpprint]')){window.print();return}
+  if(on('[data-nomina]')){printNomina();return}
   const es=on('[data-estsem]');if(es&&S.est){S.est.sem=es.dataset.estsem;render();return}
   if(on('[data-estgo]')&&S.est){estFetch();return}
   const ec=on('[data-estcerrar]');if(ec&&S.est){estClose(ec.dataset.estcerrar);return}
