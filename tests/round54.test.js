@@ -212,10 +212,10 @@ test('phased rebuild: 3 runs, checkpoint after each, pending cleared only at the
   const r3 = oneRun(b); assert.strictEqual(r3.completo, true);
   assert.strictEqual(b.fe.props.REBUILD_PENDING, undefined, 'cleared by the last phase'); assert.strictEqual(b.fe.props.REBUILD_PHASE, undefined);
   assert.ok(b.fe.props.LAST_FULL && b.fe.props.T_FULL, 'bookkeeping at the end');
-  assert.deepStrictEqual(tabDump(b), tabDump(a), 'same tabs as the one-shot rebuild');
+  assert.deepStrictEqual(J(tabDump(b)), J(tabDump(a)), 'same tabs as the one-shot rebuild'); // J: Estimados rows come from each sandbox realm
   // everything in one run when there is time
   const c = env(); c.G.ctx.setRebuildPending_(); c.G.ctx.RUN_T0_ = Date.now(); const rc = J(c.G.ctx.rebuildAll({ fases: true })); assert.strictEqual(rc.completo, true);
-  assert.deepStrictEqual(tabDump(c), tabDump(a));
+  assert.deepStrictEqual(J(tabDump(c)), J(tabDump(a)));
   // one-shot keeps its old contract
   assert.strictEqual(typeof a.G.ex.rebuildAll(), 'number');
 });

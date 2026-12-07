@@ -607,7 +607,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v53';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v54';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1186,6 +1186,9 @@ const ND_DIAS=7;
 const notifKey=n=>String((n&&n.kind)||'')+'|'+String((n&&n.text)||'').replace(/\(\d+ h\)/g,'').replace(/\s+/g,' ').trim();
 function notifPrune(nd,nowMs){const o={};Object.keys(nd||{}).forEach(k=>{if(nowMs-Number(nd[k])<ND_DIAS*86400000)o[k]=nd[k]});return o}
 const notifSplit=(l,nd,nowMs)=>{const d=notifPrune(nd,nowMs),v=[],h=[];(l||[]).forEach(n=>(d[notifKey(n)]?h:v).push(n));return {v,h}};
+// Ronda 62: ¿el recurso es un barco? (nombre que contiene uno de los barcos conocidos; mayúsculas, acentos y signos no importan)
+const resNorm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const esBarcoRes=(name,boats)=>{const n=' '+resNorm(name)+' ';return (boats||[]).some(b=>{const k=resNorm(b);return k&&k!=='general'&&n.indexOf(' '+k+' ')>=0})};
 // --- Reportar (errores y sugerencias) ---
 const FB_ESTADOS=['Nuevo','En curso','Resuelto','Descartado'];
 const FB_FILTERS=[['nuevo','Nuevos',['Nuevo']],['curso','En curso',['En curso']],['resuelto','Resueltos',['Resuelto','Descartado']]];
@@ -1658,8 +1661,8 @@ dep(id){
   h+=cancBooks(d);
   const pase=isPase(d);
   if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
-    if(tb===null)return `<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}</span></div>`;
-    const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div></div>`;
+    if(tb===null)return `<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}${esBarcoRes(r.name,S.boats)?' pax':''}</span></div>`;  // round 62: boats show guests assigned (not capacity)
+    const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div><div class="crewhint">¿Cambiaste los barcos en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
   if(!pase)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;

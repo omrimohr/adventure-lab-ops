@@ -28,7 +28,7 @@ test('tablasDesglose: "N clientes + M instructor(es)" only when boards > pax; ta
 });
 test('detail wiring: Resources list shows "<name> · N tablas" + sub-line; other resources keep raw count; card line 3 shows names only', () => {
   assert.ok(/tablasDe\(r\.name,r\.n\)/.test(html) && /\$\{esc\(r\.name\)\} · \$\{tablasTxt\(tb\)\}/.test(html) && /tablasDesglose\(tb,depPax\(d\)\.n\)/.test(html));
-  assert.ok(/<span class="v">\$\{num\(r\.n\)\}<\/span>/.test(html), 'other resources unchanged');
+  assert.ok(/<span class="v">\$\{num\(r\.n\)\}\$\{esBarcoRes\(r\.name,S\.boats\)\?. pax.:..\}<\/span>/.test(html), "other resources: raw count (+ pax for boats, round 62)");
   assert.ok(/const res=\(d\.res\|\|\[\]\)\.map\(r=>esc\(r\.name\)\)/.test(html), 'card line 3 has no counts');
 });
 

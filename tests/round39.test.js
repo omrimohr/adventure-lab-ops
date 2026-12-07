@@ -436,10 +436,10 @@ test('Costos salida / stock use the estimate grams of the departure\'s WEEK (Est
 });
 test('Config cafe_gramos_salida writes the CURRENT week\'s Estimados row (cafe_g, Nota manual) like gasolina_precio / fruta_persona', () => {
   const e = built(); e.G.ex.setConfig('0000', 'cafe_gramos_salida', '170');
-  const r = e.rows('Estimados').filter(x => x[1] === 'cafe_g'); assert.strictEqual(r.length, 1);
+  const r = e.rows('Estimados').filter(x => x[1] === 'cafe_g' && x[7] === 'manual'); assert.strictEqual(r.length, 1); // real clock: weekly closes may add non-manual rows
   assert.deepStrictEqual([r[0][2], r[0][7]], [170, 'manual']);
   assert.ok(/estimado_umbral|cafe_gramos_salida/.test(app) && /EST_CFG_KEYS\[x\.key\]/.test(app));
-  e.G.ex.setConfig('0000', 'cafe_gramos_salida', '170'); assert.strictEqual(e.rows('Estimados').filter(x => x[1] === 'cafe_g').length, 1, 'no change = no new row');
+  e.G.ex.setConfig('0000', 'cafe_gramos_salida', '170'); assert.strictEqual(e.rows('Estimados').filter(x => x[1] === 'cafe_g' && x[7] === 'manual').length, 1, 'no change = no new row');
 });
 // end to end with a fake clock: counts in Ajustes → real → average → next week's estimate
 function env2(nowIso) {
