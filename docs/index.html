@@ -613,7 +613,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v56';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v57';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -668,10 +668,16 @@ function cacheRead(pin,from,to){
   try{const c=JSON.parse(localStorage.getItem(cacheKey(pin,from,to))||'null');
     if(!cacheUsable(c,Date.now(),APP_VER,pin))return null;return c}catch(e){return null}
 }
+const winArgs=()=>S.winDef?['','']:[S.win.from,S.win.to]; // round 66
+function cacheNewest(pin){
+  let best=cacheRead(pin,'','');
+  try{JSON.parse(localStorage.getItem('adv_ops_cidx:'+strHash(pin))||'[]').forEach(k=>{try{const c=JSON.parse(localStorage.getItem(k)||'null');if(cacheUsable(c,Date.now(),APP_VER,pin)&&(!best||c.at>best.at))best=c}catch(e){}})}catch(e){}
+  return best;
+}
 function cacheClear(){try{Object.keys(localStorage).filter(k=>k.indexOf('adv_ops_c')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 async function load(from,to){
   const d=await srv('getData',from||'',to||'');
-  cacheSave(from||'',to||'',d);applyData(d);S.offline=false;   // la caché se guarda ANTES de mezclar los cambios por guardar
+  cacheSave(from||'',to||'',d);applyData(d);S.offline=false;S.winDef=!from&&!to;   // round 66: default window → refreshes keep updating the start cache (''|'')   // la caché se guarda ANTES de mezclar los cambios por guardar
   if(d.stale)bgFin();
   if(S.realRole==='admin'&&healDue(S.sistema,Date.now(),healTried)){healTried=true;recalcNow(true)}
 }
@@ -682,7 +688,7 @@ async function recalcNow(bg){
   try{
     const r=await srv('recalcular');
     if(r&&r.ocupado){if(!bg)toast('Ocupado, intenta en 1 min','err');return}
-    await load(S.win.from,S.win.to);softRender();if(!bg)toast(r&&r.parcial?'Recálculo en curso: sigue solo en unos minutos':'Recalculado');
+    await load(...winArgs());softRender();if(!bg)toast(r&&r.parcial?'Recálculo en curso: sigue solo en unos minutos':'Recalculado');
   }catch(e){if(!bg)toast(errMsg(e),'err')}
   finally{S.recalcBusy=false;setBusy(-1,bg);if(stackView&&stackView.name==='fh')render()}
 }
@@ -690,7 +696,7 @@ async function recalcNow(bg){
 async function bgFin(){
   if(finBusy||!PIN||Date.now()-finLast<60000)return;
   finBusy=true;finLast=Date.now();paintStatus();
-  try{await srv('refreshFin');await load(S.win.from,S.win.to);softRender()}catch(e){}
+  try{await srv('refreshFin');await load(...winArgs());softRender()}catch(e){}
   finally{finBusy=false;paintStatus()}
 }
 // Fuera de la ventana cargada (hoy-21 … hoy+7) se vuelve a pedir al servidor
@@ -701,7 +707,7 @@ async function ensureRange(from,to){
 }
 async function refresh(quiet){
   setBusy(1,true);
-  try{await load(S.win.from,S.win.to);softRender()}catch(e){S.offline=/Sin conexión/.test(errMsg(e));paintStatus();if(!quiet)toast(errMsg(e),'err')}finally{setBusy(-1,true)}
+  try{await load(...winArgs());softRender()}catch(e){S.offline=/Sin conexión/.test(errMsg(e));paintStatus();if(!quiet)toast(errMsg(e),'err')}finally{setBusy(-1,true)}
 }
 // Escribir: llamar al servidor, volver a pedir los datos y pintar. Devuelve el resultado o null si falló.
 let saving=false;
@@ -712,7 +718,7 @@ async function act(fn,args){
   let r;
   try{r=await srv(fn,...args)}
   catch(e){toast(errMsg(e),'err');if(btn)btn.disabled=false;saving=false;setBusy(-1);return null}
-  try{await load(S.win.from,S.win.to);render()}catch(e){toast('Guardado, pero no pude actualizar. Toca el botón de actualizar.','err')}
+  try{await load(...winArgs());render()}catch(e){toast('Guardado, pero no pude actualizar. Toca el botón de actualizar.','err')}
   saving=false;setBusy(-1);
   return r||{ok:true};
 }
@@ -760,7 +766,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(S.win.from,S.win.to)}catch(e){}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -3066,7 +3072,7 @@ function start(){
   let pin='';try{pin=localStorage.getItem('adv_ops_pin')||''}catch(e){}
   if(!pin){showPin();return}
   PIN=pin;qLoad();
-  const c=cacheRead(pin,'','');
+  const c=cacheNewest(pin); // round 66: the most recent saved data, not the one from the last app start
   if(c){ // se pinta al instante con lo último que había; lo nuevo llega enseguida
     const a=advanceClock(c.d.today,c.d.now,Date.now()-c.at);
     applyData(Object.assign({},c.d,{today:a.today,now:a.now}),c.at);
@@ -3268,7 +3274,7 @@ document.addEventListener('click',e=>{
     if(on('#fbSend')&&fb){sendReport();return}
     const tr=on('[data-tkrm]');if(tr){setTicket(null);const f=$('tkFile');if(f)f.value='';return}
     const qr=on('[data-qretry]');if(qr){qRetry(qr.dataset.qretry);openQueue();return}
-    const qd=on('[data-qdrop]');if(qd){const i=Q.findIndex(x=>x.id===qd.dataset.qdrop);if(i>=0){Q.splice(i,1);qSave();load(S.win.from,S.win.to).then(softRender).catch(()=>{});pump()}openQueue();paintStatus();render();return}
+    const qd=on('[data-qdrop]');if(qd){const i=Q.findIndex(x=>x.id===qd.dataset.qdrop);if(i>=0){Q.splice(i,1);qSave();load(...winArgs()).then(softRender).catch(()=>{});pump()}openQueue();paintStatus();render();return}
     const ico=on('[data-ico]');if(ico&&!pe.ro){pe.icon=ico.dataset.ico;document.querySelectorAll('[data-ico]').forEach(b=>b.setAttribute('aria-pressed',b===ico));return}
     const asw=on('[data-actsw]');if(asw&&!pe.ro){pe.act=!pe.act;asw.setAttribute('aria-checked',pe.act);return}
     const rm=on('[data-rm]');if(rm){cart.lines.splice(+rm.dataset.rm,1);renderCart();return}

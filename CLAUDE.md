@@ -469,3 +469,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 
 ## Round 65 (8 Dec 2026): timeouts de Google al guardar
 - Google mails (7 Dec 00:13 "Service Spreadsheets timed out…", 09:58 "server error occurred") for `rebuildFinanzas`, with NO "Error temporal" row in Errores: the error escaped the Round 54 catch because Apps Script flushes pending sheet writes AFTER the function returns. `rebuildFinanzas()` now calls `SpreadsheetApp.flush()` inside the try (and once more after the warm-up, transient errors swallowed), so such timeouts become one Errores row "Error temporal de Google (se reintenta)" and the next run retries. Nothing was lost either time (next runs completed). Server only. Tests: `tests/round65.test.js` (`tests/lib.js` fake SpreadsheetApp got `flush`).
+
+## Round 66 (8 Dec 2026): abrir con los datos más nuevos
+- Bug (Omri): on opening, the app painted numbers from hours earlier, then jumped. Cause: the instant-open cache key ''|'' was only written by the load at app START; every later refresh (`refresh`, `recalcNow`, `bgFin`) called `load(S.win.from, S.win.to)` with explicit dates → saved under a dated key. So the next open showed the snapshot of the previous app start.
+- Fix (client only): `load` sets `S.winDef` (default window); refreshes use `winArgs()` ('' , '' while on the default window → same cache key, and the server's warm getData cache is hit too). `start()` reads `cacheNewest(pin)` = the most recent usable envelope among the user's saved ranges (`adv_ops_cidx:`), not only ''|''.
+- `APP_VER` = 'v57', CACHE `al-ops-v57`. Tests: `tests/round66.test.js` (round 54 start assertions now expect `cacheNewest`).

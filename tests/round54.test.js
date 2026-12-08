@@ -173,8 +173,8 @@ test('client: size guard (> max → nothing stored), labels Actualizando… / Si
 });
 test('client wiring: instant open from cache with "Actualizando…", queue overlay kept, cache cleared on logout, try/catch', () => {
   const st = html.slice(html.indexOf('function start()'), html.indexOf('// ===== Render + events'));
-  assert.ok(/cacheRead\(pin,'',''\)/.test(st) && /S\.updating=true/.test(st) && /S\.updating=false/.test(st) && /S\.offline=/.test(st));
-  assert.ok(/qLoad\(\);\s*\n?\s*const c=cacheRead/.test(st) || /PIN=pin;qLoad\(\);\n  const c=cacheRead/.test(st), 'queue loaded before the cached paint (applyData → qOverlay)');
+  assert.ok(/cacheNewest\(pin\)/.test(st) && /S\.updating=true/.test(st) && /S\.updating=false/.test(st) && /S\.offline=/.test(st));
+  assert.ok(/qLoad\(\);\s*\n?\s*const c=cacheNewest/.test(st) || /PIN=pin;qLoad\(\);\n  const c=cacheNewest/.test(st), 'queue loaded before the cached paint (applyData → qOverlay)');
   assert.ok(/function applyData[\s\S]*?qOverlay\(\)/.test(html));
   const lo = html.slice(html.indexOf('function logout('), html.indexOf('async function pinKey'));
   assert.ok(/cacheClear\(\)/.test(lo) && /PIN=''/.test(lo));
