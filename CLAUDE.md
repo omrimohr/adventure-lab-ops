@@ -466,3 +466,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - getData booking `res` = [{pk, n, c}] (c = CURRENT name from the Recursos tab via `applyResNames_`); [] when none.
 - App: Bookings rows in the departure detail get a quiet line (`.s.bkr`, 12px `--ink3`, `svgI('sailboat',14)`) with names joined " · " (`bkResTxt`; only "Tablas de SUP" shows a count, as tablas). Hidden when empty. Operación cards untouched.
 - `APP_VER` = 'v56', `docs/sw.js` CACHE = `al-ops-v56`. Tests: `tests/round64.test.js` (older Reservas header-position tests shifted by one).
+
+## Round 65 (8 Dec 2026): timeouts de Google al guardar
+- Google mails (7 Dec 00:13 "Service Spreadsheets timed out…", 09:58 "server error occurred") for `rebuildFinanzas`, with NO "Error temporal" row in Errores: the error escaped the Round 54 catch because Apps Script flushes pending sheet writes AFTER the function returns. `rebuildFinanzas()` now calls `SpreadsheetApp.flush()` inside the try (and once more after the warm-up, transient errors swallowed), so such timeouts become one Errores row "Error temporal de Google (se reintenta)" and the next run retries. Nothing was lost either time (next runs completed). Server only. Tests: `tests/round65.test.js` (`tests/lib.js` fake SpreadsheetApp got `flush`).

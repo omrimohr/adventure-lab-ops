@@ -3059,13 +3059,14 @@ const ERROR_TEMPORAL_TXT = 'Error temporal de Google (se reintenta)';
 /** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
 function rebuildFinanzas() {
   let r;
-  try { r = rebuildFinanzasCuerpo_(); }
+  try { r = rebuildFinanzasCuerpo_(); SpreadsheetApp.flush(); } // round 65: flush pending writes INSIDE the try, so a Google timeout while saving is caught here and not at the end of the execution (failure e-mail)
   catch (err) {
     if (!esErrorTemporal_(err)) throw err;
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200), ''); } catch (e2) {}
     return { temporal: true };
   }
-  if (!(r && (r.aplazado || r.temporal || r.parcial))) { try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} } // round 54: leave a warm getData cache for the first open
+  if (!(r && (r.aplazado || r.temporal || r.parcial))) { try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} }
+  try { SpreadsheetApp.flush(); } catch (eF) { if (!esErrorTemporal_(eF)) throw eF; } // round 65 // round 54: leave a warm getData cache for the first open
   return r;
 }
 function rebuildFinanzasCuerpo_() {
