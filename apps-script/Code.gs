@@ -488,7 +488,7 @@ const SANTIAGO_NOMBRE_ = 'santiago perez grovas';
  * true = affiliate name matches, or affiliate shortname starts with 'santiagoperezgrovas'; with NO affiliate_company, booked_by.name matches (his old staff login).
  */
 function esSantiago_(b) {
-  if (!b) return false;
+  if (!b || !precioCero_(b)) return false; // round 69: only a $0 booking is "Santiago's"; with a price it is a normal booking
   const ac = b.affiliate_company;
   if (ac && typeof ac === 'object') {
     if (gasNorm_(ac.name) === SANTIAGO_NOMBRE_) return true;
@@ -496,6 +496,11 @@ function esSantiago_(b) {
   }
   const bb = b.booked_by;
   return !!bb && typeof bb === 'object' && gasNorm_(bb.name) === SANTIAGO_NOMBRE_;
+}
+/** Pure (round 69): the booking carries no price: receipt_total and amount_paid are 0 / absent (invoice price is not looked at). */
+function precioCero_(b) {
+  const z = v => v === undefined || v === null || v === '' || Number(v) === 0;
+  return !!b && z(b.receipt_total) && z(b.amount_paid);
 }
 /** Pure (round 49): comparable key of an affiliate name (Afiliados tab Clave) */
 function afilKey_(name) { return gasNorm_(name); }
@@ -645,7 +650,7 @@ function bitacoraNoAplica_(tipo, barco) { return String(tipo || '').toLowerCase(
 // '8' (26 Nov 2026): cancelled bookings (income kept = paid − refunds, Reservas/Salidas columns, cancel time), no automatic 50% for cancelled departures (round 24).
 // '9' (27 Nov 2026): current FareHarbor names (items from Tours, resources from Recursos, customer types) in Salidas / Bitácora / Tripulación / Reservas; private pax = any 'personas' field (round 25).
 // '6' (26 Nov 2026): Ingreso neto = Net Revenue Collected + Processing Fees (exactNet_); Externos amount from the Capitán Externo crew note (externoNota_), Costos salida counts it once.
-const BITACORA_RULE_V = '27'; // round 68: Salidas pax exclude Santiago's guests; Costos salida 'Renta La Ramona'. round 67 was '26'; round 67: Santiago (Reservas 'Santiago', Salidas 'Solo Santiago', neto 0, bitácora No aplica). round 63 was '25'; // round 63: BIT_NO_APLICA_AV (availability 2014354328 → Bitácora 'No aplica'). round 58 was 24 // round 52: Salidas 'Titular' + desayuno por cantidad (Costos salida 'Desayuno detalle'). round 49: ground transport per hotel per day (Costos salida 'Transporte (MXN)', Reservas 'Transporte (hotel)') + affiliate type (Afiliados) → neto estimate. round 43 follows: round 43: base 4 h pay (Tarifas rows) recalculated. round 42 follows: // round 42: bitácora status per bitácora (unassigned counts, no "¿De qué barco?" alert, Bitácora barcos per booking). round 41 follows: round 41: bitácora per boat (Bitácora 'Barco', Salidas 'Bitácora barcos', per-boat alerts, gasoline by boat group). round 39 follows: // round 39: café = fixed grams per departure × price per kg (not per person). round 37 follows: round 37: gasolina / fruta / café costed with the weekly estimate (Estimados). round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
+const BITACORA_RULE_V = '28'; // round 69: Santiago = $0 bookings only; Santiago-only departures cost 0 (pay 'Santiago (sin costo)', no bitácora lines). round 68 was '27'. round 68 note: // round 68: Salidas pax exclude Santiago's guests; Costos salida 'Renta La Ramona'. round 67 was '26'; round 67: Santiago (Reservas 'Santiago', Salidas 'Solo Santiago', neto 0, bitácora No aplica). round 63 was '25'; // round 63: BIT_NO_APLICA_AV (availability 2014354328 → Bitácora 'No aplica'). round 58 was 24 // round 52: Salidas 'Titular' + desayuno por cantidad (Costos salida 'Desayuno detalle'). round 49: ground transport per hotel per day (Costos salida 'Transporte (MXN)', Reservas 'Transporte (hotel)') + affiliate type (Afiliados) → neto estimate. round 43 follows: round 43: base 4 h pay (Tarifas rows) recalculated. round 42 follows: // round 42: bitácora status per bitácora (unassigned counts, no "¿De qué barco?" alert, Bitácora barcos per booking). round 41 follows: round 41: bitácora per boat (Bitácora 'Barco', Salidas 'Bitácora barcos', per-boat alerts, gasoline by boat group). round 39 follows: // round 39: café = fixed grams per departure × price per kg (not per person). round 37 follows: round 37: gasolina / fruta / café costed with the weekly estimate (Estimados). round 36: café checkbox, fruta estimate per person, no Costos adicionales from bitácora text, "Regreso en cero" alert
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
@@ -871,6 +876,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
     if (p.alerta) alerts.push('#' + x.b.pk + ' ' + p.alerta);
   });
 
+  const soloSg0 = custBk.length > 0 && custBk.every(x => esSantiago_(x.b)); // round 69
   const ci = { in: 0, ns: 0, n: 0 };
   custBk.forEach(x => { if (esSantiago_(x.b)) return; const k = checkinSummary_(x.b, M); ci.in += k.in; ci.ns += k.ns; ci.n += k.n; });
   if (ci.ns > 0) alerts.push('No show: ' + ci.ns);
@@ -879,7 +885,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
   // round 14: early short-form imports (`_source`, no resource_uses key) say nothing about resources → no false alert
   const resKnown = custBk.some(x => Array.isArray(x.b.resource_uses));
   const pase = norm_(tour.barco) === 'otro'; // round 30: day passes are just a sale (no resources / crew alerts)
-  if (custBk.length && resKnown && !resources.length && !pase) alerts.push('Sin recurso asignado');
+  if (custBk.length && resKnown && !resources.length && !pase && !soloSg0) alerts.push('Sin recurso asignado');
   const sal = opsBk.filter(x => /Salida/.test(opsType_(x.b, M)));
   const reg = opsBk.filter(x => /Regreso/.test(opsType_(x.b, M)));
   // round 41: several OPS bookings are normal (one bitácora per boat) → no "Más de una reserva" alert. Each OPS booking's contact name is the boat.
@@ -903,7 +909,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
 
   // Bitácora lines
   const bit = [];
-  opsBk.forEach(x => {
+  (soloSg ? [] : opsBk).forEach(x => { // round 69: Santiago-only departure → no bitácora lines (no consumption, no stock movement)
     const bookingTipo = /Salida/.test(opsType_(x.b, M)) ? 'Salida' : 'Regreso';
     allCfvs_(x.b, M).forEach(c => {
       if (c.level !== 'customer' || !c.ops) return;
@@ -927,7 +933,7 @@ function computeSalida_(avPk, list, tours, now, ing, M) {
   // round 29: externals (name/username contains "extern") are never paid as staff, so a missing role is irrelevant
   bitErroresBarcos_(bit, null, M).forEach(e => alerts.push(bitErrorTexto_(e))); // round 34: Regreso > Salida (counting error); round 41: evaluated PER BOAT
   regresoCeroBarcos_(bit, null, M).forEach(bn => alerts.push(regresoCeroTexto_(bn))); // round 36: Salida had drinks, Regreso exists and every drink is 0; round 41: per boat
-  crew.forEach(c => { if (!pase && !c[4] && !/extern/i.test(c[5] + ' ' + c[6])) alerts.push('Falta rol: ' + (c[5] || c[6] || '?')); });
+  crew.forEach(c => { if (!pase && !soloSg && !c[4] && !/extern/i.test(c[5] + ' ' + c[6])) alerts.push('Falta rol: ' + (c[5] || c[6] || '?')); });
 
   const salida = [avPk, item.pk || '', itemName, tour.tipo || '?', fecha, hora, av.start_at || '', av.end_at || '',
     custBk.length, paxPend ? (pax ? pax + ' + pendiente' : 'pendiente') : pax, unidades, bitacora,
@@ -2306,7 +2312,7 @@ function transporteAsignar_(bookings, tarifa) {
 }
 /** Pure: Reservas rows → ticked-transport bookings for transporteAsignar_ (Cuenta 'sí', not OPS, column 'Transporte (hotel)' = 'sí') */
 function transporteBookings_(resRows) {
-  return (resRows || []).filter(r => String(r[3]) === 'sí' && !r[13] && String(r[RES_TR] || '') === 'sí' && r[6] !== '' && r[6] !== undefined)
+  return (resRows || []).filter(r => String(r[3]) === 'sí' && !r[13] && String(r[RES_TR] || '') === 'sí' && String(r[RES_SG] || '') !== 'sí' && r[6] !== '' && r[6] !== undefined)
     .map(r => ({ pk: String(r[0]), av: String(r[6]), fecha: ymd_(r[9]), inicio: r[11], afiliado: String(r[18] || '') }));
 }
 /** Pure: Campos rows → {found, change (Uso is 'ignorar'), row} for Clave 1984206 */
@@ -2693,14 +2699,14 @@ function ajusteEvRows_(ajs, salByAv, payDow, today) {
   return out;
 }
 /** Eventuales for one departure. sal: Salidas row (array), crew: rows, bitRows: rows of that departure */
-function payForSalida_(sal, crew, bitRows, rules, barco, M, now, payDow) {
+function payForSalida_(sal, crew, bitRows, rules, barco, M, now, payDow, sg) {
   const out = [], ext = [];
   const fecha = fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]), hora = fmtDate_(sal[6], 'HH:mm'), horas = hoursBetween_(sal[6], sal[7]);
   const activas = Number(sal[8]) || 0;
   // round 24: NO automatic 50% any more. A departure without active customer bookings: with a Salida bitácora (it went out) the crew is paid the full normal rate;
   // without one nothing is paid automatically (Tarifa is still recorded so the app can offer "Pagar 50% / completo"; the decision becomes a pago Ajuste).
   const salio = bitRows.some(r => String(r[5]) === 'Salida');
-  const sinPago = !activas && !salio;
+  const sinPago = sg || (!activas && !salio); // round 69: Santiago-only departure → nothing paid (Tarifa recorded, factor 0)
   const extraRate = ruleValue_(rules, 'hora extra', 100);
   let horasExtra = 0;
   bitRows.forEach(b => { if (bitUso_(b, M).uso === 'hora extra') horasExtra += horaExtraQty_(b); }); // number of hours OR a checkbox (= 1 h), round 20
@@ -2714,6 +2720,7 @@ function payForSalida_(sal, crew, bitRows, rules, barco, M, now, payDow) {
     // a person named/user-named "Externo" is external whatever their role (users are not a FareHarbor config entity)
     if (/extern/i.test(nombre + ' ' + usuario) || rolT === 'externo') {
       const en = externoNota_(c[7]);
+      if (sg) return; // round 69: no external boat cost either
       ext.push([fecha, hora, sal[2], sal[0], rol, nombre, c[7] || '', c[7] ? '' : 'Falta nota: ¿a quién se debe?', '', en.barco, en.persona, en.monto]);
       return;
     }
@@ -2727,7 +2734,7 @@ function payForSalida_(sal, crew, bitRows, rules, barco, M, now, payDow) {
     const extraMx = extra * extraRate;
     const trPay = sinPago ? 0 : trMx;
     const regla = (rate ? 'Tarifas fila ' + rate.regla : '') + (nWays && !sinPago ? (rate ? ' | ' : '') + 'Traslado ' + trVias.replace(',', ' + ') : '')
-      + (sinPago ? (rate ? ' | ' : '') + 'Cancelada: sin pago automático' : (!activas ? (rate ? ' | ' : '') + 'Cancelada · salió' : ''));
+      + (sg ? (rate ? ' | ' : '') + 'Santiago (sin costo)' : sinPago ? (rate ? ' | ' : '') + 'Cancelada: sin pago automático' : (!activas ? (rate ? ' | ' : '') + 'Cancelada · salió' : ''));
     out.push([weekStart_(fecha, payDow), fecha, hora, sal[2], sal[0], nombre, usuario, rol, barco, horas, tarifa, factor,
       extra, extraMx, Math.round((tarifa * factor + extraMx + trPay) * 100) / 100, regla, alerta, '', trPay, sinPago ? '' : trVias]);
   });
@@ -3121,7 +3128,7 @@ function sistemaTab_(ss) {
 /** Pure: is this error one of Google's transient service failures (the next 15-min run simply retries)? */
 function esErrorTemporal_(err) {
   const m = String((err && err.message) || err || '');
-  return /Service Spreadsheets failed|Service (Spreadsheets|Drive|Properties|Cache|Lock)\b[^]*\b(failed|timed out|unavailable)|Service error: (Spreadsheets|Drive)|Service timed out|Server error occurred|Internal error encountered|temporarily unavailable|Too many simultaneous invocations/i.test(m);
+  return /Service Spreadsheets failed|Service (Spreadsheets|Drive|Properties|Cache|Lock)\b[^]*\b(failed|timed out|unavailable)|Service error: (Spreadsheets|Drive)|Service timed out|Server error occurred|We.re sorry, a server error|Internal error encountered|temporarily unavailable|Too many simultaneous invocations/i.test(m);
 }
 const ERROR_TEMPORAL_TXT = 'Error temporal de Google (se reintenta)';
 /** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
@@ -3131,10 +3138,11 @@ function rebuildFinanzas() {
   catch (err) {
     if (!esErrorTemporal_(err)) throw err;
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200), ''); } catch (e2) {}
+    try { SpreadsheetApp.flush(); } catch (e3) {} // round 69: the Errores row is a queued write; flush it HERE (guarded) so Apps Script has nothing left to flush after the function returns
     return { temporal: true };
   }
   if (!(r && (r.aplazado || r.temporal || r.parcial))) { try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} }
-  try { SpreadsheetApp.flush(); } catch (eF) { if (!esErrorTemporal_(eF)) throw eF; } // round 65 // round 54: leave a warm getData cache for the first open
+  try { SpreadsheetApp.flush(); } catch (eF) { try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ' (flush final): ' + String((eF && eF.message) || eF).slice(0, 200), ''); SpreadsheetApp.flush(); } catch (eG) {} if (!esErrorTemporal_(eF)) { /* nothing is written after this point */ } } // round 69: last action; never throws // round 65 // round 54: leave a warm getData cache for the first open
   return r;
 }
 function rebuildFinanzasCuerpo_() {
@@ -3230,7 +3238,8 @@ function rebuildFinanzas_(opts) {
     const pk = String(s[0]);
     const barco = barcos[String(s[1])] || '';
     const b = bitBy[pk] || [];
-    const p = payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow);
+    const sg = String(s[SAL_SG] || '') === 'sí'; // round 69: Santiago-only departure: every automatic cost is 0
+    const p = payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow, sg);
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
     const bitG = {}; // round 41: litres per boat group (the bitácora's boat; no known boat → the Tours Barco group)
     b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) { gasBit += Number(x[8]); const gg = gasGrupo_(x[BIT_BARCO]), g2 = GAS_GRUPOS_.indexOf(gg) >= 0 ? gg : barco; bitG[g2] = (bitG[g2] || 0) + Number(x[8]); } });
@@ -3252,13 +3261,13 @@ function rebuildFinanzas_(opts) {
     const fruP = frutaElegible_(barco, tipo) ? frutaPersonas_(b, M, productos) : 0; // round 36
     // round 37: gasolina / fruta / café are costed LATER with the estimate of the departure's week (patched below); `base` = everything else
     gasDeps.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
-      activas: Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, bitG: bitG, gb: gb, fp: fruP, cafe: cafeOn ? 1 : 0 });
+      activas: sg ? 0 : Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, bitG: bitG, gb: gb, fp: fruP, cafe: cafeOn ? 1 : 0 });
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
     // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
     const costoAd = Math.round((p.extMonto || 0) * 100) / 100;
     const aj = (ajBy[pk] || {}).total || 0; // round 20: pay adjustments + extra costs of this departure (signed)
     const trD = trAsg[pk] || { mxn: 0, hoteles: 0 }; // round 49
-    const ramD = ramAsg[pk] || null; // round 68
+    const ramD = sg ? null : (ramAsg[pk] || null); // round 68
     const total = beb + hie + desayuno + trip + costoAd + aj + trD.mxn + (ramD ? ramD.mxn : 0);
     const ingreso = Number(s[17]) || 0;
     const alerts = [];

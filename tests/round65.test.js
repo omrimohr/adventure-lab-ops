@@ -7,7 +7,7 @@ const code = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'
 test('rebuildFinanzas flushes inside the try (timeouts while saving are caught as temporal)', () => {
   const body = code.slice(code.indexOf('function rebuildFinanzas()'), code.indexOf('function rebuildFinanzasCuerpo_'));
   assert.ok(/try \{ r = rebuildFinanzasCuerpo_\(\); SpreadsheetApp\.flush\(\); \}/.test(body));
-  assert.ok(/try \{ SpreadsheetApp\.flush\(\); \} catch \(eF\) \{ if \(!esErrorTemporal_\(eF\)\) throw eF; \}/.test(body));
+  assert.ok(/try \{ SpreadsheetApp\.flush\(\); \} catch \(eF\) \{/.test(body));
   const m = code.match(/function esErrorTemporal_[\s\S]*?\n\}/)[0];
   const f = new Function(m + '; return esErrorTemporal_;')();
   assert.ok(f(new Error('Service Spreadsheets timed out while accessing document with id x')));

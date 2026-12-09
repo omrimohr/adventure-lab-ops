@@ -2443,6 +2443,7 @@ const RPT_QUIET_RE = /^Bitácora de .+ en salida de |^¿De qué barco es esta bi
 function rptCancPend_(d) { return rptCanc_(d) && !rptPase_(d) && !!d.cn.need && !(d.aj || []).some(cancDecision_); }
 /** Pure: open warnings of one departure (strings). Length = the app's depAlertN. */
 function depAvisos_(d, nowKey) {
+  if (d && d.sg) return []; // round 69: Santiago-only departure: no alerts at all
   const st = String((d && d.alerts) || '').split(' | ').filter(x => x && !RPT_QUIET_RE.test(x));
   let a;
   if (rptPase_(d)) a = st.filter(x => !/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/.test(x) && !/^Costo adicional sin monto/.test(x));

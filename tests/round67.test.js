@@ -17,6 +17,8 @@ const SG_AFF = { name: 'Santiago Perez Grovas', shortname: 'santiagoperezgrovas-
 function bk(pk, av, o) {
   const p = F.booking({ pk: pk, av: av, item: 694472, itemName: 'Private Rooftop Catamaran', start: '2026-12-08T15:00:00Z', end: '2026-12-08T18:00:00Z', customers: [F.cust(100, 'Adult')], paid: 300000, invoice: 100000, crew: [F.CREW[0]] });
   Object.assign(p.booking, o || {});
+  const b0 = p.booking, sg0 = (b0.affiliate_company && /santiago/i.test(b0.affiliate_company.name || '')) || (b0.booked_by && /santiago/i.test(b0.booked_by.name || ''));
+  if (sg0 && !(o && o.price)) { b0.receipt_total = 0; b0.amount_paid = 0; } // round 69: Santiago = $0 booking
   return p;
 }
 
@@ -114,7 +116,7 @@ test('weekly report: Santiago gross / neto do not enter bruto, neto or comisión
 });
 
 test('client wiring: pill, "no es ingreso" in card / detail / booking row / booking sheet; versions bumped together', () => {
-  assert.ok(/const APP_VER='v59'/.test(html)); assert.ok(/const CACHE = 'al-ops-v59'/.test(sw));
+  assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
   assert.ok(/const moneyD=\(d,net,est\)=>d&&d\.sg\?sgQ\('no es ingreso'\):money2\(grossOf\(d\),net,est\)/.test(html));
   assert.ok(html.indexOf("b.sg?sgQ():money2(b.gross") >= 0, 'booking row');
   assert.ok(html.indexOf("b.sg?`<div class=\"cell c\"><span class=\"main t\">${sgQ()}</span></div>`:moneyRows(b)") >= 0, 'booking sheet');

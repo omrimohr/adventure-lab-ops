@@ -333,7 +333,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .drow.dcompact{padding-block:8px}
 .drow.dquiet{padding-block:6px;background:var(--paper2)}.drow.dquiet .cn,.drow.dquiet .mq,.drow.dquiet .ki{color:var(--ink3);font-size:13px}.drow.dquiet .mq{flex:none;display:inline-flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.drow.dquiet .mst{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25}.drow.dquiet .mns{font-size:11px;color:var(--ink3)}.drow.dquiet .mns.pend{color:var(--orange)}.drow.dquiet .aw{color:var(--orange);display:inline-flex;align-items:center;gap:2px}.drow.dquiet .l1{min-height:20px}.drow.dquiet .px{flex:none;color:var(--ink3);font-size:13px;white-space:nowrap}
 .drow.dcanc .ln{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1}.drow.dcanc .cn s{text-decoration-thickness:1px}.drow.dcanc .l2c{display:block;font-size:12px;line-height:16px;margin-top:2px;color:var(--ink3);font-variant-numeric:tabular-nums}.drow.dcanc .ql{color:var(--orange);font-weight:500}
-.sgp{display:inline-block;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink3);font-weight:400;white-space:nowrap;vertical-align:1px}.sgq{font-size:12px;font-weight:400;color:var(--ink3)}
+.sgban{background:var(--fill);color:var(--ink3);border-radius:10px;padding:10px 14px;margin:8px 16px;font-size:13px}.dsg{opacity:.75}.sgp{display:inline-block;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink3);font-weight:400;white-space:nowrap;vertical-align:1px}.sgq{font-size:12px;font-weight:400;color:var(--ink3)}
 .cpill{flex:none;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink2);font-weight:500;white-space:nowrap}.cpill.q{background:none;box-shadow:inset 0 0 0 1px var(--orange);color:var(--orange)}
 .cancact{display:flex;gap:8px;padding:8px var(--px) 12px}.cancact .gbtn{flex:1;padding:0 8px;display:flex;align-items:center;justify-content:center}.cancact .gbtn.n{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink2)}
 .drow.dcompact .l1,.drow.dcompact .l2{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -614,7 +614,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v59';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v60';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -991,7 +991,7 @@ const NOSHOW_RE=/^No show/;
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
 const notaPend=d=>!!(d&&d.nb&&(d.nb.ida||d.nb.reg))&&!d.rev&&!(d.aj||[]).some(a=>a.tipo==='costo');
-const depAlerts=(d,nowKey)=>depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
+const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
 const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
 // Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
 const TABLAS_RE=/^\s*tablas de sup/i;
@@ -999,7 +999,7 @@ const tablasDe=(name,units)=>{if(!TABLAS_RE.test(String(name||'')))return null;c
 const tablasTxt=b=>b+(b===1?' tabla':' tablas');
 // 5 clientes + 1 instructor (solo si hay más tablas que pax); '' en otro caso
 const tablasDesglose=(boards,pax)=>{boards=Number(boards)||0;pax=Number(pax)||0;if(!(boards>pax&&pax>0))return '';const i=boards-pax;return pax+(pax===1?' cliente':' clientes')+' + '+i+(i===1?' instructor':' instructores')};
-const depAlertN=(d,nowKey)=>depAlerts(d,nowKey).length+(isPase(d)?[]:(d.crew||[]).filter(c=>(!c.r&&!c.ext)||c.alert)).length;
+const depAlertN=(d,nowKey)=>depAlerts(d,nowKey).length+(isPase(d)||d.sg?[]:(d.crew||[]).filter(c=>(!c.r&&!c.ext)||c.alert)).length;
 // Costos adicionales (texto libre ya leído por el servidor: ca = {items:[{label,amount,ext}], total, unparsed, rest:[..], raw})
 // Alertas de un externo sin la de nota (esa se pinta aparte)
 const extAlerts=x=>String((x&&x.alert)||'').split(' | ').filter(a=>a&&!/^Falta nota/.test(a));
@@ -1505,7 +1505,7 @@ const depsOn=d=>S.deps.filter(x=>x.date===d).sort((a,b)=>a.time<b.time?-1:1);
 // Estado de la bitácora (viene de la columna "Bitácora" de Salidas)
 const isFut=d=>d.date>TODAY||(d.date===TODAY&&d.time>NOW&&d.bit==='Sin bitácora');
 function status(d){
-  if(isCanc(d)||noOp(d))return 'canc';   // cancelada (o no operada, round 55): no hay bitácora que exigir ni revisión
+  if(isCanc(d)||noOp(d)||d.sg)return 'canc';   // ronda 69: salida solo de Santiago ($0) = gris, sin bitácora ni revisión // cancelada (o no operada, round 55): no hay bitácora que exigir ni revisión
   if(isFut(d))return 'prog';
   if(d.bit==='Completa')return 'ok';
   if(d.bit==='Falta regreso')return 'sal';
@@ -1683,7 +1683,8 @@ dep(id){
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',d.sg?'<span class="sgp">Santiago</span>':'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
-  const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d); // round 63: cambios en FareHarbor que no envían webhook
+  const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d)&&!d.sg; // round 63: cambios en FareHarbor que no envían webhook
+  if(d.sg)h+='<div class="crewhint sgban">Reserva de Santiago: no cuenta (sin costo, sin bitácora, sin pax)</div>';
   if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
@@ -1698,7 +1699,7 @@ dep(id){
   if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
     if(tb===null)return `<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}${esBarcoRes(r.name,S.boats)?' pax':''}</span></div>`;  // round 62: boats show guests assigned (not capacity)
     const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div><div class="crewhint">¿Cambiaste los barcos en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
-  if(!pase)h+=bitSection(d,fut);
+  if(!pase&&!d.sg)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
     return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+(extCompact(x.note)?esc(extCompact(x.note)):'Externo')+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${x.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(x.alert)}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
@@ -2473,7 +2474,14 @@ function noOpCard(d,sec){
     <span class="l1"><span class="ln"><span class="cn"><s>${d.time} ${esc(d.item)}</s></span><span class="cpill">No operada</span></span><span class="mq"></span></span>
     <span class="l2c">Sin reservas activas (reprogramadas o canceladas) · Costo ${fmt(c?c.tot:0)}</span></button>`;
 }
+function sgCard(d,sec){
+  const c=cost(d);
+  return `<button class="drow dquiet dcanc dcard dsg s-${sec||'x'}" data-dep="${d.id}">
+    <span class="l1"><span class="ln"><span class="cn"><s>${d.time} ${esc(d.item)}</s></span><span class="cpill">Santiago</span></span><span class="mq"></span></span>
+    <span class="l2c">Reserva de Santiago · sin costo ni ingreso</span></button>`;
+}
 function depCard(d,sec){
+  if(d.sg)return sgCard(d,sec);   // ronda 69: visible pero gris; no afecta nada
   if(noOp(d))return noOpCard(d,sec);
   if(isCanc(d))return cancCard(d,sec);
   const st=status(d),n=netOf(d),fut=st==='prog',est=d.netSource==='estimado',bp=bitParts(d,nowKey());

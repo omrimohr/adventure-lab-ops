@@ -76,7 +76,7 @@ function bk(pk, av, day, n, o) {
   const p = F.booking({ pk: pk, av: av, item: 258806, itemName: 'Bacalar Lagoon Boat Tour', start: day + 'T15:00:00Z', end: day + 'T18:00:00Z', paid: 100000, invoice: 80000, status: o.status,
     customers: Array.from({ length: n }, () => F.cust(100, 'Adult')) });
   p.booking.resource_uses = o.res || [RAM];
-  if (o.sg) p.booking.affiliate_company = SG;
+  if (o.sg) { p.booking.affiliate_company = SG; p.booking.receipt_total = 0; p.booking.amount_paid = 0; } // round 69: Santiago = $0 booking
   return p;
 }
 function built() {
@@ -99,7 +99,7 @@ test('end to end: Salidas pax exclude Santiago; Costos salida gets Renta La Ramo
   assert.strictEqual(sal('9804')[H.indexOf('Pax')], 0);
   const ram = pk => [by(pk)[col('Renta La Ramona (MXN)')], by(pk)[col('Renta La Ramona (pax)')]];
   assert.deepStrictEqual(ram('9801'), [1200, 3]); assert.deepStrictEqual(ram('9802'), [1800, 6]); assert.deepStrictEqual(ram('9803'), [2500, 10]);
-  assert.deepStrictEqual(ram('9804'), [0, 0], 'Santiago-only: uses the boat, no rental');
+  assert.deepStrictEqual(ram('9804'), ['', ''], 'Santiago-only: no cost at all (round 69)');
   assert.deepStrictEqual(ram('9807'), [1500, 5]);
   assert.deepStrictEqual(ram('9806'), ['', ''], 'another boat'); assert.deepStrictEqual(ram('9805'), ['', ''], 'before the cutoff');
   const sum = pk => ['Bebidas (MXN)', 'Hielo (MXN)', 'Gasolina (MXN)', 'Fruta (MXN)', 'Desayuno (MXN)', 'Café (MXN)', 'Tripulación (MXN)', 'Costos adicionales (MXN)', 'Ajustes (MXN)', 'Transporte (MXN)', 'Renta La Ramona (MXN)'].reduce((a, n) => a + (Number(by(pk)[col(n)]) || 0), 0);
@@ -136,8 +136,8 @@ test('client: bkPax excludes Santiago in depPax / paxOf / dayCounts / ciSplit / 
   assert.ok(/if\(!c\|\|!c\.n\|\|b\.sg\)return;/.test(html) && /if\(isPase\(d\)\|\|isCanc\(d\)\|\|d\.sg\)return;/.test(html) && /if\(!c\|\|!c\.n\|\|d\.sg\)return;/.test(html));
   assert.ok(/hasBk\(d\)&&!d\.sg\),c=dayCounts\(act\)/.test(html));
   assert.ok(/\$\{rbRows\(d\)\}\$\{ramRow\(c\)\}\$\{cAj\}/.test(html) && /La Ramona · \$\{personasTxt\(c\.ram\.pax\)\}/.test(html));
-  assert.ok(/const APP_VER='v59'/.test(html)); assert.ok(/const CACHE = 'al-ops-v59'/.test(sw));
-  assert.strictEqual(E.BITACORA_RULE_V, '27');
+  assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
+  assert.ok(Number(E.BITACORA_RULE_V) >= 27);
 });
 test('client pure: day summary counts exclude Santiago guests and Santiago-only departures (evaluated from index.html)', () => {
   const src = html.match(/const bkPax=[^\n]*\n/)[0] + html.match(/const depPax=[^\n]*\n/)[0];

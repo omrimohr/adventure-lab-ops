@@ -48,7 +48,7 @@ test('depBack: Eventuales person → person view with id; stock; default Operaci
 });
 test('wiring: detail hides Resources/Bitácora/Tripulación for day passes, keeps Costos "+ Agregar"; evdep opens the detail', () => {
   assert.ok(/if\(!isCanc\(d\)&&!pase\)h\+=`<div class="group">\$\{gh\('resources'/.test(html));
-  assert.ok(/if\(!pase\)h\+=bitSection\(d,fut\)/.test(html));
+  assert.ok(/if\(!pase&&!d\.sg\)h\+=bitSection\(d,fut\)/.test(html));
   assert.ok(/if\(!pase\)h\+=`<div class="group">\$\{gh\('crew'/.test(html));
   assert.ok(/data-ajnew="\$\{esc\(d\.id\)\}\|costo\|"/.test(html));
   assert.ok(/S\.depFrom='ev\|'\+\(stackView&&stackView\.arg\|\|''\);stackView=\{name:'dep',arg:a\[1\]\}/.test(html));
