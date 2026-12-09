@@ -18,7 +18,7 @@ function bk(pk, av, o) {
   const p = F.booking({ pk: pk, av: av, item: 694472, itemName: 'Private Rooftop Catamaran', start: '2026-12-08T15:00:00Z', end: '2026-12-08T18:00:00Z', customers: [F.cust(100, 'Adult')], paid: 300000, invoice: 100000, crew: [F.CREW[0]] });
   Object.assign(p.booking, o || {});
   const b0 = p.booking, sg0 = (b0.affiliate_company && /santiago/i.test(b0.affiliate_company.name || '')) || (b0.booked_by && /santiago/i.test(b0.booked_by.name || ''));
-  if (sg0 && !(o && o.price)) { b0.receipt_total = 0; b0.amount_paid = 0; } // round 69: Santiago = $0 booking
+  if (sg0 && !(o && o.price)) { b0.receipt_total = 0; b0.amount_paid = 0; b0.invoice_price = 0; } // round 69: Santiago = $0 booking
   return p;
 }
 

@@ -76,7 +76,7 @@ function bk(pk, av, day, n, o) {
   const p = F.booking({ pk: pk, av: av, item: 258806, itemName: 'Bacalar Lagoon Boat Tour', start: day + 'T15:00:00Z', end: day + 'T18:00:00Z', paid: 100000, invoice: 80000, status: o.status,
     customers: Array.from({ length: n }, () => F.cust(100, 'Adult')) });
   p.booking.resource_uses = o.res || [RAM];
-  if (o.sg) { p.booking.affiliate_company = SG; p.booking.receipt_total = 0; p.booking.amount_paid = 0; } // round 69: Santiago = $0 booking
+  if (o.sg) { p.booking.affiliate_company = SG; p.booking.receipt_total = 0; p.booking.amount_paid = 0; p.booking.invoice_price = 0; } // round 69: Santiago = $0 booking
   return p;
 }
 function built() {

@@ -25,7 +25,7 @@ function bk(pk, av, o, paid) {
 test('esSantiago_: only a $0 booking is Santiago\'s; a price makes it a normal booking', () => {
   assert.strictEqual(E.esSantiago_({ affiliate_company: SG_AFF, receipt_total: 0, amount_paid: 0 }), true);
   assert.strictEqual(E.esSantiago_({ affiliate_company: SG_AFF }), true, 'absent price = 0');
-  assert.strictEqual(E.esSantiago_({ affiliate_company: SG_AFF, receipt_total: 150000, amount_paid: 0 }), false);
+  assert.strictEqual(E.esSantiago_({ affiliate_company: SG_AFF, receipt_total: 150000, amount_paid: 0, invoice_price: 150000 }), false);
   assert.strictEqual(E.esSantiago_({ affiliate_company: SG_AFF, receipt_total: 0, amount_paid: 50000 }), false);
   assert.strictEqual(E.esSantiago_({ affiliate_company: { name: 'Otro' }, receipt_total: 0 }), false);
 });
@@ -83,5 +83,5 @@ test('app: Santiago-only departure is a gray quiet card, banner in the detail, n
   assert.ok(/depAlerts=\(d,nowKey\)=>d&&d\.sg\?\[\]/.test(html));
   assert.ok(/if \(d && d\.sg\) return \[\];/.test(app));
   assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
-  assert.strictEqual(E.BITACORA_RULE_V, '28');
+  assert.strictEqual(E.BITACORA_RULE_V, '29');
 });
