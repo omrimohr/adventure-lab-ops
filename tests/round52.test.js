@@ -23,7 +23,7 @@ test('titularDe_: headline of the LATEST active customer booking that has one; e
   assert.strictEqual(E.titularDe_([]), ''); assert.strictEqual(E.titularDe_([b(null)]), '');
 });
 test('Salidas gets Titular as the LAST column (header-stale → one recompute); computeSalida_ fills it; getData dep.hl', () => {
-  const H = J(E.SAL_HEADERS); assert.strictEqual(H[H.length - 1], 'Titular'); assert.strictEqual(E.SAL_TITULAR, H.length - 1);
+  const H = J(E.SAL_HEADERS); assert.strictEqual(H[H.length - 2], 'Titular'); assert.strictEqual(E.SAL_TITULAR, H.length - 2);
   assert.strictEqual(E.salHeaderStale_(H.slice(0, -1)), true); assert.strictEqual(E.salHeaderStale_(H), false);
   assert.ok(/hl: String\(s\[SAL_TITULAR\] \|\| ''\)/.test(app));
 });

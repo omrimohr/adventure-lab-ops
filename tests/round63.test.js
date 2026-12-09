@@ -32,7 +32,7 @@ test('hints: check-in / no show under Bookings, hora / titular under the title; 
 test('BIT_NO_APLICA_AV: explicit list, availability 2014354328 with the reason; helper is pk-string based', () => {
   assert.strictEqual(E0().BIT_NO_APLICA_AV['2014354328'], 'Item archivado en FareHarbor (27 nov)');
   assert.strictEqual(E0().bitNoAplicaAv_(2014354328), true); assert.strictEqual(E0().bitNoAplicaAv_('5001'), false); assert.strictEqual(E0().bitNoAplicaAv_(''), false);
-  assert.strictEqual(E0().BITACORA_RULE_V, '25');
+  assert.strictEqual(Number(E0().BITACORA_RULE_V) >= 25, true);
 });
 function E0() { return loadNew().ex; }
 test('computeSalida_: listed availability → Bitácora "No aplica" (no OPS booking needed); others unchanged; saludAlerts_ skips it', () => {

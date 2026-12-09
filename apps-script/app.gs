@@ -475,8 +475,10 @@ function buildDeps_(inp) {
       url: String(r[32] || ''), // FareHarbor dashboard link of the booking ('' until the Reservas rebuild fills it)
       pk: String(r[0]), note: String(r[21] || ''), paid: r2_(numOr_(r[23], 0)), aff: String(r[18] || ''), src: String(r[19] || ''), by: String(r[20] || ''),
       created: r[25] ? fmtDate_(r[25], 'yyyy-MM-dd HH:mm') : '', ci: ciFrom_(r[33], r[34], r[35]), campos: String(r[36] || ''), tel: String(r[37] || ''),
-      res: applyResNames_(resFromText_(r[RES_REC]), inp.M).map(x => ({ pk: x.pk, n: x.n, c: x.name })) // round 64: this booking's resources (current names)
+      res: applyResNames_(resFromText_(r[RES_REC]), inp.M).map(x => ({ pk: x.pk, n: x.n, c: x.name })), // round 64: this booking's resources (current names)
+      sg: r[RES_SG] === 'sí' // round 67: Santiago's booking (not our income; neto 0)
     }, moneyFrom_(r)));
+    const soloSg = String(s[SAL_SG] || '') === 'sí'; // round 67: every active customer booking is Santiago's
     // round 24: cancelled CUSTOMER bookings (money kept counts as income; never pax). need = all cancelled, crew with a rate, no Salida bitácora, date reached
     const cancRows = (resBy[pk] || []).filter(r => r[2] === 'cancelled' && !r[13]).sort((a, b) => Number(a[0]) - Number(b[0]));
     const salio = bits.some(b => String(b[5]) === 'Salida');
@@ -487,14 +489,14 @@ function buildDeps_(inp) {
       const dt = fmtDate_(s[6], 'yyyy-MM-dd');
       return { all: all, n: bks.length, bks: bks, kept: r2_(bks.reduce((a, x) => a + x.kept, 0)), net: r2_(Number(s[SAL_CCOBRO]) || 0), est: bks.some(x => x.est),
         at: String(s[SAL_CHORA] || ''), min: isNaN(min) ? null : min, salio: salio,
-        need: all && !salio && (inp.barcos[String(s[1])] || '') !== 'otro' && crew.some(c => c.pay && c.pay.rate !== undefined) && (!inp.today || dt <= inp.today) };
+        need: all && !salio && !soloSg && (inp.barcos[String(s[1])] || '') !== 'otro' && crew.some(c => c.pay && c.pay.rate !== undefined) && (!inp.today || dt <= inp.today) };
     })() : null;
     const firstUrl = list => { for (let i = 0; i < list.length; i++) if (urls[list[i]]) return urls[list[i]]; return ''; };
     const k = costBy[pk];
     const barco = inp.barcos[String(s[1])] || '';
     return {
       id: pk, itemPk: String(s[1]), date: fmtDate_(s[6], 'yyyy-MM-dd'), time: fmtDate_(s[6], 'HH:mm'), end: s[7] ? fmtDate_(s[7], 'yyyy-MM-dd HH:mm') : '', item: (inp.itemNames && inp.itemNames[String(s[1])]) || String(s[2]), label: '', // round 25: current FareHarbor item name (Tours col B)
-      gross: r2_(bookings.reduce((a, x) => a + x.gross, 0)), res: applyResNames_(resFromText_(s[20]), inp.M), resKnown: String(s[23] || '') !== 'no', // round 25: current resource names (Recursos tab); round 38: resKnown was swallowed by this comment since round 25
+      gross: r2_(bookings.reduce((a, x) => a + (x.sg ? 0 : x.gross), 0)), sg: soloSg, res: applyResNames_(resFromText_(s[20]), inp.M), resKnown: String(s[23] || '') !== 'no', // round 25: current resource names (Recursos tab); round 38: resKnown was swallowed by this comment since round 25
       hl: String(s[SAL_TITULAR] || ''), // round 52: public short name (FareHarbor availability headline)
       boat: BARCO_LABEL[barco] || '', barco: barco, tipo: String(s[3] || ''), crew: crew, bookings: bookings,
       out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb.map(x => x.none ? x : Object.assign({}, x, { url: firstUrl((x.pks || [x.pk]).map(String)) })), // round 57: each bitácora carries its FareHarbor link; round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
@@ -575,7 +577,7 @@ function saludAlerts_(inp) {
   const from = addDays_(today, -7), miss = [];
   (inp.salidas || []).forEach(s => {
     const past = s.fecha < today || (s.fecha === today && hhmm >= '21:00');
-    if (!past || s.fecha < from || !(s.activas > 0) || (s.bitacora === 'No aplica' && !s.hasOps) || bitNoAplicaAv_(s.av) || s.bitacora === 'Completa') return;
+    if (!past || s.fecha < from || !(s.activas > 0) || (s.bitacora === 'No aplica' && !s.hasOps) || s.sg || bitNoAplicaAv_(s.av) || s.bitacora === 'Completa') return;
     miss.push(s);
   });
   miss.sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
@@ -1063,7 +1065,7 @@ function gdShared_(ss, desde, hasta, today, st) {
   const fh = T('fhInfo_ (Raw tail, Errores)', () => fhInfo_(ss, today));
   const inRecent = windowTest_(addDays_(today, -8), '9999-12-30');
   const salSlim = salidas.filter(r => inRecent(r[6])).map(r => ({ av: String(r[0]), fecha: fmtDate_(r[6], 'yyyy-MM-dd'), hora: fmtDate_(r[6], 'HH:mm'), item: String(r[2]),
-    activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]) }));
+    activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]), sg: String(r[SAL_SG] || '') === 'sí' }));
   const lastRawMs = T('lastRawMs_', () => lastRawMs_(ss));
   const cancelAl = cancelAlerts_(deps, today), bitErrAl = bitErrAlerts_(deps, today), estAv = estAvisos_(estRows, cfg.estimado_umbral, today);
   const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
@@ -2449,7 +2451,7 @@ function rptGate_(deps, nowKey) {
  * → {req, total, done, falta (number of departures not revisadas), texto "N salidas sin revisar" | '', deps [{av, date, time, item}]}
  */
 function rptRevisadas_(deps) {
-  const need = (deps || []).filter(d => (d.bookings || []).length && !rptPase_(d) && !rptCanc_(d));
+  const need = (deps || []).filter(d => (d.bookings || []).length && !rptPase_(d) && !rptCanc_(d) && !d.sg); // round 67: Santiago-only departures are not reviewed
   const miss = need.filter(d => !d.rev);
   const n = miss.length;
   return { req: true, total: need.length, done: need.length - n, falta: n, texto: n ? n + (n === 1 ? ' salida sin revisar' : ' salidas sin revisar') : '',

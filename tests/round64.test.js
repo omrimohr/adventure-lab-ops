@@ -24,7 +24,7 @@ test('bookingResText_: unique by pk, use_count summed, separators stripped, OPS 
 });
 test('RES_HEADERS: "Recursos" is the LAST column (RES_REC); stale header triggers the one rebuild', () => {
   const H = E.RES_HEADERS;
-  assert.strictEqual(H[H.length - 1], 'Recursos'); assert.strictEqual(E.RES_REC, H.length - 1); assert.strictEqual(H[E.RES_TR], 'Transporte (hotel)');
+  assert.strictEqual(H[H.length - 2], 'Recursos'); assert.strictEqual(E.RES_REC, H.length - 2); assert.strictEqual(H[H.length - 1], 'Santiago'); assert.strictEqual(H[E.RES_TR], 'Transporte (hotel)');
   assert.ok(E.resHeaderStale_(H.slice(0, -1)));
   assert.ok(!E.resHeaderStale_(H));
 });

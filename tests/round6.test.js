@@ -50,23 +50,23 @@ test('camposText_: non-bitácora answers only; excludes OPS customers and Uso pr
 
 test('reservaRow_ appends Check-in / No show / Check-in detalle / Campos / Teléfono at the END (OPS rows: blank except phone)', () => {
   const H = E.RES_HEADERS, n = H.length;
-  assert.deepStrictEqual(J(H.slice(-18, -13)), ['Check-in', 'No show', 'Check-in detalle', 'Campos', 'Teléfono']);
+  assert.deepStrictEqual(J(H.slice(-19, -14)), ['Check-in', 'No show', 'Check-in detalle', 'Campos', 'Teléfono']);
   assert.strictEqual(H.indexOf('Link FareHarbor'), 32, 'earlier columns did not move');
   const p = bk(7010, 9400, [cu(100, 'Adult', { type: 'checked-in' }), cu(100, 'Adult', null), cu(100, 'Adult', { name: 'No show' })]); p.booking.contact.normalized_phone = '+529831112233'; p.booking.contact.phone = '983 111 2233';
   p.booking.custom_field_values = [F.cfv(555, 'Hotel', 'Magic')];
   const row = J(E.reservaRow_(p.booking, 'now', 5, { 258806: { tipo: 'compartido', fields: [] } }, {}, null));
   assert.strictEqual(row.length, n);
-  assert.deepStrictEqual(row.slice(-18, -13), ['1 de 3', 1, 'Adult:in|Adult:pending|Adult:noshow', 'Hotel: Magic', '+529831112233']);
+  assert.deepStrictEqual(row.slice(-19, -14), ['1 de 3', 1, 'Adult:in|Adult:pending|Adult:noshow', 'Hotel: Magic', '+529831112233']);
   const p2 = bk(7011, 9400, [cu(100, 'Adult', null)]); p2.booking.contact.phone = '983 999 0000';
-  assert.strictEqual(J(E.reservaRow_(p2.booking, 'now', 5, { 258806: { tipo: 'compartido', fields: [] } }, {}, null)).slice(-14)[0], '983 999 0000', 'phone falls back to contact.phone');
+  assert.strictEqual(J(E.reservaRow_(p2.booking, 'now', 5, { 258806: { tipo: 'compartido', fields: [] } }, {}, null)).slice(-15)[0], '983 999 0000', 'phone falls back to contact.phone');
   const o = bk(7012, 9400, [cu(1331886, 'OPS · Salida', { type: 'checked-in' })]);
-  assert.deepStrictEqual(J(E.reservaRow_(o.booking, 'now', 5, {}, {}, null)).slice(-18, -13), ['', '', '', '', '']);
+  assert.deepStrictEqual(J(E.reservaRow_(o.booking, 'now', 5, {}, {}, null)).slice(-19, -14), ['', '', '', '', '']);
   const none = bk(7013, 9400, [cu(100, 'Adult', null)]);
-  assert.deepStrictEqual(J(E.reservaRow_(none.booking, 'now', 5, { 258806: { tipo: 'compartido', fields: [] } }, {}, null)).slice(-18, -13), ['0 de 1', 0, 'Adult:pending', '', '']);
+  assert.deepStrictEqual(J(E.reservaRow_(none.booking, 'now', 5, { 258806: { tipo: 'compartido', fields: [] } }, {}, null)).slice(-19, -14), ['0 de 1', 0, 'Adult:pending', '', '']);
 });
 
 test('headers + rule version: Salidas ends with Check-in / No show; BITACORA_RULE_V is 6', () => {
-  assert.deepStrictEqual(J(E.SAL_HEADERS.slice(-9, -6)), ['Check-in', 'No show', 'Recursos conocidos']);
+  assert.deepStrictEqual(J(E.SAL_HEADERS.slice(-10, -7)), ['Check-in', 'No show', 'Recursos conocidos']);
   assert.ok(/^\d+$/.test(E.BITACORA_RULE_V));
   assert.strictEqual(E.bitacoraRuleStale_('4'), true);
 });
@@ -108,7 +108,7 @@ test('end to end: webhook → Reservas/Salidas check-in columns, alert "No show:
 test('old sheets without the new columns: header repaired and rebuild pending on the next webhook (never lost)', () => {
   const e = env();
   e.post(bk(7201, 9401, [cu(100, 'Adult', null)])); e.G.ex.ensureMapeos_(e.ss); e.G.ex.rebuildAll();
-  const H = N.ex.RES_HEADERS, rs = e.ss.getSheetByName('Reservas'); rs._d.rows[0] = H.slice(0, H.length - 12); delete e.fe.props.REBUILD_PENDING;
+  const H = N.ex.RES_HEADERS, rs = e.ss.getSheetByName('Reservas'); rs._d.rows[0] = H.slice(0, H.length - 13); delete e.fe.props.REBUILD_PENDING;
   e.post(bk(7202, 9401, [cu(100, 'Adult', { type: 'checked-in' })]));
   assert.strictEqual(e.fe.props.REBUILD_PENDING, '1');
   assert.strictEqual(e.ss.getSheetByName('Reservas')._d.rows[0][H.length - 1], H[H.length - 1]);

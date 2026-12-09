@@ -333,6 +333,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .drow.dcompact{padding-block:8px}
 .drow.dquiet{padding-block:6px;background:var(--paper2)}.drow.dquiet .cn,.drow.dquiet .mq,.drow.dquiet .ki{color:var(--ink3);font-size:13px}.drow.dquiet .mq{flex:none;display:inline-flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.drow.dquiet .mst{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.25}.drow.dquiet .mns{font-size:11px;color:var(--ink3)}.drow.dquiet .mns.pend{color:var(--orange)}.drow.dquiet .aw{color:var(--orange);display:inline-flex;align-items:center;gap:2px}.drow.dquiet .l1{min-height:20px}.drow.dquiet .px{flex:none;color:var(--ink3);font-size:13px;white-space:nowrap}
 .drow.dcanc .ln{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1}.drow.dcanc .cn s{text-decoration-thickness:1px}.drow.dcanc .l2c{display:block;font-size:12px;line-height:16px;margin-top:2px;color:var(--ink3);font-variant-numeric:tabular-nums}.drow.dcanc .ql{color:var(--orange);font-weight:500}
+.sgp{display:inline-block;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink3);font-weight:400;white-space:nowrap;vertical-align:1px}.sgq{font-size:12px;font-weight:400;color:var(--ink3)}
 .cpill{flex:none;font-size:11px;line-height:16px;padding:0 8px;border-radius:999px;background:var(--fill);color:var(--ink2);font-weight:500;white-space:nowrap}.cpill.q{background:none;box-shadow:inset 0 0 0 1px var(--orange);color:var(--orange)}
 .cancact{display:flex;gap:8px;padding:8px var(--px) 12px}.cancact .gbtn{flex:1;padding:0 8px;display:flex;align-items:center;justify-content:center}.cancact .gbtn.n{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink2)}
 .drow.dcompact .l1,.drow.dcompact .l2{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -613,7 +614,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v57';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v58';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -914,6 +915,10 @@ function bitParts(d,nowKey){
 }
 // Dinero: bruto (total del recibo de FareHarbor, verde) arriba y neto (Net Revenue Collected + comisión de procesamiento, o estimado) abajo, más chico. (Round 45: el dueño probó neto arriba y volvió a bruto arriba, en TODAS partes.)
 // net: número | null (pendiente) | undefined (no mostrar). est: el neto es estimado.
+// Round 67: reservas de Santiago Perez Grovas (La Ramona): no son ingreso nuestro. Línea gris en lugar del monto verde.
+const SG_TXT='Santiago · no es ingreso';
+const sgQ=txt=>`<span class="sgq">${txt||SG_TXT}</span>`;
+const moneyD=(d,net,est)=>d&&d.sg?sgQ('no es ingreso'):money2(grossOf(d),net,est);   // d.sg = TODAS las reservas activas son de Santiago
 function money2(gross,net,est,big){
   const g=(gross===null||gross===undefined||gross==='')?'—':fmt(gross);
   const n=net===undefined?'':net===null?'<span class="mn pend">neto pendiente</span>':`<span class="mn"><small>neto</small> ${fmt(net)}${est?' <em>est.</em>':''}</span>`;
@@ -1676,7 +1681,7 @@ dep(id){
   if(!d)return topBar('Salida',bk)+'<div class="group"><div class="list"><div class="empty">No encontré esta salida.</div></div></div>';
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
-  let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
+  let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',d.sg?'<span class="sgp">Santiago</span>':'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d); // round 63: cambios en FareHarbor que no envían webhook
   if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
@@ -1685,8 +1690,8 @@ dep(id){
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
-    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
-    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
+    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
+    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${d.sg?sgQ('no es ingreso'):money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
   if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
@@ -1706,7 +1711,7 @@ dep(id){
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
-    <div class="cell"><span class="main t">Ingreso</span><span class="v">${money2(grossOf(d),n,est)}</span></div>
+    <div class="cell"><span class="main t">Ingreso</span><span class="v">${moneyD(d,n,est)}</span></div>
     <div class="cell"><span class="main t">Costo %</span><span class="v${n&&isTour(d)&&costCls(Math.round(c.tot/n*100))?' cp-'+costCls(Math.round(c.tot/n*100)):''}">${n?Math.round(c.tot/n*100)+'%':'—'}</span></div></div></div>`;
   else if(cAj||rbRows(d))h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list">${rbRows(d)}${cAj}</div></div>`;
   else if(!fut&&!isCanc(d)){ // ronda 48: el servidor aún no calculó esta salida → costo provisional en la app (tripulación + bebidas/hielo de la bitácora + ajustes)
@@ -1717,7 +1722,7 @@ dep(id){
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(pv.ev+pAj)}</span></div>
     ${rbRows(d)}${cAj}
     <div class="cell tot"><span class="main"><span class="t"><b>Costo total</b></span><div class="sn">Calculando… gasolina, fruta y café se suman en unos minutos.</div></span><span class="big">${fmt(tot)}</span></div>
-    <div class="cell"><span class="main t">Ingreso</span><span class="v">${money2(grossOf(d),n,est)}</span></div>
+    <div class="cell"><span class="main t">Ingreso</span><span class="v">${moneyD(d,n,est)}</span></div>
     <div class="cell"><span class="main t">Costo %</span><span class="v${n&&isTour(d)&&costCls(Math.round(tot/n*100))?' cp-'+costCls(Math.round(tot/n*100)):''}">${n?Math.round(tot/n*100)+'%':'—'}</span></div></div></div>`;}
   if(!fut&&!isCanc(d)){
     if(d.rev)h+=`<div class="group"><div class="list"><div class="cell"><span class="main t okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Revisado · ${esc(d.rev.by)} ${esc(revAt(d.rev))}${d.rev.pend?` <span class="sv${d.rev.pf?' bad':''}">${d.rev.pend}</span>`:''}</span></div></div></div>`;
@@ -2488,8 +2493,8 @@ function depCard(d,sec){
   const lnB=crew?`<span class="lt">${crew}</span>`:rent?'':'<span class="lt nores">Sin tripulación</span>';
   const cc=cost(d),cpc=!fut&&cc&&n!==null&&n>0&&isTour(d)?Math.round(cc.tot/n*100):null,cpk=costCls(cpc);   // round 45: costo % SIEMPRE en la línea 2 (derecha); "costo —" si aún no se sabe
   const cpT=fut?'':`<span class="cpl ${cpc!==null?(cpk?'cp-'+cpk:''):'cp-q'}">${cpc!==null?'costo '+cpc+' %':'costo —'}</span>`;   // línea 3 (derecha), siempre en tours pasados / de hoy
-  const bigM=d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross);
-  const netT=fut?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'neto '+fmt(n)+(est?' est.':'')}</span>`;
+  const bigM=d.sg?sgQ('no es ingreso'):d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross);
+  const netT=fut||d.sg?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'neto '+fmt(n)+(est?' est.':'')}</span>`;
   if(rent||d.barco==='otro'){
     // Rentas y pases: una sola línea gris (hora · nombre · pax ..... bruto). Solo el ⚠ conserva color.
     const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
@@ -2499,7 +2504,7 @@ function depCard(d,sec){
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
-    <span class="l2"><span class="tn">${esc(d.item)}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>${d.hl?`<span class="hl2">${esc(d.hl)}</span>`:''}
+    <span class="l2"><span class="tn">${esc(d.item)}${d.sg?' <span class="sgp">Santiago</span>':''}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>${d.hl?`<span class="hl2">${esc(d.hl)}</span>`:''}
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>
     <span class="l4">${bits}<span class="rt">${rt}</span></span></button>`;
@@ -2519,7 +2524,7 @@ function openBooking(depId,pk){
   const tys=String(b.types||'').split(/,\s*(?=\d+×\s)/).map(x=>x.trim()).filter(Boolean);
   if(tys.length)h+=`<div class="group">${gh('bookings','Tipos')}<div class="list">${tys.map(x=>{const m=/^(\d+)×\s*(.*)$/.exec(x);return m?row(esc(m[2]),m[1]):row(esc(x),'')}).join('')}</div></div>`;
   h+=`<div class="group">${gh('tag','Canal')}<div class="list">${row(b.aff?'Afiliado':'Origen',esc(b.aff||b.src||'—'))}${b.by?row('Creada por',esc(b.by)):''}${b.created?row('Creada',esc(fdate(b.created.slice(0,10))+' '+b.created.slice(11)),''):''}</div></div>`;
-  h+=`<div class="group">${gh('costos','Pago')}<div class="list dlist">${moneyRows(b).map(x=>`<div class="cell c${x.tot?' tot':''}"><span class="main t">${x.tot?'<b>'+esc(x.l)+'</b>':esc(x.l)}</span><span class="v${x.cls?' '+x.cls:''}">${x.tot?'<b>'+x.v+'</b>':x.v}</span></div>`).join('')}</div></div>`;
+  h+=`<div class="group">${gh('costos','Pago')}<div class="list dlist">${b.sg?`<div class="cell c"><span class="main t">${sgQ()}</span></div>`:moneyRows(b).map(x=>`<div class="cell c${x.tot?' tot':''}"><span class="main t">${x.tot?'<b>'+esc(x.l)+'</b>':esc(x.l)}</span><span class="v${x.cls?' '+x.cls:''}">${x.tot?'<b>'+x.v+'</b>':x.v}</span></div>`).join('')}</div></div>`;
   const dg=String(b.tel||'').replace(/\D/g,'');
   h+=`<div class="group">${gh('phone','Contacto')}<div class="list">${dg?`${row('Teléfono',esc(b.tel))}<div class="cbtns"><a class="gbtn wa" href="https://wa.me/${dg}" target="_blank" rel="noopener">WhatsApp</a><a class="gbtn" href="tel:+${dg}">Llamar</a></div>`:'<div class="empty">Sin teléfono.</div>'}</div></div>`;
   const cf=String(b.campos||'').split(' | ').filter(String);

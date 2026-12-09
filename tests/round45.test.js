@@ -28,7 +28,7 @@ test('card and detail colour the cost % with costCls (tours only)', () => {
   assert.ok(/Costo %<\/span><span class="v\$\{n&&isTour\(d\)&&costCls/.test(html));
 });
 test('card: bruto big, neto small beneath, costo on line 3; quiet rows stack bruto / neto', () => {
-  assert.ok(html.indexOf("const bigM=d.gross===null") >= 0 && html.indexOf("'neto '+fmt(n)+(est?' est.':'')") >= 0);
+  assert.ok(html.indexOf("d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)") >= 0 && html.indexOf("'neto '+fmt(n)+(est?' est.':'')") >= 0);
   assert.ok(html.indexOf("'costo —'") >= 0 && /class="cpl \$\{cpc!==null/.test(html));
   assert.ok(/<span class="l3 l3a">[^`]*\$\{cpT\}<\/span>/.test(html), 'costo label lives on line 3 (resources row)');
   assert.ok(html.indexOf('<span class="mst">') >= 0 && html.indexOf('class="mns">neto ${fmt(nq)}') >= 0 && html.indexOf("fut?'':nq===null") >= 0);
