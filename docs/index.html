@@ -614,7 +614,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v60';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v61';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2477,7 +2477,7 @@ function noOpCard(d,sec){
 function sgCard(d,sec){
   const c=cost(d);
   return `<button class="drow dquiet dcanc dcard dsg s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="cn"><s>${d.time} ${esc(d.item)}</s></span><span class="cpill">Santiago</span></span><span class="mq"></span></span>
+    <span class="l1"><span class="ln"><span class="cn">${d.time} ${esc(d.item)}</span><span class="cpill">Santiago</span></span><span class="mq"></span></span>
     <span class="l2c">Reserva de Santiago · sin costo ni ingreso</span></button>`;
 }
 function depCard(d,sec){

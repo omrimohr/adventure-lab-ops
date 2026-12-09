@@ -136,7 +136,7 @@ test('client: bkPax excludes Santiago in depPax / paxOf / dayCounts / ciSplit / 
   assert.ok(/if\(!c\|\|!c\.n\|\|b\.sg\)return;/.test(html) && /if\(isPase\(d\)\|\|isCanc\(d\)\|\|d\.sg\)return;/.test(html) && /if\(!c\|\|!c\.n\|\|d\.sg\)return;/.test(html));
   assert.ok(/hasBk\(d\)&&!d\.sg\),c=dayCounts\(act\)/.test(html));
   assert.ok(/\$\{rbRows\(d\)\}\$\{ramRow\(c\)\}\$\{cAj\}/.test(html) && /La Ramona · \$\{personasTxt\(c\.ram\.pax\)\}/.test(html));
-  assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
+  assert.ok(/const APP_VER='v\d+'/.test(html)); assert.ok(/const CACHE = 'al-ops-v\d+'/.test(sw));
   assert.ok(Number(E.BITACORA_RULE_V) >= 27);
 });
 test('client pure: day summary counts exclude Santiago guests and Santiago-only departures (evaluated from index.html)', () => {

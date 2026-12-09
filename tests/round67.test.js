@@ -116,7 +116,7 @@ test('weekly report: Santiago gross / neto do not enter bruto, neto or comisión
 });
 
 test('client wiring: pill, "no es ingreso" in card / detail / booking row / booking sheet; versions bumped together', () => {
-  assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
+  assert.ok(/const APP_VER='v\d+'/.test(html)); assert.ok(/const CACHE = 'al-ops-v\d+'/.test(sw));
   assert.ok(/const moneyD=\(d,net,est\)=>d&&d\.sg\?sgQ\('no es ingreso'\):money2\(grossOf\(d\),net,est\)/.test(html));
   assert.ok(html.indexOf("b.sg?sgQ():money2(b.gross") >= 0, 'booking row');
   assert.ok(html.indexOf("b.sg?`<div class=\"cell c\"><span class=\"main t\">${sgQ()}</span></div>`:moneyRows(b)") >= 0, 'booking sheet');

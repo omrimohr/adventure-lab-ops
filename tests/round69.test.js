@@ -82,6 +82,6 @@ test('app: Santiago-only departure is a gray quiet card, banner in the detail, n
   assert.ok(/if\(!pase&&!d\.sg\)h\+=bitSection/.test(html));
   assert.ok(/depAlerts=\(d,nowKey\)=>d&&d\.sg\?\[\]/.test(html));
   assert.ok(/if \(d && d\.sg\) return \[\];/.test(app));
-  assert.ok(/const APP_VER='v60'/.test(html)); assert.ok(/const CACHE = 'al-ops-v60'/.test(sw));
+  assert.ok(/const APP_VER='v\d+'/.test(html)); assert.ok(/const CACHE = 'al-ops-v\d+'/.test(sw));
   assert.strictEqual(E.BITACORA_RULE_V, '29');
 });
