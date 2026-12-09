@@ -382,7 +382,7 @@ const buy = (id, fecha, prod, cant, precio) => [id, fecha, 'Proveedor', prod, ca
 const cell = (e, pk, n) => (e.rows('Costos salida').find(r => String(r[0]) === pk) || [])[CH.indexOf(n)];
 test('Costos salida: Café = 150 g × price/kg (Config 240 when no purchase), independent of pax; unticked and sunset = 0; Café (g) column; total follows', () => {
   const e = built();
-  assert.deepStrictEqual(CH.slice(-4, -2), ['Café (MXN)', 'Café (g)']);
+  assert.deepStrictEqual(CH.slice(-6, -4), ['Café (MXN)', 'Café (g)']);
   assert.deepStrictEqual([cell(e, '9201', 'Café (MXN)'), cell(e, '9201', 'Café (g)')], [36, 150], 'sunrise 2 pax');
   assert.deepStrictEqual([cell(e, '9207', 'Pax'), cell(e, '9207', 'Café (MXN)')], [6, 36], 'sunrise 6 pax: the same 36');
   assert.deepStrictEqual([cell(e, '9202', 'Café (MXN)'), cell(e, '9202', 'Café (g)')], [0, 0], 'sunset');
@@ -498,7 +498,7 @@ test('buildMoves_: café stock moves only from ctx.cafeKg (pure), stock products
 // ---- app wiring (café) ----
 test('app wiring: Costos line "Café · 150 g" + est.; Configuración avanzada inputs for the two keys; Estimados shows grams', () => {
   assert.ok(/Café\$\{c\.cafeG\?' · '\+num\(c\.cafeG\)\+' g':''\}<\/span><span class="v">\$\{fmt\(c\.cafe\)\} <span class="est">est\.<\/span>/.test(html));
-  assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\)/.test(html) && /Gramos por salida/.test(html) && /MXN por kg/.test(html));
+  assert.ok(/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)/.test(html) && /Gramos por salida/.test(html) && /MXN por kg/.test(html));
   assert.ok(/c\.key==='cafe_gramos_salida'\?c\.valor\+' g'/.test(html) && /c\.key==='cafe_precio_kg'\?'\$'\+c\.valor\+'\/kg'/.test(html));
   assert.ok(/u==='g'\?num\(v\)\+' g'/.test(html), 'Estimados table: grams without $');
 });

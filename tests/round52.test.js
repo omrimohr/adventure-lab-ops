@@ -68,12 +68,12 @@ test('config desayuno_cliente 100 / desayuno_instructor 40 / desayuno_cant_desde
   assert.deepStrictEqual(J(E.validateConfig_('desayuno_cant_desde', '2026-12-10')), { key: 'desayuno_cant_desde', value: '2026-12-10' });
   assert.throws(() => E.validateConfig_('desayuno_cant_desde', '2026-13-40'), /inválida/);
   assert.ok(/desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor'/.test(app));
-  assert.ok(/x\.key === 'desayuno_cliente' \|\| x\.key === 'desayuno_instructor' \|\| x\.key === 'desayuno_cant_desde'\)\) setRebuildPending_/.test(app));
-  assert.ok(/estimado_umbral\|transporte_hotel\|desayuno_\)/.test(html));
+  assert.ok(/x\.key === 'desayuno_cliente' \|\| x\.key === 'desayuno_instructor' \|\| x\.key === 'desayuno_cant_desde' \|\| \/\^ramona_\/\.test\(x\.key\)\)\) setRebuildPending_/.test(app));
+  assert.ok(/estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)/.test(html));
 });
 const M = E.mapeosFromRows_([], [['4000001', 'Desayuno clientes', 'desayuno cliente', '', 'OK'], ['4000002', 'Desayuno instructores', 'desayuno instructor', '', 'OK'], ['3000001', 'Desayuno', 'desayuno', '', 'OK']], []);
 const bit = (pk, name, side, qty, txt) => ['9', 'x', 'y', 'z', 'w', side, name, pk, qty, txt === undefined ? '' : txt];
-const CFG = { desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05' };
+const CFG = { desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '1200', ramona_max: '2500', ramona_desde: '2026-12-01' };
 const D = (rows, o) => J(E.desayunoCosto_(rows, M, (o || {}).pax === undefined ? 5 : o.pax, !!(o || {}).sunrise, (o || {}).fecha || '2026-12-06', CFG, 100));
 test('desayunoCosto_: quantities cli × 100 + ins × 40; Regreso wins over Salida for the same field (never double); several fields add up', () => {
   assert.deepStrictEqual(D([bit('4000001', 'Desayuno clientes', 'Regreso', 14), bit('4000002', 'Desayuno instructores', 'Regreso', 2)]), { mxn: 1480, cli: 14, ins: 2, src: 'qty' });
@@ -107,7 +107,7 @@ test('desayunoDetalle_: "14 cli + 2 ins" | "tick" | empty', () => {
   ['none', 'old'].forEach(s => assert.strictEqual(E.desayunoDetalle_({ src: s }), ''));
 });
 test('Costos salida: Desayuno detalle is the LAST column; Desayuno (MXN) keeps its column; getData costs.desD; client line text', () => {
-  assert.strictEqual(CH[CH.length - 1], 'Desayuno detalle'); assert.strictEqual(CH[CH.indexOf('Desayuno (MXN)')], 'Desayuno (MXN)');
+  assert.strictEqual(CH[CH.length - 3], 'Desayuno detalle'); assert.strictEqual(CH[CH.indexOf('Desayuno (MXN)')], 'Desayuno (MXN)');
   assert.ok(/desD: String\(k\[25\] \|\| ''\)/.test(app) && /desD = desayunoCosto_\(b, M, paxN, sunrise/.test(code));
   assert.ok(/Desayuno\$\{desTxt\(c\.desD,d\)\}/.test(html));
   const fn = new Function('depPax', html.match(/function desTxt\(t,d\)\{.*\n/)[0] + '; return desTxt;')(() => ({ n: 5 }));

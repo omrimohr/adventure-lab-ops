@@ -614,7 +614,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v58';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v59';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -869,7 +869,8 @@ const hids=list=>String(list||'').split(',').map(x=>hid(x)).filter(Boolean).join
 // Personas y tipos de cliente: el desglose solo si hay más de un tipo distinto ("2× Adult, 1× Child" → "2 Adult · 1 Child")
 // round 25: pax desconocido (privado sin # de personas) → "? pax" (naranja); parcial → "5 + ? pax"
 const personasTxt=(n,q)=>q?(Number(n)>0?n+' + ? pax':'? pax'):n+' pax';
-const depPax=d=>({n:(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0),q:(d.bookings||[]).some(b=>!!b.paxQ)});
+const bkPax=b=>b&&b.sg?0:(Number(b&&b.pax)||0);   // ronda 68: los clientes de Santiago no cuentan como pax
+const depPax=d=>({n:(d.bookings||[]).reduce((a,b)=>a+bkPax(b),0),q:(d.bookings||[]).some(b=>!!b.paxQ)});
 // Pax en la última línea de la tarjeta, junto al check-in: "8 pax · ✓ 7/8" (naranja si falta el # de personas)
 // round 25: scroll memory per view. Clave de la pantalla visible: lista de Operación (día + filtro), Eventuales (semana/periodo), pestaña, o pantalla de detalle (nombre + arg)
 const scrollKey=(tab,sv,s)=>sv?'v:'+sv.name+':'+(sv.arg===undefined||sv.arg===null?'':sv.arg):tab==='op'?'op:'+s.date+':'+s.filter:tab==='ev'?'ev:'+(s.evp?JSON.stringify(s.evp):s.wk):String(tab);
@@ -1050,7 +1051,7 @@ const ciPend=ci=>ci?Math.max(0,ci.n-ci.in-(ci.ns||0)):0;
 // Resumen del día: {in, n, ns, st}. warn si falta alguien en salidas que ya empezaron; ok si todos; mute si solo faltan en salidas futuras
 function dayCi(ds,nowKey){
   const o={in:0,n:0,ns:0,pend:false,st:''};
-  (ds||[]).forEach(d=>{const c=d.ci;if(!c||!c.n)return;o.in+=c.in;o.n+=c.n;o.ns+=c.ns||0;if(depStarted(d,nowKey)&&ciPend(c)>0)o.pend=true});
+  (ds||[]).forEach(d=>{const c=d.ci;if(!c||!c.n||d.sg)return;o.in+=c.in;o.n+=c.n;o.ns+=c.ns||0;if(depStarted(d,nowKey)&&ciPend(c)>0)o.pend=true});
   if(!o.n)return null;
   o.st=o.pend?'warn':o.in+o.ns>=o.n?'ok':'mute';return o;
 }
@@ -1061,10 +1062,10 @@ const rentaEndKey=d=>{const e=d.end;if(e&&e>d.date+' '+d.time)return e;const a=a
 function ciSplit(ds,nowKey){
   const mk=()=>({in:0,n:0,ns:0,pend:0,st:'',miss:[]}),t=mk(),r=mk();
   (ds||[]).forEach(d=>{
-    if(isPase(d)||isCanc(d))return;
+    if(isPase(d)||isCanc(d)||d.sg)return;
     const ren=isRenta(d),o=ren?r:t,started=depStarted(d,nowKey),ended=!ren||(!!nowKey&&nowKey>=rentaEndKey(d));
     (d.bookings||[]).forEach(b=>{
-      const c=b.ci;if(!c||!c.n)return;
+      const c=b.ci;if(!c||!c.n||b.sg)return;
       const p=Math.max(0,c.n-c.in-(c.ns||0)),m=ren?(ended?p:0):p;
       o.n+=c.n;o.ns+=c.ns||0;o.in+=ren?c.n-m:c.in;
       if(m>0){o.miss.push({d:d,b:b,p:m});if(ren||started)o.pend+=m}
@@ -1086,13 +1087,13 @@ const depFilter=k=>DEP_FILTERS.find(f=>f.key===k)||DEP_FILTERS[0];
 // Resumen del día: solo salidas con reservas activas. Tours = todo lo que no es renta.
 function dayCounts(ds){
   const o={t:{n:0,pax:0},r:{n:0,pax:0}};
-  (ds||[]).forEach(d=>{const bk=d.bookings||[];if(!bk.length||isPase(d))return;const c=isRenta(d)?o.r:o.t;c.n++;c.pax+=bk.reduce((a,b)=>a+(Number(b.pax)||0),0)});
+  (ds||[]).forEach(d=>{const bk=d.bookings||[];if(!bk.length||isPase(d)||d.sg)return;const c=isRenta(d)?o.r:o.t;c.n++;c.pax+=bk.reduce((a,b)=>a+bkPax(b),0)});
   return o;
 }
 // Resumen del día (tarjeta de Operación). Todo se cuenta SOLO sobre salidas con reservas activas.
 // → {t:{n,pax}, r:{n,pax}, warn (suma de depAlertN de esas salidas), ci (dayCi|null), rev:{n,tot}|null (solo días pasados)}
 function daySummary(ds,nowKey,today,date){
-  const act=(ds||[]).filter(hasBk),c=dayCounts(act);
+  const act=(ds||[]).filter(d=>hasBk(d)&&!d.sg),c=dayCounts(act);   // ronda 68: una salida solo de Santiago no es un tour (ni cuenta para revisadas)
   const warn=act.reduce((a,d)=>a+depAlertN(d,nowKey),0)+(ds||[]).filter(isCanc).reduce((a,d)=>a+depAlertN(d,nowKey),0);
   return {t:c.t,r:c.r,warn:warn,ci:dayCi(act,nowKey),cs:ciSplit(act,nowKey),rev:(date<today&&act.length)?{n:act.filter(d=>d.rev).length,tot:act.length}:null};
 }
@@ -1518,7 +1519,7 @@ const needBit=d=>{const s=status(d);return s==='none'||s==='sal'||s==='fsal'||s=
 const missingRole=d=>isPase(d)?[]:d.crew.filter(c=>!c.r&&!c.ext);
 const cost=d=>d.costs||null;                // costos de la hoja "Costos salida" (ronda 48c: también con bitácora incompleta: sin regreso = todo consumido)
 const netOf=d=>d.bookings.some(b=>b.net===null)?null:d.bookings.reduce((a,b)=>a+b.net,0)+(d.cn?(Number(d.cn.net)||0):0);   // ronda 24: + ingreso de canceladas que se quedaron con dinero
-const paxOf=d=>d.bookings.reduce((a,b)=>a+b.pax,0);
+const paxOf=d=>d.bookings.reduce((a,b)=>a+bkPax(b),0);
 function dayState(date){
   const ds=depsOn(date);if(!ds.length)return 'none';
   if(date>TODAY)return 'prog';
@@ -1709,7 +1710,7 @@ dep(id){
     <div class="cell"><span class="main t">Hielo</span><span class="v">${fmt(c.h)}</span></div>
     ${c.cafe?`<div class="cell"><span class="main t">Café${c.cafeG?' · '+num(c.cafeG)+' g':''}</span><span class="v">${fmt(c.cafe)} <span class="est">est.</span></span></div>`:''}${c.f?`<div class="cell"><span class="main t">Fruta${d.fp?' · '+num(d.fp)+' pers.':''}</span><span class="v">${fmt(c.f)} <span class="est">est.</span></span></div>`:''}${c.des?`<div class="cell"><span class="main t">Desayuno${desTxt(c.desD,d)}</span><span class="v">${fmt(c.des)}</span></div>`:''}${c.tr&&c.tr.mxn>0?`<div class="cell"><span class="main t">Transporte · ${c.tr.n} ${c.tr.n===1?'hotel':'hoteles'}</span><span class="v">${fmt(c.tr.mxn)}</span></div>`:''}
     <div class="cell"><span class="main"><span class="t">Eventuales</span>${pAj?`<div class="sn">incluye ajustes ${ajMoney(pAj)}</div>`:''}</span><span class="v">${fmt(c.ev+pAj)}</span></div>
-    ${rbRows(d)}${cAj}
+    ${rbRows(d)}${ramRow(c)}${cAj}
     <div class="cell tot"><span class="main t"><b>Costo total</b></span><span class="big">${fmt(c.tot)}</span></div>
     <div class="cell"><span class="main t">Ingreso</span><span class="v">${moneyD(d,n,est)}</span></div>
     <div class="cell"><span class="main t">Costo %</span><span class="v${n&&isTour(d)&&costCls(Math.round(c.tot/n*100))?' cp-'+costCls(Math.round(c.tot/n*100)):''}">${n?Math.round(c.tot/n*100)+'%':'—'}</span></div></div></div>`;
@@ -1972,7 +1973,7 @@ cfgsec(sec){
   else if(sec==='afiliados')body=(d.afiliados||[]).map(x=>rowE(x.clave,x.nombre,x.visto?'visto '+String(x.visto).slice(0,10):'',cfgLbl(AFIL_T,x.tipo),'')).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'?gasDay(c.valor):c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'||c.key==='ramona_desde'?gasDay(c.valor):c.key==='ramona_persona'?'$'+c.valor+'/pers.':c.key==='ramona_min'||c.key==='ramona_max'?'$'+c.valor:c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
@@ -2369,6 +2370,8 @@ function rbRows(d){
   return d.crew.filter(x=>x.ext).map(x=>{const sub=[x.bc,x.who].filter(Boolean).join(' · ');
     return `<div class="cell"><span class="main"><span class="t">Renta de barco</span>${sub?`<div class="sn">${esc(sub)}</div>`:''}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:ended?`<span class="v" style="color:var(--orange)">Falta costo</span>`:''}</div>`}).join('');
 }
+// ronda 68: renta de La Ramona (se paga a Santiago): 300 × pax, mínimo y máximo por salida (Configuración avanzada)
+function ramRow(c){return c&&c.ram&&c.ram.mxn>0?`<div class="cell"><span class="main"><span class="t">Renta de barco</span><div class="sn">La Ramona · ${personasTxt(c.ram.pax)}</div></span><span class="v">${fmt(c.ram.mxn)}</span></div>`:''}
 const bitErr=(d,id,barco)=>((d&&d.be)||[]).some(e=>e.prod===id&&(barco===undefined||(e.barco||'')===barco));
 // Filas de producto de una bitácora (out/back = {prodId: cantidad}). barco: solo marca errores de ese barco (null = ninguno, p. ej. en el total).
 function bitRowsHtml(d,out,back,hasO,hasB,barco){
@@ -2497,7 +2500,7 @@ function depCard(d,sec){
   const netT=fut||d.sg?'':`<span class="nt">${n===null?'<span class="pend">neto pendiente</span>':'neto '+fmt(n)+(est?' est.':'')}</span>`;
   if(rent||d.barco==='otro'){
     // Rentas y pases: una sola línea gris (hora · nombre · pax ..... bruto). Solo el ⚠ conserva color.
-    const pax=(d.bookings||[]).reduce((a,b)=>a+(Number(b.pax)||0),0);
+    const pax=(d.bookings||[]).reduce((a,b)=>a+bkPax(b),0);
     const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${d.hl?`<span class="hl2 hlq">${esc(d.hl)}</span>`:''}</button>`;
@@ -2752,9 +2755,9 @@ function cfgEdit(sec,clave){
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_)/.test(clave)){
-      const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde',cf=clave==='fruta_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
+    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)){
+      const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
+      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga una renta = pax nuestros × monto por persona, con mínimo y máximo por salida. No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }

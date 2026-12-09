@@ -14,7 +14,7 @@ test('validateConfig_: semana_inicio accepts jueves | lunes (any case/accents), 
   assert.throws(() => E.validateConfig_('otra', 'x'), /desconocido/);
 });
 test('configFromRows_: default jueves; valid rows apply; bad keys / values are ignored', () => {
-  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05' });
+  assert.deepStrictEqual(J(E.configFromRows_([])), { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '1200', ramona_max: '2500', ramona_desde: '2026-12-01' });
   assert.strictEqual(E.configFromRows_([['semana_inicio', 'lunes', '', '']]).semana_inicio, 'lunes');
   assert.strictEqual(E.configFromRows_([['semana_inicio', 'sabado'], ['x', 'y']]).semana_inicio, 'jueves');
 });
