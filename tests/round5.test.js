@@ -61,8 +61,8 @@ test('headers: new columns are appended at the END; BITACORA_RULE_V is 6 (genera
   assert.strictEqual(E.COSTO_HEADERS.slice(0, -5)[E.COSTO_HEADERS.slice(0, -5).length - 4], 'Ajustes (MXN)'); // round 20
   assert.strictEqual(E.COSTO_HEADERS.slice(0, -5)[E.COSTO_HEADERS.slice(0, -5).length - 5], 'Costos adicionales (MXN)');
   assert.strictEqual(E.COSTO_HEADERS.slice(0, -5)[E.COSTO_HEADERS.slice(0, -5).length - 6], 'Alertas');
-  assert.strictEqual(E.EXT_HEADERS[E.EXT_HEADERS.length - 3], 'Monto (MXN)');
-  assert.strictEqual(E.EXT_HEADERS[E.EXT_HEADERS.length - 4], 'Alerta');
+  assert.strictEqual(E.EXT_HEADERS[E.EXT_HEADERS.length - 5], 'Monto (MXN)');
+  assert.strictEqual(E.EXT_HEADERS[E.EXT_HEADERS.length - 6], 'Alerta');
   assert.ok(/^\d+$/.test(E.BITACORA_RULE_V));
   assert.strictEqual(E.bitacoraRuleStale_('3'), true);
 });
@@ -77,7 +77,7 @@ const costRow = t => ['9100', '', '', '', 1, 'Regreso', 'Costos adicionales', ''
 test('Externos: note = a quién se debe; amount = barco externo lines only; staff untouched', () => {
   const r = J(E.payForSalida_(sal, [ext1, staff], [costRow('Barco externo San Ángel – Juan Pérez: $2,500 · gasolina extra $300')], TAR, 'ponton', null, NOW_AFTER));
   assert.strictEqual(r.ext.length, 1); assert.strictEqual(r.pay.length, 1);
-  assert.deepStrictEqual(r.ext[0].slice(5), ['Capitan Externo', 'San Ángel – Juan Pérez', '', 2500, '', 'San Ángel']);
+  assert.deepStrictEqual(r.ext[0].slice(5), ['Capitan Externo', 'San Ángel – Juan Pérez', '', 2500, 'San Ángel', 'Juan Pérez', '', 'bitacora']);
   assert.strictEqual(r.pay[0][5], 'Luis M');
 });
 test('Externos: empty note → "Falta nota"; no amount after the end → "Falta monto"; before the end → no alert', () => {

@@ -72,10 +72,12 @@ function makeDeps(){
     // round 5: crew notes (boat) + external captain with amount + Costos adicionales (parsed / unparsed)
     if(res.length>1)crew.forEach((c,j)=>{c.nt='Barco: '+res[j%res.length];c.bc=res[j%res.length]});
     let ca={items:[],total:0,unparsed:false,rest:[],raw:''};
-    if(i===0){crew.push({n:'Capitan Externo',r:'Capitán',nt:'Barco: San Ángel (externo) – Juan Pérez – $3,500',bc:'San Ángel',who:'Juan Pérez',ext:true,note:'Barco: San Ángel (externo) – Juan Pérez – $3,500',monto:3500,pay:{base:0,hx:0,tot:0},alert:''});
+    // round 71: external boat rental. i=0 amount in the note; i=6 no amount ("falta costo"); i=2 an app value that wins over the note
+    if(i===0){crew.push({n:'Capitan Externo',r:'Capitán',nt:'San Ángel (Alianza) $2,700',bc:'San Ángel',emp:'Alianza',who:'',src:'nota',ext:true,note:'San Ángel (Alianza) $2,700',monto:2700,pay:{base:0,hx:0,tot:0},alert:''});
       ca={items:[{label:'gasolina extra',amount:300,ext:false}],total:300,unparsed:false,rest:[],raw:'gasolina extra $300'}}
     if(i===3)ca={items:[{label:'hielo extra',amount:90,ext:false}],total:90,unparsed:true,rest:['lo paga la oficina'],raw:'hielo extra $90 · lo paga la oficina'};
-    if(i===6)crew.push({n:'Capitan Externo',r:'Capitán',nt:'',ext:true,note:'',monto:null,pay:{base:0,hx:0,tot:0},alert:'Falta nota: ¿a quién se debe? | Falta costo en la nota del Capitán Externo'});
+    if(i===6)crew.push({n:'Capitan Externo',r:'Capitán',nt:'San Ángel (Alianza)',bc:'San Ángel',emp:'Alianza',who:'',src:'',ext:true,note:'San Ángel (Alianza)',monto:null,pay:{base:0,hx:0,tot:0},alert:'Falta costo en la nota del Capitán Externo'});
+    if(i===2)crew.push({n:'Capitan Externo',r:'Capitán',nt:'La Reina (Alianza) $2,700',bc:'La Reina',emp:'Bacalar Boats',who:'',src:'app',rid:'REdemo1',ext:true,note:'La Reina (Alianza) $2,700',monto:3100,pay:{base:0,hx:0,tot:0},alert:''});
     if(off===0&&time==='13:00')crew.push({n:'Beto (externo)',r:'',ext:true,note:'Pagar a Carmelita',pay:{base:0,hx:0,tot:0},alert:''});
     if(off===0&&time==='14:00')crew.push({n:'Ana Rosado',r:'',pay:{base:0,hx:0,tot:0},alert:''});
     const carries=ti!==4;                   // bitácora applies to every item except rentals (round 4 rule)
@@ -94,6 +96,7 @@ function makeDeps(){
     if(idaDone&&regDone){const b=out.cer*17.5-back.cer*17.5+(out.agu-back.agu)*9+(out.ref-back.ref)*14,g=out.gas*24.8,h=90,ev=crew.reduce((a,c)=>a+c.pay.tot,0);
       const f=pax*18,tot=b+g+h+f+ev+ca.total;const gr=bookings.reduce((a,x)=>a+x.net,0);costs={b:b,g:g,h:h,f:f,des:0,ev:ev,ca:ca.total,tot:tot,pct:gr?tot/gr*100:null}}
     if(tour.pk==='244134'&&ended){costs=costs||{b:240,g:0,h:90,f:0,ev:400,ca:0,aj:0,ext:[],adic:0,tot:730,pct:null};costs.des=1480;costs.desD='14 cli + 2 ins';costs.tot+=1480;costs.pct=gr0(bookings)?costs.tot/gr0(bookings)*100:null}
+    if(costs){const exs=crew.filter(c=>c.ext&&c.src!==undefined);costs.ext=exs.map(c=>({barco:c.bc||'',empresa:c.emp||'',persona:c.who||'',monto:c.monto==null?null:c.monto,src:c.src||'',clave:'capitan externo',id:c.rid||'',cid:'',pend:c.monto==null}));costs.tot+=exs.reduce((a,c)=>a+(c.monto||0),0)}
     const resObjs=res.map(n=>({pk:String(RPK[n]),name:n,n:ti===2?pax:ti>=3?pax:Math.min(pax,10)}));
     // second resource gets the overflow
     if(resObjs.length>1){resObjs[1].n=Math.max(1,Math.floor(pax/3));resObjs[0].n=pax-resObjs[1].n}
@@ -159,9 +162,12 @@ function init(){
    {id:6,l:'Instructor líder',amt:400,u:'salida',note:'',pending:false},{id:7,l:'Hora extra (capitán y marinero)',amt:100,u:'hora',note:'',pending:false},
    {id:8,l:'Día festivo',amt:'',u:'salida',note:'Por definir',pending:true}];
   D.paid={};D.weekly=[];
-  D.externos=[{d:T,time:'13:00',item:'Shared Sailing Tour',pk:'9010',r:'Marinero',n:'Beto (externo)',note:'Pagar a Carmelita',alert:'',monto:null},
-    {d:addDays(-1),time:'09:00',item:'Bacalar Lagoon Boat Tour',pk:'9000',r:'Capitan',n:'Capitan Externo',note:'Barco: San Ángel (externo) – Juan Pérez – $3,500',alert:'',monto:3500},
-    {d:T,time:'09:00',item:'Bacalar Lagoon Boat Tour',pk:'9006',r:'Capitan',n:'Capitan Externo',note:'',alert:'Falta nota: ¿a quién se debe? | Falta costo en la nota del Capitán Externo',monto:null}];
+  D.externos=[{d:T,time:'13:00',item:'Shared Sailing Tour',pk:'9010',r:'Marinero',n:'Beto (externo)',note:'Pagar a Carmelita',alert:'',monto:null,bc:'',emp:'',who:'',src:''},
+    {d:addDays(-1),time:'09:00',item:'Bacalar Lagoon Boat Tour',pk:'9000',r:'Capitan',n:'Capitan Externo',note:'San Ángel (Alianza) $2,700',alert:'',monto:2700,bc:'San Ángel',emp:'Alianza',who:'',src:'nota'},
+    {d:addDays(-1),time:'14:00',item:'Bacalar Lagoon Boat Tour',pk:'9002',r:'Capitan',n:'Capitan Externo',note:'La Reina (Alianza) $2,700',alert:'',monto:3100,bc:'La Reina',emp:'Bacalar Boats',who:'',src:'app'},
+    {d:T,time:'09:00',item:'Bacalar Lagoon Boat Tour',pk:'9006',r:'Capitan',n:'Capitan Externo',note:'San Ángel (Alianza)',alert:'Falta costo en la nota del Capitán Externo',monto:null,bc:'San Ángel',emp:'Alianza',who:'',src:''},
+    {d:T,time:'11:00',item:'Private Boat Tour',pk:'9007',r:'Renta',n:'',note:'',alert:'',monto:800,bc:'Lancha 2',emp:'',who:'',src:'app'}];
+  D.rentasSug={empresas:['Alianza','Bacalar Boats'],barcos:['La Reina','Lancha 2','San Ángel']};
   D.control=[];
   for(let k=0;k<12;k++){const d=addDays(-k),n=D.deps.filter(x=>x.date===d).length||(k%7===0?0:4);
     D.control.push({d:d,dia:'',sal:n,res:n*3,ex:k>1?n*2100:0,est:k<=1?n*2300:0,estado:k===0?'⏳ Hoy':k===1?'⚠️ Falta reporte de Comercial':'✅ Exacto'})}
@@ -217,7 +223,7 @@ function init(){
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));
   D.deps.forEach(d=>{const t=sumAj(d.aj);if(d.costs&&t){d.costs.tot=Math.round((d.costs.tot+t)*100)/100;d.costs.aj=t}else if(d.costs)d.costs.aj=0});
-  D.deps.forEach(d=>{if(d.costs){d.costs.ext=d.crew.filter(c=>c.ext).map(c=>({barco:c.bc||'',persona:c.who||'',monto:c.monto==null?null:c.monto}));d.costs.adic=Math.round((d.costs.ca-d.costs.ext.reduce((a,x)=>a+(x.monto||0),0))*100)/100}});
+  D.deps.forEach(d=>{if(d.costs){d.costs.ext=d.crew.filter(c=>c.ext).map(c=>({barco:c.bc||'',empresa:c.emp||'',persona:c.who||'',monto:c.monto==null?null:c.monto,src:c.src||'',clave:'capitan externo',id:c.rid||'',cid:'',pend:c.monto==null}));d.costs.adic=Math.round((d.costs.ca-d.costs.ext.reduce((a,x)=>a+(x.monto||0),0))*100)/100}});
   D.calls=0;D.staleOnce=true;D.config={semana_inicio:'jueves',semana_pago:'jueves'};
 }
 init();
@@ -282,7 +288,7 @@ const API={
    const stale=D.staleOnce;D.staleOnce=false;
    return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri'},perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
-     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
+     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
  reporteSemanal:(pin,l)=>RPT.view(who(pin),l),
  cerrarReporte:(pin,l)=>{const me=who(pin);if(me.rol!=='admin')throw new Error('Solo admin puede cerrar la semana');RPT.closed[l]={por:me.nombre,at:'2026-12-08 08:30'};return RPT.view(me,l)},
@@ -336,6 +342,11 @@ const API={
    const id='AS'+Date.now().toString(36);d.aj.push({id:id,tipo:p.tipo,persona:p.tipo==='pago'?p.persona:'',concepto:p.concepto,monto:m,motivo:p.motivo||'',por:who(pin).nombre,creado:addDays(0)+' '+hm(),cid:p.cid||''});
    if(d.costs){d.costs.tot=Math.round((d.costs.tot+m)*100)/100;d.costs.aj=Math.round(((d.costs.aj||0)+m)*100)/100}return {ok:true,id:id}},
  anularAjusteSalida:(pin,id,motivo)=>{if(!String(motivo||'').trim())throw new Error('Escribe el motivo de la anulación');let hit=false;D.deps.forEach(d=>{const i=(d.aj||[]).findIndex(x=>x.id===id);if(i<0)return;hit=true;const m=d.aj[i].monto;d.aj.splice(i,1);if(d.costs){d.costs.tot=Math.round((d.costs.tot-m)*100)/100;d.costs.aj=Math.round(((d.costs.aj||0)-m)*100)/100}});if(!hit)throw new Error('No encontré el ajuste');return {ok:true}},
+ addRentaExterna:(pin,p)=>{const d=D.deps.find(x=>x.id===String(p.av));if(!d)throw new Error('No encontré la salida');const m=Number(p.monto);if(!isFinite(m)||m<0)throw new Error('Escribe el monto de la renta (0 o más)');
+   d.costs=d.costs||{b:0,g:0,h:0,f:0,des:0,ev:0,ca:0,aj:0,ext:[],adic:0,tot:0,pct:null};d.costs.ext=d.costs.ext||[];if(p.cid&&d.costs.ext.some(x=>x.cid===p.cid))return {ok:true,dup:true};
+   const cl=String(p.clave||''),i=cl?d.costs.ext.findIndex(x=>x.clave===cl):-1,old=i>=0&&d.costs.ext[i].monto?d.costs.ext[i].monto:0,id='RE'+Date.now().toString(36);
+   const e={barco:p.barco||(i>=0?d.costs.ext[i].barco:''),empresa:p.empresa||(i>=0?d.costs.ext[i].empresa:''),persona:i>=0?d.costs.ext[i].persona:'',monto:m,src:'app',clave:cl,id:id,cid:p.cid||'',pend:false};if(i>=0)d.costs.ext[i]=e;else d.costs.ext.push(e);d.costs.tot=Math.round((d.costs.tot+m-old)*100)/100;return {ok:true,id:id}},
+ anularRentaExterna:(pin,id,motivo)=>{if(!String(motivo||'').trim())throw new Error('Escribe el motivo de la anulación');let hit=false;D.deps.forEach(d=>{const ex=(d.costs&&d.costs.ext)||[],i=ex.findIndex(x=>x.id===id);if(i<0)return;hit=true;const e=ex[i];d.costs.tot=Math.round((d.costs.tot-(e.monto||0))*100)/100;if(e.clave){ex[i]=Object.assign({},e,{src:'nota',id:'',cid:'',monto:2700,pend:false})}else ex.splice(i,1)});if(!hit)throw new Error('No encontré la renta');return {ok:true}},
  saveConcepto:(pin,p)=>{if(who(pin).rol!=='admin')throw new Error('Solo el admin puede editar los conceptos');const low=x=>String(x==null?'':x).trim().toLowerCase(),n=String(p.concepto||'').trim();if(!n)throw new Error('Escribe el nombre del concepto');
    let i=p.original?D.conceptos.findIndex(c=>c.t===p.original.tipo&&low(c.n)===low(p.original.concepto)):-1;const same=D.conceptos.findIndex(c=>c.t===p.tipo&&low(c.n)===low(n));if(same>=0&&same!==i){if(i>=0||!p.original)throw new Error('Ya existe ese concepto');i=same}
    const row={n:n,t:p.tipo,m:p.monto===''||p.monto==null?null:Number(p.monto),a:p.activo!==false};if(i>=0)D.conceptos[i]=row;else D.conceptos.push(row);return {ok:true}},
@@ -354,7 +365,7 @@ const API={
  cfgAvRevertir:(pin,tok,id)=>{cfgChk(pin,tok);const h=CFG.hist.find(x=>x.id===Number(id));if(!h||!h.rev)throw new Error('No encontré ese cambio');return cfgSet(h.sec,h.clave,h.campo,h.antes)},
  setMapeo:(pin,kind,clave)=>{D.pend=D.pend.filter(x=>!(x.kind===kind&&x.clave===clave));return {ok:true,rebuildPending:false}}
 };
-const WRITES={setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,saveConcepto:1};
+const WRITES={setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,addRentaExterna:1,anularRentaExterna:1,saveConcepto:1};
 window.fetch=function(url,opts){
   let delay=350,fail='';try{delay=Number(localStorage.getItem('demo_delay'))||350;fail=localStorage.getItem('demo_fail')||''}catch(e){}   // demo_delay (ms) / demo_fail ('net' | 'final') para ver "guardando…" y el error
   return new Promise((res,rej)=>setTimeout(()=>{

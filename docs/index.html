@@ -373,7 +373,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dlist .cell .s.bkr{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}.bkr svg{flex:none}.bkr .bkrt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.hintt{padding:0 16px 8px}
 .notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
-.gh .tlink{margin:-12px 0 -12px auto;font-size:14px}
+.gh .tlink{margin:-12px 0 -12px auto;font-size:14px}.gh .tlinks{display:flex;margin:-12px 0 -12px auto}.gh .tlinks .tlink{margin:0}
 .cell.aj{padding-left:calc(var(--px) + 16px)}.cell.aj .t{font-size:14px}.cell.aj .v{font-size:14px;font-weight:500}.dlist .cell.aj{min-height:34px;padding-top:5px;padding-bottom:5px}
 .cell.aj.flat{padding-left:var(--px)}.cell.aj.flat .t{font-size:16px}
 .cell.who .t{color:var(--ink2);font-weight:400}
@@ -612,10 +612,10 @@ const TYPES=[['ponton','Pontón'],['catamaran','Catamarán'],['monocasco','Monoc
 const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'Aux.','Guía':'Guía'};
 const rb=r=>RB[r]||(r.length>5?r.slice(0,4)+'.':r);
 const S={role:'op',realRole:'op',user:'',date:'',wk:'',
-  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
+  perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v62';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v63';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -647,7 +647,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
-  S.boats=d.boats||[];S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
+  S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
   TODAY=d.today;NOW=d.now;S.clk={today:d.today,now:d.now,at:Date.now()};S.fetchedAt=d.now;S.win={from:d.desde,to:d.hasta};
@@ -1129,7 +1129,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto'};
+const Q_LABEL={addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1167,6 +1167,16 @@ function optApply(S,q,ctx){
     if(d.costs){d.costs.tot=r2c(d.costs.tot+m);d.costs.aj=r2c((d.costs.aj||0)+m)}
   }else if(q.fn==='anularAjusteSalida'){
     S.deps.forEach(d=>{const i=(d.aj||[]).findIndex(x=>x.id===String(a[0]));if(i<0)return;const m=d.aj[i].monto;d.aj.splice(i,1);if(d.costs){d.costs.tot=r2c(d.costs.tot-m);d.costs.aj=r2c((d.costs.aj||0)-m)}});
+  }else if(q.fn==='addRentaExterna'){
+    // ronda 71: la renta de la app manda sobre la nota; cuenta al instante en Costos (idempotente por cid)
+    const p=a[0]||{},d=S.deps.find(x=>x.id===String(p.av));if(!d)return;d.rbo=d.rbo||[];
+    if(d.rbo.some(x=>x.cid===q.id)||(d.costs&&(d.costs.ext||[]).some(x=>x.cid===q.id)))return;
+    const m=Number(p.monto)||0,cl=p.clave||'',prev=rbBase(d).find(x=>cl&&x.clave===cl),old=prev&&prev.monto!==null&&prev.monto!==undefined?Number(prev.monto):0;
+    d.rbo.push({cid:q.id,id:'q:'+q.id,clave:cl,barco:p.barco||'',empresa:p.empresa||'',persona:prev?prev.persona:'',monto:m,src:'app',pend:mark,pf:!!q.fail});
+    if(d.costs)d.costs.tot=r2c(d.costs.tot+m-old);
+  }else if(q.fn==='anularRentaExterna'){
+    S.deps.forEach(d=>{const i=(d.rbo||[]).findIndex(x=>x.id===String(a[0]));if(i>=0){const m=d.rbo[i].monto;d.rbo.splice(i,1);if(d.costs)d.costs.tot=r2c(d.costs.tot-m);return}
+      const e=d.costs&&(d.costs.ext||[]).find(x=>x.id===String(a[0]));if(e){if(e.clave){e.anul=mark}else{d.costs.ext=d.costs.ext.filter(x=>x!==e);d.costs.tot=r2c(d.costs.tot-(Number(e.monto)||0))}}});
   }else if(q.fn==='saveConcepto'){
     const p=a[0]||{},o=p.original,low=x=>String(x==null?'':x).trim().toLowerCase();S.conceptos=S.conceptos||[];
     let i=o?S.conceptos.findIndex(c=>c.t===o.tipo&&low(c.n)===low(o.concepto)):-1;
@@ -1187,6 +1197,7 @@ function optMark(S,q){
   if(q.fn==='setFeedbackEstado')(S.feedback||[]).forEach(x=>{if(x.pend&&x.id===String(a[0])){x.pend=mark;x.pf=pf}});
   if(q.fn==='addAjusteSalida')S.deps.forEach(d=>(d.aj||[]).forEach(x=>{if(x.pend&&x.cid===q.id){x.pend=mark;x.pf=pf}}));
   if(q.fn==='saveConcepto')(S.conceptos||[]).forEach(c=>{if(c.pend){c.pend=mark;c.pf=pf}});
+  if(q.fn==='addRentaExterna')S.deps.forEach(d=>(d.rbo||[]).forEach(x=>{if(x.pend&&x.cid===q.id){x.pend=mark;x.pf=pf}}));
 }
 // Notificaciones del sistema: [{id, kind, text, go}] (go: {t:'dep',date,av} | {t:'pend'} | {t:'fh'} | null). Para sumar otra clase de aviso, agrega aquí un push con su {kind,text,go}.
 function notifBuild(salud,pend,role,fb){
@@ -1360,6 +1371,34 @@ function concCheck(c,list,orig){
 function extCompact(note){
   const parts=String(note||'').split(/\r?\n|\s*[–—]\s*|\s+-\s+|\s*-\s*(?=\$)/).map(x=>x.replace(/\(\s*extern[oa]\s*\)/ig,'').replace(/\s+/g,' ').trim()).filter(Boolean);
   return parts.filter(x=>!(/\$|pesos|mxn/i.test(x)||/^[\d.,\s]+$/.test(x))).join(' · ');
+}
+// ronda 71 (PURE): renta de barco = app > nota > bitácora. Servidor: costs.ext [{barco, empresa, persona, monto, src, clave, id, cid, pend}]
+const rentaClave=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();   // = gasNorm_ del servidor
+const extLabel=x=>[x&&x.bc,x&&x.emp].filter(Boolean).join(' · ')||'Externo';
+const rbName=e=>[e.barco,e.empresa?'('+e.empresa+')':''].filter(Boolean).join(' ')||'Barco externo';
+// base = lo que trae el servidor (costos o, si aún no hay costos, la tripulación externa)
+const rbBase=d=>d.costs&&d.costs.ext?d.costs.ext:(d.crew||[]).filter(x=>x.ext).map(x=>({barco:x.bc||'',empresa:x.emp||'',persona:x.who||'',monto:x.monto===undefined?null:x.monto,src:x.src||'',clave:rentaClave(x.n),id:'',cid:'',pend:x.monto===undefined||x.monto===null}));
+// lista que se pinta = base + lo que se guardó en la app y aún no vuelve del servidor (d.rbo)
+function rbList(d){
+  const l=rbBase(d).map(x=>Object.assign({},x));
+  (d.rbo||[]).forEach(o=>{const i=o.clave?l.findIndex(x=>x.clave===o.clave):-1;const e={barco:o.barco,empresa:o.empresa,persona:o.persona||'',monto:o.monto,src:'app',clave:o.clave,id:o.id,cid:o.cid,pend:false,q:o.pend,qf:o.pf};
+    if(i>=0)l[i]=Object.assign({},l[i],e,{barco:e.barco||l[i].barco,empresa:e.empresa||l[i].empresa});else l.push(e)});
+  return l;
+}
+// ronda 71 (PURE): rentas de barcos externos de la semana agrupadas por EMPRESA (vacía → «Sin empresa»): filas, subtotal por empresa y total
+function extGrupos(list){
+  const by=new Map();
+  list.forEach(x=>{const k=String(x.emp||'').trim()||'';if(!by.has(k))by.set(k,[]);by.get(k).push(x)});
+  const gs=[...by.entries()].map(([k,rows])=>({emp:k,name:k||'Sin empresa',rows:rows.slice().sort((a,b)=>(a.d+a.time).localeCompare(b.d+b.time)),sub:r2c(rows.reduce((a,x)=>a+(Number(x.monto)||0),0))}));
+  gs.sort((a,b)=>(a.emp===''?1:0)-(b.emp===''?1:0)||a.name.localeCompare(b.name,'es'));
+  return {groups:gs,total:r2c(gs.reduce((a,g)=>a+g.sub,0))};
+}
+const extDebe=x=>{const w=String((x&&x.who)||'').trim();return w&&!/^[\d.,\s$]+$/.test(w)?w:''};   // «Se debe a» solo si es un nombre (no un número suelto)
+function extGroups(ext){
+  const g=extGrupos(ext);
+  const row=x=>`<div class="cell"><span class="main"><span class="t">${esc(x.bc||'Barco externo')}</span><div class="s">${sd(x.d)} · ${esc(x.time)} · ${esc(x.item)}</div>${extDebe(x)?`<div class="s">Se debe a: ${esc(extDebe(x))}</div>`:''}${!x.note&&!x.monto?`<div class="s" style="color:var(--orange)">${WI}Falta nota: ¿a quién se debe?</div>`:''}${extAlerts(x).map(a=>`<div class="s" style="color:var(--orange)">${WI}${esc(a)}</div>`).join('')}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:`<span class="v" style="color:var(--orange)">falta costo</span>`}</div>`;
+  return g.groups.map((e,i)=>`<div class="group">${i===0?gh('crew','Barcos externos (se pagan aparte)'):''}<div class="ghead">${esc(e.name)}</div><div class="list">${e.rows.map(row).join('')}<div class="cell tot"><span class="main t"><b>Subtotal${g.groups.length>1?' · '+esc(e.name):''}</b></span><span class="big">${fmt(e.sub)}</span></div></div></div>`).join('')
+    +(g.groups.length>1?`<div class="group"><div class="list"><div class="cell tot"><span class="main t"><b>Total externos</b></span><span class="big">${fmt(g.total)}</span></div></div></div>`:'');
 }
 const SCREENS={reporte:'Reporte semanal',gasolina:'Gasolina',estimados:'Estimados',cfgav:'Configuración avanzada',cfgsec:'Configuración avanzada',conceptos:'Conceptos',usuarios:'Usuarios',dep:'Detalle de salida',pend:'Por configurar',fh:'Conexión FareHarbor',feedback:'Feedback',fbd:'Reporte',productos:'Productos',tarifas:'Tarifas eventuales',tours:'Items',permisos:'Permisos',ajustes:'Ajustes',item:'Producto',purchase:'Compra',movs:'Movimientos',person:'Eventual',role:'Permisos'};
 const screenName=(tab,view,tabs)=>view?(SCREENS[view]||view):((tabs||{})[tab]||tab);
@@ -1703,9 +1742,9 @@ dep(id){
   if(!pase&&!d.sg)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
-    return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+(extCompact(x.note)?esc(extCompact(x.note)):'Externo')+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${x.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(x.alert)}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
+    return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+esc(extLabel(x))+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${x.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(x.alert)}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
 <div class="crewhint">¿Cambiaste la tripulación en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
-  const costoLink=ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|costo|" aria-label="Agregar un costo a la salida">+ Agregar</button>`:'',cAj=ajCosto(d).map(a=>ajRow(d,a,false)).join(''),pAj=ajSum(ajPago(d));
+  const costoLink=ajOk?`<span class="tlinks"><button type="button" class="tlink" data-rbnew="${esc(d.id)}" aria-label="Agregar una renta de barco externo">+ Renta de barco</button><button type="button" class="tlink" data-ajnew="${esc(d.id)}|costo|" aria-label="Agregar un costo a la salida">+ Agregar</button></span>`:'',cAj=ajCosto(d).map(a=>ajRow(d,a,false)).join(''),pAj=ajSum(ajPago(d));
   if(c)h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list dlist">
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
     <div class="cell"><span class="main t">Gasolina${c.gas&&c.gas.l?' · '+num(c.gas.l)+' L':''}</span><span class="v">${fmt(c.g)}${gasEst(c.gas)?' <span class="est">est.</span>':''}</span></div>
@@ -1741,7 +1780,7 @@ ev(){
   let h=evHead();
   if(!ps.length&&!ext.length)return h+`<div class="group"><div class="list"><div class="empty">Sin salidas en esta semana.</div></div></div>`;
   if(ps.length)h+=evSumLine(evSummary('week',{tot,n:ps.length,paid}))+`<div class="group"><div class="list">${ps.map(p=>{const pg=S.paid[ws+'|'+p.n];return `<button class="cell" data-person="${esc(p.n)}"><span class="main"><span class="t">${esc(p.n)}</span><div class="s">${[...p.roles].join(', ')||(p.adj.length&&!p.lines.length?'Solo ajustes':'Sin rol')} · ${p.lines.length} ${p.lines.length===1?'salida':'salidas'}${p.adj.length?' · '+pl(p.adj.length,'ajuste','ajustes'):''}${p.hx?` · ${p.hx} h extra`:''}</div>${p.miss?`<div class="s" style="color:var(--orange)">${WI}Falta rol en una salida</div>`:''}${p.rate?`<div class="s" style="color:var(--orange)">${WI}Tarifa pendiente o sin tarifa</div>`:''}</span><span class="v" style="text-align:right">${fmt(p.tot)}${pg?'<div class="s" style="color:var(--green)">Pagado</div>':''}</span>${chev}</button>`}).join('')}</div></div>`;
-  if(ext.length)h+=`<div class="group">${gh('crew','Externos (se pagan aparte)')}<div class="list">${ext.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${sd(x.d)} · ${esc(x.time)} · ${esc(x.item)}</div>${x.note?`<div class="s">Se debe a: ${esc(x.note)}</div>`:`<div class="s" style="color:var(--orange)">${WI}Falta nota: ¿a quién se debe?</div>`}${extAlerts(x).map(a=>`<div class="s" style="color:var(--orange)">${WI}${esc(a)}</div>`).join('')}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:''}</div>`).join('')}</div></div>`;
+  if(ext.length)h+=extGroups(ext);
   if(ps.length&&evOk())h+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina</button></div>';
   return h;
 },
@@ -2366,11 +2405,60 @@ function caRows(d){
   const warn=ca.unparsed?`<div class="s" style="color:var(--orange)">${WI}Sin monto: ${esc(ca.rest.join(' · '))}</div>`:'';
   return `<div class="cell"><span class="main"><span class="t">Costos adicionales</span>${lines}${warn}</span>${its.length?`<span class="v">${fmt(tot)}</span>`:''}</div>`;
 }
-// Renta de barco: una línea por capitán externo (monto de su nota); si falta y la salida ya terminó, «Falta costo»
+// Renta de barco (ronda 71): una línea por capitán externo (y por cada renta agregada a mano). Valor: app > nota > bitácora. Sin monto = línea naranja «falta costo» (de inmediato, no solo al terminar).
 function rbRows(d){
-  const ended=!!d.end&&d.end<nowKey();
-  return d.crew.filter(x=>x.ext).map(x=>{const sub=[x.bc,x.who].filter(Boolean).join(' · ');
-    return `<div class="cell"><span class="main"><span class="t">Renta de barco</span>${sub?`<div class="sn">${esc(sub)}</div>`:''}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:ended?`<span class="v" style="color:var(--orange)">Falta costo</span>`:''}</div>`}).join('');
+  const ok=can('ajustes');
+  return rbList(d).map((e,i)=>{
+    const sub=[e.barco,e.empresa,e.persona].filter(Boolean).join(' · '),has=e.monto!==null&&e.monto!==undefined;
+    const q=e.q?` <span class="sv${e.qf?' bad':''}">${esc(e.q)}</span>`:e.anul?` <span class="sv">anulando…</span>`:'';
+    const body=has?`<span class="main"><span class="t">Renta de barco</span>${sub?`<div class="sn">${esc(sub)}${q}</div>`:q?`<div class="sn">${q}</div>`:''}</span><span class="v">${fmt(e.monto)}</span>`
+      :`<span class="main"><span class="t" style="color:var(--orange)">Renta de barco · ${esc(rbName(e))} · falta costo</span></span>`;
+    return ok?`<button type="button" class="cell" data-rbo="${esc(d.id)}|${i}">${body}</button>`:`<div class="cell">${body}</div>`;
+  }).join('');
+}
+// Sugerencias (datalist): empresas / barcos ya vistos en notas y entradas de la app (últimos ~180 días); sin catálogo que mantener
+function rbSug(){
+  const E=new Map(),B=new Map(),add=(m,v)=>{v=String(v||'').trim();if(v&&!m.has(v.toLowerCase()))m.set(v.toLowerCase(),v)};
+  ((S.rentasSug||{}).empresas||[]).forEach(v=>add(E,v));((S.rentasSug||{}).barcos||[]).forEach(v=>add(B,v));
+  (S.externos||[]).forEach(x=>{add(E,x.emp);add(B,x.bc)});
+  S.deps.forEach(d=>rbList(d).forEach(e=>{add(E,e.empresa);add(B,e.barco)}));
+  const s=m=>[...m.values()].sort((a,b)=>a.localeCompare(b,'es'));return {empresas:s(E),barcos:s(B)};
+}
+let rbs=null;
+function rbRead(){
+  if(!rbs)return;rbs.empresa=$('rbE').value.trim();rbs.barco=$('rbB').value.trim();rbs.monto=$('rbM').value;
+  const m=Number(rbs.monto),bad=String(rbs.monto).trim()===''||!isFinite(m)||m<0||(!rbs.clave&&!rbs.empresa&&!rbs.barco);
+  const ok=$('sheetOk');if(ok)ok.disabled=bad;
+}
+// Hoja «Renta de barco»: idx = posición en rbList(d) (editar) o null (agregar a mano). Todo precargado de la nota / valor actual; el monto nunca se inventa.
+function openRb(av,idx){
+  const d=S.deps.find(x=>x.id===String(av));if(!d||!can('ajustes'))return;
+  const e=idx===null?null:rbList(d)[idx];if(idx!==null&&!e)return;
+  const sg=rbSug();rbs={av:d.id,clave:e?e.clave:'',id:e?e.id:'',src:e?e.src:'',empresa:e?e.empresa:'',barco:e?e.barco:'',monto:e&&e.monto!==null&&e.monto!==undefined?String(e.monto):''};
+  const dl=(id,l)=>`<datalist id="${id}">${l.map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+  const from=!e?'Para una renta que no viene de la tripulación (FareHarbor no avisa cuando cambia la tripulación).':e.src==='app'?'Valor de la app: manda sobre la nota. Si lo anulas, vuelve el valor de la nota.':e.src==='nota'?'Valor leído de la nota del capitán externo. Si lo cambias aquí, la app manda sobre la nota.':e.src==='bitacora'?'Valor leído de la bitácora (barco externo). Si lo cambias aquí, la app manda.':'Sin monto en la nota. Escríbelo aquí.';
+  sheet('Renta de barco',`<div class="group"><div class="ghead">${esc(d.time)} · ${esc(d.item)} · ${fd(d.date)}</div><div class="list">
+    <div class="field"><label for="rbE">Empresa</label><input id="rbE" list="rbEL" maxlength="80" autocomplete="off" value="${esc(rbs.empresa)}" placeholder="Opcional"></div>
+    <div class="field"><label for="rbB">Barco</label><input id="rbB" list="rbBL" maxlength="80" autocomplete="off" value="${esc(rbs.barco)}" placeholder="Nombre del barco"></div>
+    <div class="field"><label for="rbM">Monto</label><input id="rbM" type="number" inputmode="decimal" min="0" step="any" placeholder="$0" autocomplete="off" value="${esc(rbs.monto)}"></div></div>${dl('rbEL',sg.empresas)}${dl('rbBL',sg.barcos)}
+    <div class="gfoot">${from}</div></div>
+    ${e&&e.src==='app'&&e.id&&String(e.id).indexOf('q:')!==0?`<div class="group"><button type="button" class="btn plain" style="color:var(--red)" data-rban="${esc(d.id)}|${esc(e.id)}">Anular</button></div>`:''}`,
+    {ok:saveRb,okLabel:'Guardar',disabled:true,input:rbRead});
+  rbRead();
+}
+function saveRb(){
+  if(!rbs)return;rbRead();if($('sheetOk')&&$('sheetOk').disabled)return;
+  const d=S.deps.find(x=>x.id===rbs.av);if(!d)return;
+  const p={av:d.id,clave:rbs.clave,empresa:rbs.empresa,barco:rbs.barco,monto:Number(rbs.monto),cid:uuid()};
+  rbs=null;closeSheet();enqueue('addRentaExterna',[p]);toast('Renta guardada');
+}
+function rbAnular(av,id){
+  const d=S.deps.find(x=>x.id===String(av)),e=d&&rbList(d).find(x=>x.id===id);if(!e)return;
+  sheet('Anular renta',`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">Renta de barco · ${esc(rbName(e))}</span><div class="s">${wdd(d.date)} ${esc(d.time)} · ${esc(d.item)}</div></span><span class="v">${fmt(e.monto)}</span></div></div></div>
+    <div class="group"><div class="ghead">Motivo (obligatorio)</div>${noteBox('anM','Por qué se anula')}<div id="anErr" class="ferr" role="alert" hidden>Escribe el motivo</div><div class="gfoot">El valor de la app se queda en la hoja marcado como anulado; vuelve el valor de la nota.</div></div>`,
+    {okLabel:'Anular',disabled:true,input:()=>{$('sheetOk').disabled=!$('anM').value.trim()},ok:()=>{
+      const note=$('anM').value.trim();if(!note){$('anErr').hidden=false;return}
+      closeSheet();enqueue('anularRentaExterna',[id,note]);toast('Renta anulada')}});
 }
 // ronda 68: renta de La Ramona (se paga a Santiago): 300 × pax, mínimo y máximo por salida (Configuración avanzada)
 function ramRow(c){return c&&c.ram&&c.ram.mxn>0?`<div class="cell"><span class="main"><span class="t">Renta de barco</span><div class="sn">La Ramona · ${personasTxt(c.ram.pax)}</div></span><span class="v">${fmt(c.ram.mxn)}</span></div>`:''}
@@ -3325,6 +3413,7 @@ document.addEventListener('click',e=>{
     const ep=on('[data-evpick]');if(ep){closeSheet();if(ep.dataset.evpick==='fechas')openSrCal('ev');else evPick(ep.dataset.evpick);return}
     const asg=on('[data-ajsg]');if(asg&&aj){aj.sign=+asg.dataset.ajsg;document.querySelectorAll('[data-ajsg]').forEach(b=>b.setAttribute('aria-pressed',b===asg));return}
     const ban=on('[data-ajan]');if(ban){const a=ban.dataset.ajan.split('|');closeSheet();ajAnular(a[0],a[1]);return}
+    const rba=on('[data-rban]');if(rba){const a=rba.dataset.rban.split('|');closeSheet();rbAnular(a[0],a[1]);return}
     const cct=on('[data-cct]');if(cct&&cc){cc.tipo=cct.dataset.cct;document.querySelectorAll('[data-cct]').forEach(b=>b.setAttribute('aria-pressed',b===cct));$('cSgR').hidden=cc.tipo!=='pago';if(cc.orig)$('sheetOk').disabled=false;return}
     const csg=on('[data-ccsg]');if(csg&&cc){cc.sign=+csg.dataset.ccsg;document.querySelectorAll('[data-ccsg]').forEach(b=>b.setAttribute('aria-pressed',b===csg));if(cc.orig)$('sheetOk').disabled=false;return}
     const cca=on('[data-ccact]');if(cca&&cc){cc.activo=!cc.activo;cca.setAttribute('aria-checked',cc.activo);return}
@@ -3409,6 +3498,8 @@ document.addEventListener('click',e=>{
   const rv2=on('[data-rev]');if(rv2){doRev(rv2.dataset.rev);return}
   const bkr=on('[data-bk]');if(bkr){const a=bkr.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const ajd=on('[data-ajd]');if(ajd){const a=ajd.dataset.ajd.split('|');openAjS(a[0],a[1]);return}
+  const rbn=on('[data-rbnew]');if(rbn){openRb(rbn.dataset.rbnew,null);return}
+  const rbo=on('[data-rbo]');if(rbo){const a=rbo.dataset.rbo.split('|');openRb(a[0],Number(a[1]));return}
   const ajn=on('[data-ajnew]');if(ajn){const a=ajn.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
   const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};render();goTop();return}
   const cnc=on('[data-conc]');if(cnc){const a=cnc.dataset.conc.split('|');openConc(a[0],a.slice(1).join('|'));return}

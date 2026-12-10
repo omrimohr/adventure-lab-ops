@@ -12,13 +12,13 @@ test('barcoNota_: "Barco: X" from any crew note, (externo) and trailing parts re
 });
 test('externoNota_: barco, persona, monto with – — - and amount formats', () => {
   const f = n => J(E.externoNota_(n));
-  assert.deepStrictEqual(f('Barco: San Ángel (externo) – Juan Pérez – $3,500'), { barco: 'San Ángel', persona: 'Juan Pérez', monto: 3500 });
-  assert.deepStrictEqual(f('Barco: San Ángel (externo) - Juan Pérez - 3500 pesos'), { barco: 'San Ángel', persona: 'Juan Pérez', monto: 3500 });
-  assert.deepStrictEqual(f('Barco: San Ángel (externo) — Juan Pérez — $3.500'), { barco: 'San Ángel', persona: 'Juan Pérez', monto: 3500 });
-  assert.deepStrictEqual(f('Barco: San Ángel (externo) - Juan Pérez - $2500'), { barco: 'San Ángel', persona: 'Juan Pérez', monto: 2500 });
-  assert.deepStrictEqual(f('Barco: San Ángel (externo) – Juan Pérez'), { barco: 'San Ángel', persona: 'Juan Pérez', monto: null });
-  assert.deepStrictEqual(f('Barco: Lancha 2 (externo) – Pedro – $900'), { barco: 'Lancha 2', persona: 'Pedro', monto: 900 }, 'digits in the boat name are not money');
-  assert.deepStrictEqual(f(''), { barco: '', persona: '', monto: null });
+  assert.deepStrictEqual(f('Barco: San Ángel (externo) – Juan Pérez – $3,500'), { barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: 3500 });
+  assert.deepStrictEqual(f('Barco: San Ángel (externo) - Juan Pérez - 3500 pesos'), { barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: 3500 });
+  assert.deepStrictEqual(f('Barco: San Ángel (externo) — Juan Pérez — $3.500'), { barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: 3500 });
+  assert.deepStrictEqual(f('Barco: San Ángel (externo) - Juan Pérez - $2500'), { barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: 2500 });
+  assert.deepStrictEqual(f('Barco: San Ángel (externo) – Juan Pérez'), { barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: null });
+  assert.deepStrictEqual(f('Barco: Lancha 2 (externo) – Pedro – $900'), { barco: 'Lancha 2', empresa: '', persona: 'Pedro', monto: 900 }, 'digits in the boat name are not money');
+  assert.deepStrictEqual(f(''), { barco: '', empresa: '', persona: '', monto: null });
 });
 
 const TAR = [];
@@ -29,7 +29,7 @@ const costRow = t => ['9100', '', '', '', '', 'Regreso', 'Costos adicionales', '
 const pay = (crew, bit, now) => J(E.payForSalida_(sal, crew, bit, TAR, 'ponton', null, now || NOW));
 
 test('Externos: amount from the note; boat + persona columns; note wins over bitácora', () => {
-  assert.strictEqual(E.EXT_HEADERS.slice(-3).join('|'), 'Monto (MXN)|Barco|Persona');
+  assert.strictEqual(E.EXT_HEADERS.slice(-5).join('|'), 'Monto (MXN)|Barco|Persona|Empresa|Fuente monto');
   const r = pay([extCrew('Barco: San Ángel (externo) – Juan Pérez – $3,500')], [costRow('Barco externo San Ángel: $2,500 · gasolina $300')]);
   assert.strictEqual(r.ext[0][8], 3500); assert.strictEqual(r.ext[0][9], 'San Ángel'); assert.strictEqual(r.ext[0][10], 'Juan Pérez'); assert.strictEqual(r.ext[0][7], '');
   assert.strictEqual(r.extMonto, 3500);

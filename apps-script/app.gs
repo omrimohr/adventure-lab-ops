@@ -54,7 +54,7 @@ function apiResponse_(p) {
     addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
-    addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto,
+    addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
@@ -448,7 +448,9 @@ function buildDeps_(inp) {
   });
   const crewBy = group(inp.crew, 0), bitBy = group(inp.bit, 0), evBy = {}, extBy = {};
   inp.ev.forEach(r => { if (!r[17]) evBy[String(r[4]) + '|' + String(r[5])] = r; }); // r[17] = Ajuste ID: manual adjustment lines are not the crew member's tour pay
-  inp.ext.forEach(r => { extBy[String(r[3]) + '|' + String(r[5])] = r; });
+  const extAv = {}; // round 71: all Externos rows of a departure (crew externals + extra rentals added in the app)
+  inp.ext.forEach(r => { extBy[String(r[3]) + '|' + String(r[5])] = r; (extAv[String(r[3])] = extAv[String(r[3])] || []).push(r); });
+  const rentaBy = rentasPorSalida_(inp.rentas || []);
   const costBy = {}; inp.costos.forEach(r => { costBy[String(r[0])] = r; });
   const ajBy = {}; (inp.ajs || []).forEach(a => { (ajBy[String(a.av)] = ajBy[String(a.av)] || []).push(a); }); // round 20: active manual adjustments per departure
   const ids = list => String(list || '').split(',').map(x => x.trim()).filter(String);
@@ -465,7 +467,7 @@ function buildDeps_(inp) {
       const n = String(c[5] || c[6] || ''), e = evBy[pk + '|' + String(c[5])], x = extBy[pk + '|' + String(c[5])];
       const nt = String(c[7] || ''); // crew Note in FareHarbor, e.g. "Barco: El Cormoran" (externo: "San Ángel – Juan Pérez")
       if (e) return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: barcoNota_(nt), pay: { base: r2_(Number(e[10]) * Number(e[11])), rate: r2_(e[10]), hx: r2_(e[13]), tot: r2_(e[14]), tr: trFrom_(e) }, alert: String(e[16] || '') };
-      if (x) return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: String(x[9] || '') || barcoNota_(nt), who: String(x[10] || ''), ext: true, note: String(x[6] || ''), monto: x[8] === '' || x[8] === undefined ? null : r2_(x[8]), pay: { base: 0, hx: 0, tot: 0 }, alert: String(x[7] || '') };
+      if (x) return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: String(x[9] || '') || barcoNota_(nt), who: String(x[10] || ''), emp: String(x[11] || ''), src: String(x[12] || ''), ext: true, note: String(x[6] || ''), monto: x[8] === '' || x[8] === undefined ? null : r2_(x[8]), pay: { base: 0, hx: 0, tot: 0 }, alert: String(x[7] || '') };
       return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: barcoNota_(nt), pay: { base: 0, hx: 0, tot: 0 }, alert: '' };
     });
     const bookings = (resBy[pk] || []).filter(r => r[3] === 'sí' && !r[13]).sort((a, b) => Number(a[0]) - Number(b[0])).map(r => Object.assign({
@@ -504,8 +506,8 @@ function buildDeps_(inp) {
       nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoCeroBarcos_(bits, inp.productos, inp.M).length > 0, rcb: regresoCeroBarcos_(bits, inp.productos, inp.M).filter(Boolean), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
       rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), desD: String(k[25] || ''), ram: ramFrom_(k), cafe: r2_(k[22]), cafeG: r2_(k[23]), tr: trFromCosto_(k, inp.trTarifa), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
-        ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)
-        adic: r2_(k[18] - crew.filter(c => c.ext).reduce((a, c) => a + (Number(c.monto) || 0), 0)) } : null, // Costos adicionales without the external boat cost
+        ext: rentasDe_(extAv[pk] || [], rentaBy[pk]), // round 71: Renta de barco: one per external crew member + extra rentals; {barco, empresa, persona, monto, src, clave, id, pend}
+        adic: r2_(k[18] - (extAv[pk] || []).reduce((a, x) => a + (Number(x[8]) || 0), 0)) } : null, // Costos adicionales without the external boat cost
       cn: cn,
       aj: (ajBy[pk] || []).map(a => ({ id: a.id, tipo: a.tipo, persona: a.persona, concepto: a.concepto, monto: a.monto, motivo: a.motivo, por: a.por, creado: a.creado, cid: a.cid, tk: a.tk || '' })),
       ci: (k => k ? { in: k.in, n: k.n, ns: Number(s[22]) || 0 } : null)(parseCheckin_(s[21])),
@@ -1060,7 +1062,7 @@ function gdShared_(ss, desde, hasta, today, st) {
   const itemNames = {}; toursRows0.forEach(r => { if (r[0] !== '' && String(r[1] || '').trim()) itemNames[String(r[0])] = String(r[1]).trim(); });
   const evRows = rd('Eventuales', EV_HEADERS), costRows = rd('Costos salida', COSTO_HEADERS), revRows = rd('Revisiones', REV_HEADERS);
   const deps = T('buildDeps_', () => buildDeps_({
-    itemNames: itemNames, ajs: ajRows, trTarifa: Number(cfg.transporte_hotel),
+    itemNames: itemNames, ajs: ajRows, rentas: rentasActivas_(rd(RENTAS_TAB, RENTAS_HEADERS)), trTarifa: Number(cfg.transporte_hotel),
     desde: desde, hasta: hasta, today: today, salidas: salidas, bit: bit, barcos: barcos, productos: productos, M: M,
     reservas: reservas, crew: crewRows,
     ev: evRows, ext: extRows, costos: costRows,
@@ -1071,7 +1073,7 @@ function gdShared_(ss, desde, hasta, today, st) {
   const pdw = payDow_(cfg); // payments made under another week setting attach to the week that contains their stored date
   rd('Pagos', PAGO_HEADERS).filter(r => r[1] !== '').forEach(r => { paid[weekStart_(ymd_(r[0]), pdw) + '|' + r[1]] = ymd_(r[3]); });
   const weekly = rd('Resumen semanal', RESUMEN_HEADERS).map(r => ({ w: ymd_(r[0]), n: String(r[1]), s: Number(r[2]) || 0, t: Number(r[3]) || 0, paid: Number(r[4]) || 0, pend: Number(r[5]) || 0, alerts: String(r[6] || '') }));
-  const externos = extRows.map(r => ({ d: ymd_(r[0]), time: String(r[1]), item: String(r[2]), pk: String(r[3]), r: String(r[4]), n: String(r[5]), note: String(r[6] || ''), alert: String(r[7] || ''), monto: r[8] === '' || r[8] === undefined ? null : r2_(r[8]) }));
+  const externos = extRows.map(r => ({ d: ymd_(r[0]), time: hhmmCell_(r[1]), bc: String(r[9] || ''), emp: String(r[11] || ''), who: String(r[10] || ''), src: String(r[12] || ''), item: String(r[2]), pk: String(r[3]), r: String(r[4]), n: String(r[5]), note: String(r[6] || ''), alert: String(r[7] || ''), monto: r[8] === '' || r[8] === undefined ? null : r2_(r[8]) }));
   const control = rd('Control días', CTRL_HEADERS).map(r => ({ d: ymd_(r[0]), dia: String(r[1]), sal: Number(r[2]) || 0, res: Number(r[3]) || 0, ex: Number(r[4]) || 0, est: Number(r[5]) || 0, estado: String(r[6]) }));
   const toursRows = toursRows0.filter(r => r[0] !== '');
   const tours = toursRows.map(r => ({ pk: String(r[0]), name: String(r[1]), tipo: String(r[2]), barco: norm_(r[6]) || barcos[String(r[0])] || '' }));
@@ -1093,7 +1095,7 @@ function gdShared_(ss, desde, hasta, today, st) {
   return {
     perms: perms, cfg: cfg, items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
     rates: buildRates_(rd('Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control, tours: tours,
-    concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
+    concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), rentasSug: rentasSugerencias_(extRows, today, 180), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
     // inputs of the per-request parts
     salSlim: salSlim, ctrlSlim: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), lastRawMs: lastRawMs,
     cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv
@@ -1135,7 +1137,7 @@ function getData(pin, desde, hasta, opts) {
     ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u) }, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
     items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
     rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
-    tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff,
+    tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff, rentasSug: sh.rentasSug || { empresas: [], barcos: [] },
     comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1',
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
@@ -2198,6 +2200,58 @@ function anularAjusteSalida(pin, id, motivo) {
     return { ok: true };
   });
 }
+// ---------------- Renta de barco externo (round 71): valor de la app > nota del capitán externo > bitácora. Append-only; se anula con motivo ----------------
+/** Pure: Externos rows of ONE departure + its active app rentals → costs.ext [{barco, empresa, persona, monto|null, src, clave, id, cid, pend}] (id = Rentas externas row of the app value that won, else '') */
+function rentasDe_(rows, rent) {
+  let xi = 0;
+  return (rows || []).map(x => {
+    const nombre = String(x[5] || ''), clave = nombre ? rentaClave_(nombre) : '';
+    const ap = !rent ? null : clave ? (rent.by[clave] || null) : (rent.extra[xi] || null);
+    if (!clave) xi++;
+    const monto = x[8] === '' || x[8] === undefined || x[8] === null ? null : r2_(x[8]);
+    return { barco: String(x[9] || ''), empresa: String(x[11] || ''), persona: String(x[10] || ''), monto: monto, src: String(x[12] || ''), clave: clave, id: ap && String(x[12]) === 'app' ? ap.id : '', cid: ap && String(x[12]) === 'app' ? ap.cid : '', pend: monto === null };
+  });
+}
+/** Pure: distinct company / boat names seen in Externos rows of the last `days` days → {empresas, barcos} (sorted, case-insensitive unique) for the datalist of the "Renta de barco" sheet */
+function rentasSugerencias_(extRows, today, days) {
+  const lo = addDays_(today, -(days || 180)), E = {}, B = {};
+  (extRows || []).forEach(r => {
+    const d = ymd_(r[0]); if (d < lo || d > today) return;
+    const e = String(r[11] || '').trim(), b = String(r[9] || '').trim();
+    if (e && !E[e.toLowerCase()]) E[e.toLowerCase()] = e;
+    if (b && !B[b.toLowerCase()]) B[b.toLowerCase()] = b;
+  });
+  const sort = o => Object.keys(o).map(k => o[k]).sort((a, b) => a.localeCompare(b, 'es'));
+  return { empresas: sort(E), barcos: sort(B) };
+}
+/** Perm "ajustes". p = {av, clave ('' = extra rental), empresa, barco, monto (>= 0), cid}. The departure must exist (date / item come from Salidas). Idempotent by cid (last column). */
+function addRentaExterna(pin, p) {
+  const u = auth_(pin, 'ajustes'), f = normRentaExterna_(p);
+  return withLock_(() => {
+    const ss = ss_(), sal = readTab_(ss, 'Salidas', SAL_HEADERS).find(r => String(r[0]) === f.av);
+    if (!sal) throw new Error('No encontré la salida');
+    const sh = sheet_(ss, RENTAS_TAB, RENTAS_HEADERS), cid = cidOf_((p || {}).cid);
+    const r0 = cidRow_(sh, RENTAS_HEADERS.length, cid);
+    if (r0) return { ok: true, id: String(sh.getRange(r0, 1).getValue()), dup: true };
+    const now = new Date(), id = 'RE' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
+    sh.appendRow([id, now, f.av, fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]), String(sal[2] || ''), f.clave, f.empresa, f.barco, f.monto, u.nombre, '', '', '', cid]);
+    rebuildFin_();
+    return { ok: true, id: id };
+  });
+}
+/** Perm "ajustes". Annuls (never deletes): Anulado = sí + reason + who. The reason is required. Twice = no-op. The value of the crew note applies again. */
+function anularRentaExterna(pin, id, motivo) {
+  const u = auth_(pin, 'ajustes'), why = clean_(motivo, 300);
+  if (!why) throw new Error('Escribe el motivo de la anulación');
+  return withLock_(() => {
+    const ss = ss_(), sh = sheet_(ss, RENTAS_TAB, RENTAS_HEADERS), r = cidRow_(sh, 1, String(id || ''));
+    if (!r) throw new Error('No encontré la renta');
+    if (yes_(sh.getRange(r, 11).getValue())) return { ok: true, dup: true };
+    sh.getRange(r, 11, 1, 3).setValues([['sí', why, u.nombre]]);
+    rebuildFin_();
+    return { ok: true };
+  });
+}
 /** Admin ROLE only: adds or edits a concept of tab Conceptos (name, tipo, suggested amount, active). Nothing is deleted: use Activo = no. */
 function saveConcepto(pin, p) {
   const u = auth_(pin);
@@ -2553,7 +2607,7 @@ function rptLoadDeps_(ss, desde, hasta) {
   const prodRows = readProdRows_(ss), productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
   const toursRows0 = readTab_(ss, 'Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR])), itemNames = {};
   toursRows0.forEach(r => { if (r[0] !== '' && String(r[1] || '').trim()) itemNames[String(r[0])] = String(r[1]).trim(); });
-  return buildDeps_({ itemNames: itemNames, ajs: ajustesActivos_(readTab_(ss, AJS_TAB, AJS_HEADERS)), desde: desde, hasta: hasta, today: today, salidas: salidas, bit: readTab_(ss, 'Bitácora', BIT_HEADERS),
+  return buildDeps_({ itemNames: itemNames, ajs: ajustesActivos_(readTab_(ss, AJS_TAB, AJS_HEADERS)), rentas: rentasActivas_(readTab_(ss, RENTAS_TAB, RENTAS_HEADERS)), desde: desde, hasta: hasta, today: today, salidas: salidas, bit: readTab_(ss, 'Bitácora', BIT_HEADERS),
     barcos: ensureBarco_(ss), productos: productos, M: loadMapeos_(ss), reservas: readTab_(ss, 'Reservas', RES_HEADERS), crew: readTab_(ss, 'Tripulación', CREW_HEADERS),
     ev: readTab_(ss, 'Eventuales', EV_HEADERS), ext: readTab_(ss, 'Externos', EXT_HEADERS), costos: readTab_(ss, 'Costos salida', COSTO_HEADERS), revs: latestRevs_(readTab_(ss, 'Revisiones', REV_HEADERS), today) });
 }
@@ -2647,6 +2701,7 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
   gasolinaReport_, gasolinaReport, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  rentasDe_, rentasSugerencias_, addRentaExterna, anularRentaExterna,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
   mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,

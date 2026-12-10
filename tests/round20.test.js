@@ -301,10 +301,10 @@ test('getData costs.ext [{barco, persona, monto}] and costs.adic (Costos adicion
   e.post(mk2(7102, [F.cust(1332005, 'OPS · Regreso', [F.cfv(2024601, 'Cerveza', '4'), F.cfv(2024642, 'Costos adicionales', 'gasolina extra $300')])]));
   G.ensureMapeos_(e.ss); G.rebuildAll();
   const d = J(G.getData('0000', '2026-03-01', '2026-03-31')).deps.find(x => x.id === '9100');
-  assert.deepStrictEqual(d.costs.ext, [{ barco: 'San Ángel', persona: 'Juan Pérez', monto: 3500 }]);
+  assert.deepStrictEqual(d.costs.ext, [{ barco: 'San Ángel', empresa: '', persona: 'Juan Pérez', monto: 3500, src: 'nota', clave: 'capitan externo', id: '', cid: '', pend: false }]);
   assert.strictEqual(d.costs.ca, 3500); assert.strictEqual(d.costs.adic, 0); // round 36: bitácora text is no longer costed
   const row = e.rows('Costos salida')[0], H = J(N.get('COSTO_HEADERS'));
   assert.strictEqual(row[H.indexOf('Costos adicionales (MXN)')], 3500, 'server total counts the external once (and only it)');
-  assert.ok(/function rbRows/.test(html) && /Renta de barco/.test(html) && /Falta costo/.test(html) && /incluido en Renta de barco/.test(html));
+  assert.ok(/function rbRows/.test(html) && /Renta de barco/.test(html) && /falta costo/i.test(html) && /incluido en Renta de barco/.test(html));
   assert.ok(/caItems=d=>/.test(html) && /\$\{rbRows\(d\)\}\$\{cAj\}/.test(html));
 });
