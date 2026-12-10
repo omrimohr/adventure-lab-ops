@@ -507,7 +507,7 @@ function buildDeps_(inp) {
         ext: crew.filter(c => c.ext).map(c => ({ barco: c.bc || '', persona: c.who || '', monto: c.monto === undefined ? null : c.monto })), // Renta de barco: one per external (amount from the crew note)
         adic: r2_(k[18] - crew.filter(c => c.ext).reduce((a, c) => a + (Number(c.monto) || 0), 0)) } : null, // Costos adicionales without the external boat cost
       cn: cn,
-      aj: (ajBy[pk] || []).map(a => ({ id: a.id, tipo: a.tipo, persona: a.persona, concepto: a.concepto, monto: a.monto, motivo: a.motivo, por: a.por, creado: a.creado, cid: a.cid })),
+      aj: (ajBy[pk] || []).map(a => ({ id: a.id, tipo: a.tipo, persona: a.persona, concepto: a.concepto, monto: a.monto, motivo: a.motivo, por: a.por, creado: a.creado, cid: a.cid, tk: a.tk || '' })),
       ci: (k => k ? { in: k.in, n: k.n, ns: Number(s[22]) || 0 } : null)(parseCheckin_(s[21])),
       paxTxt: String(s[9]), salidaUrl: firstUrl(ids(s[12])), regresoUrl: firstUrl(ids(s[13])), salidaPk: ids(s[12]).join(', '), regresoPk: ids(s[13]).join(', '),
       salidaId: ids(s[12]).map(x => disp[x] || x).join(', '), regresoId: ids(s[13]).map(x => disp[x] || x).join(', ')
@@ -2175,10 +2175,12 @@ function addAjusteSalida(pin, p) {
     if (!sal) throw new Error('No encontré la salida');
     const sh = sheet_(ss, AJS_TAB, AJS_HEADERS), cid = cidOf_((p || {}).cid);
     ensureCidCol_(sh, AJS_HEADERS);
-    const r0 = cidRow_(sh, AJS_HEADERS.length, cid);
+    const r0 = cidRow_(sh, cidCol_(AJS_HEADERS), cid);
     if (r0) return { ok: true, id: String(sh.getRange(r0, 1).getValue()), dup: true };
     const now = new Date(), id = 'AS' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
-    sh.appendRow([id, now, f.av, fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]), String(sal[2] || ''), f.tipo, f.persona, f.concepto, f.monto, f.motivo, u.nombre, '', '', '', cid]);
+    let tk = ''; // round 70: optional receipt photo (costo only), stored like Compras tickets; a Drive error never blocks the adjustment; only reached when the cid is new
+    if (f.tipo === 'costo' && p && p.img) { try { tk = saveTicket_(p.img, id) || ''; } catch (e) { logError_(ss, 'ticket ajuste', e, id); } }
+    sh.appendRow([id, now, f.av, fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]), String(sal[2] || ''), f.tipo, f.persona, f.concepto, f.monto, f.motivo, u.nombre, '', '', '', cid, tk]);
     rebuildFin_();
     return { ok: true, id: id };
   });

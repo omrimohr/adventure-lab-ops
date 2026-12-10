@@ -1692,7 +1692,7 @@ const COSTO_HEADERS = ['Availability pk', 'Fecha', 'Hora', 'Item', 'Barco', 'Pax
 // Round 20: manual pay adjustments and extra departure costs (append-only; annulled with a reason, never deleted)
 const AJS_TAB = 'Ajustes salida', CONC_TAB = 'Conceptos';
 const AJS_HEADERS = ['ID', 'Creado', 'Availability pk', 'Fecha salida', 'Item', 'Tipo (pago/costo)', 'Persona', 'Concepto', 'Monto (MXN)', 'Motivo', 'Por',
-  'Anulado (sí)', 'Motivo anulación', 'Anulado por', 'ID cliente'];
+  'Anulado (sí)', 'Motivo anulación', 'Anulado por', 'ID cliente', 'Ticket']; // round 70: 'Ticket' = Drive URL of the receipt photo (END column after 'ID cliente')
 const CONC_HEADERS = ['Concepto', 'Tipo (pago/costo)', 'Monto sugerido', 'Activo'];
 const CONC_SEED = [['Día festivo', 'pago', 150, 'sí'], ['Cancelación 50%', 'pago', '', 'sí'], ['Bono', 'pago', '', 'sí'], ['Descuento', 'pago', '', 'sí'], ['Otro', 'pago', '', 'sí'],
   ['Hielo extra', 'costo', '', 'sí'], ['Gasolina extra', 'costo', '', 'sí'], ['Comida tripulación', 'costo', '', 'sí'], ['Reparación', 'costo', '', 'sí'], ['Otro', 'costo', '', 'sí'], ['Consumo barra Yak', 'costo', '', 'sí']];
@@ -2676,7 +2676,7 @@ function ajustesActivos_(rows) {
     if (tipo === 'decision') { if (!isFinite(monto)) return; } // round 24: a decision (e.g. "Cancelación: no se paga") is a marker with monto 0
     else if (!isFinite(monto) || monto === 0) return;
     out.push({ id: String(r[0]), creado: r[1] instanceof Date ? fmtDate_(r[1], 'yyyy-MM-dd HH:mm') : String(r[1] || ''), av: String(r[2]), fecha: ymd_(r[3]), item: String(r[4] || ''),
-      tipo: tipo, persona: String(r[6] || ''), concepto: String(r[7] || ''), monto: Math.round(monto * 100) / 100, motivo: String(r[9] || ''), por: String(r[10] || ''), cid: String(r[14] || '') });
+      tipo: tipo, persona: String(r[6] || ''), concepto: String(r[7] || ''), monto: Math.round(monto * 100) / 100, motivo: String(r[9] || ''), por: String(r[10] || ''), cid: String(r[14] || ''), tk: String(r[15] || '') });
   });
   return out;
 }

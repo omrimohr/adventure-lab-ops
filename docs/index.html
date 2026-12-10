@@ -240,6 +240,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .tk{display:flex;align-items:center;gap:12px;padding:8px var(--px)}
 .tk .thumb{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--fill);flex:none}
 .tk .nm{flex:1;min-width:0;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tkic{display:inline-flex;vertical-align:-2px;color:var(--ink3);margin-left:4px}
 .tk button{background:none;border:0;font:inherit;color:var(--red);min-height:44px;padding:0 0 0 8px;cursor:pointer}
 .icons{display:flex;flex-wrap:wrap;gap:8px;padding:12px var(--px)}
 .icons button{width:44px;height:44px;border-radius:10px;border:2px solid transparent;background:var(--fill);font-size:20px;line-height:1;cursor:pointer;padding:0}
@@ -614,7 +615,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v61';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v62';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1162,7 +1163,7 @@ function optApply(S,q,ctx){
     // cuenta al instante: renglón en la salida + total de costos; si el servidor ya trae ese id (cid) no hace nada
     const p=a[0]||{},d=S.deps.find(x=>x.id===String(p.av));if(!d)return;d.aj=d.aj||[];if(d.aj.some(x=>x.cid===q.id))return;
     const m=Number(p.monto)||0;
-    d.aj.push({id:'q:'+q.id,tipo:p.tipo,persona:p.persona||'',concepto:p.concepto,monto:m,motivo:p.motivo||'',por:ctx.user,creado:ctx.today+' '+ctx.hm,cid:q.id,pend:mark,pf:!!q.fail});
+    d.aj.push({id:'q:'+q.id,tipo:p.tipo,persona:p.persona||'',concepto:p.concepto,monto:m,motivo:p.motivo||'',por:ctx.user,creado:ctx.today+' '+ctx.hm,cid:q.id,tk:p.img?'pending':'',pend:mark,pf:!!q.fail});
     if(d.costs){d.costs.tot=r2c(d.costs.tot+m);d.costs.aj=r2c((d.costs.aj||0)+m)}
   }else if(q.fn==='anularAjusteSalida'){
     S.deps.forEach(d=>{const i=(d.aj||[]).findIndex(x=>x.id===String(a[0]));if(i<0)return;const m=d.aj[i].monto;d.aj.splice(i,1);if(d.costs){d.costs.tot=r2c(d.costs.tot-m);d.costs.aj=r2c((d.costs.aj||0)-m)}});
@@ -2351,7 +2352,7 @@ const BIT_T={done:['ok','Hecha'],late:['late','Falta'],wait:['','Por hacer']};
 // Ajuste de salida como renglón: pago = sangrado bajo la persona; costo = línea normal de Costos. Se toca para ver el detalle (y anular).
 function ajRow(d,a,ind){
   const pend=a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:'';
-  return `<button type="button" class="cell aj${ind?'':' flat'}" data-ajd="${esc(d.id)}|${esc(a.id)}"><span class="main"><span class="t">${esc(a.concepto)}</span><div class="s">${esc(a.por||'')}${a.motivo?' · '+esc(a.motivo):''}${pend}</div></span><span class="v"${ind||a.monto<0?` style="color:${ajClr(a.monto)}"`:''}>${ind?ajMoney(a.monto):fmt(a.monto)}</span></button>`;
+  return `<button type="button" class="cell aj${ind?'':' flat'}" data-ajd="${esc(d.id)}|${esc(a.id)}"><span class="main"><span class="t">${esc(a.concepto)}${a.tk?` <span class="tkic" title="Con ticket" aria-label="Con ticket">${svgI('camera',14)}</span>`:''}</span><div class="s">${esc(a.por||'')}${a.motivo?' · '+esc(a.motivo):''}${pend}</div></span><span class="v"${ind||a.monto<0?` style="color:${ajClr(a.monto)}"`:''}>${ind?ajMoney(a.monto):fmt(a.monto)}</span></button>`;
 }
 // Ajustes de pago de personas que no están en la tripulación de esta salida (se eligieron del personal)
 function ajOtros(d){
@@ -2590,8 +2591,21 @@ function ajRead(){
   aj.persona=$('ajP')?$('ajP').value:'';aj.concepto=$('ajC').value;aj.monto=$('ajM').value;aj.motivo=$('ajR').value;
   const er=ajCheck(aj),ok=$('sheetOk');if(ok)ok.disabled=!!er;
 }
-function ajInput(e){
+function renderAjImg(){
+  if(!$('ajTkName'))return;
+  $('ajTkName').textContent=aj.img?'Cambiar ticket':'Ticket';
+  $('ajTkBox').innerHTML=aj.img?`<div class="tk"><img class="thumb" src="${aj.img}" alt="Foto del ticket"><span class="nm">${esc(aj.imgName||'Ticket')}</span><button type="button" data-ajtkrm>Quitar</button></div>`:'';
+}
+async function ajInput(e){
   const t=e.target;if(!aj)return;
+  if(t.id==='ajFile'){
+    const f=t.files&&t.files[0];if(!f)return;
+    const u=await shrink(f,1600,.8);
+    if(!aj||!$('ajTkBox'))return;
+    if(!u){toast('No pude leer la imagen','err');return}
+    if(!fbImgOk(u)){$('ajTkErr').hidden=false;return}
+    $('ajTkErr').hidden=true;aj.img=u;aj.imgName=f.name;renderAjImg();return;
+  }
   if(t.id==='ajC'&&e.type==='change'){
     const c=conceptosOf(S.conceptos,aj.tipo).find(x=>x.n===t.value);
     if(c){if(c.m!==null&&c.m!==undefined)$('ajM').value=Math.abs(c.m);
@@ -2602,13 +2616,14 @@ function ajInput(e){
 function openAj(av,tipo,persona,nota){
   const d=S.deps.find(x=>x.id===String(av));if(!d||!can('ajustes'))return;
   const pago=tipo==='pago',cs=conceptosOf(S.conceptos,tipo),pp=ajPeople(d,S.staff,persona),opt=(v,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(v)}</option>`;
-  aj={av:d.id,tipo:tipo,persona:persona||'',concepto:'',sign:1,monto:'',motivo:''};
+  aj={av:d.id,tipo:tipo,persona:persona||'',concepto:'',sign:1,monto:'',motivo:'',img:'',imgName:''};
   sheet(pago?'Ajuste':'Costo',`<div class="group"><div class="ghead">${esc(d.time)} · ${esc(d.item)} · ${fd(d.date)}</div><div class="list">
     ${pago?`<div class="field"><label for="ajP">Persona</label><select id="ajP" aria-label="Persona"><option value=""${persona?'':' selected'}>Elegir…</option>${pp.crew.length?`<optgroup label="Esta salida">${pp.crew.map(n=>opt(n,n===persona)).join('')}</optgroup>`:''}${pp.otros.length?`<optgroup label="Otras personas">${pp.otros.map(n=>opt(n,false)).join('')}</optgroup>`:''}</select></div>`:''}
     <div class="field"><label for="ajC">Concepto</label><select id="ajC" aria-label="Concepto"><option value="" selected>Elegir…</option>${cs.map(c=>`<option value="${esc(c.n)}">${esc(c.n)}${c.m!==null&&c.m!==undefined?' · '+fmt(Math.abs(c.m)):''}</option>`).join('')}</select></div>
     ${pago?`<div class="field"><span class="lab" id="ajSL">Signo</span><div class="seg ajsg" role="group" aria-labelledby="ajSL"><button type="button" data-ajsg="1" aria-pressed="true">+ Suma</button><button type="button" data-ajsg="-1" aria-pressed="false">− Resta</button></div></div>`:''}
     <div class="field"><label for="ajM">Monto</label><input id="ajM" type="number" inputmode="decimal" min="0" step="any" placeholder="$0" autocomplete="off"></div>
     <div class="field"><label for="ajR">Motivo<div class="s">Opcional</div></label><input id="ajR" maxlength="300" autocomplete="off" placeholder="Por qué"></div></div>
+    ${pago?'':`<div class="tkrow"><label>${svgI('camera',20)}<span id="ajTkName">Ticket</span><input id="ajFile" type="file" accept="image/*" hidden></label></div><div id="ajTkBox"></div><div id="ajTkErr" class="ferr" role="alert" hidden>La imagen es muy grande</div>`}
     <div class="gfoot">${pago?'Cuenta de inmediato en el pago de esa semana.':'Cuenta de inmediato en el costo de la salida.'} Si te equivocas, tócalo y anúlalo con un motivo.</div></div>`,
     {ok:saveAj,okLabel:'Guardar',disabled:true,input:ajInput});
   if(nota&&d.nb){const tx=notaTxt(d);if($('ajR'))$('ajR').value=tx.slice(0,300);if(d.nb.monto!==null&&d.nb.monto!==undefined&&$('ajM'))$('ajM').value=d.nb.monto;ajRead()}
@@ -2617,6 +2632,7 @@ function saveAj(){
   if(!aj||ajCheck(aj))return;
   const d=S.deps.find(x=>x.id===aj.av);if(!d)return;
   const p={av:d.id,fecha:d.date,item:d.item,tipo:aj.tipo,persona:aj.tipo==='pago'?aj.persona:'',concepto:aj.concepto,monto:ajMonto(aj),motivo:(aj.motivo||'').trim(),cid:uuid()},t=aj.tipo;
+  if(t==='costo'&&aj.img)p.img=aj.img;
   aj=null;closeSheet();enqueue('addAjusteSalida',[p]);toast(t==='pago'?'Ajuste guardado':'Costo guardado');
 }
 // Detalle de un ajuste: datos + «Anular» (pide motivo; nunca se borra)
@@ -2629,7 +2645,8 @@ function openAjS(av,id){
     <div class="cell"><span class="main t">Salida</span><span class="v" style="text-align:right">${wdd(d.date)} · ${esc(d.time)}<div class="s">${esc(d.item)}</div></span></div>
     <div class="cell"><span class="main t">Por</span><span class="v">${esc(a.por||'—')}</span></div>
     ${a.creado?`<div class="cell"><span class="main t">Registrado</span><span class="v">${esc(fdt(a.creado))}</span></div>`:''}
-    ${a.pend?`<div class="cell"><span class="main t">Estado</span><span class="v">${a.pend}</span></div>`:''}</div></div>
+    ${a.pend?`<div class="cell"><span class="main t">Estado</span><span class="v">${a.pend}</span></div>`:''}
+    ${a.tk==='pending'?`<div class="cell"><span class="main t">Ticket</span><span class="v">se está subiendo</span></div>`:a.tk?`<div class="cell"><span class="main t">Ticket</span><span class="v"><a href="${esc(a.tk)}" target="_blank" rel="noopener" style="color:var(--acc)">Ver ticket</a></span></div>`:''}</div></div>
     ${a.motivo?`<div class="group"><div class="ghead">Motivo</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.motivo)}</span></div></div></div>`:''}
     ${can('ajustes')&&!a.pend?`<div class="group"><button type="button" class="btn plain" style="color:var(--red)" data-ajan="${esc(d.id)}|${esc(a.id)}">Anular</button></div>`:''}`,{closeLabel:'Cerrar'});
 }
@@ -3288,6 +3305,7 @@ document.addEventListener('click',e=>{
     const ft=on('[data-fbt]');if(ft&&fb){fb.tipo=ft.dataset.fbt;document.querySelectorAll('[data-fbt]').forEach(b=>b.setAttribute('aria-pressed',b===ft));return}
     if(on('[data-fbrm]')&&fb){fb.img='';fb.imgName='';const f=$('fbFile');if(f)f.value='';renderFbImg();return}
     if(on('#fbSend')&&fb){sendReport();return}
+    if(on('[data-ajtkrm]')&&aj){aj.img='';aj.imgName='';const f=$('ajFile');if(f)f.value='';renderAjImg();return}
     const tr=on('[data-tkrm]');if(tr){setTicket(null);const f=$('tkFile');if(f)f.value='';return}
     const qr=on('[data-qretry]');if(qr){qRetry(qr.dataset.qretry);openQueue();return}
     const qd=on('[data-qdrop]');if(qd){const i=Q.findIndex(x=>x.id===qd.dataset.qdrop);if(i>=0){Q.splice(i,1);qSave();load(...winArgs()).then(softRender).catch(()=>{});pump()}openQueue();paintStatus();render();return}
