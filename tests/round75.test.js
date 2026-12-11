@@ -70,8 +70,8 @@ test('EXPECTED after the seed on 11 Dec 2026: Huracán and Tiamat NO DISPONIBLE 
   ['Huracán', 'Tiamat'].forEach(n => { const s = st(by(n)); assert.ok(!s.disp && s.nivel === 'rojo', n); assert.deepStrictEqual(s.razones, ['Cert. seguridad vencido']); assert.strictEqual(s.texto, 'Cert. seguridad vencido'); });
   assets.filter(a => !/^(Huracán|Tiamat)$/.test(a.nombre)).forEach(a => assert.ok(st(a).disp, a.nombre + ' available'));
   const cr = st(by('El Cormorán')); assert.ok(cr.disp && cr.nivel === 'verde' && cr.sinFecha === 0 && cr.avisos.length === 0, 'El Cormorán all in order');
-  ['Moto Honda', 'Moto Honda Edder', 'Moto Honda Jesús', 'Moto Italika Víctor', 'Camioneta Gasolina', 'Motocicleta ADV'].forEach(n => { const s = st(by(n)); assert.ok(s.disp && s.nivel === 'naranja' && s.sinFecha > 0, n); assert.ok(/sin fecha/.test(s.texto), n + ': ' + s.texto); });
-  assert.strictEqual(st(by('Moto Honda')).texto, '3 documentos sin fecha'); assert.strictEqual(st(by('Camioneta Gasolina')).texto, '2 documentos sin fecha');
+  ['Moto Honda', 'Moto Honda Edder', 'Moto Honda Jesús', 'Moto Italika Víctor', 'Camioneta Gasolina', 'Motocicleta ADV'].forEach(n => { const s = st(by(n)); assert.ok(s.disp && s.nivel === 'naranja' && s.sinFecha > 0, n); assert.strictEqual(s.texto, '', n); });
+  assert.strictEqual(st(by('Moto Honda')).texto, ''); assert.strictEqual(st(by('Camioneta Gasolina')).texto, '');
   assert.ok(st(by('Baloo')).disp && st(by('Baloo')).sinFecha === 4 && st(by('GMI I')).sinFecha === 4, 'Matrícula never needs a date');
   const el = st(by('El Rey')); assert.strictEqual(el.avisos.length, 0, 'El Rey: nothing within 30 days');
 });
@@ -301,11 +301,11 @@ const ND = [{ id: 'A1', name: 'Huracán', keys: ['huracan'], from: '2026-12-01',
 const AL = (d, nd) => J(U.actNdInfo(d, nd));
 const dep = o => Object.assign({ id: '9', date: '2026-12-10', barco: 'catamaran', bookings: [{ pk: 1 }], res: [], crew: [], alerts: '', cn: null }, o || {});
 test('client (Round 76): a departure that uses a boat with an expired document gets a QUIET line in the detail only: never in depAlerts / ⚠ / "no disponible"', () => {
-  const T1 = 'Documento vencido: Certificado nacional de seguridad de Huracán (desde 6 oct)';
+  const T1 = 'Certificado nacional de seguridad vencido (Huracán) · venció 6 oct';
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Catamarán _ Huracán', n: 8 }] }), ND), [T1]);
   assert.deepStrictEqual(AL(dep({ bb: [{ barco: 'Huracán' }] }), ND), [T1]);
   assert.deepStrictEqual(AL(dep({ crew: [{ bc: 'HURACÁN' }] }), ND), [T1]);
-  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-05' }), ND), ['Documento vencido: Permiso náutico de El Cormorán (desde 4 dic)']);
+  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-05' }), ND), ['Permiso náutico vencido (El Cormorán) · venció 4 dic']);
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-07' }), ND), [], 'outside the range');
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Barco techado _ La Ramona' }] }), ND), []);
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracancito' }] }), ND), [], 'whole words only');

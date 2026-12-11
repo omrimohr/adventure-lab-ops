@@ -6,7 +6,7 @@
  * Current document = latest non-annulled version per (activo, documento). Nothing is deleted: versions are annulled with a reason.
  */
 const ACT_TAB = 'Activos';
-const ACT_HEADERS = ['ID', 'Nombre', 'Tipo', 'Dueño', 'Marina', 'Barco app', 'Estado manual', 'Notas', 'Activo', 'Creado', 'Monday ID', 'ID cliente'];
+const ACT_HEADERS = ['ID', 'Nombre', 'Tipo', 'Dueño', 'Marina', 'Barco app', 'Estado manual', 'Notas', 'Activo', 'Creado', 'Monday ID', 'ID cliente', 'Motor', 'Tipo de motor', 'Número de serie'];
 const DOCA_TAB = 'Documentos activos';
 const DOCA_HEADERS = ['ID', 'Activo ID', 'Documento', 'Vence', 'No vence', 'Archivo', 'Impreso en el barco', 'Subido', 'Por', 'Anulado', 'Motivo anulación', 'Monday ID', 'ID cliente', 'Monday archivo'];
 const ACTLOG_TAB = 'Estado activos log';
@@ -51,7 +51,7 @@ function actDocEstado_(v, today) {
 function actFromRows_(rows) {
   return (rows || []).filter(r => String(r[0]) !== '').map(r => ({
     id: String(r[0]), nombre: String(r[1] || ''), tipo: String(r[2] || 'otro'), dueno: String(r[3] || ''), marina: String(r[4] || ''), barco: String(r[5] || ''),
-    estado: actEstadoNorm_(r[6]), notas: String(r[7] || ''), activo: !/^n/i.test(String(r[8] === '' || r[8] === undefined ? 'sí' : r[8])), creado: ymd_(r[9]), mondayId: String(r[10] || ''), cid: String(r[11] || '')
+    estado: actEstadoNorm_(r[6]), notas: String(r[7] || ''), activo: !/^n/i.test(String(r[8] === '' || r[8] === undefined ? 'sí' : r[8])), creado: ymd_(r[9]), mondayId: String(r[10] || ''), cid: String(r[11] || ''), motor: String(r[12] || ''), tipoMotor: String(r[13] || ''), serie: String(r[14] || '')
   }));
 }
 function actVersFromRows_(rows) {
@@ -96,8 +96,7 @@ function actEstadoActivo_(a, docs, today) {
   let texto;
   if (!disp) texto = razones.slice(0, 2).join(' · ') + (razones.length > 2 ? ' · +' + (razones.length - 2) : '');
   else if (avisos.length) texto = avisos[0].texto + (avisos.length > 1 ? ' · +' + (avisos.length - 1) : '');
-  else if (sinFecha) texto = sinFecha === 1 ? '1 documento sin fecha' : sinFecha + ' documentos sin fecha';
-  else texto = (docs || []).length ? 'Documentos al día' : 'Sin documentos';
+  else texto = ''; // Round 76: green / orange dot alone says it (sin fecha, al día, sin documentos)
   return { nivel: nivel, disp: disp, texto: texto, razones: razones, avisos: avisos, sinFecha: sinFecha };
 }
 /** Pure: required documents expired on `day`, using only what was known that day (versions uploaded by then) → [{documento, vence}]. */
@@ -172,7 +171,7 @@ function normActivo_(p) {
   const nombre = clean_(p.nombre, 80); if (!nombre) throw new Error('Escribe el nombre del activo');
   const tipo = String(p.tipo || '').toLowerCase(); if (ACT_TIPOS.indexOf(tipo) < 0) throw new Error('Elige el tipo de activo');
   let barco = clean_(p.barco, 60); if (actEsVehiculo_(tipo)) barco = ''; else { const g = barco ? gasBarco_(barco) : null; if (g) barco = g.barco; }
-  return { id: String(p.id || ''), nombre: nombre, tipo: tipo, dueno: clean_(p.dueno, 60), marina: clean_(p.marina, 60), barco: barco, notas: clean_(p.notas, 300), activo: p.activo === false || /^n/i.test(String(p.activo === undefined ? '' : p.activo)) ? 'no' : 'sí' };
+  return { id: String(p.id || ''), nombre: nombre, tipo: tipo, dueno: clean_(p.dueno, 60), marina: clean_(p.marina, 60), barco: barco, notas: clean_(p.notas, 300), motor: clean_(p.motor, 80), tipoMotor: clean_(p.tipoMotor, 60), serie: clean_(p.serie, 60), activo: p.activo === false || /^n/i.test(String(p.activo === undefined ? '' : p.activo)) ? 'no' : 'sí' };
 }
 /** Pure: a NEW document version. The expiry date is required unless "No vence" is ticked (owner rule). */
 function normDocActivo_(p) {
@@ -258,6 +257,7 @@ function actEnsureTabs_(ss) {
   const fresh = !ss.getSheetByName(DOCA_TAB);
   const a = sheet_(ss, ACT_TAB, ACT_HEADERS), d = sheet_(ss, DOCA_TAB, DOCA_HEADERS), l = sheet_(ss, ACTLOG_TAB, ACTLOG_HEADERS);
   if (fresh) { try { d.getRange(2, 4, Math.max(d.getMaxRows() - 1, 1), 1).setNumberFormat('@'); l.getRange(2, 3, Math.max(l.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} } // dates stay text 'yyyy-MM-dd'
+  if (a.getLastColumn() < ACT_HEADERS.length) { try { a.getRange(1, 13, 1, ACT_HEADERS.length - 12).setValues([ACT_HEADERS.slice(12)]).setFontWeight('bold'); } catch (e) {} } // Round 76: Motor / Tipo de motor / Número de serie added to older sheets
   return { a: a, d: d, l: l };
 }
 /** Reads the three tabs if they exist (never creates them). */
@@ -293,7 +293,7 @@ function actPerfil_(a, docs, log, today) {
   const st = actEstadoActivo_(a, docs, today), mes = today.slice(0, 7) + '-01', kp = actKpi_(a, docs, log, mes, today, today);
   const ver = (x, v) => ({ id: x.id, vence: x.vence, noVence: x.noVence, archivo: !!x.url, impreso: x.impreso, subido: x.subido, por: x.por === 'Monday' ? '' : x.por, importado: x.por === 'Monday', anulado: x.anulado, motivo: x.motivo, actual: x === v });
   return {
-    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
+    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, motor: a.motor, tipoMotor: a.tipoMotor, serie: a.serie, notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
     status: { nivel: st.nivel, disp: st.disp, texto: st.texto, razones: st.razones },
     kpi: { dias: kp.dias, fuera: kp.fuera, pct: kp.pct, vencido: kp.vencido },
     docs: (docs || []).map(g => {
@@ -320,16 +320,17 @@ function saveActivo(pin, p) {
   return withLock_(() => {
     const ss = ss_(), t = actEnsureTabs_(ss), rows = readTab_(ss, ACT_TAB, ACT_HEADERS), k = gasNorm_(f.nombre);
     if (!f.id) {
-      const r0 = cidRow_(t.a, ACT_HEADERS.length, cid); if (r0) return { ok: true, id: String(t.a.getRange(r0, 1).getValue()), dup: true };
+      const r0 = cidRow_(t.a, 12, cid); if (r0) return { ok: true, id: String(t.a.getRange(r0, 1).getValue()), dup: true };
       if (rows.some(r => gasNorm_(r[1]) === k && !/^n/i.test(String(r[8] || 'sí')))) throw new Error('Ya existe un activo con ese nombre');
       const id = 'AC' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      t.a.appendRow([id, f.nombre, f.tipo, f.dueno, f.marina, f.barco, '', f.notas, f.activo, new Date(), '', cid]);
+      t.a.appendRow([id, f.nombre, f.tipo, f.dueno, f.marina, f.barco, '', f.notas, f.activo, new Date(), '', cid, f.motor, f.tipoMotor, f.serie]);
       bumpDataVer_(); return { ok: true, id: id };
     }
     const i = rows.findIndex(r => String(r[0]) === f.id); if (i < 0) throw new Error('No encontré el activo');
     if (rows.some((r, j) => j !== i && gasNorm_(r[1]) === k && !/^n/i.test(String(r[8] || 'sí')))) throw new Error('Ya existe un activo con ese nombre');
     t.a.getRange(i + 2, 2, 1, 5).setValues([[f.nombre, f.tipo, f.dueno, f.marina, f.barco]]);
     t.a.getRange(i + 2, 8, 1, 2).setValues([[f.notas, f.activo]]);
+    t.a.getRange(i + 2, 13, 1, 3).setValues([[f.motor, f.tipoMotor, f.serie]]);
     bumpDataVer_(); return { ok: true, id: f.id };
   });
 }

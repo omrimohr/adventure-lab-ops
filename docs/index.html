@@ -373,7 +373,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .bknote{white-space:pre-wrap;overflow-wrap:anywhere}
 .sn{font-size:12px;color:var(--ink2);margin-top:2px}
 .dlist .cell .s.bkr{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}.bkr svg{flex:none}.bkr .bkrt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.actdoc{color:var(--ink3)}.s.okc{color:var(--green)}.actbtns{gap:8px;justify-content:flex-start}.actprevh{width:100%;text-align:left;background:none;border:0}.actprevh[aria-expanded=true] .chev{transform:rotate(90deg)}
+.crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.actdoc{color:var(--ink3)}.s.okc{color:var(--green)}.s.warnc{color:var(--orange)}.crewhint.actwarn{color:var(--orange);font-size:13px;padding:6px 16px 2px}.actbtns{gap:8px;justify-content:flex-start}.actprevh{width:100%;text-align:left;background:none;border:0}.actprevh[aria-expanded=true] .chev{transform:rotate(90deg)}
 .crewhint.hintt{padding:0 16px 8px}
 .notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
 .gh .tlink{margin:-12px 0 -12px auto;font-size:14px}.gh .tlinks{display:flex;margin:-12px 0 -12px auto}.gh .tlinks .tlink{margin:0}
@@ -619,7 +619,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v68';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v69';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1000,7 +1000,7 @@ function actNdInfo(d,nd){
   (nd||[]).forEach(a=>{
     if(d.date<a.from||d.date>a.to)return;
     if(!(a.keys||[]).some(k=>txt.some(t=>t.indexOf(' '+k+' ')>=0)))return;
-    (a.docs||[]).forEach(x=>{const m='Documento vencido: '+x.doc+' de '+a.name+' (desde '+actDia(x.vence)+')';if(out.indexOf(m)<0)out.push(m)});
+    (a.docs||[]).forEach(x=>{const m=x.doc+' vencido ('+a.name+') · venció '+actDia(x.vence);if(out.indexOf(m)<0)out.push(m)});
   });
   return out;
 }
@@ -1216,7 +1216,7 @@ function optApply(S,q,ctx){
     const D=S.act&&S.act.data;if(!D)return;const mk={pend:mark,pf:!!q.fail};
     if(q.fn==='saveActivo'){
       const p=a[0]||{},v=['moto','auto'].indexOf(p.tipo)>=0;
-      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',activo:p.activo!==false,vehiculo:v},mk)}
+      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',motor:p.motor||'',tipoMotor:p.tipoMotor||'',serie:p.serie||'',activo:p.activo!==false,vehiculo:v},mk)}
       else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',activo:true,vehiculo:v,status:{nivel:'verde',disp:true,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,vencido:0},docs:[]},mk));
     }else{
       D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
@@ -1783,7 +1783,7 @@ dep(id){
   let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',d.sg?'<span class="sgp">Santiago</span>':'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d)&&!d.sg; // round 63: cambios en FareHarbor que no envían webhook
   if(d.sg)h+='<div class="crewhint sgban">Reserva de Santiago: no cuenta (sin costo, sin bitácora, sin pax)</div>';
-  actNdInfo(d,ACT_ND).forEach(m=>{h+='<div class="crewhint actdoc">'+esc(m)+'</div>'});
+  actNdInfo(d,ACT_ND).forEach(m=>{h+='<div class="crewhint actwarn">'+WI+esc(m)+'</div>'});
   if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
@@ -1964,25 +1964,26 @@ activos(){
   const g=S.act||{};let h=topBar('Activos',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'actnew',l:'Agregar activo',s:'+'}]:[]});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Cargando…</div>';
-  const d=g.data,gr=actGrupos(d.activos),vivos=gr.emb.concat(gr.veh),nd=vivos.filter(a=>!a.status.disp).length,fu=vivos.reduce((t,a)=>t+(a.kpi.fuera||0),0);
-  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.dueno?' · '+esc(a.dueno):''}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div><div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div></span>${a.kpi.fuera?`<span class="v">${a.kpi.fuera} ${a.kpi.fuera===1?'día':'días'}<div class="s">fuera este mes</div></span>`:''}${chev}</button>`;
+  const d=g.data,gr=actGrupos(d.activos),vivos=gr.emb.concat(gr.veh),nd=vivos.filter(a=>!a.status.disp).length;
+  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div>${a.status.texto?`<div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div>`:''}</span>${chev}</button>`;
   const grp=(t,l)=>l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(row).join('')}</div></div>`:'';
-  h+=`<p class="lede">${vivos.length?`${vivos.length-nd} de ${vivos.length} disponibles${nd?` · <span class="redc">${nd} no disponible${nd===1?'':'s'}</span>`:''}${fu?` · ${fu} ${fu===1?'día':'días'} fuera de servicio este mes`:''}`:'Aún no hay activos.'}</p>`;
+  h+=`<p class="lede">${vivos.length?(nd?`<span class="redc">${nd} por renovar</span>`:'Documentación al día'):'Aún no hay activos.'}</p>`;
   h+=grp('Embarcaciones',gr.emb)+grp('Vehículos',gr.veh);
-  return h+'<div class="gfoot">Un activo no está disponible si algún documento obligatorio venció; solo los documentos lo deciden. Sin fecha solo avisa. El aviso está en las notificaciones desde 30 días antes hasta que se renueve el documento.</div>';
+  return h;
 },
 activo(id){
   const g=S.act||{},a=g.data&&g.data.activos.find(x=>x.id===id),bk={back:'Activos',backTo:'mas',backView:'activos'};
   if(g.err)return topBar('Activo',bk)+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
   if(!g.data)return topBar('Activo',bk)+'<div class="empty">Cargando…</div>';
   if(!a)return topBar('Activo',bk)+'<div class="empty">No encontré este activo.</div>';
-  const st=a.status,can2=can('activos'),sub=[ACT_TIPO_L[a.tipo]||a.tipo,a.dueno,a.marina].filter(Boolean).join(' · ');
-  let h=topBar(a.nombre,Object.assign({sub:sub,acts:can2?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
-  h+=`<div class="group"><div class="list"><div class="cell"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${st.disp?'Disponible':'No disponible'}</span><div class="s ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}">${esc(st.texto)}</div></span></div>
-    ${a.kpi.dias?`<div class="cell"><span class="main"><span class="t">Fuera de servicio este mes</span><div class="s">${a.kpi.pct===null?'':num(a.kpi.pct)+'% disponible'}</div></span><span class="v">${a.kpi.fuera} ${a.kpi.fuera===1?'día':'días'}</span></div>`:''}</div></div>`;
+  const st=a.status,can2=can('activos');
+  let h=topBar(a.nombre,Object.assign({acts:can2?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
+  h+=`<div class="group"><div class="list"><div class="cell"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t ${st.disp?'':'redc'}">${st.disp?'Documentación al día':'Renovar documentación'}</span>${st.texto?`<div class="s ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}">${esc(st.texto)}</div>`:''}</span></div></div></div>`;
+  const det=[['Tipo',ACT_TIPO_L[a.tipo]||a.tipo],['Dueño',a.dueno],['Marina',a.marina],['Motor',a.motor],['Tipo de motor',a.tipoMotor],['Número de serie',a.serie]].filter(x=>x[1]);
+  h+=`<div class="group"><div class="ghead">Detalles</div><div class="list dlist">${det.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x[0])}</span></span><span class="v">${esc(x[1])}</span></div>`).join('')}</div></div>`;
   h+=`<div class="group"><div class="ghead">Documentos</div><div class="list dlist">${a.docs.map((dc,i)=>{
-    const ln=actDocLine(dc),old=(dc.versiones||[]).filter(v=>!v.actual&&!v.anulado).length;
-    return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div><div class="s">${dc.impreso?'Impreso en el barco':''}${dc.impreso&&old?' · ':''}${old?old+(old===1?' versión anterior':' versiones anteriores'):''}</div>${dc.archivo?'':'<div class="s warnc">Sin archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
+    const ln=actDocLine(dc);
+    return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div>${dc.archivo?'':'<div class="s warnc">Falta subir archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
   if(can2)h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
   if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
   return h;
@@ -3268,6 +3269,9 @@ function openActEdit(aid){
     <div class="field"><label for="aeD">Dueño</label><input id="aeD" maxlength="60" autocomplete="off" value="${v('dueno')}" placeholder="Opcional"></div>
     <div class="field"><label for="aeM">Marina</label><input id="aeM" maxlength="60" autocomplete="off" value="${v('marina')}" placeholder="Opcional"></div>
     <div class="field" id="aeBF"><label for="aeB">Barco en la app<div class="s">Como aparece en FareHarbor / bitácora</div></label><input id="aeB" list="aeBL" maxlength="60" autocomplete="off" value="${v('barco')}" placeholder="Ej. El Cormorán"></div><datalist id="aeBL">${(S.boats||[]).filter(b=>b!=='General').map(b=>`<option value="${esc(b)}"></option>`).join('')}</datalist>
+    <div class="field"><label for="aeMo">Motor<div class="s">Marca y modelo</div></label><input id="aeMo" maxlength="80" autocomplete="off" value="${v('motor')}" placeholder="Opcional"></div>
+    <div class="field"><label for="aeTm">Tipo de motor</label><input id="aeTm" maxlength="60" autocomplete="off" value="${v('tipoMotor')}" placeholder="Ej. fuera de borda"></div>
+    <div class="field"><label for="aeSr">Número de serie</label><input id="aeSr" maxlength="60" autocomplete="off" value="${v('serie')}" placeholder="Opcional"></div>
     <div class="field"><label for="aeO">Notas</label><input id="aeO" maxlength="300" autocomplete="off" value="${v('notas')}" placeholder="Opcional"></div>
     ${a?`<div class="field"><span class="lab">Ya no es nuestro<div class="s">Se oculta de la lista, los avisos y el KPI</div></span><button type="button" class="sw" role="switch" aria-checked="${!ae.activo}" aria-label="Ya no es nuestro" data-aeswitch><i></i></button></div>`:''}</div>
     <div id="aeErr" class="ferr" role="alert" hidden></div><div class="gfoot">El barco en la app une este activo con las salidas: si un documento obligatorio venció, el detalle de la salida lo muestra en una línea tranquila. Para motos y autos se deja vacío.</div></div>`,
@@ -3281,7 +3285,7 @@ function actEditRead(){
 }
 function saveActEdit(){
   if(!ae)return;actEditRead();if(!ae.nombre.trim()||!ae.tipo)return;
-  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),activo:ae.activo};
+  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),motor:$('aeMo').value.trim(),tipoMotor:$('aeTm').value.trim(),serie:$('aeSr').value.trim(),activo:ae.activo};
   if(!ae.id)p.cid=uuid();
   ae=null;closeSheet();enqueue('saveActivo',[p]);toast('Activo guardado');
 }

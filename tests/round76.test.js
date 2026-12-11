@@ -6,8 +6,8 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 const html = read('docs/index.html'), sw = read('docs/sw.js'), act = read('apps-script/activos.gs'), app = read('apps-script/app.gs');
 const E = loadNew().ex;
 
-test('round 76: APP_VER v68 = CACHE al-ops-v68', () => {
-  assert.ok(/const APP_VER='v68'/.test(html) && /const CACHE = 'al-ops-v68'/.test(sw));
+test('round 76: APP_VER v69 = CACHE al-ops-v69', () => {
+  assert.ok(/const APP_VER='v69'/.test(html) && /const CACHE = 'al-ops-v69'/.test(sw));
 });
 test('round 76: Activos screens never mention Monday (the data column stays internal)', () => {
   const ui = html.slice(html.indexOf('activos(){'), html.indexOf('sreport(){')) + html.slice(html.indexOf('// ===== Activos (ronda 75)'), html.indexOf('// ===== Estimados (solo admin'));
@@ -36,8 +36,8 @@ test('round 76: document sheet = current version first, "Versiones anteriores (N
   assert.ok(/data-actprev/.test(html) && /actPrev/.test(html));
 });
 test('round 76: quiet departure line, never an alert', () => {
-  assert.ok(!/actNdAlerts/.test(html) && /Documento vencido: /.test(html));
-  assert.ok(/class="crewhint actdoc"/.test(html));
+  assert.ok(!/actNdAlerts/.test(html) && / vencido \('/.test(html));
+  assert.ok(/class="crewhint actwarn"/.test(html));
 });
 test('round 76: persistent notification stages for 40 consecutive days', () => {
   const a = { id: 'A', nombre: 'Huracán', tipo: 'velero', activo: true }, g = { documento: 'Certificado nacional de seguridad', actual: { vence: '2027-02-10' } };
