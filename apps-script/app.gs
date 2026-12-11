@@ -44,13 +44,13 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getArchivoActivo: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google/i.test(String(txt || '')); }
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1 };
+const ACT_WRITERS_ = { saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
@@ -58,7 +58,7 @@ function apiResponse_(p) {
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
-    getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, getArchivoActivo: getArchivoActivo, activosReport: activosReport,
+    getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, activosReport: activosReport,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,

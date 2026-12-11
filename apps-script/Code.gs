@@ -357,6 +357,7 @@ function onOpen() {
     .addItem('Importar reportes nuevos de Drive', 'importFromDrive')
     .addItem('Actualizar Control días', 'rebuildControl')
     .addItem('Actualizar stock, eventuales y costos', 'rebuildFinanzas')
+    .addItem('Importar archivos de Activos desde Monday', 'importarArchivosMondayMenu')
     .addToUi();
 }
 
@@ -3298,6 +3299,7 @@ function rebuildPrep_(ss) {
   try { migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
   try { migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
   try { migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
+  try { migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}

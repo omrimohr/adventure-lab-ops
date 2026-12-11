@@ -6,8 +6,8 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 const html = read('docs/index.html'), sw = read('docs/sw.js'), act = read('apps-script/activos.gs'), app = read('apps-script/app.gs');
 const E = loadNew().ex;
 
-test('round 76: APP_VER v69 = CACHE al-ops-v69', () => {
-  assert.ok(/const APP_VER='v69'/.test(html) && /const CACHE = 'al-ops-v69'/.test(sw));
+test('round 76: APP_VER v70 = CACHE al-ops-v70', () => {
+  assert.ok(/const APP_VER='v70'/.test(html) && /const CACHE = 'al-ops-v70'/.test(sw));
 });
 test('round 76: Activos screens never mention Monday (the data column stays internal)', () => {
   const ui = html.slice(html.indexOf('activos(){'), html.indexOf('sreport(){')) + html.slice(html.indexOf('// ===== Activos (ronda 75)'), html.indexOf('// ===== Estimados (solo admin'));
@@ -15,7 +15,7 @@ test('round 76: Activos screens never mention Monday (the data column stays inte
   const p = E.actPerfil_({ id: 'A', nombre: 'X', tipo: 'ponton', activo: true, estado: '' }, E.actDocsPorActivo_([
     { id: 'V1', activoId: 'A', documento: 'Permiso náutico', vence: '2027-01-01', noVence: false, url: '', impreso: false, subidoMs: 1, subido: '2026-01-01', por: 'Monday', anulado: false, motivo: '', mondayId: '1', cid: '', archMonday: { files: [{ name: 'a.pdf' }] }, desde: '0000-00-00', ix: 0 }])['A'], [], '2026-12-11');
   assert.ok(p.docs[0].importado && p.docs[0].por === '' && p.docs[0].versiones[0].por === '' && !JSON.stringify(p).includes('Monday'));
-  assert.ok(/Importado/.test(html), 'imported versions say "Importado"');
+  assert.ok(!/Importado|Impreso en el barco|Subido /.test(ui), 'no Importado / Impreso / Subido in the UI (round 76c)');
 });
 test('round 76: no manual status anywhere (UI, API, availability, KPI)', () => {
   assert.ok(!/setEstadoActivo|openActEstado|data-actest|Estado manual|Historial de estado/.test(html + app));

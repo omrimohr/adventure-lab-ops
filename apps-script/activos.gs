@@ -30,7 +30,7 @@ function actTitle_(s) {
   const t = String(s || '').trim(); if (!t) return '';
   return t.split(/\s+/).map(w => /^(gmi|adv|ii|i)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ').replace(/\bEscenica\b/, 'Escénica');
 }
-const ACT_CORTO_ = { 'seguro de responsabilidad civil': 'Seguro RC', 'seguro de danos a terceros': 'Seguro daños a terceros', 'certificado nacional de seguridad': 'Cert. seguridad', 'permiso nautico': 'Permiso náutico', 'tarjeta de circulacion': 'Tarjeta de circulación' };
+const ACT_CORTO_ = { 'seguro de responsabilidad civil': 'Seguro RC', 'seguro de danos a terceros': 'Seguro daños a terceros', 'certificado nacional de seguridad': 'Certificado de seguridad', 'permiso nautico': 'Permiso náutico', 'tarjeta de circulacion': 'Tarjeta de circulación' };
 /** Short document name for warnings and the status line. */
 function actCorto_(doc) { return ACT_CORTO_[gasNorm_(doc)] || String(doc || ''); }
 /** Pure: Drive file id out of a stored URL (https://drive.google.com/file/d/<id>/view, ?id=<id>). '' when none. */
@@ -391,4 +391,121 @@ function actFlotaSemana_(ss, lunes, today) {
   return { fuera: k.fuera, dias: k.dias, activos: k.activos.filter(x => x.fuera > 0).map(x => ({ nombre: x.nombre, fuera: x.fuera })) };
 }
 
-if (typeof module !== 'undefined') module.exports = { ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+// ---------------- Round 76c: import of the Monday files into Drive (one time, time-boxed, resumable) ----------------
+const ACT_FILES_MAX_TRIES = 3, ACT_FILES_BUDGET_MS = 60000, ACT_FILES_BATCH = 25;
+/** Pure: pending work from the version rows (actVersFromRows_ output). Rows with a Monday file list (archMonday.files[].assetId) whose files are not all in Drive yet (archMonday.driveUrls[assetId]); annulled rows included (the file still belongs to the history). tries = {assetId: n}; assets with >= max tries are skipped. → {jobs: [{ix, row (sheet row), id, activoId, documento, vence, noVence, files: [{assetId, name, idx}]}], exhaustos: n assets given up}. */
+function actFilesPlan_(vers, tries, max) {
+  max = max || ACT_FILES_MAX_TRIES; tries = tries || {};
+  const jobs = []; let exhaustos = 0;
+  (vers || []).forEach(v => {
+    const am = v.archMonday; if (!am || !Array.isArray(am.files) || !am.files.length) return;
+    const have = am.driveUrls || {}, files = [];
+    am.files.forEach((f, idx) => {
+      const aid = String(f && f.assetId || ''); if (!aid || have[aid]) return;
+      if ((tries[aid] || 0) >= max) { exhaustos++; return; }
+      files.push({ assetId: aid, name: String(f.name || ''), idx: idx });
+    });
+    if (files.length) jobs.push({ ix: v.ix, row: v.ix + 2, id: v.id, activoId: v.activoId, documento: v.documento, vence: v.vence, noVence: v.noVence, hasArchivo: !!v.url, files: files, archMonday: am });
+  });
+  return { jobs: jobs, exhaustos: exhaustos };
+}
+/** Pure: file name in Drive, like uploads (`<activo>_<documento>_<vence>.<ext>`); the 2nd, 3rd… file of a document get `_2`, `_3` before the extension. */
+function actFilesNombre_(activoNombre, job, f, ext) {
+  const base = actArchivoNombre_(activoNombre, job.documento, job.noVence ? '' : job.vence, ext);
+  return f.idx > 0 ? base.replace(/(\.[^.]*)$/, '_' + (f.idx + 1) + '$1') : base;
+}
+/** Pure: extension from Monday's file_extension (".pdf" / "pdf") or the file name; 'jpg' when unknown. */
+function actFilesExt_(asset) {
+  let e = String((asset && asset.file_extension) || '').replace(/^\./, '').toLowerCase();
+  if (!e) { const m = /\.([A-Za-z0-9]{2,5})$/.exec(String((asset && asset.name) || '')); e = m ? m[1].toLowerCase() : ''; }
+  return /^[a-z0-9]{2,5}$/.test(e) ? e : 'jpg';
+}
+/** Pure: result of one import step for a job → what to write. urls = {assetId: driveUrl} obtained now. Returns {archivo: url of the first file (in list order) that has a Drive URL, only when the Archivo cell is empty ('' = leave), json: the new 'Monday archivo' text with driveUrls (existing ones kept)}. */
+function actFilesResultado_(job, urls) {
+  const am = JSON.parse(JSON.stringify(job.archMonday || {})); am.driveUrls = Object.assign({}, am.driveUrls || {}, urls || {});
+  let archivo = '';
+  if (!job.hasArchivo) { for (let i = 0; i < (am.files || []).length; i++) { const u = am.driveUrls[String(am.files[i].assetId)]; if (u) { archivo = u; break; } } }
+  return { archivo: archivo, json: JSON.stringify(am) };
+}
+/** GraphQL call to Monday for a batch of asset ids → {assetId: {id, name, public_url, file_extension}}. Throws on HTTP / GraphQL errors. `fetchFn` = UrlFetchApp.fetch (injectable for tests). */
+function actMondayAssets_(token, ids, fetchFn) {
+  const q = 'query { assets(ids: [' + ids.map(i => String(i).replace(/[^0-9]/g, '')).filter(Boolean).join(',') + ']) { id name public_url file_extension } }';
+  const res = (fetchFn || UrlFetchApp.fetch)('https://api.monday.com/v2', { method: 'post', contentType: 'application/json', headers: { Authorization: token, 'API-Version': '2024-01' }, payload: JSON.stringify({ query: q }), muteHttpExceptions: true });
+  const code = res.getResponseCode(), txt = res.getContentText();
+  if (code !== 200) throw new Error('Monday HTTP ' + code + ': ' + String(txt).slice(0, 200));
+  const j = JSON.parse(txt); if (j.errors && j.errors.length) throw new Error('Monday: ' + String(j.errors[0].message || '').slice(0, 200));
+  const out = {}; ((j.data && j.data.assets) || []).forEach(a => { if (a && a.id) out[String(a.id)] = a; });
+  return out;
+}
+/** Core of the import (no lock: callers hold it). io = {fetch, folder(): Drive folder, now(): ms, token} injectable. Time-boxed (budget ms), resumable: progress is stored in the row (Archivo + driveUrls) and the tries in Script Property MIG_R76_TRIES. → {ok, hechos, errores, pendientes, exhaustos, sinToken}. */
+function actImportarArchivos_(ss, io) {
+  io = io || {};
+  const props = PropertiesService.getScriptProperties();
+  const token = io.token !== undefined ? io.token : props.getProperty('MONDAY_TOKEN');
+  if (!token) {
+    if (!props.getProperty('MIG_R76_NOTOKEN')) { props.setProperty('MIG_R76_NOTOKEN', '1'); try { logError_(ss, 'importar archivos de Monday', new Error('Falta la propiedad MONDAY_TOKEN: no se importan archivos'), ''); } catch (e) {} }
+    return { ok: false, sinToken: true, hechos: 0, errores: 0, pendientes: null, exhaustos: 0 };
+  }
+  const t0 = (io.now || Date.now)(), budget = io.budget || ACT_FILES_BUDGET_MS, nowMs = io.now || Date.now;
+  const d = ss.getSheetByName(DOCA_TAB); if (!d) return { ok: true, hechos: 0, errores: 0, pendientes: 0, exhaustos: 0 };
+  const act = {}; actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).forEach(a => { act[a.id] = a.nombre; });
+  let tries = {}; try { tries = JSON.parse(props.getProperty('MIG_R76_TRIES') || '{}') || {}; } catch (e) { tries = {}; }
+  const plan = actFilesPlan_(actVersFromRows_(readTab_(ss, DOCA_TAB, DOCA_HEADERS)), tries);
+  const fetchFn = io.fetch || ((u, o) => UrlFetchApp.fetch(u, o));
+  let hechos = 0, errores = 0, wrote = false;
+  const fail = (where, err, aid) => { errores++; tries[aid] = (tries[aid] || 0) + 1; try { logError_(ss, 'importar archivos de Monday (' + where + ')', err, aid); } catch (e) {} };
+  const jobs = plan.jobs.slice(), todo = [];
+  jobs.forEach(j => j.files.forEach(f => todo.push({ job: j, f: f })));
+  for (let b = 0; b < todo.length; b += ACT_FILES_BATCH) {
+    if (nowMs() - t0 > budget) break;
+    const lote = todo.slice(b, b + ACT_FILES_BATCH);
+    let assets;
+    try { assets = actMondayAssets_(token, lote.map(x => x.f.assetId), fetchFn); }
+    catch (e) { lote.forEach(x => fail('consulta', e, x.f.assetId)); continue; }
+    for (let i = 0; i < lote.length; i++) {
+      if (nowMs() - t0 > budget) break;
+      const x = lote[i], a = assets[x.f.assetId];
+      if (!a || !a.public_url) { fail('sin url', new Error('Monday no devolvió public_url para el archivo ' + x.f.name), x.f.assetId); continue; }
+      try {
+        const r = fetchFn(a.public_url, { muteHttpExceptions: true });
+        if (r.getResponseCode() !== 200) throw new Error('descarga HTTP ' + r.getResponseCode());
+        const ext = actFilesExt_(a), fname = actFilesNombre_(act[x.job.activoId] || '', x.job, x.f, ext);
+        const folder = io.folder ? io.folder() : (() => { const it = DriveApp.getFoldersByName(ACT_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(ACT_FOLDER); })();
+        const blob = r.getBlob(); blob.setName(fname);
+        const url = folder.createFile(blob).getUrl();
+        x.job.urls = x.job.urls || {}; x.job.urls[x.f.assetId] = url; hechos++;
+        // write this row right away (progress survives a timeout): same row, only Archivo (if empty) and Monday archivo
+        const res = actFilesResultado_(x.job, x.job.urls);
+        if (res.archivo) { d.getRange(x.job.row, 6).setValue(res.archivo); x.job.hasArchivo = true; }
+        d.getRange(x.job.row, 14).setValue(res.json); x.job.archMonday = JSON.parse(res.json); wrote = true;
+      } catch (e) { fail('archivo', e, x.f.assetId); }
+    }
+  }
+  try { props.setProperty('MIG_R76_TRIES', JSON.stringify(tries)); } catch (e) {}
+  if (wrote) bumpDataVer_();
+  const quedan = actFilesPlan_(actVersFromRows_(readTab_(ss, DOCA_TAB, DOCA_HEADERS)), tries);
+  return { ok: true, hechos: hechos, errores: errores, pendientes: quedan.jobs.reduce((n, j) => n + j.files.length, 0), exhaustos: quedan.exhaustos };
+}
+/** From rebuildPrep_: guard MIG_R76_FILES. Runs after the seed (MIG_R75_ACT) exists; sets the guard when nothing is pending (all imported or given up after 3 tries). Never throws into the caller. */
+function migrateActivosArchivos20261211_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MIG_R76_FILES') === '1') return { skipped: true };
+  if (props.getProperty('MIG_R75_ACT') !== '1') return { esperando: true };
+  if (!props.getProperty('MONDAY_TOKEN')) return actImportarArchivos_(ss, {});
+  const r = actImportarArchivos_(ss, {});
+  if (r.ok && r.pendientes === 0) props.setProperty('MIG_R76_FILES', '1');
+  return r;
+}
+/** Admin ROLE: runs the import now (same core, under the script lock), for the menu / app. */
+function importarArchivosMonday(pin) {
+  const u = auth_(pin);
+  if (u.rol !== 'admin') throw new Error('Solo admin puede importar archivos');
+  return withLock_(() => {
+    const ss = ss_(), r = actImportarArchivos_(ss, {});
+    if (r.ok && r.pendientes === 0) PropertiesService.getScriptProperties().setProperty('MIG_R76_FILES', '1');
+    return r;
+  });
+}
+function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const r = migrateActivosArchivos20261211_(ss); try { SpreadsheetApp.getUi().alert(JSON.stringify(r)); } catch (e) {} return r; }
+
+if (typeof module !== 'undefined') module.exports = { actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };

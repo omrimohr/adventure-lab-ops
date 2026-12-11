@@ -67,7 +67,7 @@ test('seed is idempotent by Monday ID: a second plan adds nothing; a partial rer
   const part = J(E.planActivosSeed_(E.ACT_SEED_MONDAY_, have, haveD, NOW.toISOString())); assert.strictEqual(part.docs.length, 1); assert.strictEqual(part.docs[0][11], k); assert.strictEqual(part.activos.length, 0);
 });
 test('EXPECTED after the seed on 11 Dec 2026: Huracán and Tiamat NO DISPONIBLE (cert. de seguridad vencido 6 oct); the rest available; vehicles "sin fecha"', () => {
-  ['Huracán', 'Tiamat'].forEach(n => { const s = st(by(n)); assert.ok(!s.disp && s.nivel === 'rojo', n); assert.deepStrictEqual(s.razones, ['Cert. seguridad vencido']); assert.strictEqual(s.texto, 'Cert. seguridad vencido'); });
+  ['Huracán', 'Tiamat'].forEach(n => { const s = st(by(n)); assert.ok(!s.disp && s.nivel === 'rojo', n); assert.deepStrictEqual(s.razones, ['Certificado de seguridad vencido']); assert.strictEqual(s.texto, 'Certificado de seguridad vencido'); });
   assets.filter(a => !/^(Huracán|Tiamat)$/.test(a.nombre)).forEach(a => assert.ok(st(a).disp, a.nombre + ' available'));
   const cr = st(by('El Cormorán')); assert.ok(cr.disp && cr.nivel === 'verde' && cr.sinFecha === 0 && cr.avisos.length === 0, 'El Cormorán all in order');
   ['Moto Honda', 'Moto Honda Edder', 'Moto Honda Jesús', 'Moto Italika Víctor', 'Camioneta Gasolina', 'Motocicleta ADV'].forEach(n => { const s = st(by(n)); assert.ok(s.disp && s.nivel === 'naranja' && s.sinFecha > 0, n); assert.strictEqual(s.texto, '', n); });
@@ -99,9 +99,9 @@ test('warning schedule (Round 76: persistent): 30-15 "menos de 30 días", 14-8 "
 });
 test('actAvisos_: Huracán and Tiamat get the daily vencido notice (hand-picked date); inactive ("Ya no es nuestro") assets give none; a stored manual estado is ignored', () => {
   const av = J(E.actAvisos_(assets, docsMap, TODAY));
-  assert.deepStrictEqual(av.map(x => x.texto).sort(), ['Cert. seguridad de Huracán vencido desde 6 oct (66 días)', 'Cert. seguridad de Tiamat vencido desde 6 oct (66 días)']);
+  assert.deepStrictEqual(av.map(x => x.texto).sort(), ['Certificado de seguridad de Huracán vencido desde 6 oct (66 días)', 'Certificado de seguridad de Tiamat vencido desde 6 oct (66 días)']);
   const baja = assets.map(a => (a.nombre === 'Huracán' ? Object.assign({}, a, { estado: 'Baja' }) : a.nombre === 'Tiamat' ? Object.assign({}, a, { activo: false }) : a));
-  assert.deepStrictEqual(J(E.actAvisos_(baja, docsMap, TODAY)).map(x => x.texto), ['Cert. seguridad de Huracán vencido desde 6 oct (66 días)'], 'only activo=no hides; the old Estado column is not read');
+  assert.deepStrictEqual(J(E.actAvisos_(baja, docsMap, TODAY)).map(x => x.texto), ['Certificado de seguridad de Huracán vencido desde 6 oct (66 días)'], 'only activo=no hides; the old Estado column is not read');
 });
 
 // ---------- D. availability + KPI ----------
@@ -146,7 +146,7 @@ test('KPI (Round 76): the manual state / log is ignored; only expired-document d
 test('resumen for getData: unavailability ranges with boat keys (Huracán, Tiamat), today count', () => {
   const r = J(E.actResumen_(assets, docsMap, [], TODAY, '2026-11-20', '2026-12-18'));
   assert.strictEqual(r.nd.length, 2); assert.strictEqual(r.hoy, 2);
-  const h = r.nd.find(x => x.name === 'Huracán'); assert.deepStrictEqual([h.from, h.to, h.why, h.keys], ['2026-11-20', '2026-12-18', 'Cert. seguridad vencido', ['huracan']]);
+  const h = r.nd.find(x => x.name === 'Huracán'); assert.deepStrictEqual([h.from, h.to, h.why, h.keys], ['2026-11-20', '2026-12-18', 'Certificado de seguridad vencido', ['huracan']]);
   assert.deepStrictEqual(h.docs, [{ doc: 'Certificado nacional de seguridad', vence: '2026-10-06' }], 'range carries the document and its date for the quiet departure line');
   assert.deepStrictEqual(J(E.actKeys_(by('El Cormorán'))), ['cormoran', 'conmoran']); assert.deepStrictEqual(J(E.actKeys_(by('Hobie Cat (GMI II)'))), ['hobie cat', 'hobbie cat', 'hobiecat', 'hobbiecat']); assert.deepStrictEqual(J(E.actKeys_(by('Moto Honda'))), []);
   const ren = [ver('A', 'Permiso náutico', '2026-12-04'), ver('A', 'Permiso náutico', '2027-12-04', { subidoMs: Date.parse('2026-12-08T15:00:00Z'), subido: '2026-12-08', desde: '2026-12-08' })].map((v, i) => Object.assign(v, { ix: i }));
@@ -297,7 +297,7 @@ test('getData notifications (Round 76): admin always gets the persistent documen
 // ---------- G. client (docs/index.html) ----------
 const m = /\/\/ ==PURE-BEGIN==[^\n]*\n([\s\S]*?)\/\/ ==PURE-END==/.exec(html);
 const U = vm.runInNewContext(m[1] + '\n({actNdInfo,depAlerts,depAlertN,actDot,actGrupos,actDocLine,actDia,actUpCheck,actKpiTxt,rpFlotaTxt,notifBuild,setND:v=>{ACT_ND=v}})', { TODAY });
-const ND = [{ id: 'A1', name: 'Huracán', keys: ['huracan'], from: '2026-12-01', to: '2026-12-31', why: 'Cert. seguridad vencido', docs: [{ doc: 'Certificado nacional de seguridad', vence: '2026-10-06' }] }, { id: 'A2', name: 'El Cormorán', keys: ['cormoran', 'conmoran'], from: '2026-12-05', to: '2026-12-06', why: 'Permiso náutico vencido', docs: [{ doc: 'Permiso náutico', vence: '2026-12-04' }] }];
+const ND = [{ id: 'A1', name: 'Huracán', keys: ['huracan'], from: '2026-12-01', to: '2026-12-31', why: 'Certificado de seguridad vencido', docs: [{ doc: 'Certificado nacional de seguridad', vence: '2026-10-06' }] }, { id: 'A2', name: 'El Cormorán', keys: ['cormoran', 'conmoran'], from: '2026-12-05', to: '2026-12-06', why: 'Permiso náutico vencido', docs: [{ doc: 'Permiso náutico', vence: '2026-12-04' }] }];
 const AL = (d, nd) => J(U.actNdInfo(d, nd));
 const dep = o => Object.assign({ id: '9', date: '2026-12-10', barco: 'catamaran', bookings: [{ pk: 1 }], res: [], crew: [], alerts: '', cn: null }, o || {});
 test('client (Round 76): a departure that uses a boat with an expired document gets a QUIET line in the detail only: never in depAlerts / ⚠ / "no disponible"', () => {
@@ -353,7 +353,7 @@ test('client wiring: Más row with perm, views, sheets, queue labels + optApply,
 test('server wiring: perm seed, API map, getData summary after the role filter, writers bump DATA_VER but not FIN_DIRTY, reads in API_NO_FIN_', () => {
   assert.ok(/\['activos', 'Activos y documentos', 'sí', 'sí'\]/.test(app));
   ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'getArchivoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
-  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1 \}/.test(app));
+  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
   ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
   assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u\.rol, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
 });
