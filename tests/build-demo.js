@@ -20,8 +20,15 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
 // round 75: Activos of the demo = the real Monday seed through the real server functions
 {
   const { loadNew, J } = require('./lib'), E = loadNew().ex, today = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-  const plan = E.planActivosSeed_(E.ACT_SEED_MONDAY_, {}, {}, new Date()), assets = E.actFromRows_(plan.activos), vers = E.actVersFromRows_(plan.docs), docs = E.actDocsPorActivo_(vers);
+  const plan = E.planActivosSeed_(E.ACT_SEED_MONDAY_, {}, {}, new Date()), assets = E.actFromRows_(plan.activos), vers = E.actVersFromRows_(plan.docs);
   const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), win = [add(today, -21), today];
+  // round 76: Huracán shows every status colour, a file on the current versions and older versions (collapsed in the document sheet)
+  const hid = assets.find(a => a.nombre === 'Huracán').id, DRV = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view';
+  vers.forEach(v => { if (v.activoId !== hid) return; if (/Responsabilidad/.test(v.documento)) { v.vence = add(today, 252); v.url = DRV; } if (/Permiso/.test(v.documento)) { v.vence = add(today, 12); v.url = DRV; } if (/Certificado nacional/.test(v.documento)) v.url = DRV; });
+  [['Seguro de Responsabilidad Civil', add(today, -113), '2025-08-14'], ['Seguro de Responsabilidad Civil', add(today, -478), '2024-08-12'], ['Certificado nacional de seguridad', add(today, -200), '2025-10-01']].forEach((x, i) => vers.push({ id: 'DAold' + i, activoId: hid, documento: x[0], vence: x[1], noVence: false, url: DRV, impreso: false, subidoMs: Date.parse(x[2] + 'T15:00:00Z'), subido: x[2], por: 'Jesús', anulado: false, motivo: '', mondayId: '', cid: '', archMonday: null, desde: x[2], ix: 900 + i }));
+  const docs = E.actDocsPorActivo_(vers);
+  const avisos = E.actAvisos_(assets, docs, today).concat([['El Rey', 12], ['La Flaca', 5], ['Barracuda', 20], ['La Ramona', 0]].map(x => ({ aid: assets.find(a => a.nombre === x[0]).id, texto: E.actAvisoTexto_({ nombre: x[0] }, { documento: 'Seguro de Responsabilidad Civil', actual: { vence: add(today, x[1]) } }, today) })));
+  stub = 'window.__DEMO_AVISOS=' + JSON.stringify(avisos.map(a => ({ nivel: 'warn', tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }))) + ';\n' + stub;
   const res = E.actResumen_(assets, docs, [], today, win[0], add(today, 7));
   const lista = assets.map(a => J(E.actPerfil_(a, docs[a.id] || [], [], today)));
   const L = E.estLunes_(today), k = assets.map(a => E.actKpi_(a, docs[a.id] || [], [], L, add(L, 6), today)), fuera = k.reduce((t, x) => t + x.fuera, 0);
