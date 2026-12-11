@@ -273,7 +273,7 @@ function rateLabel_(r) {
   const rol = norm_(r[0]), barco = norm_(r[1]), desde = r[2], hasta = r[3], item = String(r[4] || ''), persona = String(r[5] || '');
   const special = { 'hora extra': 'Hora extra (capitán y marinero)', 'cancelado': 'Tour cancelado con tripulación', 'festivo': 'Día festivo', 'traslado': 'Traslado' };
   if (rol === 'traslado') return 'Traslado por trayecto · ' + (barco && barco !== '*' ? (BARCO_LABEL[barco] || barco).toLowerCase() : 'otros barcos'); // round 21
-  if (special[rol]) return special[rol];
+  if (special[rol]) return special[rol] + (persona && rol === 'hora extra' ? ' · ' + persona : ''); // round 74
   let l = persona && (rol === '*' || !rol) ? persona + ' (tarifa especial)' : (ROL_LABEL[rol] || (rol && rol !== '*' ? rol.charAt(0).toUpperCase() + rol.slice(1) : 'Cualquier rol'));
   if (persona && rol !== '*' && rol) l += ' · ' + persona;
   if (barco && barco !== '*') l += ' · ' + (BARCO_LABEL[barco] || barco).toLowerCase();

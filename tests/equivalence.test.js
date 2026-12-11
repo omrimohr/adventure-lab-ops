@@ -5,7 +5,7 @@ const F = require('./fixtures');
 
 const N = loadNew(), O = loadOld();
 const NOW = new Date('2026-11-24T12:00:00Z');
-const PROD_SEED = N.get('PROD_SEED'), TAR_SEED = N.get('TAR_SEED'), TOURS_SEED = N.get('TOURS_SEED'), BARCO_SEED = N.get('BARCO_SEED');
+const PROD_SEED = N.get('PROD_SEED'), TAR_SEED_ALL = N.get('TAR_SEED'), TAR_SEED = TAR_SEED_ALL.filter(r => r[5] !== 'Ignacio Arceo' && !(r[0] === 'hora extra' && r[5])) /* round 74: person-specific rows are new behaviour, covered by round74.test.js */, TOURS_SEED = N.get('TOURS_SEED'), BARCO_SEED = N.get('BARCO_SEED');
 const tours = J(N.ex.toursFromRows_(TOURS_SEED));
 const productos = PROD_SEED.map(r => ({ id: String(r[0]), campo: r[7] }));
 const entries = F.ALL.map((x, i) => ({ b: x.booking, t: new Date(Date.UTC(2026, 10, 1, 12, i)) }));

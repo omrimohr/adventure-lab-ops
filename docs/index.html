@@ -445,6 +445,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .chipsel button{min-height:48px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;cursor:pointer;text-align:left;padding:0 var(--px)}
 .chipsel button+button{border-top:1px solid var(--sep2)}
 .chipsel button[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc);font-weight:500}
+.chipsel.desc button{display:block;padding:10px var(--px);min-height:52px}.chipsel.desc .ol{display:flex;align-items:center;gap:8px}.chipsel.desc .od{display:block;font-size:12px;font-weight:400;color:var(--ink3);margin-top:2px}.chipsel.desc button[aria-pressed="true"] .od{color:var(--acc)}.fbs.cur{font-weight:400}.pcnow{white-space:normal;max-width:42%;text-align:right}
 /* PIN, boot, busy */
 .pinwrap{position:fixed;inset:0;z-index:60;background:var(--sand);display:grid;place-items:center;padding:24px}
 .pinbox{width:100%;max-width:320px;text-align:center}
@@ -615,7 +616,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v65';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v66';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1280,7 +1281,7 @@ function userCheck(p,users,orig){
   return null;
 }
 // --- Ajustes de salida (ronda 20): pagos manuales a una persona (tipo pago) y costos extra de la salida (tipo costo). Sumas y restas se cuentan al instante. ---
-const rateAlert=x=>/pendiente|sin tarifa/i.test(x.alert||'');
+const rateAlert=x=>/pendiente|sin tarifa|falta tarifa/i.test(x.alert||'');
 // ronda 48 (PURE): costo provisional mientras el servidor no calculó la salida: pago de la tripulación (sin externos) + bebidas (salió − regresó; sin regreso = todo) + hielo, a precio de producto
 function provCost(d){
   const ev=r2c((d.crew||[]).filter(c=>!c.ext).reduce((a,c)=>a+(Number((c.pay||{}).tot)||0),0));
@@ -1650,8 +1651,8 @@ const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
 const AFIL_T=[['billing','Billing'],['referral','Referral']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
-const PEND_GROUPS=[['tipo','Customer types','tag'],['campo','Custom fields','sliders'],['rol','Crew roles','crew'],['item','Items','item']];
-const PEND_TITLE={tipo:'Customer type',campo:'Custom field',rol:'Crew role',item:'Item nuevo'};
+const PEND_GROUPS=[['tipo','Tipos de cliente','tag'],['campo','Campos','sliders'],['rol','Roles de tripulación','crew'],['item','Tours nuevos','item']];
+const PEND_TITLE={tipo:'Tipo de cliente nuevo',campo:'Campo nuevo',rol:'Rol nuevo',item:'Tour nuevo'};
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
 const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback);   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
@@ -1676,8 +1677,21 @@ function pendLabel(p){
   if(p.kind==='rol')return a.tarifa?f(ROL_O,a.tarifa):'Sin rol';
   return [cap(a.tipo||''),f(TYPES,a.barco)].filter(Boolean).join(' · ');
 }
+// ronda 74: Por configurar autoexplicativo. Descripciones de cada opción (efecto en la app) y textos de la fila
+const USO_T_D={'pax':'Cada uno cuenta como una persona (pax)','no cuenta':'No cuenta como persona ni como bitácora','ops salida':'Es la bitácora de salida (lo que sale al barco)','ops regreso':'Es la bitácora de regreso (lo que vuelve)'};
+const USO_C_D={'personas':'Es el número de personas (pax) del tour privado','seats':'Asientos o equipos reservados','hora extra':'Horas extra de la tripulación: se pagan','traslado':'Casilla de traslado: se paga por trayecto a la tripulación','desayuno':'Casilla de desayuno (forma anterior)','desayuno cliente':'Cantidad de desayunos de clientes: cuenta en el costo','desayuno instructor':'Cantidad de desayunos de instructores: cuenta en el costo','cafe':'Casilla de café: cuenta el café de la salida','transporte':'Casilla de transporte terrestre: se cobra una vez por hotel y día','barco':'Nombre del barco de la bitácora','extras':'Texto libre de extras a bordo: solo se guarda','costo adicional':'Texto de gastos extra: se guarda y se revisa, no se paga solo','ignorar':'No cuenta para nada'};
+const PROD_D='Producto de la bitácora: lo que salió y regresó se descuenta del stock';
+const ROL_D={'capitan':'Paga la tarifa de capitán','marinero':'Paga la tarifa de marinero','guia':'Paga la tarifa de guía','instructor lider':'Paga la tarifa de instructor líder','instructor asistente':'Paga la tarifa de instructor asistente','externo':'Capitán de barco externo: se cobra como renta, no como sueldo','ignorar':'No se paga ni cuenta como tripulación','otro':'Otro rol que ya existe en la hoja Tarifas'};
+const TIPOS_D={'compartido':'Varios grupos en la misma salida: pax = clientes','privado':'Un solo grupo: las personas vienen de un campo','renta':'Renta de equipo o barco por horas','otro':'Pase de día u otro: sin tripulación ni bitácora'};
+const PEND_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const pendFecha=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(v||''));return m?(+m[3])+' '+PEND_MES[+m[2]-1]:''};
+const pendEn=en=>{const m=/^(\d+) · (.*)$/.exec(String(en||''));return m?{pk:m[1],name:m[2]}:{pk:'',name:String(en||'')}};
+const PEND_KIND={tipo:'Tipo de cliente',campo:'Campo de FareHarbor',rol:'Rol de tripulación',item:'Tour nuevo'};
+const pendWhere=p=>{const e=pendEn(p.en);return PEND_KIND[p.kind]+(p.kind==='item'?(p.pk?' · #'+p.pk:''):(e.name?' · '+e.name:'')+(e.pk?' #'+e.pk:''))};
+const pendSeen=p=>[p.kind==='campo'&&p.ejemplo?'Valor de ejemplo: '+p.ejemplo:'',p.visto?(p.kind==='campo'&&p.ejemplo?'visto ':'Visto ')+pendFecha(p.visto):''].filter(Boolean).join(' · ');
 function pendRow(p,i){
-  return `<button class="cell" data-pend="${i}"><span class="main"><span class="t">${esc(p.name||'(sin nombre)')}</span><div class="s">${p.pk?'pk '+esc(p.pk)+' · ':''}visto ${esc(p.visto?fdt(p.visto):'—')}${p.en?' · '+esc(p.en):''}</div>${p.ejemplo?`<div class="s">Ejemplo: ${esc(p.ejemplo)}</div>`:''}</span><span class="v" style="white-space:normal;max-width:38%">${esc(pendLabel(p))}${p.pend?`<div class="s"><span class="sv${p.pf?' bad':''}">${p.pend}</span></div>`:''}</span>${chev}</button>`;
+  const sn=pendSeen(p);
+  return `<button class="cell" data-pend="${i}"><span class="main"><span class="t">${esc(p.name||'(sin nombre)')}</span><div class="s">${esc(pendWhere(p))}</div>${sn?`<div class="s">${esc(sn)}</div>`:''}</span><span class="v pcnow"><span class="fbs">Ahora: ${esc(pendLabel(p))}</span>${p.pend?`<div class="s"><span class="sv${p.pf?' bad':''}">${p.pend}</span></div>`:''}</span>${chev}</button>`;
 }
 
 // ===== Screens =====
@@ -2094,12 +2108,12 @@ usuarios(){
 },
 pend(){
   const l=S.pend;
-  let h=topBar('Por configurar',{back:'Más',backTo:'mas',lede:'FareHarbor mandó cosas nuevas. Toca una para decir qué es; el historial se recalcula solo.'});
+  let h=topBar('Por configurar',{back:'Más',backTo:'mas',lede:'FareHarbor envió campos o tipos nuevos. Dime qué es cada uno; mientras no lo confirmes se usa lo que dice «Ahora». El historial se recalcula solo.'});
   if(S.rebuildPending)h+='<div class="live">Recalculando… (puede tardar hasta 15 min)</div>';
   if(!l.length)return h+'<div class="group"><div class="list"><div class="empty">Todo al día. No hay nada por configurar.</div></div></div>';
   PEND_GROUPS.forEach(([k,t,ic])=>{const xs=l.map((p,i)=>[p,i]).filter(x=>x[0].kind===k);
     if(xs.length)h+=`<div class="group">${gh(ic,t+' ('+xs.length+')')}<div class="list">${xs.map(([p,i])=>pendRow(p,i)).join('')}</div></div>`});
-  return h+'<div class="gfoot">Mientras no lo confirmes, la app usa la opción de la derecha. No se pierde ningún dato.</div>';
+  return h;
 },
 productos(){
   const by=f=>S.items.filter(f);
@@ -2951,6 +2965,7 @@ const pcValid=()=>{if(!pc)return false;const v=pc.v;
   if(pc.p.kind==='item')return !!(v.tipo&&v.barco&&v.bit);
   if(pc.p.kind==='rol')return !!v.main&&(v.main!=='otro'||!!v.otro.trim());
   return !!v.main};
+const pcOpts=(g,opts,cur,now,desc)=>`<div class="chipsel desc" role="group">${opts.map(([k,l])=>`<button type="button" data-pc="${g}:${esc(k)}" aria-pressed="${cur===k}"><span class="ol">${esc(l)}${k===now?'<span class="fbs cur">Ahora</span>':''}</span><span class="od">${esc(desc[k]||'')}</span></button>`).join('')}</div>`;
 const pcChips=(g,opts,cur,cls)=>`<div class="${cls}" role="group">${opts.map(([k,l])=>`<button type="button" class="${cls==='chips'?'chip':''}" data-pc="${g}:${esc(k)}" aria-pressed="${cur===k}">${esc(l)}</button>`).join('')}</div>`;
 function openPend(i){
   const p=S.pend[i];if(!p||!can('config'))return;
@@ -2960,20 +2975,21 @@ function openPend(i){
   else if(p.kind==='rol'){const k=ROL_O.some(x=>x[0]===a.tarifa);v.main=k?a.tarifa:'otro';v.otro=k?'':(a.tarifa||'')}
   else{v.tipo=a.tipo||'';v.barco=a.barco||'';v.bit=a.bitacora||'no';v.fld=(a.fields||[]).slice()}
   pc={p,v};
-  const info=`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">${esc(p.name||'(sin nombre)')}</span><div class="s">${p.pk?'pk '+esc(p.pk)+' · ':''}visto ${esc(p.visto?fdt(p.visto):'—')}${p.en?' · '+esc(p.en):''}</div>${p.ejemplo?`<div class="s">Ejemplo: ${esc(p.ejemplo)}</div>`:''}</span></div></div></div>`;
+  const info=`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">${esc(p.name||'(sin nombre)')}</span><div class="s">${esc(pendWhere(p))}</div>${p.ejemplo?`<div class="s">Valor de ejemplo: ${esc(p.ejemplo)}</div>`:''}<div class="s">${p.pk?'pk '+esc(p.pk)+' · ':''}${p.visto?'visto por primera vez el '+esc(fdt(p.visto)):'sin fecha'}</div><div class="s">Ahora se usa: ${esc(pendLabel(p))}</div></span></div></div></div>`;
   let body='';
-  if(p.kind==='tipo')body=`<div class="group"><div class="ghead">¿Qué es?</div>${pcChips('main',USO_T,v.main,'chipsel')}</div>`;
+  if(p.kind==='tipo')body=`<div class="group"><div class="ghead">¿Qué tipo de cliente es?</div>${pcOpts('main',USO_T,v.main,a.uso,USO_T_D)}</div>`;
   else if(p.kind==='campo'){
     const prods=S.items.filter(x=>x.active).map(x=>['p:'+x.id,x.icon+' '+x.name]);
-    body=`<div class="group"><div class="ghead">¿Qué es?</div>${pcChips('main',prods.concat(USO_C),v.main,'chipsel')}</div>`}
+    const nowK=a.uso==='producto'?'p:'+a.prod:a.uso,pd=Object.assign({},USO_C_D);prods.forEach(x=>{pd[x[0]]=PROD_D});
+    body=`<div class="group"><div class="ghead">¿Para qué sirve este campo?</div>${pcOpts('main',prods.concat(USO_C),v.main,nowK,pd)}</div>`}
   else if(p.kind==='rol')
-    body=`<div class="group"><div class="ghead">¿Qué rol es para la tarifa?</div>${pcChips('main',ROL_O.concat([['otro','Otro…']]),v.main,'chipsel')}</div>
+    body=`<div class="group"><div class="ghead">¿Cómo se paga este rol?</div>${pcOpts('main',ROL_O.concat([['otro','Otro…']]),v.main,ROL_O.some(x=>x[0]===a.tarifa)?a.tarifa:'otro',ROL_D)}</div>
       <div class="group" id="pcOtroBox" ${v.main==='otro'?'':'hidden'}><div class="list"><div class="field"><label for="pcOtro">Rol en Tarifas</label><input id="pcOtro" placeholder="Ej. instructor" value="${esc(v.otro)}"></div></div><div class="gfoot">Debe coincidir con la columna Rol de la hoja Tarifas.</div></div>`;
   else{
     const cs=(p.opciones&&p.opciones.campos)||[];
-    body=`<div class="group"><div class="ghead">Tipo de tour</div>${pcChips('tipo',TIPOS_T,v.tipo,'chips')}</div>
-      <div class="group"><div class="ghead">Tipo de barco</div>${pcChips('barco',TYPES,v.barco,'chips')}</div>
-      <div class="group"><div class="ghead">¿Lleva bitácora?</div>${pcChips('bit',[['sí','Sí'],['no','No']],v.bit,'chips')}</div>
+    body=`<div class="group"><div class="ghead">Tipo de tour</div>${pcOpts('tipo',TIPOS_T,v.tipo,a.tipo,TIPOS_D)}</div>
+      <div class="group"><div class="ghead">Tipo de barco (define tarifas y gasolina)</div>${pcChips('barco',TYPES,v.barco,'chips')}</div>
+      <div class="group"><div class="ghead">¿Lleva bitácora? (si sí, la salida pide bitácora)</div>${pcChips('bit',[['sí','Sí'],['no','No']],v.bit,'chips')}</div>
       <div class="group" id="pcFld" ${v.tipo==='privado'||v.tipo==='renta'?'':'hidden'}><div class="ghead">Campo de personas</div>${cs.length?`<div class="chips" role="group">${cs.map(c=>`<button type="button" class="chip" data-pc="fld:${esc(c.pk)}" aria-pressed="${v.fld.indexOf(String(c.pk))>=0}">${esc(c.name)} · ${esc(c.pk)}${c.ejemplo?' ('+esc(c.ejemplo)+')':''}</button>`).join('')}</div>`:'<div class="list"><div class="empty">No vi campos en las reservas de este tour.</div></div>'}
         <div class="gfoot">Para tours privados o rentas: el campo que dice cuántas personas son.</div></div>`}
   const adv=S.cfgAv?`<div class="group"><div class="list"><button type="button" class="cell" data-pcadv><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Abrir en Configuración avanzada</span><div class="s">Cambiar también estado u otros campos (pide el código)</div></span>${chev}</button></div></div>`:'';

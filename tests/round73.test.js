@@ -117,8 +117,8 @@ test('regression: Round 72 payload WITHOUT the field gives identical Salidas / B
 test('old stored strings and wiring', () => {
   assert.deepStrictEqual(J(E.boatsFromText_('Huracán#1:SR|Barracuda:-')).map(x => [x.barco, x.pk, x.pks]), [['Huracán', '1', undefined], ['Barracuda', '', undefined]]);
   assert.deepStrictEqual(J(E.boatsFromText_('Huracán#1+2:S'))[0].pks, ['1', '2']);
-  assert.ok(/BITACORA_RULE_V = '33'/.test(code));
-  assert.ok(/APP_VER='v65'/.test(html) && /al-ops-v65/.test(sw));
+  assert.ok(Number(/BITACORA_RULE_V = '(\d+)'/.exec(code)[1]) >= 33);
+  { const v = /APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(Number(v.slice(1)) >= 65 && sw.indexOf('al-ops-' + v) >= 0); };
   assert.ok(/\['barco','Barco'\]/.test(html));
   assert.ok(/pairBits_\(bbT\)/.test(fs.readFileSync(path.join(ROOT, 'apps-script/app.gs'), 'utf8')));
 });
