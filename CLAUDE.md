@@ -2,6 +2,10 @@
 
 Owner: Omri (Adventure Lab, Bacalar). FareHarbor company `thegaiaexperience`. Spanish UI, iOS-style, phone-first.
 
+## DEPLOY RULE (Omri, 11 Dec 2026) — read first
+- **Nothing goes live until Omri says "deploy".** Pushing to `main` deploys (Apps Script Action + GitHub Pages), so work on a branch (`round-NN`), run tests, show him the demo/screenshots, and merge/push to `main` ONLY after he writes "deploy".
+- New features: show a mock-up first (before building), then build on the branch.
+
 ## Pieces
 | Piece | Where | Notes |
 |---|---|---|
