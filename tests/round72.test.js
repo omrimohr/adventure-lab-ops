@@ -81,6 +81,6 @@ test('capped at the number of boats; single-boat and old split shapes unchanged'
   assert.strictEqual(status(one), 'Completa');
 });
 test('wiring: rule version 32, APP_VER / CACHE v64 together', () => {
-  assert.ok(/BITACORA_RULE_V = '32'/.test(code));
-  assert.ok(/APP_VER='v64'/.test(html) && /al-ops-v64/.test(sw));
+  assert.ok(Number((/BITACORA_RULE_V = '(\d+)'/.exec(code) || [])[1]) >= 32);
+  const v = Number((/APP_VER='v(\d+)'/.exec(html) || [])[1]); assert.ok(v >= 64 && new RegExp('al-ops-v' + v).test(sw));
 });
