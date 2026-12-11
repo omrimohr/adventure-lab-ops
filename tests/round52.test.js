@@ -30,7 +30,7 @@ test('Salidas gets Titular as the LAST column (header-stale → one recompute); 
 function env(copts) {
   const ss = fakeSpreadsheet(), fe = fakeEnv(ss), cache = cacheFake(copts);
   fe.CacheService = cache.svc; fe.Utilities = utils();
-  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs')], fe);
+  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs'), read('apps-script/activos_seed.gs'), read('apps-script/activos.gs')], fe);
   const rows = name => { const sh = ss.getSheetByName(name); return sh ? sh._d.rows.slice(1).filter(r => r.some(v => v !== '')) : []; };
   return { ss, fe, G, cache, rows, post: p => G.ex.doPost({ postData: { contents: JSON.stringify(p) } }), api: (fn, args) => JSON.parse(G.ctx.apiResponse_({ fn, args }).text) };
 }

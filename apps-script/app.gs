@@ -29,6 +29,7 @@ const PERM_SEED = [
   ['editar', 'Editar o anular compras', 'sí', 'no'],
   ['comida', 'Registrar comida de empleado', 'sí', 'sí'],
   ['ajustes', 'Ajustes de pago y costos de salida', 'sí', 'sí'],
+  ['activos', 'Activos y documentos', 'sí', 'sí'],
   ['config', 'Configuración (productos, tarifas, tours y permisos)', 'sí', 'no']
 ];
 const BARCO_LABEL = { ponton: 'Pontón', catamaran: 'Catamarán', monocasco: 'Monocasco', hobie: 'Hobie', sup: 'Tablas SUP', kayak: 'Kayaks', otro: 'Otro' };
@@ -43,11 +44,13 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google/i.test(String(txt || '')); }
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
+/** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
+const ACT_WRITERS_ = { saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, setEstadoActivo: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
@@ -55,6 +58,7 @@ function apiResponse_(p) {
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
+    getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, setEstadoActivo: setEstadoActivo, activosReport: activosReport,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
@@ -65,7 +69,8 @@ function apiResponse_(p) {
     const f = map[String(p.fn)];
     if (!f) throw new Error('Función desconocida');
     out = { ok: true, result: f.apply(null, Array.isArray(p.args) ? p.args : []) };
-    if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) { setFinDirty_(); bumpDataVer_(); } // round 43: any write may change what finanzas reads; round 51: and what getData caches
+    if (ACT_WRITERS_[String(p.fn)]) bumpDataVer_();
+    else if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) { setFinDirty_(); bumpDataVer_(); } // round 43: any write may change what finanzas reads; round 51: and what getData caches
     if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); // round 54: belt and braces: the writers themselves bump too
   } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); } // a write that failed half-way may still have changed a tab
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -1098,7 +1103,8 @@ function gdShared_(ss, desde, hasta, today, st) {
     concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), rentasSug: rentasSugerencias_(extRows, today, 180), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
     // inputs of the per-request parts
     salSlim: salSlim, ctrlSlim: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), lastRawMs: lastRawMs,
-    cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv
+    cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv,
+    act: T('activos (resumen)', () => activosResumen_(ss, today, desde, hasta)) // round 75: unavailability ranges + document warnings (null without data)
   };
 }
 
@@ -1131,6 +1137,8 @@ function getData(pin, desde, hasta, opts) {
   const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).concat(sh.estAv).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const conteo = conteoEstado_(sh.cfg, sh.conteoEv, new Date());
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
+  const actOk = permOk_(sh.perms, u.rol, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); unavailable boats go to everybody (departure alerts)
+  if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
   let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }
 
   const out = {
@@ -1138,6 +1146,7 @@ function getData(pin, desde, hasta, opts) {
     items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
     rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
     tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff, rentasSug: sh.rentasSug || { empresas: [], barcos: [] },
+    activos: sh.act ? { nd: sh.act.nd, hoy: sh.act.hoy } : null,
     comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1',
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
@@ -2636,6 +2645,7 @@ function rptView_(ss, u, lunes) {
   rep.terminada = today >= addDays_(lunes, 6);
   rep.semanas = rptSemanas_(today, 8).map(w => ({ lunes: w, label: estSemLabel_(w), estado: est[w] || 'abierta' }));
   rep.admin = u.rol === 'admin'; rep.ok = true; rep.hoy = today;
+  try { rep.flota = actFlotaSemana_(ss, lunes, today); } catch (e) { rep.flota = null; } // round 75: fleet days out of service of the week (live, also for closed weeks)
   return rep;
 }
 function rptWeek_(lunes) {

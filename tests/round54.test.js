@@ -31,7 +31,7 @@ function cacheFake(o) {
 function env(copts) {
   const ss = fakeSpreadsheet(), fe = fakeEnv(ss), cache = cacheFake(copts);
   fe.CacheService = cache.svc; fe.Utilities = utils();
-  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs')], fe);
+  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs'), read('apps-script/activos_seed.gs'), read('apps-script/activos.gs')], fe);
   const post = p => G.ex.doPost({ postData: { contents: JSON.stringify(p) } });
   F.DEPARTURES[9001].forEach(post); post(F.DEPARTURES[9002][0]);
   G.ex.ensureMapeos_(ss); G.ex.rebuildAll();

@@ -3297,6 +3297,7 @@ function rebuildPrep_(ss) {
   try { migratePagoSemana20261207_(ss); } catch (e) { logError_(ss, 'migratePagoSemana20261207_', e, ''); } // round 63: semana_pago → lunes
   try { migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
   try { migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
+  try { migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
   try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}

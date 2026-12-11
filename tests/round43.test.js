@@ -124,7 +124,7 @@ test('finDebeCorrer_: dirty, never run, > 60 min, new Cancún day → run; other
 function env() {
   const ss = fakeSpreadsheet(), fe = fakeEnv(ss);
   fe.CacheService = { getScriptCache: () => ({ get: () => null, put() {} }) };
-  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs')], fe);
+  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs'), read('apps-script/activos_seed.gs'), read('apps-script/activos.gs')], fe);
   const rows = name => { const sh = ss.getSheetByName(name); return sh ? sh._d.rows.slice(1).filter(r => r.some(v => v !== '')) : []; };
   return { ss, fe, G, rows };
 }

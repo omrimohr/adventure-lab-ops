@@ -127,7 +127,9 @@ button.cell:active,.cell.tap:active,.drow:active{background:var(--fill)}
 .ic.acc{color:var(--acc)}.ic svg{width:20px;height:20px}
 .chev{width:8px;height:13px;flex:none;color:var(--rule)}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dotg)}
-.dot.low{background:var(--red)}.dot.mid{background:var(--orange)}
+.dot.low{background:var(--red)}.dot.mid{background:var(--orange)}.dot.off{background:var(--neutral)}
+.s.redc,.redc{color:var(--red)}.badge.warn{background:transparent;color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}.badge.bad{background:transparent;color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+a.alink{color:var(--acc);font-size:14px;font-weight:500;padding:8px 6px;text-decoration:none;margin-left:4px}
 .badge{font-size:12px;font-weight:500;padding:2px 8px;border-radius:99px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
 .badge.red{background:var(--badge);color:#fff}
 .badge.ok{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
@@ -616,7 +618,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v66';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v67';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -649,7 +651,7 @@ let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
   S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
-  S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
+  ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
   TODAY=d.today;NOW=d.now;S.clk={today:d.today,now:d.now,at:Date.now()};S.fetchedAt=d.now;S.win={from:d.desde,to:d.hasta};
   if(!S.date)S.date=TODAY;S.wk=wkStart(S.wk||TODAY,S.config.semana_pago);
@@ -769,7 +771,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -986,6 +988,29 @@ const bitAlert=(d,nowKey)=>{if(!d||!nowKey)return '';const p=bitParts(d,nowKey);
 const QUIET_RE=/^Bitácora de .+ en salida de |^¿De qué barco es esta bitácora/; // Round 42: aviso tranquilo (no cuenta en ⚠ / filtros / notificaciones)
 const PASE_X=/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/; // round 30: day passes are just a sale
 const quietAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>QUIET_RE.test(a));
+// Ronda 75 (PURE): Activos (barcos, motos, autos y sus documentos). ACT_ND = rangos de no disponibilidad que manda getData: [{id,name,keys,from,to,why}]
+let ACT_ND=[];
+const actNorm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+// Avisos de una salida: «<barco> no disponible: <motivo>» si un recurso, un barco de la bitácora o la nota de la tripulación nombra un barco no disponible ese día. Salidas ya pasadas también (la fecha de la salida decide).
+function actNdAlerts(d,nd){
+  if(!d||!(nd||[]).length||d.sg||isPase(d)||isCanc(d)||noOp(d))return [];
+  const txt=[].concat((d.res||[]).map(r=>r.name||r.c||''),(d.bb||[]).map(b=>b.barco||''),(d.crew||[]).map(c=>c.bc||'')).map(x=>actNorm(x)).filter(Boolean).map(x=>' '+x+' ');
+  const out=[],seen={};
+  nd.forEach(a=>{
+    if(d.date<a.from||d.date>a.to||seen[a.id+'|'+a.why])return;
+    if((a.keys||[]).some(k=>txt.some(t=>t.indexOf(' '+k+' ')>=0))){seen[a.id+'|'+a.why]=1;out.push(a.name+' no disponible: '+a.why)}
+  });
+  return out;
+}
+const ACT_TIPO_L={velero:'Velero',catamaran:'Catamarán',ponton:'Pontón',hobie:'Hobie',moto:'Moto',auto:'Auto',otro:'Otro'};
+const actDot=a=>a.status.baja?'off':a.status.nivel==='rojo'?'low':a.status.nivel==='naranja'?'mid':'';
+const actGrupos=l=>{const v=(l||[]).filter(a=>!a.status.baja);return {emb:v.filter(a=>!a.vehiculo),veh:v.filter(a=>a.vehiculo),baja:(l||[]).filter(a=>a.status.baja)}};
+const actDocPill=d=>({'vigente':['Vigente',''],'por vencer':['Por vencer','warn'],'vencido':['Vencido','bad'],'sin fecha':['Sin fecha','warn'],'no vence':['No vence','']}[d.estado]||['','']);
+const actVenceTxt=d=>d.noVence?'No vence':d.vence?'Vence '+fdate(d.vence):'Sin fecha de vencimiento';
+const actDiasTxt=d=>d.dias===null||d.dias===undefined?'':d.dias<0?'vencido hace '+(-d.dias)+(d.dias===-1?' día':' días'):d.dias===0?'vence hoy':'en '+d.dias+(d.dias===1?' día':' días');
+const actUpCheck=p=>!String(p.documento||'').trim()?'Escribe el nombre del documento':(!p.noVence&&!/^\d{4}-\d{2}-\d{2}$/.test(p.vence||''))?'Pon la fecha de vencimiento (o marca «No vence»)':'';
+const actKpiTxt=k=>!k||!k.dias?'':k.fuera?'Fuera de servicio este mes: '+k.fuera+(k.fuera===1?' día':' días')+' · '+num(k.pct)+'% disponible':'Este mes: sin días fuera de servicio';
+const rpFlotaTxt=f=>!f||!f.dias?'':f.fuera?'Flota: '+f.fuera+(f.fuera===1?' día':' días')+' fuera de servicio'+(f.activos&&f.activos.length?' ('+f.activos.map(x=>x.nombre+' '+x.fuera).join(' · ')+')':''):'Flota: sin días fuera de servicio';
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
@@ -993,7 +1018,7 @@ const NOSHOW_RE=/^No show/;
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
 const notaPend=d=>!!(d&&d.nb&&(d.nb.ida||d.nb.reg))&&!d.rev&&!(d.aj||[]).some(a=>a.tipo==='costo');
-const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
+const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]).concat(actNdAlerts(d,ACT_ND));
 const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
 // Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
 const TABLAS_RE=/^\s*tablas de sup/i;
@@ -1130,7 +1155,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta'};
+const Q_LABEL={addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',setEstadoActivo:'Estado del activo',anularDocumentoActivo:'Anulación de documento'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1178,6 +1203,19 @@ function optApply(S,q,ctx){
   }else if(q.fn==='anularRentaExterna'){
     S.deps.forEach(d=>{const i=(d.rbo||[]).findIndex(x=>x.id===String(a[0]));if(i>=0){const m=d.rbo[i].monto;d.rbo.splice(i,1);if(d.costs)d.costs.tot=r2c(d.costs.tot-m);return}
       const e=d.costs&&(d.costs.ext||[]).find(x=>x.id===String(a[0]));if(e){if(e.clave){e.anul=mark}else{d.costs.ext=d.costs.ext.filter(x=>x!==e);d.costs.tot=r2c(d.costs.tot-(Number(e.monto)||0))}}});
+  }else if(q.fn==='saveActivo'||q.fn==='setEstadoActivo'||q.fn==='anularDocumentoActivo'){
+    // ronda 75: se refleja al instante en la pantalla Activos (S.act.data); el servidor manda cuando termina la cola
+    const D=S.act&&S.act.data;if(!D)return;const mk={pend:mark,pf:!!q.fail};
+    if(q.fn==='saveActivo'){
+      const p=a[0]||{},v=['moto','auto'].indexOf(p.tipo)>=0;
+      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',activo:p.activo!==false,vehiculo:v},mk)}
+      else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',estado:'',notas:p.notas||'',activo:true,vehiculo:v,status:{nivel:'verde',disp:true,baja:false,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,taller:0,vencido:0},docs:[],log:[]},mk));
+    }else if(q.fn==='setEstadoActivo'){
+      const x=D.activos.find(z=>z.id===String(a[0]));if(!x)return;const e=a[1]||'';
+      x.estado=e;x.status=e==='Baja'?{nivel:'baja',disp:false,baja:true,texto:'Baja',razones:[]}:e==='En taller'?{nivel:'rojo',disp:false,baja:false,texto:'En taller',razones:['En taller']}:Object.assign({},x.status,{baja:false});Object.assign(x,mk);
+    }else{
+      D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
+    }
   }else if(q.fn==='saveConcepto'){
     const p=a[0]||{},o=p.original,low=x=>String(x==null?'':x).trim().toLowerCase();S.conceptos=S.conceptos||[];
     let i=o?S.conceptos.findIndex(c=>c.t===o.tipo&&low(c.n)===low(o.concepto)):-1;
@@ -1198,6 +1236,7 @@ function optMark(S,q){
   if(q.fn==='setFeedbackEstado')(S.feedback||[]).forEach(x=>{if(x.pend&&x.id===String(a[0])){x.pend=mark;x.pf=pf}});
   if(q.fn==='addAjusteSalida')S.deps.forEach(d=>(d.aj||[]).forEach(x=>{if(x.pend&&x.cid===q.id){x.pend=mark;x.pf=pf}}));
   if(q.fn==='saveConcepto')(S.conceptos||[]).forEach(c=>{if(c.pend){c.pend=mark;c.pf=pf}});
+  if(/^(saveActivo|setEstadoActivo|anularDocumentoActivo)$/.test(q.fn)&&S.act&&S.act.data)S.act.data.activos.forEach(x=>{if(x.pend){x.pend=mark;x.pf=pf}});
   if(q.fn==='addRentaExterna')S.deps.forEach(d=>(d.rbo||[]).forEach(x=>{if(x.pend&&x.cid===q.id){x.pend=mark;x.pf=pf}}));
 }
 // Notificaciones del sistema: [{id, kind, text, go}] (go: {t:'dep',date,av} | {t:'pend'} | {t:'fh'} | null). Para sumar otra clase de aviso, agrega aquí un push con su {kind,text,go}.
@@ -1205,7 +1244,7 @@ function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
+    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
@@ -1885,7 +1924,7 @@ reporte(){
   h+=`<div class="group"><div class="ghead">Por producto</div><table class="rt rt3"><colgroup><col><col style="width:15%"><col style="width:22%"><col style="width:19%"></colgroup><thead><tr><th></th><th>Pax</th><th>$/pax</th><th>Costo %</th></tr></thead><tbody>${grp('compartido','Compartidos',false)}${grp('privado','Privados',true)}</tbody></table>${extN>0?`<div class="rfoot"><sup>1</sup> ${extN} con barco externo</div>`:''}</div>`;
   // 6. Costos de tours (vs promedio)
   const cr=(k)=>{const c=CK[k];return !c||!c.v?'':`<tr><td>${esc(c.label)}</td><td>${fmt0(c.v)}</td><td>${dl(c)}</td></tr>`};
-  h+=`<div class="group"><div class="ghead">Costos de tours</div><table class="rt rt2"><colgroup><col><col style="width:28%"><col style="width:22%"></colgroup><thead><tr><th></th><th>Monto</th><th>vs prom.</th></tr></thead><tbody>${['c_tripulacion','c_bebidas','c_gasolina','c_renta','c_transporte','c_fcd','c_ajo'].map(cr).join('')}<tr class="rtot"><td>Total</td><td>${fmt0(T.costos.total)}</td><td>${dl(K.costo)}</td></tr></tbody></table>${rpMantTxt(d.mant)?`<div class="rfoot">${esc(rpMantTxt(d.mant))}</div>`:''}</div>`;
+  h+=`<div class="group"><div class="ghead">Costos de tours</div><table class="rt rt2"><colgroup><col><col style="width:28%"><col style="width:22%"></colgroup><thead><tr><th></th><th>Monto</th><th>vs prom.</th></tr></thead><tbody>${['c_tripulacion','c_bebidas','c_gasolina','c_renta','c_transporte','c_fcd','c_ajo'].map(cr).join('')}<tr class="rtot"><td>Total</td><td>${fmt0(T.costos.total)}</td><td>${dl(K.costo)}</td></tr></tbody></table>${rpMantTxt(d.mant)?`<div class="rfoot">${esc(rpMantTxt(d.mant))}</div>`:''}${rpFlotaTxt(d.flota)?`<div class="rfoot">${esc(rpFlotaTxt(d.flota))}</div>`:''}</div>`;
   // 7. Estimado vs real
   if(d.estim&&d.estim.length)h+=`<div class="group"><div class="ghead">Estimado vs real</div><table class="rt rt4e"><colgroup><col><col style="width:22%"><col style="width:22%"><col style="width:17%"></colgroup><thead><tr><th></th><th>Est.</th><th>Real</th><th>Δ</th></tr></thead><tbody>${d.estim.map(f=>`<tr><td>${esc(f.label)}</td><td>${estNum(f.est,f.unidad)}</td><td>${f.real===null?'—':estNum(f.real,f.unidad)}</td><td class="${f.alerta?'warnc':'mut'}">${estPct(f.varp)}</td></tr>`).join('')}</tbody></table></div>`;
   // 8. Rentas y day pass
@@ -1913,6 +1952,34 @@ estimados(){
   h+=`<div class="group"><div class="list dlist"><div class="cell"><span class="main estc mut" style="text-align:left;flex:1 1 auto">Concepto</span><span class="estc mut">Estimado</span><span class="estc mut">Real</span><span class="estc mut">Δ%</span><span class="estc mut">Próx.</span></div>${w.filas.map(f=>`<div class="cell"><span class="main t">${esc(f.label)}</span><span class="estc">${estNum(f.est,f.unidad)}</span><span class="estc">${f.real===null?'—':estNum(f.real,f.unidad)}</span><span class="estc${f.alerta?' warnc':''}">${estPct(f.varp)}</span><span class="estc">${estNum(f.prox,f.unidad)}</span></div>`).join('')}</div></div>`;
   h+=`<div class="gfoot">${w.cerrada?'Semana cerrada · '+esc(estFecha(w.calculado)):'Semana abierta: el Real se calcula al cerrarla.'} Cada salida usa el estimado de su semana (lunes a domingo). Δ% compara el Real con el promedio de las 4 semanas anteriores; se marca en naranja si pasa de ${num(d.umbral)}%.</div>`;
   h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
+  return h;
+},
+activos(){
+  const g=S.act||{};let h=topBar('Activos',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'actnew',l:'Agregar activo',s:'+'}]:[]});
+  if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
+  if(!g.data)return h+'<div class="empty">Cargando…</div>';
+  const d=g.data,gr=actGrupos(d.activos),vivos=gr.emb.concat(gr.veh),nd=vivos.filter(a=>!a.status.disp).length,fu=vivos.reduce((t,a)=>t+(a.kpi.fuera||0),0);
+  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.dueno?' · '+esc(a.dueno):''}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div><div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div></span>${a.kpi.fuera?`<span class="v">${a.kpi.fuera} ${a.kpi.fuera===1?'día':'días'}<div class="s">fuera este mes</div></span>`:''}${chev}</button>`;
+  const grp=(t,l)=>l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(row).join('')}</div></div>`:'';
+  h+=`<p class="lede">${vivos.length?`${vivos.length-nd} de ${vivos.length} disponibles${nd?` · <span class="redc">${nd} no disponible${nd===1?'':'s'}</span>`:''}${fu?` · ${fu} ${fu===1?'día':'días'} fuera de servicio este mes`:''}`:'Aún no hay activos.'}</p>`;
+  h+=grp('Embarcaciones',gr.emb)+grp('Vehículos',gr.veh)+grp('Baja',gr.baja);
+  return h+'<div class="gfoot">Un activo no está disponible si algún documento obligatorio venció o está «En taller». Sin fecha solo avisa. Los avisos salen a los 30 y 14 días, y todos los días desde 7 días antes.</div>';
+},
+activo(id){
+  const g=S.act||{},a=g.data&&g.data.activos.find(x=>x.id===id),bk={back:'Activos',backTo:'mas',backView:'activos'};
+  if(g.err)return topBar('Activo',bk)+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
+  if(!g.data)return topBar('Activo',bk)+'<div class="empty">Cargando…</div>';
+  if(!a)return topBar('Activo',bk)+'<div class="empty">No encontré este activo.</div>';
+  const st=a.status,can2=can('activos'),sub=[ACT_TIPO_L[a.tipo]||a.tipo,a.dueno,a.marina].filter(Boolean).join(' · ');
+  let h=topBar(a.nombre,Object.assign({sub:sub,acts:can2?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
+  h+=`<div class="group"><div class="list"><div class="cell"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${st.baja?'Baja':st.disp?'Disponible':'No disponible'}</span><div class="s ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}">${esc(st.texto)}</div></span></div>
+    ${a.kpi.dias?`<div class="cell"><span class="main"><span class="t">Fuera de servicio este mes</span><div class="s">${a.kpi.pct===null?'':num(a.kpi.pct)+'% disponible'}${a.kpi.taller?' · '+a.kpi.taller+' en taller':''}</div></span><span class="v">${a.kpi.fuera} ${a.kpi.fuera===1?'día':'días'}</span></div>`:''}</div></div>`;
+  if(can2)h+=`<div class="group"><div class="ghead">Estado manual</div><div class="chips" role="group" aria-label="Estado manual">${[['','Disponible'],['En taller','En taller'],['Baja','Baja']].map(([k,l])=>`<button type="button" class="chip" data-actest="${esc(a.id)}|${k}" aria-pressed="${a.estado===k}">${l}</button>`).join('')}</div>${a.pend?`<div class="gfoot"><span class="sv${a.pf?' bad':''}">${a.pend}</span></div>`:''}</div>`;
+  h+=`<div class="group"><div class="ghead">Documentos</div><div class="list dlist">${a.docs.map((dc,i)=>{const pl=actDocPill(dc);
+    return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Ver versiones de ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s">${esc(actVenceTxt(dc))}${actDiasTxt(dc)&&dc.estado!=='no vence'?' · '+esc(actDiasTxt(dc)):''}${dc.impreso?' · Impreso en el barco':''}</div>${dc.sinArchivo?'<div class="s warnc">Sin archivo</div>':dc.enMonday?'<div class="s">Archivo en Monday (pendiente de pasar)</div>':''}</span><span class="badge ${pl[1]}">${pl[0]}</span>${dc.url?`<a class="alink" href="${esc(dc.url)}" target="_blank" rel="noopener" aria-label="Ver ${esc(dc.documento)}">Ver</a>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
+  if(can2)h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
+  if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
+  if((a.log||[]).length)h+=`<div class="group"><div class="ghead">Historial de estado</div><div class="list dlist">${a.log.map(l=>`<div class="cell"><span class="main"><span class="t">${l.estado?esc(l.estado):'Disponible'}</span><div class="s">${fdate(l.desde)} · ${esc(l.por)}${l.motivo?' · '+esc(l.motivo):''}</div></span></div>`).join('')}</div></div>`;
   return h;
 },
 sreport(){
@@ -1976,6 +2043,7 @@ mas(){
     ${adm?row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Agregar y editar quién entra'):''}
     ${adm&&S.cfgAv?row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'):''}
     ${row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana')}
+    ${can('activos')?row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''):''}
     ${adm?row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'):''}
     ${adm?row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'):''}
     ${adm?row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`):''}
@@ -3092,6 +3160,111 @@ async function evFetch(){
   catch(e){if(tk!==r.tk)return;r.err=errMsg(e)}
   if(S.evp===r&&tab==='ev'&&!stackView){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
+// ===== Activos (ronda 75) =====
+function actEnter(){S.act=S.act||{data:null,err:'',tk:0};actFetch()}
+async function actFetch(bg){
+  const g=S.act=S.act||{data:null,err:'',tk:0},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
+  try{const d=await srv('getActivos');if(tk!==g.tk)return;g.data=d;qOverlay()}
+  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
+  if(stackView&&/^activos?$/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+}
+const actFind=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id);
+const ACT_TIPO_KEYS=['velero','catamaran','ponton','hobie','moto','auto','otro'];
+let au=null,ae=null;
+// Hoja de un documento: versiones (la actual primero), Ver / Anular por versión y UN botón lleno «Subir nueva versión»
+function openActDoc(aid,i){
+  const a=actFind(aid),dc=a&&a.docs[i];if(!dc)return;
+  const vl=dc.versiones.map((v,k)=>`<div class="cell"><span class="main"><span class="t">${v.noVence?'No vence':v.vence?'Vence '+fdate(v.vence):'Sin fecha'}${v.actual?' · actual':''}${v.anulado?' · anulada':''}</span><div class="s">Subido ${v.subido?fdate(v.subido):'(Monday)'}${v.por?' · '+esc(v.por):''}${v.impreso?' · Impreso en el barco':''}${v.anulado&&v.motivo?' · '+esc(v.motivo):''}</div></span>${v.url?`<a class="alink" href="${esc(v.url)}" target="_blank" rel="noopener">Ver</a>`:''}${!v.anulado&&can('activos')&&String(v.id).indexOf('q:')!==0?`<button type="button" class="link" style="color:var(--red)" data-actanul="${esc(v.id)}">Anular</button>`:''}</div>`).join('');
+  sheet(dc.documento,`<div class="group"><div class="ghead">${esc(a.nombre)} · versiones</div><div class="list dlist">${vl}</div><div class="gfoot">Cada subida queda guardada. La versión actual es la última que no está anulada.</div></div>
+    ${can('activos')?`<div class="stack"><button class="btn" data-actup="${esc(aid)}|${i}">Subir nueva versión</button></div>`:''}`,{closeLabel:'Cerrar'});
+}
+function actAnular(vid){
+  sheet('Anular versión',`<div class="group"><div class="ghead">Motivo (obligatorio)</div>${noteBox('anM','Por qué se anula')}<div id="anErr" class="ferr" role="alert" hidden>Escribe el motivo</div><div class="gfoot">La versión se queda en la hoja marcada como anulada; vuelve a ser la actual la anterior.</div></div>`,
+    {okLabel:'Anular',disabled:true,input:()=>{$('sheetOk').disabled=!$('anM').value.trim()},ok:()=>{const n=$('anM').value.trim();if(!n){$('anErr').hidden=false;return}closeSheet();enqueue('anularDocumentoActivo',[vid,n]);toast('Versión anulada')}});
+}
+// Subir documento (versión nueva o documento nuevo). Llamada directa con barra de carga (no va a la cola): la validación sale en la hoja y el archivo puede ser grande.
+function openActUp(aid,i){
+  const a=actFind(aid);if(!a)return;const dc=i===''||i===undefined?null:a.docs[+i];
+  au={aid:aid,documento:dc?dc.documento:'',vence:'',noVence:dc?!!dc.noVence:false,impreso:dc?!!dc.impreso:false,file:'',fname:'',busy:false,cid:uuid(),nuevo:!dc};
+  const names=((S.act.data||{}).docNombres||[]);
+  sheet(dc?'Nueva versión':'Nuevo documento',`<div class="group"><div class="ghead">${esc(a.nombre)}</div><div class="list">
+    <div class="field"><label for="auD">Documento</label><input id="auD" list="auDL" maxlength="80" autocomplete="off" ${dc?'readonly':''} value="${esc(au.documento)}" placeholder="Ej. Seguro de Responsabilidad Civil"></div><datalist id="auDL">${names.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
+    <div class="field"><label for="auV">Vence</label><input id="auV" type="date" ${au.noVence?'disabled':''}></div>
+    <div class="field"><span class="lab">No vence</span><button type="button" class="sw" role="switch" aria-checked="${au.noVence}" aria-label="No vence" data-auswitch="nv"><i></i></button></div>
+    ${a.vehiculo?'':`<div class="field"><span class="lab">Impreso en el barco</span><button type="button" class="sw" role="switch" aria-checked="${au.impreso}" aria-label="Impreso en el barco" data-auswitch="imp"><i></i></button></div>`}</div>
+    <div class="tkrow"><label>${svgI('camera',20)}<span id="auFName">Foto o PDF del documento</span><input id="auFile" type="file" accept="image/*,application/pdf" hidden></label></div><div id="auBox"></div>
+    <div id="auErr" class="ferr" role="alert" hidden></div>
+    <div class="gfoot">La fecha de vencimiento es obligatoria (o marca «No vence»). Sin archivo también se guarda, con aviso.</div></div>`,
+    {ok:saveActUp,okLabel:'Guardar',disabled:true,input:actUpInput});
+  actUpRead();
+}
+function actUpRead(){
+  if(!au)return;const d=$('auD'),v=$('auV');if(!d)return;
+  au.documento=d.value;au.vence=v&&!v.disabled?v.value:'';
+  const err=actUpCheck(au);if($('sheetOk'))$('sheetOk').disabled=!!err||au.busy;
+}
+function actUpErr(m){const e=$('auErr');if(e){e.textContent=m||'';e.hidden=!m}}
+async function actUpInput(e){
+  if(!au)return;const t=e.target;
+  if(t&&t.id==='auFile'){
+    const f=t.files&&t.files[0];if(!f)return;actUpErr('');
+    let u='';
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+      if(f.size>8*1024*1024){actUpErr('El archivo es muy grande (máx. 8 MB)');return}
+      u=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result||''));r.onerror=()=>res('');r.readAsDataURL(f)});
+    }else u=await shrink(f,1800,.82);
+    if(!au||!$('auBox'))return;
+    if(!u){actUpErr('No pude leer el archivo');return}
+    if(u.length>11200000){actUpErr('El archivo es muy grande (máx. 8 MB)');return}
+    au.file=u;au.fname=f.name;
+    $('auFName').textContent='Cambiar archivo';
+    $('auBox').innerHTML=`<div class="tk">${/^data:image/.test(u)?`<img class="thumb" src="${u}" alt="Vista previa">`:`<span class="ic acc">${svgI('note',20)}</span>`}<span class="nm">${esc(f.name)}</span><button type="button" data-auxrm>Quitar</button></div>`;
+    return;
+  }
+  actUpRead();
+}
+async function saveActUp(){
+  if(!au||au.busy)return;actUpRead();const err=actUpCheck(au);if(err){actUpErr(err);return}
+  au.busy=true;actUpErr('');$('sheetOk').disabled=true;setBusy(1);
+  try{
+    const r=await srv('addDocumentoActivo',{activoId:au.aid,documento:au.documento.trim(),vence:au.vence,noVence:au.noVence,impreso:au.impreso,archivo:au.file,cid:au.cid});
+    const sin=!!(r&&r.sinArchivo);au=null;closeSheet();toast(sin?'Guardado · sin archivo':'Documento guardado');
+    load(...winArgs()).then(softRender).catch(()=>{});actFetch(true);
+  }catch(e){if(au){au.busy=false;actUpErr(errMsg(e));$('sheetOk').disabled=false}}
+  finally{setBusy(-1)}
+}
+function openActEstado(aid,estado){
+  const a=actFind(aid);if(!a||a.estado===estado)return;const need=estado!=='';
+  sheet(estado||'Disponible',`<div class="group"><div class="ghead">${esc(a.nombre)} · ${estado?(estado==='Baja'?'se archiva: sale de la disponibilidad y del KPI':'no disponible mientras esté en taller'):'vuelve a estar disponible (si sus documentos están al día)'}</div>${noteBox('esM',need?'Motivo (obligatorio)':'Motivo (opcional)')}<div class="gfoot">Queda anotado con la fecha de hoy: el KPI de días fuera de servicio lo usa.</div></div>`,
+    {okLabel:'Guardar',disabled:need,input:()=>{$('sheetOk').disabled=need&&!$('esM').value.trim()},ok:()=>{const m=$('esM').value.trim();if(need&&!m)return;closeSheet();enqueue('setEstadoActivo',[aid,estado,m]);toast('Estado guardado')}});
+}
+function openActEdit(aid){
+  const a=aid?actFind(aid):null;if(aid&&!a)return;
+  ae={id:aid||'',tipo:a?a.tipo:'',activo:a?a.activo!==false:true};
+  const v=x=>esc(a?a[x]:'');
+  sheet(a?'Editar activo':'Nuevo activo',`<div class="group"><div class="list">
+    <div class="field"><label for="aeN">Nombre</label><input id="aeN" maxlength="80" autocomplete="off" value="${v('nombre')}" placeholder="Ej. El Rey"></div>
+    <div class="field"><label for="aeT">Tipo</label><select id="aeT"><option value=""${a?'':' selected'} disabled>Elegir…</option>${ACT_TIPO_KEYS.map(k=>`<option value="${k}"${a&&a.tipo===k?' selected':''}>${ACT_TIPO_L[k]}</option>`).join('')}</select></div>
+    <div class="field"><label for="aeD">Dueño</label><input id="aeD" maxlength="60" autocomplete="off" value="${v('dueno')}" placeholder="Opcional"></div>
+    <div class="field"><label for="aeM">Marina</label><input id="aeM" maxlength="60" autocomplete="off" value="${v('marina')}" placeholder="Opcional"></div>
+    <div class="field" id="aeBF"><label for="aeB">Barco en la app<div class="s">Como aparece en FareHarbor / bitácora</div></label><input id="aeB" list="aeBL" maxlength="60" autocomplete="off" value="${v('barco')}" placeholder="Ej. El Cormorán"></div><datalist id="aeBL">${(S.boats||[]).filter(b=>b!=='General').map(b=>`<option value="${esc(b)}"></option>`).join('')}</datalist>
+    <div class="field"><label for="aeO">Notas</label><input id="aeO" maxlength="300" autocomplete="off" value="${v('notas')}" placeholder="Opcional"></div>
+    ${a?`<div class="field"><span class="lab">Activo en la lista</span><button type="button" class="sw" role="switch" aria-checked="${ae.activo}" aria-label="Activo en la lista" data-aeswitch><i></i></button></div>`:''}</div>
+    <div id="aeErr" class="ferr" role="alert" hidden></div><div class="gfoot">El barco en la app une este activo con las salidas: si no está disponible, la salida muestra un aviso. Para motos y autos se deja vacío.</div></div>`,
+    {ok:saveActEdit,okLabel:'Guardar',disabled:!a,input:actEditRead});
+  actEditRead();
+}
+function actEditRead(){
+  if(!ae)return;const n=$('aeN'),t=$('aeT');if(!n)return;ae.nombre=n.value;ae.tipo=t.value;
+  $('aeBF').hidden=ae.tipo==='moto'||ae.tipo==='auto';
+  if($('sheetOk'))$('sheetOk').disabled=!ae.nombre.trim()||!ae.tipo;
+}
+function saveActEdit(){
+  if(!ae)return;actEditRead();if(!ae.nombre.trim()||!ae.tipo)return;
+  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),activo:ae.activo};
+  if(!ae.id)p.cid=uuid();
+  ae=null;closeSheet();enqueue('saveActivo',[p]);toast('Activo guardado');
+}
 // ===== Estimados (solo admin, ronda 37) =====
 async function estFetch(){
   const g=S.est,tk=++g.tk;g.err='';g.data=null;render();
@@ -3356,6 +3529,7 @@ async function notifGo(id){
   if(g.t==='pend'){tab='mas';stackView={name:'pend'};render();goTop();return}
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
+  if(g.t==='act'){tab='mas';stackView=g.id?{name:'activo',arg:g.id}:{name:'activos'};actEnter();goTop();return}
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
 }
@@ -3398,6 +3572,11 @@ document.addEventListener('click',e=>{
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
+    const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv'){au.noVence=!au.noVence;asw2.setAttribute('aria-checked',au.noVence);const v=$('auV');if(v)v.disabled=au.noVence}else{au.impreso=!au.impreso;asw2.setAttribute('aria-checked',au.impreso)}actUpRead();return}
+    if(on('[data-auxrm]')&&au){au.file='';au.fname='';const f=$('auFile');if(f)f.value='';$('auBox').innerHTML='';$('auFName').textContent='Foto o PDF del documento';return}
+    const aes=on('[data-aeswitch]');if(aes&&ae){ae.activo=!ae.activo;aes.setAttribute('aria-checked',ae.activo);return}
+    const aup=on('[data-actup]');if(aup){const x=aup.dataset.actup.split('|');closeSheet();openActUp(x[0],x[1]);return}
+    const aan=on('[data-actanul]');if(aan){const id=aan.dataset.actanul;closeSheet();actAnular(id);return}
     const cid=on('[data-cidep]');if(cid){const id=cid.dataset.cidep;closeSheet();S.depFrom='';stackView={name:'dep',arg:id};render();goTop();return}
     const nd0=on('[data-ndis]');if(nd0){notifDismiss([nd0.dataset.ndis]);return}
     if(on('[data-nclear]')){notifDismiss('*');return}
@@ -3482,7 +3661,12 @@ document.addEventListener('click',e=>{
   const mja=on('[data-mvaj]');if(mja){openAjDetail(mja.dataset.mvaj);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte')rpEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte')rpEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const aop=on('[data-actopen]');if(aop){stackView={name:'activo',arg:aop.dataset.actopen};render();goTop();return}
+  if(on('[data-actgo]')){actFetch();return}
+  const aes0=on('[data-actest]');if(aes0){const x=aes0.dataset.actest.split('|');openActEstado(x[0],x[1]);return}
+  const adn=on('[data-actdocnew]');if(adn){openActUp(adn.dataset.actdocnew,'');return}
+  const adc=on('[data-actdoc]');if(adc&&!(t.closest&&t.closest('a.alink'))){const x=adc.dataset.actdoc.split('|');openActDoc(x[0],+x[1]);return}
   const mv=on('[data-movs]');if(mv){stackView={name:'movs'};render();goTop();return}
   const ed=on('[data-edit]');if(ed){openProducto(ed.dataset.edit);return}
   const go=on('[data-go]');if(go){tab=go.dataset.go;stackView=null;render();goTop();return}
@@ -3540,6 +3724,8 @@ document.addEventListener('click',e=>{
   if(act2==='rpprint'){window.print();return}
   if(act2==='sreport')openReport();
   if(act2==='addconc')openConc();
+  if(act2==='actnew'&&can('activos'))openActEdit('');
+  if(act2==='actedit'&&can('activos'))openActEdit(pre);
   if(act2==='addprod'&&can('config'))openProducto();
   if(act2==='menu'&&menuOk())openMenu(pre);
   if(act2==='pmenu'&&can('editar'))openPMenu(pre);

@@ -31,7 +31,7 @@ function cacheFake(opts) {
 function env(copts) {
   const ss = fakeSpreadsheet(), fe = fakeEnv(ss), cache = cacheFake(copts);
   fe.CacheService = cache.svc; fe.Utilities = utils();
-  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs')], fe);
+  const G = loadGs([read('apps-script/Code.gs'), read('apps-script/app.gs'), read('apps-script/vendedores.gs'), read('apps-script/activos_seed.gs'), read('apps-script/activos.gs')], fe);
   const post = p => G.ex.doPost({ postData: { contents: JSON.stringify(p) } });
   F.DEPARTURES[9001].forEach(post); post(F.DEPARTURES[9002][0]);
   G.ex.ensureMapeos_(ss); G.ex.rebuildAll();
@@ -39,7 +39,7 @@ function env(copts) {
   return { ss, fe, G, cache, post, api: (fn, args) => JSON.parse(G.ctx.apiResponse_({ fn, args }).text) };
 }
 // results of the same request on different calls differ only by the clock/timing fields
-const norm = d => { const o = J(d); delete o.now; (o.deps || []).forEach(x => (x.bookings || []).forEach(b => { delete b.res; })); if (o.sistema) o.sistema.tiempos = null; return o; };
+const norm = d => { const o = J(d); delete o.now; delete o.activos; if (o.perms) Object.keys(o.perms).forEach(r => { delete o.perms[r].activos; }); (o.deps || []).forEach(x => (x.bookings || []).forEach(b => { delete b.res; })); if (o.sistema) o.sistema.tiempos = null; return o; };
 // round 52 added getData fields (dep.hl, costs.desD, three Config keys): removed from the NEW output before comparing it with the old code
 const norm52 = d => { const o = norm(d); delete o.rentasSug; delete o.rates; /* round 74: Tarifas seed has the Arceo rows */ (o.externos || []).forEach(x => { delete x.bc; delete x.emp; delete x.who; delete x.src; }); (o.deps || []).forEach(x => { (x.crew || []).forEach(c => { delete c.emp; delete c.src; }); if (x.costs && x.costs.ext) x.costs.ext = x.costs.ext.map(e => ({ barco: e.barco, persona: e.persona, monto: e.monto })); delete x.hl; delete x.sg; (x.bookings || []).forEach(b => { delete b.sg; }); if (x.costs) { delete x.costs.desD; delete x.costs.ram; } }); if (o.config && !Array.isArray(o.config)) ['desayuno_cliente', 'desayuno_instructor', 'desayuno_cant_desde', 'ramona_persona', 'ramona_min', 'ramona_max', 'ramona_desde'].forEach(k => delete o.config[k]); if (Array.isArray(o.config)) o.config = o.config.filter(c => !/^(desayuno_|ramona_)/.test(c.key)); const unIco = v => { if (Array.isArray(v)) v.forEach(unIco); else if (v && typeof v === 'object') { if ((v.id === 'caf' || v.id === 'mnt' || v.i === 'caf' || v.i === 'mnt') && 'icon' in v) delete v.icon; if ('units' in v && /^(kg|g|l|ml)$/i.test(String(v.unit || ''))) v.units = v.unit; Object.keys(v).forEach(k => unIco(v[k])); } }; unIco(o); return o; };
 const steps = e => JSON.parse(e.fe.props.T_GD_STEPS);

@@ -31,7 +31,7 @@ function loadGs(sources, extraGlobals) {
 }
 const read = f => fs.readFileSync(path.join(ROOT, 'apps-script', f), 'utf8');
 const gitShow = f => cp.execFileSync('git', ['show', OLD_REF + ':apps-script/' + f], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
-const loadNew = extra => loadGs([read('Code.gs'), read('app.gs')], extra);
+const loadNew = extra => loadGs([read('Code.gs'), read('app.gs'), read('activos_seed.gs'), read('activos.gs')], extra);
 const loadOld = () => loadGs([gitShow('Code.gs'), gitShow('app.gs')]);
 // results from another realm → plain JSON (assert-friendly)
 const J = v => JSON.parse(JSON.stringify(v === undefined ? null : v));

@@ -208,8 +208,8 @@ function init(){
     D.deps.push(pd('9201','06:30','09:30','Pontón Privado [HBTS]',pb(393700201,8,false)));
     D.deps.push(pd('9202','07:00','10:00','Velero Monocasco Privado [HBTS]',pb(393700202,0,true)));
   }
-  D.perms={admin:{compras:true,revisar:true,pagar:true,inventario:true,ajuste:true,editar:true,comida:true,ajustes:true,config:true},
-           op:{compras:true,revisar:true,pagar:false,inventario:false,ajuste:false,editar:false,comida:true,ajustes:true,config:false}};
+  D.perms={admin:{compras:true,revisar:true,pagar:true,inventario:true,ajuste:true,editar:true,comida:true,ajustes:true,activos:true,config:true},
+           op:{compras:true,revisar:true,pagar:false,inventario:false,ajuste:false,editar:false,comida:true,ajustes:true,activos:true,config:false}};
   D.feedback=[
    {id:'F1',cid:'d1',fecha:addDays(-1)+' 18:42',usuario:'Jesús',tipo:'Error',texto:'Al abrir la bitácora de la salida de las 14:00 la lista de tripulación aparece vacía hasta que actualizo la pantalla dos veces.',pantalla:'Detalle de salida',fechaApp:addDays(-1),version:'v12',url:'https://drive.google.com/demo-captura',estado:'Nuevo',notas:''},
    {id:'F2',cid:'d2',fecha:addDays(-2)+' 09:15',usuario:'Edder',tipo:'Sugerencia',texto:'Sería útil poder filtrar las salidas por barco.',pantalla:'Operación',fechaApp:addDays(-2),version:'v12',url:'',estado:'En curso',notas:'Lo vemos en la próxima ronda'}];
@@ -288,9 +288,11 @@ const API={
    const stale=D.staleOnce;D.staleOnce=false;
    return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri'},perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
-     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
+     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud,activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
- reporteSemanal:(pin,l)=>RPT.view(who(pin),l),
+ reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
+ getActivos:()=>JSON.parse(JSON.stringify(window.__DEMO_ACT)),
+ saveActivo:()=>({ok:true}),addDocumentoActivo:()=>({ok:true,sinArchivo:true}),anularDocumentoActivo:()=>({ok:true}),setEstadoActivo:()=>({ok:true}),
  cerrarReporte:(pin,l)=>{const me=who(pin);if(me.rol!=='admin')throw new Error('Solo admin puede cerrar la semana');RPT.closed[l]={por:me.nombre,at:'2026-12-08 08:30'};return RPT.view(me,l)},
  reabrirReporte:(pin,l,m)=>{if(!m)throw new Error('El motivo es obligatorio');delete RPT.closed[l];return RPT.view(who(pin),l)},
  guardarReunion:(pin,l,n,a)=>{RPT.meet[l]={notas:n,acuerdos:a};return {ok:true,notas:n,acuerdos:a}},
@@ -365,7 +367,7 @@ const API={
  cfgAvRevertir:(pin,tok,id)=>{cfgChk(pin,tok);const h=CFG.hist.find(x=>x.id===Number(id));if(!h||!h.rev)throw new Error('No encontré ese cambio');return cfgSet(h.sec,h.clave,h.campo,h.antes)},
  setMapeo:(pin,kind,clave)=>{D.pend=D.pend.filter(x=>!(x.kind===kind&&x.clave===clave));return {ok:true,rebuildPending:false}}
 };
-const WRITES={setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,addRentaExterna:1,anularRentaExterna:1,saveConcepto:1};
+const WRITES={saveActivo:1,setEstadoActivo:1,anularDocumentoActivo:1,setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,addRentaExterna:1,anularRentaExterna:1,saveConcepto:1};
 window.fetch=function(url,opts){
   let delay=350,fail='';try{delay=Number(localStorage.getItem('demo_delay'))||350;fail=localStorage.getItem('demo_fail')||''}catch(e){}   // demo_delay (ms) / demo_fail ('net' | 'final') para ver "guardando…" y el error
   return new Promise((res,rej)=>setTimeout(()=>{

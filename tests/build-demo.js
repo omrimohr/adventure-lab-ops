@@ -17,6 +17,16 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
   rep.gate = J(E.rptGate_(dirty, RF.day(L, 8) + ' 12:00')); rep.gate.conteo = { req: true, done: false, falta: true, texto: 'Falta el conteo de stock del domingo' }; rep.gate.ok = false;
   stub = 'window.__DEMO_REPORT=' + JSON.stringify(rep) + ';\n' + stub;
 }
+// round 75: Activos of the demo = the real Monday seed through the real server functions
+{
+  const { loadNew, J } = require('./lib'), E = loadNew().ex, today = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+  const plan = E.planActivosSeed_(E.ACT_SEED_MONDAY_, {}, {}, new Date()), assets = E.actFromRows_(plan.activos), vers = E.actVersFromRows_(plan.docs), docs = E.actDocsPorActivo_(vers);
+  const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), win = [add(today, -21), today];
+  const res = E.actResumen_(assets, docs, [], today, win[0], add(today, 7));
+  const lista = assets.map(a => J(E.actPerfil_(a, docs[a.id] || [], [], today)));
+  const L = E.estLunes_(today), k = assets.map(a => E.actKpi_(a, docs[a.id] || [], [], L, add(L, 6), today)), fuera = k.reduce((t, x) => t + x.fuera, 0);
+  stub = 'window.__DEMO_ACT=' + JSON.stringify({ ok: true, today: today, activos: lista, tipos: E.ACT_TIPOS, docNombres: ['Seguro de Responsabilidad Civil', 'Permiso náutico'], resumen: {} }) + ';window.__DEMO_ND=' + JSON.stringify({ nd: J(res.nd), hoy: res.hoy }) + ';window.__DEMO_FLOTA=' + JSON.stringify({ fuera: fuera, dias: k.reduce((t, x) => t + x.dias, 0), activos: assets.map((a, i) => ({ nombre: a.nombre, fuera: k[i].fuera })).filter(x => x.fuera) }) + ';\n' + stub;
+}
 const marker = '<script>\n(()=>{\n// ===== Estado.';
 if (html.indexOf(marker) < 0) throw new Error('main <script> marker not found in docs/index.html');
 const built = html.replace(marker, '<script>\n' + stub + '\n</script>\n' + marker).replace('<title>Adventure Lab Ops</title>', '<title>Adventure Lab Ops · Demo</title>');
