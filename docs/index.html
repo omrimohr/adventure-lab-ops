@@ -615,7 +615,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v63';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v64';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -900,7 +900,7 @@ function bitParts(d,nowKey){
   // Round 42: con 2+ barcos se esperan tantas bitácoras como barcos; cuenta cada bitácora (con o sin barco asignado) que tenga ese lado, tope = nº de barcos.
   // d.bb = una entrada por reserva de bitácora {barco ('' = sin barco), pk, ida, reg} + los barcos sin bitácora {barco, none}
   const bb=(d&&d.bb)||[],bs={};bb.forEach(x=>{if(x.barco)bs[x.barco]=1});const E=Object.keys(bs).length,mb=E>1,bits=bb.filter(x=>!x.none);
-  const idaN=Math.min(E,bits.filter(x=>x.ida).length),regN=Math.min(E,bits.filter(x=>x.reg).length);
+  const idaN=Math.min(E,bits.reduce((a,x)=>a+(x.ida?(x.si||1):0),0)),regN=Math.min(E,bits.reduce((a,x)=>a+(x.reg?(x.ri||1):0),0)); // round 72: por cliente
   const idaOk=mb?idaN>=E:/^(Completa|Falta regreso)$/.test(b),regOk=mb?regN>=E:/^(Completa|Falta salida)$/.test(b);
   const ida=idaOk?'done':nowKey>=start?'late':'wait',reg=regOk?'done':nowKey>end?'late':'wait',r={na,ida,reg};
   if(mb){r.n=E;r.idaN=idaN;r.regN=regN;

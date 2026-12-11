@@ -424,7 +424,7 @@ function bitErrAlerts_(deps, today) {
 function pairBits_(list) {
   const out = (list || []).map(x => Object.assign({}, x, { pks: x.none ? undefined : [x.pk] }));
   const half = (x, side) => x && !x.none && !x._gone && (side === 'ida' ? x.ida && !x.reg : x.reg && !x.ida);
-  const merge = (a, b) => { a.ida = true; a.reg = true; a.pks = a.pks.concat(b.pks); if (!a.barco) a.barco = b.barco; b._gone = true; };
+  const merge = (a, b) => { a.si = (a.ida ? a.si || 1 : 0) + (b.ida ? b.si || 1 : 0) || undefined; a.ri = (a.reg ? a.ri || 1 : 0) + (b.reg ? b.ri || 1 : 0) || undefined; a.ida = true; a.reg = true; a.pks = a.pks.concat(b.pks); if (!a.barco) a.barco = b.barco; b._gone = true; };
   const unI = out.filter(x => !x.barco && half(x, 'ida')), unR = out.filter(x => !x.barco && half(x, 'reg'));
   while (unI.length && unR.length) merge(unI.shift(), unR.shift());
   [[unI, 'reg'], [unR, 'ida']].forEach(([rest, other]) => rest.forEach(x => {
@@ -460,7 +460,7 @@ function buildDeps_(inp) {
     // round 42: one entry per bitácora BOOKING (assigned or not) + boats without a bitácora ({none}); [] = one bitácora for the whole departure (legacy / single boat)
     const bbT = boatsFromText_(s[SAL_BOATS]), nBoats = Object.keys(bbT.reduce((m, x) => { if (x.barco) m[x.barco] = 1; return m; }, {})).length;
     // round 44: a bitácora split in two bookings (one with only Ida, one with only Regreso, no boat on one or both) is ONE bitácora (pairBits_)
-    const bb = nBoats > 1 ? pairBits_(bbT).map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const pks = x.pks || [x.pk]; const q = bitQty_(bits.filter(r => pks.indexOf(String(r[4])) >= 0), inp.productos, inp.M); return { barco: x.barco, pk: x.pk, pks: pks, ida: x.ida, reg: x.reg, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
+    const bb = nBoats > 1 ? pairBits_(bbT).map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const pks = x.pks || [x.pk]; const q = bitQty_(bits.filter(r => pks.indexOf(String(r[4])) >= 0), inp.productos, inp.M); return { barco: x.barco, pk: x.pk, pks: pks, ida: x.ida, reg: x.reg, si: x.si || 1, ri: x.ri || 1, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
     const hasOut = bb.length ? bb.some(x => x.ida) : /^(Completa|Falta regreso)$/.test(st), hasBack = bb.length ? bb.some(x => x.reg) : /^(Completa|Falta salida)$/.test(st);
     let hx = 0; bits.forEach(b => { if (bitUso_(b, inp.M).uso === 'hora extra') hx += horaExtraQty_(b); }); // hours or a checkbox (= 1 h)
     const crew = (crewBy[pk] || []).map(c => {
@@ -2466,7 +2466,7 @@ function rptBitParts_(d, nowKey) {
   const start = d.date + ' ' + d.time, end = d.end || start;
   const bb = (d && d.bb) || [], bs = {}; bb.forEach(x => { if (x.barco) bs[x.barco] = 1; });
   const E = Object.keys(bs).length, mb = E > 1, bits = bb.filter(x => !x.none);
-  const idaN = Math.min(E, bits.filter(x => x.ida).length), regN = Math.min(E, bits.filter(x => x.reg).length);
+  const idaN = Math.min(E, bits.reduce((a, x) => a + (x.ida ? (x.si || 1) : 0), 0)), regN = Math.min(E, bits.reduce((a, x) => a + (x.reg ? (x.ri || 1) : 0), 0)); // round 72: per customer
   const idaOk = mb ? idaN >= E : /^(Completa|Falta regreso)$/.test(b), regOk = mb ? regN >= E : /^(Completa|Falta salida)$/.test(b);
   const r = { na: na, ida: idaOk ? 'done' : nowKey >= start ? 'late' : 'wait', reg: regOk ? 'done' : nowKey > end ? 'late' : 'wait' };
   if (mb) {
