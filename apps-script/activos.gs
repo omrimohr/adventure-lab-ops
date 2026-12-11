@@ -12,7 +12,7 @@ const DOCA_HEADERS = ['ID', 'Activo ID', 'Documento', 'Vence', 'No vence', 'Arch
 const ACTLOG_TAB = 'Estado activos log';
 const ACTLOG_HEADERS = ['ID', 'Activo ID', 'Desde', 'Estado manual', 'Por', 'Motivo'];
 const ACT_TIPOS = ['velero', 'catamaran', 'ponton', 'hobie', 'moto', 'auto', 'otro'];
-const ACT_ESTADOS = ['', 'En taller', 'Baja'];
+const ACT_MAX_VER_BYTES = 15 * 1024 * 1024; // Round 76: getArchivoActivo limit
 const ACT_FOLDER = 'Adventure Lab Ops – Documentos activos';
 const ACT_PORVENCER_DIAS = 30;
 const ACT_MAX_B64 = 11200000; // ≈ 8 MB of file
@@ -33,6 +33,8 @@ function actTitle_(s) {
 const ACT_CORTO_ = { 'seguro de responsabilidad civil': 'Seguro RC', 'seguro de danos a terceros': 'Seguro daños a terceros', 'certificado nacional de seguridad': 'Cert. seguridad', 'permiso nautico': 'Permiso náutico', 'tarjeta de circulacion': 'Tarjeta de circulación' };
 /** Short document name for warnings and the status line. */
 function actCorto_(doc) { return ACT_CORTO_[gasNorm_(doc)] || String(doc || ''); }
+/** Pure: Drive file id out of a stored URL (https://drive.google.com/file/d/<id>/view, ?id=<id>). '' when none. */
+function actDriveId_(url) { const m = /\/d\/([-\w]{20,})|[?&]id=([-\w]{20,})/.exec(String(url || '')); return m ? (m[1] || m[2]) : ''; }
 function actEsVehiculo_(tipo) { return tipo === 'moto' || tipo === 'auto'; }
 function actEstadoNorm_(v) { const n = gasNorm_(v); return n === 'en taller' ? 'En taller' : n === 'baja' ? 'Baja' : ''; }
 
@@ -80,19 +82,9 @@ function actDocsPorActivo_(vers) {
   Object.keys(out).forEach(a => { out[a] = out[a].filter(g => g.actual); });
   return out;
 }
-/** Pure: manual state timeline of an asset: [{desde, estado}] ascending. Without log rows the asset's own Estado manual holds since its creation. */
-function actTimeline_(a, log) {
-  const rows = (log || []).filter(l => l.activoId === a.id).sort((x, y) => (x.desde < y.desde ? -1 : x.desde > y.desde ? 1 : x.ix - y.ix)).map(l => ({ desde: l.desde, estado: l.estado }));
-  if (!rows.length && a.estado) rows.push({ desde: a.creado || '0000-00-00', estado: a.estado });
-  return rows;
-}
-function actEstadoEn_(tl, day) { let e = ''; (tl || []).forEach(t => { if (t.desde <= day) e = t.estado; }); return e; }
-
-/** Pure: availability and status line of one asset TODAY. docs = actDocsPorActivo_ entries of the asset. */
+/** Pure: availability and status line of one asset TODAY. Round 76: ONLY documents decide (any required current document expired = not available); there is no manual state. docs = actDocsPorActivo_ entries of the asset. */
 function actEstadoActivo_(a, docs, today) {
-  if (a.estado === 'Baja') return { nivel: 'baja', disp: false, baja: true, texto: 'Baja', razones: [], avisos: [], sinFecha: 0 };
   const razones = [], avisos = []; let sinFecha = 0;
-  if (a.estado === 'En taller') razones.push('En taller');
   (docs || []).forEach(g => {
     const e = actDocEstado_(g.actual, today);
     if (e.estado === 'vencido') razones.push(actCorto_(g.documento) + ' vencido');
@@ -106,43 +98,45 @@ function actEstadoActivo_(a, docs, today) {
   else if (avisos.length) texto = avisos[0].texto + (avisos.length > 1 ? ' · +' + (avisos.length - 1) : '');
   else if (sinFecha) texto = sinFecha === 1 ? '1 documento sin fecha' : sinFecha + ' documentos sin fecha';
   else texto = (docs || []).length ? 'Documentos al día' : 'Sin documentos';
-  return { nivel: nivel, disp: disp, baja: false, texto: texto, razones: razones, avisos: avisos, sinFecha: sinFecha };
+  return { nivel: nivel, disp: disp, texto: texto, razones: razones, avisos: avisos, sinFecha: sinFecha };
 }
-/** Pure: why is the asset out of service on `day`? '' = in service; null = archived (Baja) that day, not counted. Uses only what was known that day (versions uploaded by then). */
-function actDiaFuera_(tl, docs, day) {
-  const est = actEstadoEn_(tl, day);
-  if (est === 'Baja') return null;
-  if (est === 'En taller') return 'En taller';
+/** Pure: required documents expired on `day`, using only what was known that day (versions uploaded by then) → [{documento, vence}]. */
+function actDiaFueraDet_(docs, day) {
   const rs = [];
   (docs || []).forEach(g => {
     let cur = null; g.vivas.forEach(v => { if (v.desde <= day) cur = v; });
-    if (cur && !cur.noVence && cur.vence && cur.vence < day) rs.push(actCorto_(g.documento) + ' vencido');
+    if (cur && !cur.noVence && cur.vence && cur.vence < day) rs.push({ documento: g.documento, vence: cur.vence });
   });
-  return rs.join(' · ');
+  return rs;
 }
-/** Pure KPI of one asset for desde..hasta (days after `today` are not counted): {dias, fuera, pct (available %, null without days), taller, vencido, lista [days out]}. */
+/** Pure: why is the asset out of service on `day`? '' = in service. Round 76: only expired required documents (the manual state is gone; `tl` is ignored, kept for the signature). */
+function actDiaFuera_(tl, docs, day) { return actDiaFueraDet_(docs, day).map(x => actCorto_(x.documento) + ' vencido').join(' · '); }
+/** Pure KPI of one asset for desde..hasta (days after `today` are not counted): {dias, fuera, pct (available %, null without days), vencido, lista [days out]}. Only expired-document days count. */
 function actKpi_(a, docs, log, desde, hasta, today) {
-  const tl = actTimeline_(a, log), fin = hasta > today ? today : hasta, out = { dias: 0, fuera: 0, pct: null, taller: 0, vencido: 0, lista: [] };
+  const fin = hasta > today ? today : hasta, out = { dias: 0, fuera: 0, pct: null, vencido: 0, lista: [] };
   if (!a.activo) return out;
   for (let d = desde; d <= fin; d = addDays_(d, 1)) {
-    const r = actDiaFuera_(tl, docs, d); if (r === null) continue;
-    out.dias++; if (r) { out.fuera++; out.lista.push(d); if (r === 'En taller') out.taller++; else out.vencido++; }
+    const r = actDiaFuera_(null, docs, d);
+    out.dias++; if (r) { out.fuera++; out.lista.push(d); out.vencido++; }
   }
   out.pct = out.dias ? Math.round((out.dias - out.fuera) / out.dias * 1000) / 10 : null;
   return out;
 }
-/** Pure: warning schedule per current document (owner): 30 days left, 14 days left, every day from 7 days left until it expires (day 0 included), then daily "vencido". The days number is in the text so a dismissed notification (Round 59 notifKey) comes back the next day. */
+/** Pure: PERSISTENT warning per current required document (Round 76, owner): from 30 days before expiry until it is renewed (and after it expired, daily). The text changes by stage so a dismissed notification (Round 59 notifKey) comes back at the next stage: 30–15 days "menos de 30 días (20 ago)", 14–8 "menos de 15 días (…)", 7–1 "vence en N días" (daily), 0 "vence hoy", expired "vencido desde 6 oct (N días)" (daily). */
 function actAvisoTexto_(a, g, today) {
   const v = g.actual; if (!v || v.noVence || !v.vence) return null;
-  const dias = actDias_(today, v.vence), nom = actCorto_(g.documento) + ' de ' + a.nombre;
+  const dias = actDias_(today, v.vence), nom = actCorto_(g.documento) + ' de ' + a.nombre, f = ' (' + actFecha_(v.vence) + ')';
   if (dias < 0) return nom + ' vencido desde ' + actFecha_(v.vence) + ' (' + (-dias) + (dias === -1 ? ' día)' : ' días)');
-  if (dias === 30 || dias === 14 || dias <= 7) return nom + (dias === 0 ? ' vence hoy' : ' vence en ' + dias + (dias === 1 ? ' día' : ' días'));
+  if (dias === 0) return nom + ' vence hoy';
+  if (dias <= 7) return nom + ' vence en ' + dias + (dias === 1 ? ' día' : ' días');
+  if (dias <= 14) return nom + ' vence en menos de 15 días' + f;
+  if (dias <= ACT_PORVENCER_DIAS) return nom + ' vence en menos de 30 días' + f;
   return null;
 }
 function actAvisos_(assets, docsMap, today) {
   const out = [];
   (assets || []).forEach(a => {
-    if (!a.activo || a.estado === 'Baja') return;
+    if (!a.activo) return;
     (docsMap[a.id] || []).forEach(g => { const t = actAvisoTexto_(a, g, today); if (t) out.push({ aid: a.id, texto: t, dias: actDias_(today, g.actual.vence) }); });
   });
   return out.sort((x, y) => x.dias - y.dias);
@@ -154,18 +148,18 @@ function actKeys_(a) {
   const n = gasNorm_(a.barco || a.nombre).replace(/^(el|la|los|las) /, '');
   return n ? [n].concat(ACT_ALIAS_[n] || []) : [];
 }
-/** Pure: summary for getData: {nd: [{id, name, keys, from, to, why}] (unavailability ranges inside desde..hasta), hoy: n unavailable today}. */
+/** Pure: summary for getData: {nd: [{id, name, keys, from, to, why, docs:[{doc, vence}]}] (unavailability ranges inside desde..hasta), hoy: n unavailable today}. */
 function actResumen_(assets, docsMap, log, today, desde, hasta) {
   const nd = []; let hoy = 0;
   (assets || []).forEach(a => {
     if (!a.activo) return;
-    const tl = actTimeline_(a, log), docs = docsMap[a.id] || [], keys = actKeys_(a); let cur = null;
+    const docs = docsMap[a.id] || [], keys = actKeys_(a); let cur = null;
     const push = () => { if (cur) { nd.push(cur); cur = null; } };
     for (let d = desde; d <= hasta; d = addDays_(d, 1)) {
-      const r = actDiaFuera_(tl, docs, d);
+      const det = actDiaFueraDet_(docs, d), r = det.map(x => actCorto_(x.documento) + ' vencido').join(' · ');
       if (d === today && r) hoy++;
       if (!r) { push(); continue; }
-      if (cur && cur.why === r && addDays_(cur.to, 1) === d) cur.to = d; else { push(); cur = { id: a.id, name: a.nombre, keys: keys, from: d, to: d, why: r }; }
+      if (cur && cur.why === r && addDays_(cur.to, 1) === d) cur.to = d; else { push(); cur = { id: a.id, name: a.nombre, keys: keys, from: d, to: d, why: r, docs: det.map(x => ({ doc: x.documento, vence: x.vence })) }; }
     }
     push();
   });
@@ -271,7 +265,7 @@ function actRead_(ss) {
   const has = ss.getSheetByName(ACT_TAB);
   if (!has) return { assets: [], vers: [], log: [], existe: false };
   const rd = (n, h) => ss.getSheetByName(n) ? readTab_(ss, n, h) : [];
-  return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: actLogFromRows_(rd(ACTLOG_TAB, ACTLOG_HEADERS)), existe: true };
+  return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: [], existe: true };
 }
 /** Round 75 migration (guard MIG_R75_ACT, from rebuildPrep_): imports the Monday board. Idempotent by Monday ID (a rerun after a crash adds only what is missing). */
 function migrateActivosSeed20261211_(ss) {
@@ -297,30 +291,29 @@ function activosResumen_(ss, today, desde, hasta) {
 // ---------------- API (perm "activos") ----------------
 function actPerfil_(a, docs, log, today) {
   const st = actEstadoActivo_(a, docs, today), mes = today.slice(0, 7) + '-01', kp = actKpi_(a, docs, log, mes, today, today);
+  const ver = (x, v) => ({ id: x.id, vence: x.vence, noVence: x.noVence, archivo: !!x.url, impreso: x.impreso, subido: x.subido, por: x.por === 'Monday' ? '' : x.por, importado: x.por === 'Monday', anulado: x.anulado, motivo: x.motivo, actual: x === v });
   return {
-    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, estado: a.estado, notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
-    status: { nivel: st.nivel, disp: st.disp, baja: st.baja, texto: st.texto, razones: st.razones },
-    kpi: { dias: kp.dias, fuera: kp.fuera, pct: kp.pct, taller: kp.taller, vencido: kp.vencido },
+    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
+    status: { nivel: st.nivel, disp: st.disp, texto: st.texto, razones: st.razones },
+    kpi: { dias: kp.dias, fuera: kp.fuera, pct: kp.pct, vencido: kp.vencido },
     docs: (docs || []).map(g => {
       const e = actDocEstado_(g.actual, today), v = g.actual;
-      return { documento: g.documento, estado: e.estado, dias: e.dias, vence: v.vence, noVence: v.noVence, url: v.url, impreso: v.impreso, id: v.id, subido: v.subido, por: v.por, sinArchivo: !v.url && !(v.archMonday && v.archMonday.files && v.archMonday.files.length),
-        enMonday: !v.url && !!(v.archMonday && v.archMonday.files && v.archMonday.files.length),
-        versiones: g.todas.map(x => ({ id: x.id, vence: x.vence, noVence: x.noVence, url: x.url, impreso: x.impreso, subido: x.subido, por: x.por, anulado: x.anulado, motivo: x.motivo, actual: x === v })) };
-    }),
-    log: (log || []).filter(l => l.activoId === a.id).sort((x, y) => (x.desde < y.desde ? 1 : x.desde > y.desde ? -1 : y.ix - x.ix)).slice(0, 20).map(l => ({ desde: l.desde, estado: l.estado, por: l.por, motivo: l.motivo }))
+      return { documento: g.documento, estado: e.estado, dias: e.dias, vence: v.vence, noVence: v.noVence, archivo: !!v.url, impreso: v.impreso, id: v.id, subido: v.subido, por: v.por === 'Monday' ? '' : v.por, importado: v.por === 'Monday',
+        versiones: g.todas.map(x => ver(x, v)) };
+    })
   };
 }
-/** Perm "activos". The whole module for the screen: every active asset (Baja ones flagged), current documents, version history, status and this month's KPI. */
+/** Perm "activos". The whole module for the screen: every active asset, current documents, version history, status and this month's KPI. */
 function getActivos(pin) {
   auth_(pin, 'activos');
   const ss = ss_(), today = today_(), r = actRead_(ss), docs = actDocsPorActivo_(r.vers);
   const nombres = {}; r.vers.forEach(v => { if (!v.anulado && v.documento) nombres[gasNorm_(v.documento)] = v.documento; });
   const lista = r.assets.filter(a => a.activo).map(a => actPerfil_(a, docs[a.id] || [], r.log, today));
-  const vivos = lista.filter(a => !a.status.baja);
+  const vivos = lista;
   return { ok: true, today: today, activos: lista, tipos: ACT_TIPOS, docNombres: Object.keys(nombres).map(k => nombres[k]).sort((x, y) => x.localeCompare(y, 'es')),
     resumen: { total: vivos.length, noDisp: vivos.filter(a => !a.status.disp).length, fuera: vivos.reduce((s, a) => s + a.kpi.fuera, 0) } };
 }
-/** Perm "activos": new asset (no id) or edit of name / tipo / dueño / marina / barco / notas / activo (id). The manual state changes only through setEstadoActivo. Idempotent by cid. */
+/** Perm "activos": new asset (no id) or edit of name / tipo / dueño / marina / barco / notas / activo (id). Round 76: no manual state; `activo: no` ("Ya no es nuestro") hides it from list / alerts / KPI. Idempotent by cid. */
 function saveActivo(pin, p) {
   auth_(pin, 'activos');
   const f = normActivo_(p), cid = cidOf_((p || {}).cid);
@@ -367,19 +360,16 @@ function anularDocumentoActivo(pin, id, motivo) {
     bumpDataVer_(); return { ok: true };
   });
 }
-/** Perm "activos": manual state '' (disponible) | 'En taller' | 'Baja'. En taller / Baja need a reason. Logged in Estado activos log (Desde = today) so the KPI knows the period. Same state again = no-op. */
-function setEstadoActivo(pin, activoId, estado, motivo) {
-  const u = auth_(pin, 'activos'), est = actEstadoNorm_(estado), why = clean_(motivo, 300);
-  if (String(estado || '') && !est && !/^disponible$/i.test(String(estado))) throw new Error('Estado no válido');
-  if (est && !why) throw new Error('Escribe el motivo');
-  return withLock_(() => {
-    const ss = ss_(), t = actEnsureTabs_(ss), rows = readTab_(ss, ACT_TAB, ACT_HEADERS), i = rows.findIndex(r => String(r[0]) === String(activoId));
-    if (i < 0) throw new Error('No encontré el activo');
-    if (actEstadoNorm_(rows[i][6]) === est) return { ok: true, dup: true };
-    t.a.getRange(i + 2, 7).setValue(est);
-    t.l.appendRow(['EL' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), String(activoId), today_(), est, u.nombre, why]);
-    bumpDataVer_(); return { ok: true };
-  });
+/** Perm "activos": the file of a document version, read from Drive by the script so staff without Drive access can open it inside the app. → {ok, name, mime, b64}. Over ACT_MAX_VER_BYTES → error. */
+function getArchivoActivo(pin, docVersionId) {
+  auth_(pin, 'activos');
+  const ss = ss_(), v = actVersFromRows_(readTab_(ss, DOCA_TAB, DOCA_HEADERS)).find(x => x.id === String(docVersionId || ''));
+  if (!v) throw new Error('No encontré el documento');
+  const fid = actDriveId_(v.url); if (!fid) throw new Error('Esta versión no tiene archivo');
+  let f; try { f = DriveApp.getFileById(fid); } catch (e) { throw new Error('No pude abrir el archivo en Drive'); }
+  if (f.getSize() > ACT_MAX_VER_BYTES) throw new Error('El archivo es muy grande para abrirlo aquí (máx. 15 MB)');
+  const b = f.getBlob();
+  return { ok: true, name: f.getName(), mime: b.getContentType() || 'application/octet-stream', b64: Utilities.base64Encode(b.getBytes()) };
 }
 /** Admin: out-of-service KPI per asset for desde..hasta (days after today not counted) → {desde, hasta, activos:[{id, nombre, tipo, dias, fuera, pct, taller, vencido}], fuera, dias, pct}. */
 function activosReport(pin, desde, hasta) {
@@ -389,7 +379,7 @@ function activosReport(pin, desde, hasta) {
 }
 function actKpiLista_(ss, desde, hasta, today) {
   const r = actRead_(ss), docs = actDocsPorActivo_(r.vers);
-  const lista = r.assets.filter(a => a.activo && a.estado !== 'Baja').map(a => { const k = actKpi_(a, docs[a.id] || [], r.log, desde, hasta, today); return { id: a.id, nombre: a.nombre, tipo: a.tipo, dias: k.dias, fuera: k.fuera, pct: k.pct, taller: k.taller, vencido: k.vencido }; });
+  const lista = r.assets.filter(a => a.activo).map(a => { const k = actKpi_(a, docs[a.id] || [], r.log, desde, hasta, today); return { id: a.id, nombre: a.nombre, tipo: a.tipo, dias: k.dias, fuera: k.fuera, pct: k.pct, vencido: k.vencido }; });
   const fuera = lista.reduce((s, x) => s + x.fuera, 0), dias = lista.reduce((s, x) => s + x.dias, 0);
   return { ok: true, desde: desde, hasta: hasta, activos: lista, fuera: fuera, dias: dias, pct: dias ? Math.round((dias - fuera) / dias * 1000) / 10 : null };
 }
@@ -400,4 +390,4 @@ function actFlotaSemana_(ss, lunes, today) {
   return { fuera: k.fuera, dias: k.dias, activos: k.activos.filter(x => x.fuera > 0).map(x => ({ nombre: x.nombre, fuera: x.fuera })) };
 }
 
-if (typeof module !== 'undefined') module.exports = { ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actTimeline_, actEstadoEn_, actEstadoActivo_, actDiaFuera_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, setEstadoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+if (typeof module !== 'undefined') module.exports = { ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };

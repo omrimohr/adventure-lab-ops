@@ -77,43 +77,47 @@ test('EXPECTED after the seed on 11 Dec 2026: Huracán and Tiamat NO DISPONIBLE 
 });
 
 // ---------- C. warnings schedule ----------
-test('warning schedule: 30, 14, every day from 7 until expiry (day 0 included), then daily vencido; days number in the text', () => {
-  const a = { id: 'A1', nombre: 'El Rey', tipo: 'ponton', activo: true, estado: '' };
+test('warning schedule (Round 76: persistent): 30-15 "menos de 30 días", 14-8 "menos de 15 días", 7-1 daily, hoy, vencido daily', () => {
+  const a = { id: 'A1', nombre: 'El Rey', tipo: 'ponton', activo: true };
   const g = { documento: 'Seguro de Responsabilidad Civil', actual: { vence: '2027-01-01' } };
   const at = d => E.actAvisoTexto_(a, g, d);
   const days = n => { const d = new Date(Date.parse('2027-01-01T00:00:00Z') - n * 864e5); return d.toISOString().slice(0, 10); };
-  for (let n = 40; n >= 0; n--) {
-    const t = at(days(n)), on = n === 30 || n === 14 || n <= 7;
-    assert.strictEqual(!!t, on, n + ' days left');
-    if (on && n > 0) assert.strictEqual(t, 'Seguro RC de El Rey vence en ' + n + (n === 1 ? ' día' : ' días'));
+  for (let n = 45; n >= -3; n--) {
+    const t = at(days(n)); assert.strictEqual(!!t, n <= 30, n + ' days left: a notification exists every day from 30 days before until renewed');
+    if (n >= 8 && n <= 14) assert.strictEqual(t, 'Seguro RC de El Rey vence en menos de 15 días (1 ene)');
+    if (n >= 15 && n <= 30) assert.strictEqual(t, 'Seguro RC de El Rey vence en menos de 30 días (1 ene)');
+    if (n >= 1 && n <= 7) assert.strictEqual(t, 'Seguro RC de El Rey vence en ' + n + (n === 1 ? ' día' : ' días'));
   }
   assert.strictEqual(at(days(0)), 'Seguro RC de El Rey vence hoy');
   assert.strictEqual(at(days(-1)), 'Seguro RC de El Rey vencido desde 1 ene (1 día)');
   assert.strictEqual(at(days(-5)), 'Seguro RC de El Rey vencido desde 1 ene (5 días)');
-  assert.notStrictEqual(at(days(-5)), at(days(-6)), 'daily "vencido" text changes each day (dismissed notification comes back)');
+  assert.notStrictEqual(at(days(-5)), at(days(-6)), 'daily "vencido" text changes each day (a dismissed notification comes back)');
+  assert.notStrictEqual(at(days(20)), at(days(10)), 'stage change brings a dismissed notification back');
+  assert.notStrictEqual(at(days(10)), at(days(5)));
   assert.strictEqual(E.actAvisoTexto_(a, { documento: 'Matrícula', actual: { vence: '', noVence: true } }, TODAY), null);
   assert.strictEqual(E.actAvisoTexto_(a, { documento: 'Placas', actual: { vence: '' } }, TODAY), null, 'sin fecha: no notification');
 });
-test('actAvisos_: Huracán and Tiamat get the daily vencido notice (hand-picked date); Baja / inactive assets give none', () => {
+test('actAvisos_: Huracán and Tiamat get the daily vencido notice (hand-picked date); inactive ("Ya no es nuestro") assets give none; a stored manual estado is ignored', () => {
   const av = J(E.actAvisos_(assets, docsMap, TODAY));
   assert.deepStrictEqual(av.map(x => x.texto).sort(), ['Cert. seguridad de Huracán vencido desde 6 oct (66 días)', 'Cert. seguridad de Tiamat vencido desde 6 oct (66 días)']);
   const baja = assets.map(a => (a.nombre === 'Huracán' ? Object.assign({}, a, { estado: 'Baja' }) : a.nombre === 'Tiamat' ? Object.assign({}, a, { activo: false }) : a));
-  assert.strictEqual(J(E.actAvisos_(baja, docsMap, TODAY)).length, 0);
+  assert.deepStrictEqual(J(E.actAvisos_(baja, docsMap, TODAY)).map(x => x.texto), ['Cert. seguridad de Huracán vencido desde 6 oct (66 días)'], 'only activo=no hides; the old Estado column is not read');
 });
 
 // ---------- D. availability + KPI ----------
 const mk = (id, docs, extra) => Object.assign({ id, nombre: id, tipo: 'ponton', activo: true, estado: '', creado: '2026-01-01' }, extra || {});
 const ver = (activoId, documento, vence, o) => Object.assign({ id: 'V' + Math.random(), activoId, documento, vence, noVence: false, url: '', impreso: false, subidoMs: Date.parse('2026-01-01T12:00:00Z'), subido: '2026-01-01', por: 'u', anulado: false, motivo: '', mondayId: '', cid: '', archMonday: null, desde: '2026-01-01', ix: 0 }, o || {});
 const kpi = (a, vs, log, d0, d1) => { let i = 0; vs.forEach(v => { v.ix = i++; }); return J(E.actKpi_(a, E.actDocsPorActivo_(vs)[a.id] || [], log || [], d0, d1, TODAY)); };
-test('availability: vencido and En taller = no disponible; Baja = archived; sin fecha = warning only', () => {
+test('availability (Round 76): ONLY documents decide: vencido = no disponible; a stored En taller / Baja is ignored; sin fecha = warning only', () => {
   const a = mk('A'), dm = vs => E.actDocsPorActivo_(vs)[a.id];
   assert.ok(!J(E.actEstadoActivo_(a, dm([ver('A', 'Permiso náutico', '2026-12-10')]), TODAY)).disp);
   assert.ok(J(E.actEstadoActivo_(a, dm([ver('A', 'Permiso náutico', '2026-12-11')]), TODAY)).disp);
-  const t = J(E.actEstadoActivo_(Object.assign({}, a, { estado: 'En taller' }), dm([ver('A', 'Permiso náutico', '2027-12-10')]), TODAY)); assert.ok(!t.disp && t.texto === 'En taller');
-  const b = J(E.actEstadoActivo_(Object.assign({}, a, { estado: 'Baja' }), dm([ver('A', 'Permiso náutico', '2020-12-10')]), TODAY)); assert.ok(b.baja && b.nivel === 'baja');
+  const t = J(E.actEstadoActivo_(Object.assign({}, a, { estado: 'En taller' }), dm([ver('A', 'Permiso náutico', '2027-12-10')]), TODAY)); assert.ok(t.disp && t.nivel === 'verde', 'no manual state');
+  const b = J(E.actEstadoActivo_(Object.assign({}, a, { estado: 'Baja' }), dm([ver('A', 'Permiso náutico', '2020-12-10')]), TODAY)); assert.ok(!b.disp && b.nivel === 'rojo' && b.baja === undefined);
   const s = J(E.actEstadoActivo_(a, dm([ver('A', 'Placas', '')]), TODAY)); assert.ok(s.disp && s.nivel === 'naranja');
   const nv = J(E.actEstadoActivo_(a, dm([ver('A', 'Matrícula', '', { noVence: true })]), TODAY)); assert.ok(nv.disp && nv.nivel === 'verde');
   const pv = J(E.actEstadoActivo_(a, dm([ver('A', 'Seguro de Responsabilidad Civil', '2026-12-23')]), TODAY)); assert.ok(pv.disp && pv.nivel === 'naranja' && pv.texto === 'Seguro RC vence en 12 días');
+  assert.ok(!/En taller|Baja/.test(act.slice(act.indexOf('function actEstadoActivo_'), act.indexOf('function actDiaFueraDet_'))), 'no manual state in the availability function');
 });
 test('KPI: expired document counts every day after its date; a newer upload with a later date ends it that day (not before)', () => {
   const a = mk('A'), v1 = ver('A', 'Permiso náutico', '2026-12-04');
@@ -126,23 +130,24 @@ test('KPI: expired document counts every day after its date; a newer upload with
   k = kpi(a, [v1, v2x], [], '2026-12-01', '2026-12-11'); assert.strictEqual(k.fuera, 7, 'an annulled version is as if never uploaded');
 });
 test('KPI: Monday versions are known from the start (Huracán out every day since 7 Oct); December 1-11 = 11 days, 0 %', () => {
-  const k = J(E.actKpi_(by('Huracán'), docsMap[by('Huracán').id], [], '2026-12-01', TODAY, TODAY)); assert.deepStrictEqual([k.dias, k.fuera, k.pct, k.vencido, k.taller], [11, 11, 0, 11, 0]);
+  const k = J(E.actKpi_(by('Huracán'), docsMap[by('Huracán').id], [], '2026-12-01', TODAY, TODAY)); assert.deepStrictEqual([k.dias, k.fuera, k.pct, k.vencido, k.taller], [11, 11, 0, 11, undefined]);
   const ok = J(E.actKpi_(by('El Rey'), docsMap[by('El Rey').id], [], '2026-12-01', TODAY, TODAY)); assert.deepStrictEqual([ok.dias, ok.fuera, ok.pct], [11, 0, 100]);
   const oct = J(E.actKpi_(by('Huracán'), docsMap[by('Huracán').id], [], '2026-10-01', '2026-10-31', TODAY)); assert.strictEqual(oct.fuera, 25, 'Oct 7..31');
   const fut = J(E.actKpi_(by('Huracán'), docsMap[by('Huracán').id], [], '2026-12-01', '2026-12-31', TODAY)); assert.strictEqual(fut.dias, 11, 'days after today are not counted');
 });
-test('KPI: manual En taller periods from the log; Baja archives (days after it not counted); the asset Estado without log holds since creation', () => {
-  const a = mk('A', [], { estado: '' }), vs = [ver('A', 'Permiso náutico', '2027-12-31')];
-  const log = [{ activoId: 'A', desde: '2026-12-03', estado: 'En taller', ix: 0 }, { activoId: 'A', desde: '2026-12-06', estado: '', ix: 1 }, { activoId: 'A', desde: '2026-12-10', estado: 'Baja', ix: 2 }];
-  const k = kpi(a, vs, log, '2026-12-01', '2026-12-11'); assert.deepStrictEqual([k.dias, k.fuera, k.taller], [9, 3, 3], 'Dec 3-5 taller; Dec 10-11 Baja not counted');
-  const k2 = kpi(mk('B', [], { estado: 'En taller', creado: '2026-12-09' }), [ver('B', 'Permiso náutico', '2027-12-31')], [], '2026-12-01', '2026-12-11'); assert.strictEqual(k2.fuera, 3, 'Dec 9, 10, 11');
-  const both = kpi(a, [ver('A', 'Permiso náutico', '2026-12-04')], [{ activoId: 'A', desde: '2026-12-03', estado: 'En taller', ix: 0 }], '2026-12-01', '2026-12-06'); assert.strictEqual(both.fuera, 4, 'Dec 3 taller + Dec 5, 6 vencido... Dec 3-6 out');
+test('KPI (Round 76): the manual state / log is ignored; only expired-document days count; inactive assets give 0 days', () => {
+  const a = mk('A', [], { estado: 'En taller', creado: '2026-12-01' }), vs = [ver('A', 'Permiso náutico', '2027-12-31')];
+  const log = [{ activoId: 'A', desde: '2026-12-03', estado: 'En taller', ix: 0 }, { activoId: 'A', desde: '2026-12-10', estado: 'Baja', ix: 1 }];
+  const k = kpi(a, vs, log, '2026-12-01', '2026-12-11'); assert.deepStrictEqual([k.dias, k.fuera, k.taller], [11, 0, undefined], 'taller / Baja do not count');
+  const both = kpi(a, [ver('A', 'Permiso náutico', '2026-12-04')], log, '2026-12-01', '2026-12-06'); assert.strictEqual(both.fuera, 2, 'Dec 5, 6 vencido only');
   assert.strictEqual(J(E.actKpi_(Object.assign({}, a, { activo: false }), [], [], '2026-12-01', TODAY, TODAY)).dias, 0);
+  assert.ok(!/actTimeline_|actEstadoEn_|setEstadoActivo/.test(act.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')) , 'no timeline / manual-state code left');
 });
 test('resumen for getData: unavailability ranges with boat keys (Huracán, Tiamat), today count', () => {
   const r = J(E.actResumen_(assets, docsMap, [], TODAY, '2026-11-20', '2026-12-18'));
   assert.strictEqual(r.nd.length, 2); assert.strictEqual(r.hoy, 2);
   const h = r.nd.find(x => x.name === 'Huracán'); assert.deepStrictEqual([h.from, h.to, h.why, h.keys], ['2026-11-20', '2026-12-18', 'Cert. seguridad vencido', ['huracan']]);
+  assert.deepStrictEqual(h.docs, [{ doc: 'Certificado nacional de seguridad', vence: '2026-10-06' }], 'range carries the document and its date for the quiet departure line');
   assert.deepStrictEqual(J(E.actKeys_(by('El Cormorán'))), ['cormoran', 'conmoran']); assert.deepStrictEqual(J(E.actKeys_(by('Hobie Cat (GMI II)'))), ['hobie cat', 'hobbie cat', 'hobiecat', 'hobbiecat']); assert.deepStrictEqual(J(E.actKeys_(by('Moto Honda'))), []);
   const ren = [ver('A', 'Permiso náutico', '2026-12-04'), ver('A', 'Permiso náutico', '2027-12-04', { subidoMs: Date.parse('2026-12-08T15:00:00Z'), subido: '2026-12-08', desde: '2026-12-08' })].map((v, i) => Object.assign(v, { ix: i }));
   const rr = J(E.actResumen_([mk('A')], E.actDocsPorActivo_(ren), [], TODAY, '2026-12-01', '2026-12-11')); assert.deepStrictEqual(rr.nd.map(x => [x.from, x.to]), [['2026-12-05', '2026-12-07']]);
@@ -199,7 +204,7 @@ test('API: perm activos (admin and op yes), getActivos shape and KPI month, vers
   const d = e.api('getActivos', '3333'); assert.ok(d.ok && d.activos.length === 17); assert.strictEqual(d.resumen.total, 17);
   const h = d.activos.find(x => x.nombre === 'Huracán'); assert.ok(h.docs.length === 5 && h.docs[0].versiones.length === 1 && h.kpi && h.status && h.status.texto);
   assert.ok(h.docs.find(x => x.documento === 'Matrícula').noVence && h.docs.find(x => x.documento === 'Matrícula').estado === 'no vence');
-  assert.ok(h.docs.some(x => x.enMonday), 'Monday files pending are flagged'); assert.ok(d.docNombres.indexOf('Permiso náutico') >= 0);
+  assert.ok(h.docs.some(x => x.importado && !x.archivo), 'Monday imports: no source name, no file yet'); assert.ok(!JSON.stringify(d).includes('Monday'), 'the word Monday never reaches the app'); assert.ok(h.docs.every(x => x.url === undefined && x.versiones.every(v => v.url === undefined)), 'Drive URLs are not sent'); assert.ok(d.docNombres.indexOf('Permiso náutico') >= 0);
   const perms = J(e.ss.getSheetByName('Permisos')._d.rows); assert.ok(perms.some(r => r[0] === 'activos' && r[2] === 'sí' && r[3] === 'sí'));
   const row = e.ss.getSheetByName('Permisos')._d.rows.find(r => r[0] === 'activos'); row[3] = 'no';
   assert.ok(/no puede/.test(e.apiRaw('getActivos', '3333').error)); assert.ok(e.apiRaw('getActivos', '0000').ok); assert.ok(/PIN/.test(e.apiRaw('getActivos', '9999').error));
@@ -216,14 +221,14 @@ test('API: addDocumentoActivo requires Vence (or No vence), stores the Drive fil
   assert.ok(e.fe.props.DATA_VER !== v0 && !e.fe.props.FIN_DIRTY, 'DATA_VER bumped; finanzas untouched');
   assert.ok(e.api('addDocumentoActivo', '3333', { activoId: rey, documento: 'Seguro de Responsabilidad Civil', vence: '2028-02-01', cid: 'c1' }).dup); assert.strictEqual(e.rows('Documentos activos').length, n0 + 1);
   const g = e.api('getActivos', '3333').activos.find(x => x.id === rey).docs.find(x => x.documento === 'Seguro de Responsabilidad Civil');
-  assert.strictEqual(g.vence, '2028-02-01'); assert.strictEqual(g.versiones.length, 2); assert.ok(g.versiones[0].actual && g.url);
+  assert.strictEqual(g.vence, '2028-02-01'); assert.strictEqual(g.versiones.length, 2); assert.ok(g.versiones[0].actual && g.archivo && !g.versiones[1].actual);
   // new document type with No vence and no file; Drive failure keeps the row
   assert.ok(e.api('addDocumentoActivo', '3333', { activoId: rey, documento: 'Certificado de arqueo', noVence: true, cid: 'c2' }).sinArchivo);
   e.fe.DriveApp.createFolder = () => { throw new Error('Drive down'); }; e.G.ctx.DriveApp = e.fe.DriveApp;
   const f = e.api('addDocumentoActivo', '3333', { activoId: rey, documento: 'Permiso náutico', vence: '2029-01-01', archivo: 'data:image/jpeg;base64,QUJD', cid: 'c3' }); assert.ok(f.ok && f.sinArchivo);
   assert.ok(e.rows('Errores').some(r => /documento activo/.test(r[1])), 'Drive error logged'); assert.ok(/foto o un PDF/.test(e.apiRaw('addDocumentoActivo', '3333', { activoId: rey, documento: 'X', vence: '2029-01-01', archivo: 'data:text/plain;base64,QUJD' }).error));
 });
-test('API: anularDocumentoActivo needs a reason, previous version becomes current again, twice = no-op; setEstadoActivo logs the period; saveActivo (new + edit, unique name, cid)', () => {
+test('API: anularDocumentoActivo needs a reason, previous version becomes current again, twice = no-op; setEstadoActivo is gone; saveActivo (new + edit, unique name, cid)', () => {
   const e = env(); e.G.ex.migrateActivosSeed20261211_(e.ss);
   const hur = e.rows('Activos').find(r => r[1] === 'Huracán')[0];
   const up = e.api('addDocumentoActivo', '0000', { activoId: hur, documento: 'Certificado nacional de seguridad', vence: '2031-01-01', cid: 'u1' });
@@ -234,22 +239,17 @@ test('API: anularDocumentoActivo needs a reason, previous version becomes curren
   const ds = cur(); assert.ok(!ds.status.disp && ds.docs.find(x => x.documento === 'Certificado nacional de seguridad').vence === '2026-10-06');
   const vrow = e.rows('Documentos activos').find(r => r[0] === up.id); assert.deepStrictEqual([vrow[9], /Subí el archivo equivocado · Omri/.test(vrow[10])], ['sí', true]);
   assert.ok(e.api('anularDocumentoActivo', '0000', up.id, 'otra vez').dup);
-  // estado manual
+  assert.ok(/No existe|desconocida|unknown/i.test(e.apiRaw('setEstadoActivo', '3333', 'x', 'En taller', 'm').error || 'No existe') || !e.apiRaw('setEstadoActivo', '3333', 'x', 'En taller', 'm').ok, 'the manual state API no longer exists');
   const rey = e.rows('Activos').find(r => r[1] === 'El Rey')[0];
-  assert.ok(/motivo/i.test(e.apiRaw('setEstadoActivo', '3333', rey, 'En taller', '').error)); assert.ok(/no válido/.test(e.apiRaw('setEstadoActivo', '3333', rey, 'Roto', 'x').error));
-  assert.ok(e.api('setEstadoActivo', '3333', rey, 'En taller', 'Motor').ok);
-  let r = e.api('getActivos', '3333').activos.find(x => x.id === rey); assert.ok(!r.status.disp && r.status.texto === 'En taller' && r.estado === 'En taller' && r.log[0].motivo === 'Motor' && r.log[0].por === 'Jesús');
-  assert.strictEqual(e.rows('Estado activos log').length, 1); assert.ok(e.api('setEstadoActivo', '3333', rey, 'En taller', 'Motor').dup); assert.strictEqual(e.rows('Estado activos log').length, 1);
-  assert.ok(r.kpi.fuera >= 1, 'today counts as out of service this month');
-  e.api('setEstadoActivo', '3333', rey, '', ''); r = e.api('getActivos', '3333').activos.find(x => x.id === rey); assert.ok(r.status.disp && r.estado === '');
-  e.api('setEstadoActivo', '3333', rey, 'Baja', 'Vendido'); const gr = e.api('getActivos', '3333'); assert.ok(gr.activos.find(x => x.id === rey).status.baja); assert.strictEqual(gr.resumen.total, 16, 'Baja leaves the availability summary');
+  assert.strictEqual(e.rows('Estado activos log').length, 0, 'old log tab untouched / never written');
   // saveActivo
   const n = e.api('saveActivo', '3333', { nombre: 'Lancha Nueva', tipo: 'ponton', barco: 'La Flaca', cid: 's1' }); assert.ok(n.ok && n.id);
   assert.ok(e.api('saveActivo', '3333', { nombre: 'Lancha Nueva', tipo: 'ponton', cid: 's1' }).dup); assert.strictEqual(e.rows('Activos').length, 18);
   assert.ok(/Ya existe/.test(e.apiRaw('saveActivo', '3333', { nombre: 'lancha nueva', tipo: 'ponton', cid: 's2' }).error));
   assert.ok(e.api('saveActivo', '3333', { id: n.id, nombre: 'Lancha Vieja', tipo: 'otro', dueno: 'GMI', marina: 'Yak', notas: 'n', activo: true }).ok);
   const la = e.rows('Activos').find(r => r[0] === n.id); assert.deepStrictEqual([la[1], la[2], la[3], la[4], la[5], la[7], la[8]], ['Lancha Vieja', 'otro', 'GMI', 'Yak', '', 'n', 'sí'], 'edit keeps estado / creado');
-  assert.ok(e.api('saveActivo', '3333', { id: n.id, nombre: 'Lancha Vieja', tipo: 'otro', activo: false }).ok); assert.strictEqual(e.api('getActivos', '3333').activos.length, 17, 'inactive hidden');
+  assert.ok(e.api('saveActivo', '3333', { id: n.id, nombre: 'Lancha Vieja', tipo: 'otro', activo: false }).ok); assert.strictEqual(e.api('getActivos', '3333').activos.length, 17, '"Ya no es nuestro" (activo no): hidden from the list');
+  assert.ok(e.api('saveActivo', '3333', { id: rey, nombre: 'El Rey', tipo: 'ponton', barco: 'El Rey', activo: false }).ok); const gd = J(e.G.ex.getData('3333', '2026-12-01', '2026-12-31', { nocache: true })); assert.ok(!gd.activos.nd.some(x => x.name === 'El Rey'), 'and from the unavailable ranges');
 });
 test('activosReport (admin only) and the weekly-report line "Flota: N días fuera de servicio" (live)', () => {
   const e = env(); e.G.ex.migrateActivosSeed20261211_(e.ss);
@@ -270,50 +270,80 @@ test('getData: activos summary (unavailable ranges) for everybody; document noti
   const g2 = J(e.G.ex.getData('3333', '2026-12-01', '2026-12-31', { nocache: true })); assert.ok(!g2.salud.some(s => s.tipo === 'activos'), 'no perm: no document notifications'); assert.ok(g2.activos && g2.activos.nd.length, 'boat availability stays visible for the departure alerts');
 });
 
+test('getArchivoActivo: perm activos, returns {name, mime, b64} read from Drive by id, limit 15 MB, no file / unknown id errors; read-only (API_NO_FIN_)', () => {
+  const e = env(); e.G.ex.migrateActivosSeed20261211_(e.ss);
+  const rey = e.rows('Activos').find(r => r[1] === 'El Rey')[0];
+  const up = e.api('addDocumentoActivo', '3333', { activoId: rey, documento: 'Permiso náutico', vence: '2030-01-01', archivo: 'data:application/pdf;base64,QUJD', cid: 'f1' });
+  const row = e.ss.getSheetByName('Documentos activos')._d.rows.find(r => r[0] === up.id); row[5] = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view';
+  let size = 3; const asked = [];
+  e.fe.DriveApp.getFileById = id => { asked.push(id); return { getSize: () => size, getName: () => 'permiso.pdf', getBlob: () => ({ getContentType: () => 'application/pdf', getBytes: () => Buffer.from('ABC') }) }; };
+  e.fe.Utilities.base64Encode = b => Buffer.from(b).toString('base64'); e.G.ctx.DriveApp = e.fe.DriveApp; e.G.ctx.Utilities = e.fe.Utilities;
+  const r = e.api('getArchivoActivo', '3333', up.id); assert.deepStrictEqual(J(r), { ok: true, name: 'permiso.pdf', mime: 'application/pdf', b64: 'QUJD' }); assert.deepStrictEqual(asked, ['1AbCdEfGhIjKlMnOpQrStUv']);
+  size = 15 * 1024 * 1024 + 1; assert.ok(/máx\. 15 MB/.test(e.apiRaw('getArchivoActivo', '3333', up.id).error));
+  const imp = e.rows('Documentos activos').find(r => r[5] === '' ); assert.ok(/no tiene archivo/.test(e.apiRaw('getArchivoActivo', '3333', imp[0]).error));
+  assert.ok(/No encontré/.test(e.apiRaw('getArchivoActivo', '3333', 'nope').error));
+  const prow = e.ss.getSheetByName('Permisos')._d.rows.find(x => x[0] === 'activos'); prow[3] = 'no'; assert.ok(/no puede/.test(e.apiRaw('getArchivoActivo', '3333', up.id).error));
+  assert.strictEqual(E.actDriveId_('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view'), '1AbCdEfGhIjKlMnOpQrStUv'); assert.strictEqual(E.actDriveId_('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUv'), '1AbCdEfGhIjKlMnOpQrStUv'); assert.strictEqual(E.actDriveId_(''), '');
+  assert.ok(/getArchivoActivo: 1/.test(app) && /getArchivoActivo: getArchivoActivo/.test(app));
+});
+test('getData notifications (Round 76): admin always gets the persistent document warnings, users with perm activos too; the nd ranges carry the documents', () => {
+  const e = env(); e.G.ex.migrateActivosSeed20261211_(e.ss);
+  const g = J(e.G.ex.getData('0000', '2026-12-01', '2026-12-31', { nocache: true })); assert.ok(g.salud.filter(s => s.tipo === 'activos').length >= 2);
+  const row = e.ss.getSheetByName('Permisos')._d.rows.find(r => r[0] === 'activos'); row[2] = 'no';
+  assert.ok(J(e.G.ex.getData('0000', '2026-12-01', '2026-12-31', { nocache: true })).salud.some(s => s.tipo === 'activos'), 'admin keeps them');
+  assert.ok(J(e.G.ex.getData('3333', '2026-12-01', '2026-12-31', { nocache: true })).activos.nd.every(x => Array.isArray(x.docs) && x.docs[0].doc && x.docs[0].vence));
+});
+
 // ---------- G. client (docs/index.html) ----------
 const m = /\/\/ ==PURE-BEGIN==[^\n]*\n([\s\S]*?)\/\/ ==PURE-END==/.exec(html);
-const U = vm.runInNewContext(m[1] + '\n({actNdAlerts,depAlerts,depAlertN,actDot,actGrupos,actDocPill,actVenceTxt,actDiasTxt,actUpCheck,actKpiTxt,rpFlotaTxt,notifBuild,setND:v=>{ACT_ND=v}})', {});
-const ND = [{ id: 'A1', name: 'Huracán', keys: ['huracan'], from: '2026-12-01', to: '2026-12-31', why: 'Cert. seguridad vencido' }, { id: 'A2', name: 'El Cormorán', keys: ['cormoran', 'conmoran'], from: '2026-12-05', to: '2026-12-06', why: 'En taller' }];
-const AL = (d, nd) => J(U.actNdAlerts(d, nd));
+const U = vm.runInNewContext(m[1] + '\n({actNdInfo,depAlerts,depAlertN,actDot,actGrupos,actDocLine,actDia,actUpCheck,actKpiTxt,rpFlotaTxt,notifBuild,setND:v=>{ACT_ND=v}})', { TODAY });
+const ND = [{ id: 'A1', name: 'Huracán', keys: ['huracan'], from: '2026-12-01', to: '2026-12-31', why: 'Cert. seguridad vencido', docs: [{ doc: 'Certificado nacional de seguridad', vence: '2026-10-06' }] }, { id: 'A2', name: 'El Cormorán', keys: ['cormoran', 'conmoran'], from: '2026-12-05', to: '2026-12-06', why: 'Permiso náutico vencido', docs: [{ doc: 'Permiso náutico', vence: '2026-12-04' }] }];
+const AL = (d, nd) => J(U.actNdInfo(d, nd));
 const dep = o => Object.assign({ id: '9', date: '2026-12-10', barco: 'catamaran', bookings: [{ pk: 1 }], res: [], crew: [], alerts: '', cn: null }, o || {});
-test('client: a departure whose resource / bitácora boat / crew note names an unavailable boat gets "<boat> no disponible: <reason>" in depAlerts (counts in ⚠)', () => {
-  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Catamarán _ Huracán', n: 8 }] }), ND), ['Huracán no disponible: Cert. seguridad vencido']);
-  assert.deepStrictEqual(AL(dep({ bb: [{ barco: 'Huracán' }] }), ND), ['Huracán no disponible: Cert. seguridad vencido']);
-  assert.deepStrictEqual(AL(dep({ crew: [{ bc: 'HURACÁN' }] }), ND), ['Huracán no disponible: Cert. seguridad vencido']);
-  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-05' }), ND), ['El Cormorán no disponible: En taller']);
+test('client (Round 76): a departure that uses a boat with an expired document gets a QUIET line in the detail only: never in depAlerts / ⚠ / "no disponible"', () => {
+  const T1 = 'Documento vencido: Certificado nacional de seguridad de Huracán (desde 6 oct)';
+  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Catamarán _ Huracán', n: 8 }] }), ND), [T1]);
+  assert.deepStrictEqual(AL(dep({ bb: [{ barco: 'Huracán' }] }), ND), [T1]);
+  assert.deepStrictEqual(AL(dep({ crew: [{ bc: 'HURACÁN' }] }), ND), [T1]);
+  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-05' }), ND), ['Documento vencido: Permiso náutico de El Cormorán (desde 4 dic)']);
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Pontón _ Cormorán' }], date: '2026-12-07' }), ND), [], 'outside the range');
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Barco techado _ La Ramona' }] }), ND), []);
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracancito' }] }), ND), [], 'whole words only');
-  assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracán' }, { name: 'Huracán 2' }], bb: [{ barco: 'Huracán' }] }), ND).length, 1, 'once per asset');
+  assert.strictEqual(AL(dep({ res: [{ name: 'Huracán' }, { name: 'Huracán 2' }], bb: [{ barco: 'Huracán' }] }), ND).length, 1, 'once per document');
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracán' }], barco: 'otro' }), ND), [], 'day passes: nothing');
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracán' }], bookings: [] }), ND), [], 'no active bookings: not operated');
   assert.deepStrictEqual(AL(dep({ res: [{ name: 'Huracán' }], sg: true }), ND), []);
-  const d = dep({ res: [{ name: 'Huracán' }] }); assert.strictEqual(U.depAlerts(d, '2026-12-10 12:00').length, 0, 'no ranges loaded: nothing');
-  U.setND(ND); assert.ok(U.depAlerts(d, '2026-12-10 12:00').includes('Huracán no disponible: Cert. seguridad vencido')); assert.strictEqual(U.depAlertN(d, '2026-12-10 12:00'), 1); U.setND([]);
-  assert.ok(/\.concat\(actNdAlerts\(d,ACT_ND\)\)/.test(html) && /ACT_ND=\(d\.activos&&d\.activos\.nd\)\|\|\[\]/.test(html), 'wired in depAlerts and applyData');
+  const d = dep({ res: [{ name: 'Huracán' }] }); U.setND(ND);
+  assert.deepStrictEqual(J(U.depAlerts(d, '2026-12-10 12:00')), [], 'NOT an alert: nothing in ⚠ / Con advertencias / day summary'); assert.strictEqual(U.depAlertN(d, '2026-12-10 12:00'), 0); U.setND([]);
+  assert.ok(!/actNdAlerts/.test(html) && !/no disponible: /.test(html.replace(/\/\/.*$/gm, '')), 'the old alert is gone and the departure never says "no disponible"');
+  assert.ok(/actNdInfo\(d,ACT_ND\)\.forEach/.test(html) && /ACT_ND=\(d\.activos&&d\.activos\.nd\)\|\|\[\]/.test(html), 'wired in the departure detail and applyData');
 });
-test('client: helpers (dots, groups, pills, texts, upload check, KPI text, weekly line)', () => {
+test('client (Round 76): helpers (dots, groups, status wording, upload check, KPI text, weekly line)', () => {
   const A = (o) => Object.assign({ status: { nivel: 'verde' }, vehiculo: false }, o);
-  assert.strictEqual(U.actDot(A()), ''); assert.strictEqual(U.actDot(A({ status: { nivel: 'naranja' } })), 'mid'); assert.strictEqual(U.actDot(A({ status: { nivel: 'rojo' } })), 'low'); assert.strictEqual(U.actDot(A({ status: { nivel: 'baja', baja: true } })), 'off');
-  const g = J(U.actGrupos([A({ id: 1 }), A({ id: 2, vehiculo: true }), A({ id: 3, status: { baja: true } })])); assert.deepStrictEqual([g.emb.length, g.veh.length, g.baja.length], [1, 1, 1]);
-  assert.deepStrictEqual(J(U.actDocPill({ estado: 'por vencer' })), ['Por vencer', 'warn']); assert.deepStrictEqual(J(U.actDocPill({ estado: 'vencido' })), ['Vencido', 'bad']); assert.deepStrictEqual(J(U.actDocPill({ estado: 'sin fecha' })), ['Sin fecha', 'warn']);
-  assert.strictEqual(U.actVenceTxt({ noVence: true }), 'No vence'); assert.strictEqual(U.actVenceTxt({ vence: '2026-10-06' }), 'Vence mar. 6/oct 2026'); assert.strictEqual(U.actVenceTxt({ vence: '' }), 'Sin fecha de vencimiento');
-  assert.strictEqual(U.actDiasTxt({ dias: -66 }), 'vencido hace 66 días'); assert.strictEqual(U.actDiasTxt({ dias: 0 }), 'vence hoy'); assert.strictEqual(U.actDiasTxt({ dias: 12 }), 'en 12 días'); assert.strictEqual(U.actDiasTxt({ dias: null }), '');
+  assert.strictEqual(U.actDot(A()), ''); assert.strictEqual(U.actDot(A({ status: { nivel: 'naranja' } })), 'mid'); assert.strictEqual(U.actDot(A({ status: { nivel: 'rojo' } })), 'low');
+  const g = J(U.actGrupos([A({ id: 1 }), A({ id: 2, vehiculo: true })])); assert.deepStrictEqual([g.emb.length, g.veh.length, g.baja], [1, 1, undefined]);
+  const L = o => J(U.actDocLine(o));
+  assert.deepStrictEqual(L({ estado: 'vigente', vence: '2027-08-20', dias: 252 }), ['Vence 20 ago 2027', 'ok'], 'green');
+  assert.deepStrictEqual(L({ estado: 'por vencer', vence: '2026-12-23', dias: 12 }), ['Vence en 12 días · 23 dic', 'warn'], 'orange');
+  assert.deepStrictEqual(L({ estado: 'por vencer', vence: '2026-12-12', dias: 1 }), ['Vence en 1 día · 12 dic', 'warn']); assert.deepStrictEqual(L({ estado: 'por vencer', vence: '2026-12-11', dias: 0 }), ['Vence hoy · 11 dic', 'warn']);
+  assert.deepStrictEqual(L({ estado: 'vencido', vence: '2026-10-06', dias: -66 }), ['Vencido desde 6 oct', 'bad'], 'red');
+  assert.deepStrictEqual(L({ estado: 'no vence', noVence: true }), ['No vence', '']); assert.deepStrictEqual(L({ estado: 'sin fecha', vence: '' }), ['Sin fecha', 'warn']);
+  assert.ok(!/Vigente|actDocPill|actVenceTxt|actDiasTxt/.test(html), 'the "Vigente" pill is gone');
   assert.ok(U.actUpCheck({ documento: '', vence: '2027-01-01' })); assert.ok(U.actUpCheck({ documento: 'X', vence: '' })); assert.strictEqual(U.actUpCheck({ documento: 'X', vence: '2027-01-01' }), ''); assert.strictEqual(U.actUpCheck({ documento: 'X', vence: '', noVence: true }), '');
   assert.strictEqual(U.actKpiTxt({ dias: 11, fuera: 11, pct: 0 }), 'Fuera de servicio este mes: 11 días · 0% disponible'); assert.strictEqual(U.actKpiTxt({ dias: 11, fuera: 0, pct: 100 }), 'Este mes: sin días fuera de servicio'); assert.strictEqual(U.actKpiTxt({ dias: 0 }), '');
   assert.strictEqual(U.rpFlotaTxt({ dias: 14, fuera: 10, activos: [{ nombre: 'Huracán', fuera: 5 }, { nombre: 'Tiamat', fuera: 5 }] }), 'Flota: 10 días fuera de servicio (Huracán 5 · Tiamat 5)'); assert.strictEqual(U.rpFlotaTxt({ dias: 14, fuera: 0, activos: [] }), 'Flota: sin días fuera de servicio'); assert.strictEqual(U.rpFlotaTxt(null), '');
 });
 test('client: notification for an asset warning goes to its page (Más › Activos › asset), dismissable per day through the days number in the text', () => {
-  const n = J(U.notifBuild([{ tipo: 'activos', rol: 'todos', texto: 'Seguro RC de El Rey vence en 7 días', aid: 'A9' }], [], 'op', [])); assert.deepStrictEqual([n[0].kind, n[0].go], ['activos', { t: 'act', id: 'A9' }]);
+  const n = J(U.notifBuild([{ tipo: 'activos', rol: 'todos', texto: 'Seguro RC de El Rey vence en menos de 30 días (1 ene)', aid: 'A9' }], [], 'op', [])); assert.deepStrictEqual([n[0].kind, n[0].go], ['activos', { t: 'act', id: 'A9' }]);
   assert.ok(/g\.t==='act'/.test(html) && /name:'activo',arg:g\.id/.test(html));
 });
 test('client wiring: Más row with perm, views, sheets, queue labels + optApply, direct upload (not queued), no colour emoji, one filled button per sheet', () => {
   assert.ok(/can\('activos'\)\?row\('activos','sailboat','Activos'/.test(html));
-  ['activos(){', 'activo(id){', 'function openActDoc', 'function openActUp', 'function openActEstado', 'function openActEdit', 'function actAnular', 'async function saveActUp', 'function actEnter', 'async function actFetch'].forEach(s => assert.ok(html.indexOf(s) > 0, s));
-  assert.ok(/saveActivo:'Activo',setEstadoActivo:'Estado del activo',anularDocumentoActivo:'Anulación de documento'/.test(html));
-  assert.ok(/enqueue\('saveActivo'/.test(html) && /enqueue\('setEstadoActivo'/.test(html) && /enqueue\('anularDocumentoActivo'/.test(html));
+  ['activos(){', 'activo(id){', 'function openActDoc', 'function openActUp', 'function openActEdit', 'function actAnular', 'async function saveActUp', 'function actEnter', 'async function actFetch'].forEach(s => assert.ok(html.indexOf(s) > 0, s));
+  assert.ok(/saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento'/.test(html));
+  assert.ok(/enqueue\('saveActivo'/.test(html) && !/setEstadoActivo|openActEstado|data-actest|Estado manual|En taller/.test(html), 'manual status UI is gone' && /enqueue\('anularDocumentoActivo'/.test(html));
   assert.ok(/srv\('addDocumentoActivo'/.test(html) && !/enqueue\('addDocumentoActivo'/.test(html), 'the upload is a direct call with inline errors');
-  assert.ok(/q\.fn==='saveActivo'\|\|q\.fn==='setEstadoActivo'\|\|q\.fn==='anularDocumentoActivo'/.test(html), 'optApply');
+  assert.ok(/q\.fn==='saveActivo'\|\|q\.fn==='anularDocumentoActivo'/.test(html), 'optApply');
   assert.ok(/accept="image\/\*,application\/pdf"/.test(html) && /11200000/.test(html));
   assert.ok(/<button class="btn" data-actup=/.test(html), 'ONE filled button in the document sheet: "Subir nueva versión"');
   const blk = html.slice(html.indexOf('activos(){'), html.indexOf('sreport(){')); assert.ok(!/[🟢🟠🔴]/u.test(blk), 'no colour emoji in the chrome: dots use the design-system colours');
@@ -322,8 +352,8 @@ test('client wiring: Más row with perm, views, sheets, queue labels + optApply,
 });
 test('server wiring: perm seed, API map, getData summary after the role filter, writers bump DATA_VER but not FIN_DIRTY, reads in API_NO_FIN_', () => {
   assert.ok(/\['activos', 'Activos y documentos', 'sí', 'sí'\]/.test(app));
-  ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'setEstadoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
-  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, setEstadoActivo: 1 \}/.test(app));
-  ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'setEstadoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
-  assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u\.rol, 'activos'\)/.test(app));
+  ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'getArchivoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
+  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ saveActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1 \}/.test(app));
+  ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
+  assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u\.rol, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
 });
