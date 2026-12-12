@@ -322,7 +322,98 @@ function activosResumen_(ss, today, desde, hasta) {
 
 // ---- Round 77: identification (placa / VIN / número de motor / matrícula / motores) ----
 /** Values read from the documents by the owner's review (Round 77). Shape: {assetId: {placa, vin, motorNum, matricula, motores: [{modelo, serie, tipo}]}}. Deliberately EMPTY until the owner approves the values: migrateActivosIdent20261212_ does nothing (and does not set its guard) while it is empty. */
-const ACT_IDENT_20261212_ = {};
+const ACT_IDENT_20261212_ = {
+ "AC-11015623333": {
+  "matricula": "23063573142",
+  "motores": [
+   {
+    "modelo": "Suzuki 30 HP (22.37 kW)",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11024041744": {
+  "matricula": "23063668146",
+  "motores": [
+   {
+    "modelo": "Mercury 115 HP",
+    "serie": "1117F631D",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023882624": {
+  "matricula": "23062527143",
+  "motores": [
+   {
+    "modelo": "Suzuki 6 HP (4.5 kW)",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023442955": {
+  "matricula": "23062534144",
+  "motores": [
+   {
+    "modelo": "Suzuki 6 HP",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023511299": {
+  "matricula": "23062119144",
+  "motores": [
+   {
+    "modelo": "Suzuki 2 HP",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023608771": {
+  "matricula": "23062092144",
+  "motores": [
+   {
+    "modelo": "Yamaha 70 HP",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023739523": {
+  "matricula": "23061633144",
+  "motores": [
+   {
+    "modelo": "Yamaha 115 HP",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11024085499": {
+  "matricula": "23063659149",
+  "motores": [
+   {
+    "modelo": "Yamaha 100 HP",
+    "serie": "6JY-1002420",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ },
+ "AC-11023802133": {
+  "matricula": "23061575143",
+  "motores": [
+   {
+    "modelo": "Suzuki 30 HP",
+    "serie": "",
+    "tipo": "Fuera de borda"
+   }
+  ]
+ }
+};
 /** Pure: which cells to fill. assets = [{id, tipo, row (sheet row), placa, vin, motorNum, matricula, motores, motor, tipoMotor, serie, motoresJson}] as actFromRows_ gives them (+ `row`); ident = the constant. → {writes: [{row, col, value}], llenados: n, omitidos: [{id, campo}], sinActivo: [ids]}. Only EMPTY cells are written, never overwritten. Fields of the other kind are ignored (placa / VIN / número de motor only for vehicles, matrícula / motores only for boats). A motor list is written only when the Motores cell AND the legacy cols 13-15 are empty (legacy cols mirror motor #1). */
 function planActivosIdent_(assets, ident) {
   const out = { writes: [], llenados: 0, omitidos: [], sinActivo: [] }, byId = {};

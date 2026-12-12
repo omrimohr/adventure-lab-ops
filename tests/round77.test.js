@@ -75,12 +75,15 @@ test('older sheet (15 columns): reading works and saving writes the new headers 
 });
 
 // ---- migration ----
-test('ACT_IDENT_20261212_ is EMPTY in the code for now; with it empty the migration does nothing and leaves the guard unset', () => {
-  assert.deepStrictEqual(J(E.ACT_IDENT_20261212_), {});
+test('ACT_IDENT_20261212_ holds the 9 approved boats (owner 12 Dec); real run fills matrícula + motor of each seeded boat, guard set', () => {
+  const C = J(E.ACT_IDENT_20261212_); assert.strictEqual(Object.keys(C).length, 9);
+  assert.strictEqual(C['AC-11024041744'].motores[0].serie, '1117F631D');
+  assert.ok(Object.values(C).every(v => v.matricula && v.motores.length === 1));
   const e = env(); e.G.ex.migrateActivosSeed20261211_(e.ss);
-  const before = JSON.stringify(e.ss.getSheetByName('Activos')._d.rows);
-  assert.deepStrictEqual(J(e.G.ex.migrateActivosIdent20261212_(e.ss)), { vacio: true });
-  assert.strictEqual(JSON.stringify(e.ss.getSheetByName('Activos')._d.rows), before); assert.ok(!e.fe.props.MIG_R77_ID);
+  e.G.ex.migrateActivosIdent20261212_(e.ss);
+  assert.strictEqual(e.fe.props.MIG_R77_ID, '1');
+  const A = e.api('getActivos', '0000').activos, hur = A.find(a => a.id === 'AC-11015623333');
+  assert.strictEqual(hur.matricula, '23063573142'); assert.strictEqual(hur.motores[0].modelo, 'Suzuki 30 HP (22.37 kW)');
   assert.ok(/migrateActivosIdent20261212_/.test(code.slice(code.indexOf('function rebuildPrep_'), code.indexOf('const SISTEMA_TAB'))), 'called from rebuildPrep_');
 });
 test('migration with a sample constant: fills only EMPTY cells, never overwrites, bumps DATA_VER, guard set, rerun = skipped', () => {
