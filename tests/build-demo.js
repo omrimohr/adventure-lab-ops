@@ -21,6 +21,9 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
 {
   const { loadNew, J } = require('./lib'), E = loadNew().ex, today = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
   const plan = E.planActivosSeed_(E.ACT_SEED_MONDAY_, {}, {}, new Date()), assets = E.actFromRows_(plan.activos), vers = E.actVersFromRows_(plan.docs);
+  // round 77: demo identification. Boats: the values read from the documents (draft file, if present on this machine); vehicles have no documents, so ONE clearly labeled DEMO value set.
+  try { const ID = JSON.parse(fs.readFileSync(process.env.DEMO_IDENT || '/home/claude/work/activos_ident.json', 'utf8')); assets.forEach(a => { const x = ID[a.id]; if (x) { a.matricula = x.matricula || ''; a.motores = x.motores || []; } }); } catch (e) {}
+  const mj = assets.find(a => a.nombre === 'Moto Honda Jesús'); if (mj) { mj.placa = 'DEMO (no real)'; mj.vin = 'DEMO-VIN (no real)'; mj.motorNum = 'DEMO-MOTOR (no real)'; }
   const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), win = [add(today, -21), today];
   // round 76: Huracán shows every status colour, a file on the current versions and older versions (collapsed in the document sheet)
   const hid = assets.find(a => a.nombre === 'Huracán').id, DRV = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view';

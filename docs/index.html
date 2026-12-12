@@ -165,6 +165,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .field{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px var(--px);position:relative}
 .field label,.field .lab{flex:1;font-size:16px;min-width:0}
 .field label .s{font-size:12px;color:var(--ink2)}
+.field.aemh{min-height:36px;padding-top:12px}.field.aemh .lab{font-size:12px;color:var(--ink2);text-transform:none}
 .field input,.field select{border:0;background:none;font:inherit;color:var(--ink);text-align:right;width:52%;min-height:44px}
 .field select{color:var(--acc)}
 .field input::placeholder,.note::placeholder{color:var(--ink3)}
@@ -619,7 +620,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v70';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v71';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1216,8 +1217,8 @@ function optApply(S,q,ctx){
     const D=S.act&&S.act.data;if(!D)return;const mk={pend:mark,pf:!!q.fail};
     if(q.fn==='saveActivo'){
       const p=a[0]||{},v=['moto','auto'].indexOf(p.tipo)>=0;
-      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',motor:p.motor||'',tipoMotor:p.tipoMotor||'',serie:p.serie||'',activo:p.activo!==false,vehiculo:v},mk)}
-      else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',activo:true,vehiculo:v,status:{nivel:'verde',disp:true,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,vencido:0},docs:[]},mk));
+      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:p.activo!==false,vehiculo:v},mk)}
+      else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:true,vehiculo:v,status:{nivel:'verde',disp:true,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,vencido:0},docs:[]},mk));
     }else{
       D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
     }
@@ -1965,7 +1966,7 @@ activos(){
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Cargando…</div>';
   const d=g.data,gr=actGrupos(d.activos),vivos=gr.emb.concat(gr.veh),nd=vivos.filter(a=>!a.status.disp).length;
-  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div>${a.status.texto?`<div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div>`:''}</span>${chev}</button>`;
+  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.ref?` · ${esc(a.ref)}`:''}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div>${a.status.texto?`<div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div>`:''}</span>${chev}</button>`;
   const grp=(t,l)=>l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(row).join('')}</div></div>`:'';
   h+=`<p class="lede">${vivos.length?(nd?`<span class="redc">${nd} con documento vencido</span>`:''):'Aún no hay activos.'}</p>`;
   h+=grp('Embarcaciones',gr.emb)+grp('Vehículos',gr.veh);
@@ -1979,7 +1980,7 @@ activo(id){
   const st=a.status,can2=can('activos');
   let h=topBar(a.nombre,Object.assign({acts:can2?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
   h+=`<div class="group"><div class="list"><div class="cell"><i class="dot ${actDot(a)}"></i><span class="main">${st.texto?`<span class="t ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}">${esc(st.texto)}</span>`:`<span class="t" style="color:var(--ink3)">Sin avisos</span>`}</span></div></div></div>`;
-  const det=[['Tipo',ACT_TIPO_L[a.tipo]||a.tipo],['Dueño',a.dueno],['Marina',a.marina],['Motor',a.motor],['Tipo de motor',a.tipoMotor],['Número de serie',a.serie]].filter(x=>x[1]);
+  const det=actDetalles(a).filter(x=>x[1]);
   h+=`<div class="group"><div class="ghead">Detalles</div><div class="list dlist">${det.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x[0])}</span></span><span class="v">${esc(x[1])}</span></div>`).join('')}</div></div>`;
   h+=`<div class="group"><div class="ghead">Documentos</div><div class="list dlist">${a.docs.map((dc,i)=>{
     const ln=actDocLine(dc);
@@ -3259,9 +3260,27 @@ async function saveActUp(){
   }catch(e){if(au){au.busy=false;actUpErr(errMsg(e));$('sheetOk').disabled=false}}
   finally{setBusy(-1)}
 }
+// ronda 77: identificación. Vehículos: placa, VIN / chasis, número de motor. Barcos: matrícula + lista de motores (modelo, serie, tipo).
+const actRef=a=>(a.vehiculo?a.placa:a.matricula)||'';
+function actDetalles(a){
+  const r=[['Tipo',ACT_TIPO_L[a.tipo]||a.tipo],['Dueño',a.dueno],['Marina',a.marina]];
+  if(a.vehiculo){r.push(['Placa',a.placa],['VIN / chasis',a.vin],['Número de motor',a.motorNum])}
+  else{
+    r.push(['Matrícula',a.matricula]);const ms=a.motores||[],n=ms.length>1;
+    ms.forEach((m,i)=>{const s=n?' '+(i+1):'';r.push(['Motor'+s,m.modelo],['Serie del motor'+s,m.serie],['Tipo de motor'+s,m.tipo])});
+  }
+  return r;
+}
+const aeMotField=(i,k,lab,ph,m)=>`<div class="field"><label for="aem${i}${k}">${lab}</label><input id="aem${i}${k}" data-aem="${i}.${k}" maxlength="${k==='modelo'?80:60}" autocomplete="off" value="${esc(m[k]||'')}" placeholder="${ph}"></div>`;
+function aeMotHtml(){
+  const ms=ae.motores,n=ms.length>1;
+  return ms.map((m,i)=>`<div class="field aemh"><span class="lab">${n?'Motor '+(i+1):'Motor'}</span>${n?`<button type="button" class="link" data-aemrm="${i}">Quitar</button>`:''}</div>${aeMotField(i,'modelo','Marca y modelo','Opcional',m)}${aeMotField(i,'serie','Número de serie','Opcional',m)}${aeMotField(i,'tipo','Tipo','Ej. fuera de borda',m)}`).join('')+(ms.length<4?`<div class="field"><button type="button" class="link" data-aemadd>+ Motor</button></div>`:'');
+}
+function aeMotRead(){if(!ae)return;document.querySelectorAll('#aeMot [data-aem]').forEach(el=>{const[i,k]=el.dataset.aem.split('.');if(ae.motores[+i])ae.motores[+i][k]=el.value})}
+function aeMotDraw(){const c=$('aeMot');if(c)c.innerHTML=aeMotHtml()}
 function openActEdit(aid){
   const a=aid?actFind(aid):null;if(aid&&!a)return;
-  ae={id:aid||'',tipo:a?a.tipo:'',activo:a?a.activo!==false:true};
+  ae={id:aid||'',tipo:a?a.tipo:'',activo:a?a.activo!==false:true,motores:a&&(a.motores||[]).length?a.motores.map(m=>Object.assign({},m)):[{modelo:'',serie:'',tipo:''}]};
   const v=x=>esc(a?a[x]:'');
   sheet(a?'Editar activo':'Nuevo activo',`<div class="group"><div class="list">
     <div class="field"><label for="aeN">Nombre</label><input id="aeN" maxlength="80" autocomplete="off" value="${v('nombre')}" placeholder="Ej. El Rey"></div>
@@ -3269,9 +3288,13 @@ function openActEdit(aid){
     <div class="field"><label for="aeD">Dueño</label><input id="aeD" maxlength="60" autocomplete="off" value="${v('dueno')}" placeholder="Opcional"></div>
     <div class="field"><label for="aeM">Marina</label><input id="aeM" maxlength="60" autocomplete="off" value="${v('marina')}" placeholder="Opcional"></div>
     <div class="field" id="aeBF"><label for="aeB">Barco en la app<div class="s">Como aparece en FareHarbor / bitácora</div></label><input id="aeB" list="aeBL" maxlength="60" autocomplete="off" value="${v('barco')}" placeholder="Ej. El Cormorán"></div><datalist id="aeBL">${(S.boats||[]).filter(b=>b!=='General').map(b=>`<option value="${esc(b)}"></option>`).join('')}</datalist>
-    <div class="field"><label for="aeMo">Motor<div class="s">Marca y modelo</div></label><input id="aeMo" maxlength="80" autocomplete="off" value="${v('motor')}" placeholder="Opcional"></div>
-    <div class="field"><label for="aeTm">Tipo de motor</label><input id="aeTm" maxlength="60" autocomplete="off" value="${v('tipoMotor')}" placeholder="Ej. fuera de borda"></div>
-    <div class="field"><label for="aeSr">Número de serie</label><input id="aeSr" maxlength="60" autocomplete="off" value="${v('serie')}" placeholder="Opcional"></div>
+    <div id="aeVF" hidden>
+    <div class="field"><label for="aePl">Placa</label><input id="aePl" maxlength="20" autocomplete="off" value="${v('placa')}" placeholder="Opcional"></div>
+    <div class="field"><label for="aeVn">VIN / chasis</label><input id="aeVn" maxlength="40" autocomplete="off" value="${v('vin')}" placeholder="Opcional"></div>
+    <div class="field"><label for="aeMn">Número de motor</label><input id="aeMn" maxlength="40" autocomplete="off" value="${v('motorNum')}" placeholder="Opcional"></div></div>
+    <div id="aeBF2" hidden>
+    <div class="field"><label for="aeMt">Matrícula</label><input id="aeMt" maxlength="30" autocomplete="off" value="${v('matricula')}" placeholder="Opcional"></div>
+    <div id="aeMot">${aeMotHtml()}</div></div>
     <div class="field"><label for="aeO">Notas</label><input id="aeO" maxlength="300" autocomplete="off" value="${v('notas')}" placeholder="Opcional"></div>
     ${a?`<div class="field"><span class="lab">Ya no es nuestro<div class="s">Se oculta de la lista, los avisos y el KPI</div></span><button type="button" class="sw" role="switch" aria-checked="${!ae.activo}" aria-label="Ya no es nuestro" data-aeswitch><i></i></button></div>`:''}</div>
     <div id="aeErr" class="ferr" role="alert" hidden></div><div class="gfoot">El barco en la app une este activo con las salidas: si un documento obligatorio venció, el detalle de la salida lo muestra en una línea tranquila. Para motos y autos se deja vacío.</div></div>`,
@@ -3280,12 +3303,14 @@ function openActEdit(aid){
 }
 function actEditRead(){
   if(!ae)return;const n=$('aeN'),t=$('aeT');if(!n)return;ae.nombre=n.value;ae.tipo=t.value;
-  $('aeBF').hidden=ae.tipo==='moto'||ae.tipo==='auto';
+  const veh=ae.tipo==='moto'||ae.tipo==='auto';$('aeBF').hidden=veh;$('aeVF').hidden=!veh;$('aeBF2').hidden=veh||!ae.tipo;aeMotRead();
   if($('sheetOk'))$('sheetOk').disabled=!ae.nombre.trim()||!ae.tipo;
 }
 function saveActEdit(){
   if(!ae)return;actEditRead();if(!ae.nombre.trim()||!ae.tipo)return;
-  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),motor:$('aeMo').value.trim(),tipoMotor:$('aeTm').value.trim(),serie:$('aeSr').value.trim(),activo:ae.activo};
+  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),activo:ae.activo};
+  if(ae.tipo==='moto'||ae.tipo==='auto')Object.assign(p,{placa:$('aePl').value.trim(),vin:$('aeVn').value.trim(),motorNum:$('aeMn').value.trim(),matricula:'',motores:[]});
+  else Object.assign(p,{matricula:$('aeMt').value.trim(),placa:'',vin:'',motorNum:'',motores:ae.motores.map(m=>({modelo:(m.modelo||'').trim(),serie:(m.serie||'').trim(),tipo:(m.tipo||'').trim()})).filter(m=>m.modelo||m.serie||m.tipo)});
   if(!ae.id)p.cid=uuid();
   ae=null;closeSheet();enqueue('saveActivo',[p]);toast('Activo guardado');
 }
@@ -3598,6 +3623,8 @@ document.addEventListener('click',e=>{
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
     const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv'){au.noVence=!au.noVence;asw2.setAttribute('aria-checked',au.noVence);const v=$('auV');if(v)v.disabled=au.noVence}else{}actUpRead();return}
     if(on('[data-auxrm]')&&au){au.file='';au.fname='';const f=$('auFile');if(f)f.value='';$('auBox').innerHTML='';$('auFName').textContent='Foto o PDF del documento';return}
+    const ama=on('[data-aemadd]');if(ama&&ae){aeMotRead();if(ae.motores.length<4){ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw()}return}
+    const amr=on('[data-aemrm]');if(amr&&ae){aeMotRead();ae.motores.splice(+amr.dataset.aemrm,1);if(!ae.motores.length)ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw();return}
     const aes=on('[data-aeswitch]');if(aes&&ae){ae.activo=!ae.activo;aes.setAttribute('aria-checked',!ae.activo);return}
     const aup=on('[data-actup]');if(aup){const x=aup.dataset.actup.split('|');closeSheet();openActUp(x[0],x[1]);return}
     const apv0=on('[data-actprev]');if(apv0){const b=$('actPrev');if(b){b.hidden=!b.hidden;apv0.setAttribute('aria-expanded',String(!b.hidden))}return}

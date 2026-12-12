@@ -6,7 +6,9 @@
  * Current document = latest non-annulled version per (activo, documento). Nothing is deleted: versions are annulled with a reason.
  */
 const ACT_TAB = 'Activos';
-const ACT_HEADERS = ['ID', 'Nombre', 'Tipo', 'Dueño', 'Marina', 'Barco app', 'Estado manual', 'Notas', 'Activo', 'Creado', 'Monday ID', 'ID cliente', 'Motor', 'Tipo de motor', 'Número de serie'];
+const ACT_HEADERS = ['ID', 'Nombre', 'Tipo', 'Dueño', 'Marina', 'Barco app', 'Estado manual', 'Notas', 'Activo', 'Creado', 'Monday ID', 'ID cliente', 'Motor', 'Tipo de motor', 'Número de serie', 'Placa', 'VIN / chasis', 'Número de motor', 'Matrícula', 'Motores'];
+// Round 77: columns 13-15 (Motor | Tipo de motor | Número de serie, Round 76b) are KEPT. Boats: they are motor #1 (read as such while the Motores JSON is empty; saves keep them in sync with motor #1). Vehicles: Número de serie = VIN and Motor = Número de motor as a fallback until the new columns are filled; saves move them to VIN / Número de motor and clear the old cells.
+const ACT_MAX_MOTORES = 4;
 const DOCA_TAB = 'Documentos activos';
 const DOCA_HEADERS = ['ID', 'Activo ID', 'Documento', 'Vence', 'No vence', 'Archivo', 'Impreso en el barco', 'Subido', 'Por', 'Anulado', 'Motivo anulación', 'Monday ID', 'ID cliente', 'Monday archivo'];
 const ACTLOG_TAB = 'Estado activos log';
@@ -51,9 +53,29 @@ function actDocEstado_(v, today) {
 function actFromRows_(rows) {
   return (rows || []).filter(r => String(r[0]) !== '').map(r => ({
     id: String(r[0]), nombre: String(r[1] || ''), tipo: String(r[2] || 'otro'), dueno: String(r[3] || ''), marina: String(r[4] || ''), barco: String(r[5] || ''),
-    estado: actEstadoNorm_(r[6]), notas: String(r[7] || ''), activo: !/^n/i.test(String(r[8] === '' || r[8] === undefined ? 'sí' : r[8])), creado: ymd_(r[9]), mondayId: String(r[10] || ''), cid: String(r[11] || ''), motor: String(r[12] || ''), tipoMotor: String(r[13] || ''), serie: String(r[14] || '')
-  }));
+    estado: actEstadoNorm_(r[6]), notas: String(r[7] || ''), activo: !/^n/i.test(String(r[8] === '' || r[8] === undefined ? 'sí' : r[8])), creado: ymd_(r[9]), mondayId: String(r[10] || ''), cid: String(r[11] || ''), motor: String(r[12] || ''), tipoMotor: String(r[13] || ''), serie: String(r[14] || ''), placa: String(r[15] || ''), vin: String(r[16] || ''), motorNum: String(r[17] || ''), matricula: String(r[18] || ''), motoresJson: String(r[19] || '')
+  })).map(a => actIdent_(a));
 }
+/** Round 77 (pure): parses the Motores JSON → [{modelo, serie, tipo}] (empty entries dropped, max ACT_MAX_MOTORES). */
+function actMotoresParse_(txt) {
+  let arr = []; try { const j = JSON.parse(String(txt || '[]')); if (Array.isArray(j)) arr = j; } catch (e) {}
+  return arr.map(m => ({ modelo: String((m || {}).modelo || '').trim(), serie: String((m || {}).serie || '').trim(), tipo: String((m || {}).tipo || '').trim() })).filter(m => m.modelo || m.serie || m.tipo).slice(0, ACT_MAX_MOTORES);
+}
+/** Round 77 (pure): adds the identification fields to an asset read from the sheet, with the Round 76b back-compat (see ACT_HEADERS). */
+function actIdent_(a) {
+  const veh = actEsVehiculo_(a.tipo);
+  if (veh) {
+    a.vin = a.vin || a.serie; a.motorNum = a.motorNum || a.motor; a.matricula = ''; a.motores = [];
+  } else {
+    a.placa = ''; a.vin = ''; a.motorNum = '';
+    let m = actMotoresParse_(a.motoresJson);
+    if (!m.length && (a.motor || a.tipoMotor || a.serie)) m = [{ modelo: a.motor, serie: a.serie, tipo: a.tipoMotor }];
+    a.motores = m;
+  }
+  return a;
+}
+/** Round 77 (pure): "Moto · ABC-12-34" / "Velero · <matrícula>" for the list row; the label is added by the client. */
+function actRefIdent_(a) { return actEsVehiculo_(a.tipo) ? (a.placa || '') : (a.matricula || ''); }
 function actVersFromRows_(rows) {
   const out = [];
   (rows || []).forEach((r, ix) => {
@@ -170,8 +192,17 @@ function normActivo_(p) {
   p = p || {};
   const nombre = clean_(p.nombre, 80); if (!nombre) throw new Error('Escribe el nombre del activo');
   const tipo = String(p.tipo || '').toLowerCase(); if (ACT_TIPOS.indexOf(tipo) < 0) throw new Error('Elige el tipo de activo');
-  let barco = clean_(p.barco, 60); if (actEsVehiculo_(tipo)) barco = ''; else { const g = barco ? gasBarco_(barco) : null; if (g) barco = g.barco; }
-  return { id: String(p.id || ''), nombre: nombre, tipo: tipo, dueno: clean_(p.dueno, 60), marina: clean_(p.marina, 60), barco: barco, notas: clean_(p.notas, 300), motor: clean_(p.motor, 80), tipoMotor: clean_(p.tipoMotor, 60), serie: clean_(p.serie, 60), activo: p.activo === false || /^n/i.test(String(p.activo === undefined ? '' : p.activo)) ? 'no' : 'sí' };
+  const veh = actEsVehiculo_(tipo);
+  let barco = clean_(p.barco, 60); if (veh) barco = ''; else { const g = barco ? gasBarco_(barco) : null; if (g) barco = g.barco; }
+  // Round 77: identification. Old clients (Round 76b) send motor / tipoMotor / serie: boats → motor #1, vehicles → número de motor / VIN.
+  let motores = Array.isArray(p.motores) ? p.motores : null, vin = p.vin, motorNum = p.motorNum;
+  if (!motores && (p.motor || p.tipoMotor || p.serie)) { if (veh) { if (vin === undefined) vin = p.serie; if (motorNum === undefined) motorNum = p.motor; } else motores = [{ modelo: p.motor, serie: p.serie, tipo: p.tipoMotor }]; }
+  motores = veh ? [] : (motores || []).map(m => ({ modelo: clean_((m || {}).modelo, 80), serie: clean_((m || {}).serie, 60), tipo: clean_((m || {}).tipo, 60) })).filter(m => m.modelo || m.serie || m.tipo).slice(0, ACT_MAX_MOTORES);
+  const m1 = motores[0] || { modelo: '', serie: '', tipo: '' };
+  return { id: String(p.id || ''), nombre: nombre, tipo: tipo, dueno: clean_(p.dueno, 60), marina: clean_(p.marina, 60), barco: barco, notas: clean_(p.notas, 300),
+    placa: veh ? clean_(p.placa, 20) : '', vin: veh ? clean_(vin, 40) : '', motorNum: veh ? clean_(motorNum, 40) : '', matricula: veh ? '' : clean_(p.matricula, 30), motores: motores,
+    motor: m1.modelo, tipoMotor: m1.tipo, serie: m1.serie, // legacy columns 13-15 = motor #1 (boats), blank for vehicles
+    activo: p.activo === false || /^n/i.test(String(p.activo === undefined ? '' : p.activo)) ? 'no' : 'sí' };
 }
 /** Pure: a NEW document version. The expiry date is required unless "No vence" is ticked (owner rule). */
 function normDocActivo_(p) {
@@ -257,7 +288,7 @@ function actEnsureTabs_(ss) {
   const fresh = !ss.getSheetByName(DOCA_TAB);
   const a = sheet_(ss, ACT_TAB, ACT_HEADERS), d = sheet_(ss, DOCA_TAB, DOCA_HEADERS), l = sheet_(ss, ACTLOG_TAB, ACTLOG_HEADERS);
   if (fresh) { try { d.getRange(2, 4, Math.max(d.getMaxRows() - 1, 1), 1).setNumberFormat('@'); l.getRange(2, 3, Math.max(l.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} } // dates stay text 'yyyy-MM-dd'
-  if (a.getLastColumn() < ACT_HEADERS.length) { try { a.getRange(1, 13, 1, ACT_HEADERS.length - 12).setValues([ACT_HEADERS.slice(12)]).setFontWeight('bold'); } catch (e) {} } // Round 76: Motor / Tipo de motor / Número de serie added to older sheets
+  if (a.getLastColumn() < ACT_HEADERS.length) { try { a.getRange(1, 13, 1, ACT_HEADERS.length - 12).setValues([ACT_HEADERS.slice(12)]).setFontWeight('bold'); } catch (e) {} } // Round 76/77: Motor / Tipo de motor / Número de serie / Placa / VIN / Número de motor / Matrícula / Motores added to older sheets
   return { a: a, d: d, l: l };
 }
 /** Reads the three tabs if they exist (never creates them). */
@@ -275,7 +306,7 @@ function migrateActivosSeed20261211_(ss) {
   actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).forEach(a => { if (a.mondayId) haveAct[a.mondayId] = a.id; });
   actVersFromRows_(readTab_(ss, DOCA_TAB, DOCA_HEADERS)).forEach(v => { if (v.mondayId) haveDoc[v.mondayId] = true; });
   const plan = planActivosSeed_(ACT_SEED_MONDAY_, haveAct, haveDoc, new Date());
-  if (plan.activos.length) t.a.getRange(t.a.getLastRow() + 1, 1, plan.activos.length, ACT_HEADERS.length).setValues(plan.activos);
+  if (plan.activos.length) t.a.getRange(t.a.getLastRow() + 1, 1, plan.activos.length, ACT_HEADERS.length).setValues(plan.activos.map(r => { const x = r.slice(); while (x.length < ACT_HEADERS.length) x.push(''); return x; })); // Round 77: padded to the full width
   if (plan.docs.length) t.d.getRange(t.d.getLastRow() + 1, 1, plan.docs.length, DOCA_HEADERS.length).setValues(plan.docs);
   props.setProperty('MIG_R75_ACT', '1'); // also bumps DATA_VER through prepSnap_ (MIG_* changed)
   return { activos: plan.activos.length, docs: plan.docs.length };
@@ -288,12 +319,57 @@ function activosResumen_(ss, today, desde, hasta) {
   return { nd: res.nd, hoy: res.hoy, avisos: actAvisos_(r.assets, docs, today) };
 }
 
+
+// ---- Round 77: identification (placa / VIN / número de motor / matrícula / motores) ----
+/** Values read from the documents by the owner's review (Round 77). Shape: {assetId: {placa, vin, motorNum, matricula, motores: [{modelo, serie, tipo}]}}. Deliberately EMPTY until the owner approves the values: migrateActivosIdent20261212_ does nothing (and does not set its guard) while it is empty. */
+const ACT_IDENT_20261212_ = {};
+/** Pure: which cells to fill. assets = [{id, tipo, row (sheet row), placa, vin, motorNum, matricula, motores, motor, tipoMotor, serie, motoresJson}] as actFromRows_ gives them (+ `row`); ident = the constant. → {writes: [{row, col, value}], llenados: n, omitidos: [{id, campo}], sinActivo: [ids]}. Only EMPTY cells are written, never overwritten. Fields of the other kind are ignored (placa / VIN / número de motor only for vehicles, matrícula / motores only for boats). A motor list is written only when the Motores cell AND the legacy cols 13-15 are empty (legacy cols mirror motor #1). */
+function planActivosIdent_(assets, ident) {
+  const out = { writes: [], llenados: 0, omitidos: [], sinActivo: [] }, byId = {};
+  (assets || []).forEach(a => { byId[a.id] = a; });
+  Object.keys(ident || {}).forEach(id => {
+    const a = byId[id], v = ident[id] || {};
+    if (!a) { out.sinActivo.push(id); return; }
+    const veh = actEsVehiculo_(a.tipo), put = (campo, col, val, actual) => {
+      val = String(val == null ? '' : val).trim(); if (!val) return;
+      if (String(actual || '').trim()) { out.omitidos.push({ id: id, campo: campo }); return; }
+      out.writes.push({ row: a.row, col: col, value: val }); out.llenados++;
+    };
+    if (veh) { put('placa', 16, v.placa, a.placa); put('vin', 17, v.vin, a.vin); put('motorNum', 18, v.motorNum, a.motorNum); }
+    else {
+      put('matricula', 19, v.matricula, a.matricula);
+      const ms = actMotoresParse_(JSON.stringify(v.motores || []));
+      if (ms.length) {
+        if (actMotoresParse_(a.motoresJson).length || a.motor || a.tipoMotor || a.serie || (a.motores || []).length) out.omitidos.push({ id: id, campo: 'motores' });
+        else { out.writes.push({ row: a.row, col: 20, value: JSON.stringify(ms) }, { row: a.row, col: 13, value: ms[0].modelo }, { row: a.row, col: 14, value: ms[0].tipo }, { row: a.row, col: 15, value: ms[0].serie }); out.llenados++; }
+      }
+    }
+  });
+  return out;
+}
+/** Round 77 migration (guard MIG_R77_ID, from rebuildPrep_). No-op while ACT_IDENT_20261212_ is empty (guard NOT set, so filling the constant later still runs). Waits for the Activos tab. Writes only empty cells; sets the guard once every listed asset was seen. */
+function migrateActivosIdent20261212_(ss, identOverride) {
+  const props = PropertiesService.getScriptProperties(), ident = identOverride || ACT_IDENT_20261212_;
+  if (props.getProperty('MIG_R77_ID') === '1') return { skipped: true };
+  if (!Object.keys(ident || {}).length) return { vacio: true };
+  if (!ss.getSheetByName(ACT_TAB)) return { espera: true };
+  const t = actEnsureTabs_(ss), vals = t.a.getLastRow() > 1 ? t.a.getRange(2, 1, t.a.getLastRow() - 1, ACT_HEADERS.length).getValues() : [];
+  const assets = actFromRows_(vals).map(a => a); // actFromRows_ drops blank-id rows: recover the sheet row by id
+  const rowOf = {}; vals.forEach((r, i) => { if (String(r[0]) !== '') rowOf[String(r[0])] = i + 2; });
+  assets.forEach(a => { a.row = rowOf[a.id]; });
+  const plan = planActivosIdent_(assets, ident);
+  plan.writes.forEach(w => t.a.getRange(w.row, w.col).setValue(w.value));
+  if (plan.writes.length) bumpDataVer_();
+  if (!plan.sinActivo.length) props.setProperty('MIG_R77_ID', '1');
+  return { llenados: plan.llenados, omitidos: plan.omitidos, sinActivo: plan.sinActivo };
+}
+
 // ---------------- API (perm "activos") ----------------
 function actPerfil_(a, docs, log, today) {
   const st = actEstadoActivo_(a, docs, today), mes = today.slice(0, 7) + '-01', kp = actKpi_(a, docs, log, mes, today, today);
   const ver = (x, v) => ({ id: x.id, vence: x.vence, noVence: x.noVence, archivo: !!x.url, impreso: x.impreso, subido: x.subido, por: x.por === 'Monday' ? '' : x.por, importado: x.por === 'Monday', anulado: x.anulado, motivo: x.motivo, actual: x === v });
   return {
-    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, motor: a.motor, tipoMotor: a.tipoMotor, serie: a.serie, notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
+    id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, placa: a.placa, vin: a.vin, motorNum: a.motorNum, matricula: a.matricula, motores: a.motores, ref: actRefIdent_(a), notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
     status: { nivel: st.nivel, disp: st.disp, texto: st.texto, razones: st.razones },
     kpi: { dias: kp.dias, fuera: kp.fuera, pct: kp.pct, vencido: kp.vencido },
     docs: (docs || []).map(g => {
@@ -323,7 +399,7 @@ function saveActivo(pin, p) {
       const r0 = cidRow_(t.a, 12, cid); if (r0) return { ok: true, id: String(t.a.getRange(r0, 1).getValue()), dup: true };
       if (rows.some(r => gasNorm_(r[1]) === k && !/^n/i.test(String(r[8] || 'sí')))) throw new Error('Ya existe un activo con ese nombre');
       const id = 'AC' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      t.a.appendRow([id, f.nombre, f.tipo, f.dueno, f.marina, f.barco, '', f.notas, f.activo, new Date(), '', cid, f.motor, f.tipoMotor, f.serie]);
+      t.a.appendRow([id, f.nombre, f.tipo, f.dueno, f.marina, f.barco, '', f.notas, f.activo, new Date(), '', cid, f.motor, f.tipoMotor, f.serie, f.placa, f.vin, f.motorNum, f.matricula, JSON.stringify(f.motores)]);
       bumpDataVer_(); return { ok: true, id: id };
     }
     const i = rows.findIndex(r => String(r[0]) === f.id); if (i < 0) throw new Error('No encontré el activo');
@@ -331,6 +407,7 @@ function saveActivo(pin, p) {
     t.a.getRange(i + 2, 2, 1, 5).setValues([[f.nombre, f.tipo, f.dueno, f.marina, f.barco]]);
     t.a.getRange(i + 2, 8, 1, 2).setValues([[f.notas, f.activo]]);
     t.a.getRange(i + 2, 13, 1, 3).setValues([[f.motor, f.tipoMotor, f.serie]]);
+    t.a.getRange(i + 2, 16, 1, 5).setValues([[f.placa, f.vin, f.motorNum, f.matricula, JSON.stringify(f.motores)]]);
     bumpDataVer_(); return { ok: true, id: f.id };
   });
 }
@@ -508,4 +585,4 @@ function importarArchivosMonday(pin) {
 }
 function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const r = migrateActivosArchivos20261211_(ss); try { SpreadsheetApp.getUi().alert(JSON.stringify(r)); } catch (e) {} return r; }
 
-if (typeof module !== 'undefined') module.exports = { actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+if (typeof module !== 'undefined') module.exports = { ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };

@@ -6,8 +6,8 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 const html = read('docs/index.html'), sw = read('docs/sw.js'), act = read('apps-script/activos.gs'), app = read('apps-script/app.gs');
 const E = loadNew().ex;
 
-test('round 76: APP_VER v70 = CACHE al-ops-v70', () => {
-  assert.ok(/const APP_VER='v70'/.test(html) && /const CACHE = 'al-ops-v70'/.test(sw));
+test('round 76: APP_VER = CACHE suffix', () => {
+  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], /const CACHE = 'al-ops-(v\d+)'/.exec(sw)[1]);
 });
 test('round 76: Activos screens never mention Monday (the data column stays internal)', () => {
   const ui = html.slice(html.indexOf('activos(){'), html.indexOf('sreport(){')) + html.slice(html.indexOf('// ===== Activos (ronda 75)'), html.indexOf('// ===== Estimados (solo admin'));
