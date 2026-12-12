@@ -769,6 +769,7 @@ async function pump(){
       catch(e){
         const m=errMsg(e),k=qClass(m);
         if(k==='auth'){break}
+        if(/Recalculando costos/i.test(m)){qSave();clearTimeout(qTimer);qTimer=setTimeout(pump,60000);break}   // round 78: costs being recalculated, wait without using up the retries
         q.tries++;
         if(k==='retry'&&q.tries<Q_MAX){qSave();clearTimeout(qTimer);qTimer=setTimeout(pump,qBackoff(q.tries));break}
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
