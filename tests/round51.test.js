@@ -39,7 +39,7 @@ function env(copts) {
   return { ss, fe, G, cache, post, api: (fn, args) => JSON.parse(G.ctx.apiResponse_({ fn, args }).text) };
 }
 // results of the same request on different calls differ only by the clock/timing fields
-const norm = d => { const o = J(d); delete o.now; delete o.activos; if (o.perms) Object.keys(o.perms).forEach(r => { delete o.perms[r].activos; }); (o.deps || []).forEach(x => (x.bookings || []).forEach(b => { delete b.res; })); if (o.sistema) o.sistema.tiempos = null; return o; };
+const norm = d => { const o = J(d); delete o.now; delete o.activos; delete o.finEnCurso; /* round 78 */ if (o.perms) Object.keys(o.perms).forEach(r => { delete o.perms[r].activos; }); (o.deps || []).forEach(x => (x.bookings || []).forEach(b => { delete b.res; })); if (o.sistema) o.sistema.tiempos = null; return o; };
 // round 52 added getData fields (dep.hl, costs.desD, three Config keys): removed from the NEW output before comparing it with the old code
 const norm52 = d => { const o = norm(d); delete o.rentasSug; delete o.rates; /* round 74: Tarifas seed has the Arceo rows */ (o.externos || []).forEach(x => { delete x.bc; delete x.emp; delete x.who; delete x.src; }); (o.deps || []).forEach(x => { (x.crew || []).forEach(c => { delete c.emp; delete c.src; }); if (x.costs && x.costs.ext) x.costs.ext = x.costs.ext.map(e => ({ barco: e.barco, persona: e.persona, monto: e.monto })); delete x.hl; delete x.sg; (x.bookings || []).forEach(b => { delete b.sg; }); if (x.costs) { delete x.costs.desD; delete x.costs.ram; } }); if (o.config && !Array.isArray(o.config)) ['desayuno_cliente', 'desayuno_instructor', 'desayuno_cant_desde', 'ramona_persona', 'ramona_min', 'ramona_max', 'ramona_desde'].forEach(k => delete o.config[k]); if (Array.isArray(o.config)) o.config = o.config.filter(c => !/^(desayuno_|ramona_)/.test(c.key)); const unIco = v => { if (Array.isArray(v)) v.forEach(unIco); else if (v && typeof v === 'object') { if ((v.id === 'caf' || v.id === 'mnt' || v.i === 'caf' || v.i === 'mnt') && 'icon' in v) delete v.icon; if ('units' in v && /^(kg|g|l|ml)$/i.test(String(v.unit || ''))) v.units = v.unit; Object.keys(v).forEach(k => unIco(v[k])); } }; unIco(o); return o; };
 const steps = e => JSON.parse(e.fe.props.T_GD_STEPS);
@@ -146,11 +146,11 @@ test('round 51: wiring — DATA_VER is bumped at every write site', () => {
   assert.ok(/setProperty\('DATA_VER'/.test(body(code, 'bumpDataVer_')) && /catch/.test(body(code, 'bumpDataVer_')), 'never throws');
   assert.ok(/bumpDataVer_\(\)/.test(body(app, 'apiResponse_')), 'every API write (the set that marks FIN_DIRTY) + failed ones');
   const api = body(app, 'apiResponse_'); assert.ok(/!API_NO_FIN_\[String\(p\.fn\)\][^\n]*setFinDirty_\(\); bumpDataVer_\(\)/.test(api));
-  [[code, 'doPost'], [code, 'rawOnly_'], [code, 'rebuildFinanzas_'], [code, 'rebuildAll'], [code, 'rebuildPrep_'], [code, 'setRebuildPending_'], [code, 'logError_'],
+  [[code, 'doPost'], [code, 'rawOnly_'], [code, 'finCierre_'], [code, 'finCiclo_'], [code, 'rebuildAll'], [code, 'rebuildPrep_'], [code, 'setRebuildPending_'], [code, 'logError_'],
     [code, 'rebuildReservas'], [code, 'importFromDrive'], [code, 'rebuildControl'], [app, 'rebuildFin_']].forEach(([src, fn]) => assert.ok(/bumpDataVer_\(\)/.test(body(src, fn)), 'bump in ' + fn));
   // the bump comes AFTER the write (a reader that sees the new version must see the new data)
   const post = body(code, 'doPost'); assert.ok(post.indexOf('raw.appendRow') < post.indexOf('bumpDataVer_()'));
-  const fin = body(code, 'rebuildFinanzas_'); assert.ok(fin.indexOf("setProperty('FIN_AT'") < fin.indexOf('bumpDataVer_()') && /\n  return \{ eventuales/.test(fin));
+  const fin = body(code, 'finCierre_'); assert.ok(fin.indexOf("setProperty('FIN_AT'") < fin.indexOf('bumpDataVer_()')); // round 78: bookkeeping moved to the end of the cycle
   // getData: cached part is keyed by DATA_VER + window + Cancún day; nocache flag; per-user and clock parts are outside the cache
   const gd = body(app, 'getData'); assert.ok(/gdKey_\(sist\.DATA_VER, desde, hasta, today\)/.test(gd) && /opts\.nocache/.test(gd));
   const shared = body(app, 'gdShared_'); ['saludAlerts_(', 'conteoEstado_(', 'conteoAvisos_(', 'feedbackFromRows_(', 'conceptosFromRows_(', 'sistemaInfo_(', 'Date.now()', 'new Date()'].forEach(x => assert.ok(shared.indexOf(x) < 0, 'not in the shared part: ' + x));

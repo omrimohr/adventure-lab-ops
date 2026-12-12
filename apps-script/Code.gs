@@ -1318,16 +1318,20 @@ function rebuildAll(opts) {
     est = { fase: 1, gen: String(p.getProperty('PENDING_GEN') || ''), reinicio: est.reinicio };
     p.setProperties({ REBUILD_GEN: est.gen, REBUILD_ACC: '0' });
     p.deleteProperty('REBUILD_PHASE');
+    finLimpiarCiclo_(); // round 78: a half finanzas cycle (older data) is superseded by this rebuild; phase 3 starts its own
   }
   const seen = est.gen;
   let fase = est.fase, latest = null, salN = null, primera = true;
   while (fase <= 3) {
     if (!rebuildPuedeIniciar_(fase, Date.now() - t0, primera)) break;
+    const phase3Primera = primera; // round 78: is this the first thing the run does? (then the first finanzas piece always starts)
     primera = false;
     const tF = Date.now();
+    let faseHecha = true;
     if (fase === 1) latest = rebuildReservas();
-    else if (fase === 2) { latest = latest || latestFromRaw_(ss); salN = rebuildFase2_(ss, latest); }
-    else rebuildFinanzas_();
+    else if (fase === 2) { latest = latest || latestFromRaw_(ss); salN = rebuildFase2_(ss, latest); finLimpiarCiclo_(); } // round 78: phase 3 begins a fresh finanzas cycle with the rebuilt Salidas
+    else { const rf = rebuildFinanzas_({ ciclo: true, t0: t0, primera: phase3Primera }); faseHecha = !!(rf && rf.completo); } // round 78: phase 3 is pieced and resumable (FIN_PHASE); REBUILD_PHASE stays 3 until the cycle is complete
+    if (!faseHecha) { const accP = Number(p.getProperty('REBUILD_ACC') || 0) + (Date.now() - tF); p.setProperties({ REBUILD_PHASE: '3', REBUILD_ACC: String(accP) }); bumpDataVer_(); break; }
     fase++;
     bumpDataVer_(); // round 51: each phase wrote tabs that getData reads
     const acc = Number(p.getProperty('REBUILD_ACC') || 0) + (Date.now() - tF);
@@ -1336,7 +1340,7 @@ function rebuildAll(opts) {
   if (fase <= 3) return { completo: false, fase: fase, ms: Date.now() - tFull0 };
   const total = Number(p.getProperty('REBUILD_ACC') || 0);
   p.deleteProperty('REBUILD_PHASE'); p.deleteProperty('REBUILD_ACC'); p.deleteProperty('REBUILD_GEN');
-  if (String(p.getProperty('PENDING_GEN') || '') === seen) { clearRebuildPending_(); p.deleteProperty('FIN_DIRTY'); } // nothing new asked for a rebuild while this one ran (phase 3 just ran the finance step too)
+  if (String(p.getProperty('PENDING_GEN') || '') === seen) { clearRebuildPending_(); } // round 78: FIN_DIRTY is NOT cleared here any more: the finanzas cycle of phase 3 cleared it when it started, so a webhook during the cycle still triggers another one // nothing new asked for a rebuild while this one ran (phase 3 just ran the finance step too)
   if (!salN && salN !== 0) { try { const sh = ss.getSheetByName('Salidas'); salN = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e1) { salN = 0; } }
   rebuildCierre_(ss, latest, salN, total || Date.now() - tFull0);
   return { completo: true, fase: 0, ms: Date.now() - tFull0, sal: salN };
@@ -3267,6 +3271,9 @@ function prepSnap_(props) {
   props = props || {};
   return Object.keys(props).filter(k => /^(MIG_|BITACORA_RULE_V$|REBUILD_PENDING$|PENDING_GEN$)/.test(k)).sort().map(k => k + '=' + props[k]).join('|');
 }
+var PREP_LIMIT_MS = 90000; // round 78: migrations / the Monday file import are skipped (they retry on the next run: all are guarded and idempotent) once the run has used this long
+/** Pure-ish: has this run already used its prep time? (RUN_T0_ = 0 outside a trigger / recalcular run → never) */
+function prepAgotado_() { return !!RUN_T0_ && Date.now() - RUN_T0_ > PREP_LIMIT_MS; }
 function rebuildPrep_(ss) {
   let snap0 = ''; try { snap0 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e0) {}
   const seeded = ensureMapeos_(ss);
@@ -3283,25 +3290,25 @@ function rebuildPrep_(ss) {
   } catch (e) {}
   let staffCh = false;
   try { staffCh = ensureStaffMeals_(ss) === true; } catch (e) { logError_(ss, 'ensureStaffMeals_', e, ''); }
-  try { migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
-  try { migrateCafeUnidad20261202_(ss); } catch (e) { logError_(ss, 'migrateCafeUnidad20261202_', e, ''); } // round 39: Productos 'caf' unit → kg (after the round 37 row exists)
-  try { migrateMantProducto20261201_(ss); } catch (e) { logError_(ss, 'migrateMantProducto20261201_', e, ''); } // round 38: Productos 'mnt' (mantenimiento, no stock) when missing
-  try { migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
-  try { migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
-  try { migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
-  try { migrateArceoTarifas20261211_(ss); } catch (e) { logError_(ss, 'migrateArceoTarifas20261211_', e, ''); } // round 74: Ignacio Arceo Tarifas rows
-  try { migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
-  try { migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
-  try { migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
-  try { migrateCamposR58_(ss); } catch (e) { logError_(ss, 'migrateCamposR58_', e, ''); }
-  try { migrateAfiliadosFH20261206_(ss); } catch (e) { logError_(ss, 'migrateAfiliadosFH20261206_', e, ''); } // round 60: affiliate types from FareHarbor // round 58: 2030239 / 2030240 desayuno, 2030238 café
-  try { migratePagoSemana20261207_(ss); } catch (e) { logError_(ss, 'migratePagoSemana20261207_', e, ''); } // round 63: semana_pago → lunes
-  try { migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
-  try { migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
-  try { migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
-  try { migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
-  try { migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
-  try { migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
+  try { if (!prepAgotado_()) migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
+  try { if (!prepAgotado_()) migrateCafeUnidad20261202_(ss); } catch (e) { logError_(ss, 'migrateCafeUnidad20261202_', e, ''); } // round 39: Productos 'caf' unit → kg (after the round 37 row exists)
+  try { if (!prepAgotado_()) migrateMantProducto20261201_(ss); } catch (e) { logError_(ss, 'migrateMantProducto20261201_', e, ''); } // round 38: Productos 'mnt' (mantenimiento, no stock) when missing
+  try { if (!prepAgotado_()) migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
+  try { if (!prepAgotado_()) migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
+  try { if (!prepAgotado_()) migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
+  try { if (!prepAgotado_()) migrateArceoTarifas20261211_(ss); } catch (e) { logError_(ss, 'migrateArceoTarifas20261211_', e, ''); } // round 74: Ignacio Arceo Tarifas rows
+  try { if (!prepAgotado_()) migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
+  try { if (!prepAgotado_()) migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
+  try { if (!prepAgotado_()) migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
+  try { if (!prepAgotado_()) migrateCamposR58_(ss); } catch (e) { logError_(ss, 'migrateCamposR58_', e, ''); }
+  try { if (!prepAgotado_()) migrateAfiliadosFH20261206_(ss); } catch (e) { logError_(ss, 'migrateAfiliadosFH20261206_', e, ''); } // round 60: affiliate types from FareHarbor // round 58: 2030239 / 2030240 desayuno, 2030238 café
+  try { if (!prepAgotado_()) migratePagoSemana20261207_(ss); } catch (e) { logError_(ss, 'migratePagoSemana20261207_', e, ''); } // round 63: semana_pago → lunes
+  try { if (!prepAgotado_()) migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
+  try { if (!prepAgotado_()) migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
+  try { if (!prepAgotado_()) migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
+  try { if (!prepAgotado_()) migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
+  try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
+  try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}
   if (seeded || staffCh || snap1 !== snap0) bumpDataVer_();
@@ -3309,7 +3316,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -3368,32 +3375,104 @@ function rebuildFinanzasCuerpo_() {
   }
   try { // round 43: nothing changed since the last finance run → skip the expensive part (migrations and checks above still ran)
     const all = PropertiesService.getScriptProperties().getProperties();
-    if (!finDebeCorrer_(all, Date.now())) return { omitido: true };
-    PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); // cleared at the start: a webhook arriving meanwhile sets it again
+    // round 78: a half cycle ALWAYS continues (new FIN_DIRTY / webhooks never restart it); FIN_DIRTY is cleared when a NEW cycle starts (finCiclo_), so a webhook arriving meanwhile triggers another cycle afterwards
+    if (!finEnCurso_(all) && !finDebeCorrer_(all, Date.now())) return { omitido: true };
   } catch (e) {}
-  return rebuildFinanzas_();
+  const rf = rebuildFinanzas_({ ciclo: true, t0: RUN_T0_ });
+  return rf && rf.parcial ? { parcial: true, pieza: rf.pieza } : rf;
 }
 /** A phased rebuild is half done (checkpoint saved and still pending)? */
 function rebuildEnCurso_() {
   try { const o = PropertiesService.getScriptProperties().getProperties(); const n = Number(o.REBUILD_PHASE); return o.REBUILD_PENDING === '1' && (n === 2 || n === 3); } catch (e) { return false; }
 }
 
-/** Round 61: step recorder for rebuildFinanzas_. fm(name) marks the time since the previous mark; fm(null) stores {at,total,steps} in Script Property T_FIN_STEPS. Never throws. */
-function finMarks_(t0) {
+/** Round 61: step recorder for rebuildFinanzas_. fm(name) marks the time since the previous mark; fm(null) stores {at,total,steps} in Script Property T_FIN_STEPS. Never throws.
+ *  Round 78: optional prev (steps of earlier pieces of the same cycle), acc0 (ms of those pieces), cyc (cycle id) and prefix ('p2 ') so the record covers the whole cycle. */
+function finMarks_(t0, prev, acc0, cyc, prefix) {
   let last = t0; const steps = [];
   return function (name) {
     try {
       const now = Date.now();
-      if (name === null) { PropertiesService.getScriptProperties().setProperty('T_FIN_STEPS', JSON.stringify({ at: new Date().toISOString(), total: now - t0, steps: steps })); return; }
-      steps.push([String(name), now - last]); last = now;
+      if (name === null) { const o = { at: new Date().toISOString(), total: (acc0 || 0) + now - t0, steps: (prev || []).concat(steps) }; if (cyc) o.cyc = cyc; PropertiesService.getScriptProperties().setProperty('T_FIN_STEPS', JSON.stringify(o)); return; }
+      steps.push([(prefix || '') + String(name), now - last]); last = now;
     } catch (e) {}
   };
 }
 
-function rebuildFinanzas_(opts) {
-  const tFin0 = Date.now(); // round 46
-  const fm = finMarks_(tFin0); // round 61: step timings → Script Property T_FIN_STEPS (Sistema tab)
+// ---- Round 78: finanzas in resumable PIECES (like the Round 54 phases of rebuildAll) ----
+// Why: on slow Google days one run doing finanzas (+ prep migrations + a full-rebuild phase + warm-up) passed the 6-min limit ("Exceeded maximum execution time").
+// A CYCLE = piece 1 (pay: Eventuales, Resumen semanal, Externos) → piece 2 (tour costs: Costos salida + the Estimados weekly close) → piece 3 (Stock + Control días).
+// Each piece reads its inputs from the source tabs (and piece 3 re-reads Estimados, written by piece 2) and writes ITS tabs in one go; nothing stops inside a piece.
+// Checkpoint in Script Properties: FIN_PHASE (next piece 1..3; set when the cycle starts, absent = no cycle), FIN_GEN (cycle id), FIN_ACC (ms so far → T_FIN).
+// A cycle always finishes (new FIN_DIRTY / webhooks never restart it); a FIN_DIRTY set meanwhile triggers ANOTHER cycle afterwards (finDebeCorrer_).
+var FIN_BUDGET_MS = 240000;                       // a piece only starts while the run has used less than this minus its reserve
+var FIN_RESERVE_MS = { 1: 0, 2: 90000, 3: 60000 }; // piece 2 (costs) is the heaviest: only in the same run when < 150 s were used; piece 3 when < 180 s
+/** Pure: checkpoint → {pieza (next piece), gen, nuevo (no cycle in progress)} */
+function finEstado_(props) {
+  props = props || {};
+  const n = Number(props.FIN_PHASE);
+  if (n >= 1 && n <= 3) return { pieza: n, gen: String(props.FIN_GEN || ''), nuevo: false };
+  return { pieza: 1, gen: '', nuevo: true };
+}
+/** Pure: may piece `pieza` start now? The first piece of a run always starts. */
+function finPuedeIniciar_(pieza, elapsedMs, primeraDeLaCorrida) {
+  if (primeraDeLaCorrida) return true;
+  return elapsedMs < FIN_BUDGET_MS - (FIN_RESERVE_MS[pieza] || 0);
+}
+/** Pure: is a finanzas cycle half done? (getData flag, gate of cerrarReporte / markPaid) */
+function finEnCurso_(props) { props = props || {}; const n = Number(props.FIN_PHASE); return n >= 1 && n <= 3; }
+function finLimpiarCiclo_() { try { const p = PropertiesService.getScriptProperties(); p.deleteProperty('FIN_PHASE'); p.deleteProperty('FIN_GEN'); p.deleteProperty('FIN_ACC'); } catch (e) {} }
+/** End of a complete cycle / one-shot: bookkeeping (LAST_FIN, T_FIN = whole cycle, FIN_AT) + DATA_VER. */
+function finCierre_(today, ms) {
+  try { const pp = PropertiesService.getScriptProperties(); pp.setProperty('LAST_FIN', new Date().toISOString()); pp.setProperty('LAST_FIN_DAY', today); } catch (e) {} // round 43
+  tiempoRec_('T_FIN', ms); // round 46 (round 78: total of the cycle, all pieces)
+  try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
+  bumpDataVer_(); // round 51: after every finance write (tabs + FIN_AT), so a reader that sees the new version sees the new data
+}
+/** Runs (or resumes) a finanzas cycle: pieces while the run has time. → {completo:true, eventuales, costos, stock} | {completo:false, parcial:true, pieza (next)}. opts: t0 (run start), primera (default true), forzar. */
+function finCiclo_(opts) {
+  opts = opts || {};
+  const p = PropertiesService.getScriptProperties();
+  const t0 = opts.t0 || RUN_T0_ || Date.now();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const est = finEstado_(p.getProperties());
+  let gen = est.gen;
+  if (est.nuevo) {
+    gen = String(Date.now()) + '.' + Math.floor(Math.random() * 1e6);
+    p.setProperties({ FIN_GEN: gen, FIN_ACC: '0', FIN_PHASE: '1' }); // checkpoint BEFORE piece 1: a crash inside it is retried by the next run
+    p.deleteProperty('FIN_DIRTY'); // cleared at the START of a cycle: a webhook arriving meanwhile sets it again → another cycle afterwards
+  }
+  let pieza = est.pieza, primera = opts.primera !== false, acc = Number(p.getProperty('FIN_ACC') || 0), res = {}, today = '';
+  while (pieza <= 3) {
+    if (!finPuedeIniciar_(pieza, Date.now() - t0, primera)) break;
+    primera = false;
+    const tP = Date.now();
+    const r = finPieza_(ss, Object.assign({}, opts, { pieza: pieza, gen: gen, acc: acc }));
+    Object.assign(res, r); if (r && r.today) today = r.today;
+    acc += Date.now() - tP;
+    pieza++;
+    bumpDataVer_(); // each piece wrote tabs that getData reads
+    if (pieza <= 3) p.setProperties({ FIN_PHASE: String(pieza), FIN_ACC: String(acc) }); else p.setProperty('FIN_ACC', String(acc));
+  }
+  if (pieza <= 3) return { completo: false, parcial: true, pieza: pieza };
+  finCierre_(today || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), acc);
+  finLimpiarCiclo_();
+  delete res.today;
+  return Object.assign({ completo: true }, res);
+}
+/** Finanzas. Without opts.ciclo = the one-shot (all pieces, then bookkeeping; also supersedes a half cycle). opts.ciclo = run / resume the pieced cycle (see above). opts.forzar = week (Monday) whose Estimados close is forced. */
+function rebuildFinanzas_(opts) {
+  if (opts && opts.ciclo) return finCiclo_(opts);
+  const r = finPieza_(SpreadsheetApp.getActiveSpreadsheet(), Object.assign({}, opts || {}, { pieza: 0 })); delete r.today; return r;
+}
+
+/** One piece (opts.pieza 1 pay · 2 tour costs · 3 stock + Control días) or, with pieza 0, everything in one go (byte-identical to the pre-Round-78 function). */
+function finPieza_(ss, opts) {
+  const P = (opts && opts.pieza) || 0, w1 = P === 0 || P === 1, w2 = P === 0 || P === 2, w3 = P === 0 || P === 3;
+  const tFin0 = Date.now(); // round 46
+  let prevSteps = [];
+  if (P > 1) { try { const o = JSON.parse(PropertiesService.getScriptProperties().getProperty('T_FIN_STEPS') || 'null'); if (o && o.cyc && o.cyc === opts.gen) prevSteps = o.steps || []; } catch (eP) {} }
+  const fm = finMarks_(tFin0, prevSteps, P ? (opts.acc || 0) : 0, P ? opts.gen : '', P ? 'p' + P + ' ' : ''); // round 61: step timings → Script Property T_FIN_STEPS (Sistema tab); round 78: whole cycle
   const M = loadMapeos_(ss);
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   const productos = loadProductos_(ss);
@@ -3428,7 +3507,7 @@ function rebuildFinanzas_(opts) {
   const trTarifa = Number(cfgG.transporte_hotel) >= 0 && String(cfgG.transporte_hotel || '') !== '' ? Number(cfgG.transporte_hotel) : TRANSPORTE_HOTEL_DEFAULT;
   let trAsg = {};
   let ramAsg = {}; // round 68: La Ramona rental per departure
-  try { const resAll = readTab_(ss, 'Reservas', RES_HEADERS); trAsg = transporteAsignar_(transporteBookings_(resAll), trTarifa); ramAsg = ramonaPorSalida_(resAll, salidas, cfgG); } catch (eT) { logError_(ss, 'Transporte', eT, ''); }
+  if (w2) try { const resAll = readTab_(ss, 'Reservas', RES_HEADERS); trAsg = transporteAsignar_(transporteBookings_(resAll), trTarifa); ramAsg = ramonaPorSalida_(resAll, salidas, cfgG); } catch (eT) { logError_(ss, 'Transporte', eT, ''); }
   const cafeCompras = compras.filter(c => String(c[3]) === 'caf' && c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: 'caf', cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
   fm('lecturas');
   const done = salidas.filter(s => fmtDate_(s[6], 'yyyy-MM-dd') <= today);
@@ -3439,7 +3518,8 @@ function rebuildFinanzas_(opts) {
     const barco = barcos[String(s[1])] || '';
     const b = bitBy[pk] || [];
     const sg = String(s[SAL_SG] || '') === 'sí'; // round 69: Santiago-only departure: every automatic cost is 0
-    const p = payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow, sg, rentasBy[pk] || { by: {}, extra: [] });
+    const p = w1 || w2 ? payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow, sg, rentasBy[pk] || { by: {}, extra: [] }) : { pay: [], ext: [], extMonto: 0 }; // round 78: piece 3 (stock) needs no pay
+    if (P === 1) { p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x)); return; } // piece 1 = pay only
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
     const bitG = {}; // round 41: litres per boat group (the bitácora's boat; no known boat → the Tours Barco group)
     b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) { gasBit += Number(x[8]); const gg = gasGrupo_(x[BIT_BARCO]), g2 = GAS_GRUPOS_.indexOf(gg) >= 0 ? gg : barco; bitG[g2] = (bitG[g2] || 0) + Number(x[8]); } });
@@ -3480,7 +3560,8 @@ function rebuildFinanzas_(opts) {
   fm('salidas (' + costos.length + ')');
   // Round 37: gasolina / fruta / café = ESTIMATE of the departure's week (Estimados tab). Closed weeks are closed first (idempotent), so next week's estimate is already in force.
   const estSeed = estSeed_(cfgG), umbral = Number(cfgG.estimado_umbral) >= 0 ? Number(cfgG.estimado_umbral) : EST_UMBRAL_DEFAULT;
-  let estRows = loadEstimados_(ss), estDirty = false;
+  let estRows = P === 1 ? [] : loadEstimados_(ss), estDirty = false; // round 78: piece 3 re-reads the Estimados tab that piece 2 wrote (closes are done there)
+  if (w2) { // round 78: the weekly close + the estimate-based costs belong to piece 2
   const cierres = estSemanasPendientes_(estRows, today); if (opts && opts.forzar && cierres.indexOf(opts.forzar) < 0) cierres.push(opts.forzar);
   const estCompras = compras.filter(c => c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: String(c[3]), cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
   const cafeAj = ajustes.filter(a => a[0] !== '' && (String(a[1]) === 'caf' || String(a[3] || '') === 'Inventario completo')).map(a => ({ fecha: ymd_(a[0]), cant: Number(a[2]) || 0, mot: String(a[3] || ''), prod: String(a[1]) }));
@@ -3511,10 +3592,13 @@ function rebuildFinanzas_(opts) {
     x.row[10] = r2_(mx); x.row[11] = r2_(fru); x.row[22] = r2_(cafe); x.row[23] = cafeG; x.row[14] = r2_(tot); x.row[15] = x.ingreso ? Math.round(tot / x.ingreso * 1000) / 10 : '';
     x.row[20] = g ? g.l : ''; x.row[21] = gasFuenteText_(g);
   });
+  } else if (P === 3) { // piece 3: only the café stock consumption (same grams as the cost), from the saved Estimados
+    gasAux.forEach(x => { const cafeG = x.cafeOn ? estimadosDe_(estRows, x.dia, estSeed).cafe_g : 0; if (cafeG > 0) consumoTot.caf = (consumoTot.caf || 0) + cafeKg_(true, cafeG); });
+  }
 
   fm('estimados');
   // Stock
-  const stock = productos.filter(p => p.stock).map(p => {
+  const stock = !w3 ? [] : productos.filter(p => p.stock).map(p => {
     const comp = compras.filter(c => String(c[3]) === p.id).reduce((a, c) => a + (Number(c[4]) || 0), 0);
     const aj = ajustes.filter(a => String(a[1]) === p.id).reduce((a, x) => a + (Number(x[2]) || 0), 0);
     const con = consumoTot[p.id] || 0;
@@ -3523,7 +3607,7 @@ function rebuildFinanzas_(opts) {
   });
 
   // Pay adjustments join the Eventuales as their own lines (same pay week as the departure date)
-  ajusteEvRows_(ajs, salByAv, payDow, today).forEach(x => ev.push(x));
+  if (w1) ajusteEvRows_(ajs, salByAv, payDow, today).forEach(x => ev.push(x));
 
   // Weekly summary
   const sum = {};
@@ -3546,18 +3630,17 @@ function rebuildFinanzas_(opts) {
   costos.sort((a, b) => (b[1] + b[2]).localeCompare(a[1] + a[2]));
   ext.sort((a, b) => (b[0] + b[1]).localeCompare(a[0] + a[1]));
   fm('cálculo');
-  writeTab_(ss, 'Stock', STOCK_HEADERS, stock); fm('escribir Stock');
-  writeTab_(ss, 'Eventuales', EV_HEADERS, ev); fm('escribir Eventuales');
-  writeTab_(ss, 'Resumen semanal', RESUMEN_HEADERS, resumen); fm('escribir Resumen semanal');
-  writeTab_(ss, 'Externos', EXT_HEADERS, ext); fm('escribir Externos');
-  writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos); fm('escribir Costos salida');
-  rebuildControl(); fm('Control días');
-  try { const pp = PropertiesService.getScriptProperties(); pp.setProperty('LAST_FIN', new Date().toISOString()); pp.setProperty('LAST_FIN_DAY', today); } catch (e) {} // round 43
-  tiempoRec_('T_FIN', Date.now() - tFin0); // round 46
+  if (w3) { writeTab_(ss, 'Stock', STOCK_HEADERS, stock); fm('escribir Stock'); }
+  if (w1) {
+    writeTab_(ss, 'Eventuales', EV_HEADERS, ev); fm('escribir Eventuales');
+    writeTab_(ss, 'Resumen semanal', RESUMEN_HEADERS, resumen); fm('escribir Resumen semanal');
+    writeTab_(ss, 'Externos', EXT_HEADERS, ext); fm('escribir Externos');
+  }
+  if (w2) { writeTab_(ss, 'Costos salida', COSTO_HEADERS, costos); fm('escribir Costos salida'); }
+  if (w3) { rebuildControl(); fm('Control días'); }
   fm(null); // round 61: write T_FIN_STEPS
-  try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {} // getData compares Salidas 'Actualizado' with this (stale flag)
-  bumpDataVer_(); // round 51: after every finance write (tabs + FIN_AT), so a reader that sees the new version sees the new data
-  return { eventuales: ev.length, costos: costos.length, stock: stock.length };
+  if (P === 0) { finCierre_(today, Date.now() - tFin0); finLimpiarCiclo_(); } // one-shot: bookkeeping now (a pieced cycle does it after piece 3); a half cycle is superseded
+  return { eventuales: ev.length, costos: costos.length, stock: stock.length, today: today };
 }
 function r2_(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 let TOURS_CACHE_ = null;
@@ -4102,4 +4185,4 @@ function sheet_(ss, name, headers) {
 if (typeof module !== 'undefined') module.exports = { RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rebuildEnCurso_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };

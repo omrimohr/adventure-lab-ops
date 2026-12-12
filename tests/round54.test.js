@@ -209,7 +209,8 @@ test('phased rebuild: 3 runs, checkpoint after each, pending cleared only at the
   const r1 = oneRun(b); assert.deepStrictEqual([r1.completo, r1.fase], [false, 2]);
   assert.strictEqual(b.fe.props.REBUILD_PHASE, '2'); assert.strictEqual(b.fe.props.REBUILD_PENDING, '1'); assert.strictEqual(b.G.ctx.rebuildEnCurso_(), true);
   const r2 = oneRun(b); assert.deepStrictEqual([r2.completo, r2.fase], [false, 3]); assert.strictEqual(b.fe.props.REBUILD_PENDING, '1');
-  const r3 = oneRun(b); assert.strictEqual(r3.completo, true);
+  let r3 = oneRun(b); for (let i = 0; i < 6 && !r3.completo; i++) r3 = oneRun(b); // round 78: phase 3 (finanzas) is pieced: with an hour 'used' each run does ONE piece
+  assert.strictEqual(r3.completo, true);
   assert.strictEqual(b.fe.props.REBUILD_PENDING, undefined, 'cleared by the last phase'); assert.strictEqual(b.fe.props.REBUILD_PHASE, undefined);
   assert.ok(b.fe.props.LAST_FULL && b.fe.props.T_FULL, 'bookkeeping at the end');
   assert.deepStrictEqual(J(tabDump(b)), J(tabDump(a)), 'same tabs as the one-shot rebuild'); // J: Estimados rows come from each sandbox realm
@@ -225,16 +226,16 @@ test('phased rebuild: a new REBUILD_PENDING during the run restarts from phase 1
   e.G.ctx.setRebuildPending_(); // a webhook / config change asked for a new rebuild
   assert.strictEqual(J(e.G.ctx.rebuildEstado_(e.G.ctx.PropertiesService.getScriptProperties().getProperties())).fase, 1);
   const r = oneRun(e); assert.deepStrictEqual([r.completo, r.fase], [false, 2], 'restarted: phase 1 again');
-  oneRun(e); oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, undefined);
+  for (let i = 0; i < 8 && e.fe.props.REBUILD_PENDING; i++) oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, undefined);
   // pending set while the last phase runs (rebuildFinanzas_ calls it, like a migration would)
   const f = env(); f.G.ctx.setRebuildPending_(); const orig = f.G.ctx.rebuildFinanzas_;
-  f.G.ctx.rebuildFinanzas_ = function (o) { const x = orig.call(this, o); f.G.ctx.setRebuildPending_(); return x; };
-  oneRun(f); oneRun(f); const rl = oneRun(f);
+  f.G.ctx.rebuildFinanzas_ = function (o) { const x = orig.call(this, o); if (!x || x.completo !== false) f.G.ctx.setRebuildPending_(); return x; };
+  let rl = oneRun(f); for (let i = 0; i < 8 && !rl.completo; i++) rl = oneRun(f);
   assert.strictEqual(rl.completo, true); assert.strictEqual(f.fe.props.REBUILD_PENDING, '1', 'not cleared: something new asked meanwhile'); assert.strictEqual(f.fe.props.REBUILD_PHASE, undefined);
 });
 test('phased rebuild: started without pending (seeded) marks it pending first; recalcular reports parcial', () => {
   const e = env(); assert.strictEqual(e.fe.props.REBUILD_PENDING, undefined);
-  oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, '1'); oneRun(e); oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, undefined);
+  oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, '1'); for (let i = 0; i < 8 && e.fe.props.REBUILD_PENDING; i++) oneRun(e); assert.strictEqual(e.fe.props.REBUILD_PENDING, undefined);
   const g = env(); g.G.ctx.setRebuildPending_(); g.G.ctx.REBUILD_BUDGET_MS; vm.runInContext('REBUILD_BUDGET_MS = 0', g.G.ctx);
   const r1 = g.api('recalcular', ['0000']); assert.strictEqual(r1.ok, true); assert.deepStrictEqual([r1.result.full, r1.result.parcial], [true, true]);
   assert.strictEqual(g.fe.props.REBUILD_PHASE, '2');

@@ -620,7 +620,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v71';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v72';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -652,6 +652,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
+  S.rebuildPending=!!(d.rebuildPending||d.finEnCurso); // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild
   S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;

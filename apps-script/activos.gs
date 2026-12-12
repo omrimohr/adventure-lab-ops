@@ -659,8 +659,12 @@ function migrateActivosArchivos20261211_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MIG_R76_FILES') === '1') return { skipped: true };
   if (props.getProperty('MIG_R75_ACT') !== '1') return { esperando: true };
-  if (!props.getProperty('MONDAY_TOKEN')) return actImportarArchivos_(ss, {});
-  const r = actImportarArchivos_(ss, {});
+  // round 78: respect the run budget (a 60 s import after a long run could push it past the 6-min limit): skip when the run has already used > 60 s, else shrink the time box to what is left of the prep time
+  const used = (typeof RUN_T0_ !== 'undefined' && RUN_T0_) ? Date.now() - RUN_T0_ : 0;
+  if (used > 60000) return { aplazado: true };
+  const io = used > 0 ? { budget: Math.max(10000, Math.min(ACT_FILES_BUDGET_MS, PREP_LIMIT_MS - used)) } : {};
+  if (!props.getProperty('MONDAY_TOKEN')) return actImportarArchivos_(ss, io);
+  const r = actImportarArchivos_(ss, io);
   if (r.ok && r.pendientes === 0) props.setProperty('MIG_R76_FILES', '1');
   return r;
 }

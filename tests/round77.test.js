@@ -5,8 +5,9 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 const html = read('docs/index.html'), sw = read('docs/sw.js'), code = read('apps-script/Code.gs');
 const E = loadNew().ex;
 
-test('round 77: APP_VER v71 = CACHE al-ops-v71', () => {
-  assert.ok(/const APP_VER='v71'/.test(html) && /const CACHE = 'al-ops-v71'/.test(sw));
+test('round 77: APP_VER = CACHE (v71 or later)', () => {
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1];
+  assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0 && Number(v.slice(1)) >= 71);
 });
 test('ACT_HEADERS: cid column stays 12, Round 76b columns kept, new ones appended at the END', () => {
   const h = E.ACT_HEADERS;

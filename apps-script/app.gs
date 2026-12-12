@@ -626,9 +626,15 @@ function withLock_(fn) {
   lock.waitLock(25000);
   try { return fn(); } finally { try { lock.releaseLock(); } catch (e) {} }
 }
+/** Round 78: message while a finanzas cycle (or a phased full rebuild) is half done; markPaid / cerrarReporte refuse with it (re-checked inside the lock) */
+const RECALC_MSG_ = 'Recalculando costos, intenta en unos minutos';
+function recalcEnCurso_() {
+  try { const o = PropertiesService.getScriptProperties().getProperties(); return finEnCurso_(o) || rebuildEnCurso_(); } catch (e) { return false; }
+}
 function rebuildFin_() {
-  const r = rebuildFinanzas_(); // not rebuildFinanzas(): a pending full rebuild is left to the 15-min trigger
-  try { PropertiesService.getScriptProperties().setProperty('FIN_AT', String(Date.now())); } catch (e) {}
+  // round 78: finanzas runs as the pieced cycle (budget 240 s from now). Small app writes normally finish all three pieces here; if Google is slow and the cycle
+  // does not finish, the checkpoint (FIN_PHASE) stays and the 15-min trigger continues it (the write already set FIN_DIRTY → another cycle follows). A half cycle already in progress is CONTINUED, never restarted.
+  const r = rebuildFinanzas_({ ciclo: true, t0: Date.now() }); // not rebuildFinanzas(): a pending full rebuild is left to the 15-min trigger. FIN_AT / bookkeeping are written by the last piece
   bumpDataVer_(); // round 51
   return r;
 }
@@ -657,8 +663,8 @@ function recalcular(pin) {
     const ss = ss_();
     try { rebuildPrep_(ss); } catch (e) { logError_(ss, 'recalcular (prep)', e, ''); } // version checks / migrations may set REBUILD_PENDING
     const full = isRebuildPending_();
-    try { PropertiesService.getScriptProperties().deleteProperty('FIN_DIRTY'); } catch (e) {}
-    const r = full ? rebuildAll({ fases: true }) : (rebuildFinanzas_(), { completo: true }); // round 54: phased (checkpoint); the last phase clears REBUILD_PENDING and records LAST_FULL / LAST_FIN
+    // round 78: FIN_DIRTY is cleared by the cycle itself when a NEW one starts (a half cycle continues and keeps the flag)
+    const r = full ? rebuildAll({ fases: true }) : rebuildFinanzas_({ ciclo: true, t0: t0 }); // round 54: phased (checkpoint); the last phase clears REBUILD_PENDING and records LAST_FULL / LAST_FIN
     tiempoRec_('T_RECALC', Date.now() - t0); // round 46
     if (r.completo) gdWarm_(ss, t0); // round 54
     return { ok: true, full: full, ms: Date.now() - t0, parcial: !r.completo };
@@ -1147,7 +1153,7 @@ function getData(pin, desde, hasta, opts) {
     rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
     tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff, rentasSug: sh.rentasSug || { empresas: [], barcos: [] },
     activos: sh.act ? { nd: sh.act.nd, hoy: sh.act.hoy } : null,
-    comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1',
+    comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1', finEnCurso: finEnCurso_(sist), // round 78: a finanzas cycle is half done (per request, never cached)
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
   const total = Date.now() - tGet0;
@@ -1673,6 +1679,7 @@ function addComida(pin, p) {
 function markPaid(pin, weekStart, name, monto, cidIn) {
   const u = auth_(pin, 'pagar');
   return withLock_(() => {
+    if (recalcEnCurso_()) throw new Error(RECALC_MSG_); // round 78: pay amounts are being recalculated
     const ss = ss_(), ws = validYmd_(weekStart), n = clean_(name, 80), m = Number(monto);
     if (!ws || !n) throw new Error('Datos incompletos');
     if (!isFinite(m) || m < 0) throw new Error('Monto inválido');
@@ -2665,6 +2672,7 @@ function cerrarReporte(pin, lunes) {
   if (u.rol !== 'admin') throw new Error('Solo admin puede cerrar la semana');
   const l = rptWeek_(lunes);
   return withLock_(() => {
+    if (recalcEnCurso_()) throw new Error(RECALC_MSG_); // round 78: re-checked inside the lock
     const ss = ss_(), today = today_();
     if (today < addDays_(l, 6)) throw new Error('La semana aún no termina');
     const cur = rptRows_(ss).filter(r => r.semana === l)[0];
