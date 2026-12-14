@@ -1328,9 +1328,11 @@ function rebuildAll(opts) {
     primera = false;
     const tF = Date.now();
     let faseHecha = true;
+    bc_('rebuildAll fase ' + fase);
     if (fase === 1) latest = rebuildReservas();
     else if (fase === 2) { latest = latest || latestFromRaw_(ss); salN = rebuildFase2_(ss, latest); finLimpiarCiclo_(); } // round 78: phase 3 begins a fresh finanzas cycle with the rebuilt Salidas
     else { const rf = rebuildFinanzas_({ ciclo: true, t0: t0, primera: phase3Primera }); faseHecha = !!(rf && rf.completo); } // round 78: phase 3 is pieced and resumable (FIN_PHASE); REBUILD_PHASE stays 3 until the cycle is complete
+    bc_('ok rebuildAll fase ' + fase);
     if (!faseHecha) { const accP = Number(p.getProperty('REBUILD_ACC') || 0) + (Date.now() - tF); p.setProperties({ REBUILD_PHASE: '3', REBUILD_ACC: String(accP) }); bumpDataVer_(); break; }
     fase++;
     bumpDataVer_(); // round 51: each phase wrote tabs that getData reads
@@ -3276,7 +3278,9 @@ var PREP_LIMIT_MS = 90000; // round 78: migrations / the Monday file import are 
 function prepAgotado_() { return !!RUN_T0_ && Date.now() - RUN_T0_ > PREP_LIMIT_MS; }
 function rebuildPrep_(ss) {
   let snap0 = ''; try { snap0 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e0) {}
+  bc_('prep ensureMapeos_');
   const seeded = ensureMapeos_(ss);
+  bc_('prep reglas');
   try { // bitácora rule v2 (all items except rentals) + 'Sin recurso asignado': recompute Salidas once
     const props = PropertiesService.getScriptProperties();
     if (bitacoraRuleStale_(props.getProperty('BITACORA_RULE_V'))) { try { markBitacoraSi_(ss); } catch (e) { logError_(ss, 'markBitacoraSi', e, ''); } setRebuildPending_(); props.setProperty('BITACORA_RULE_V', BITACORA_RULE_V); }
@@ -3289,26 +3293,27 @@ function rebuildPrep_(ss) {
     else if (rsv && rsv.getMaxColumns() < RES_HEADERS.length) setRebuildPending_();
   } catch (e) {}
   let staffCh = false;
+  bc_('prep ensureStaffMeals_');
   try { staffCh = ensureStaffMeals_(ss) === true; } catch (e) { logError_(ss, 'ensureStaffMeals_', e, ''); }
-  try { if (!prepAgotado_()) migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
-  try { if (!prepAgotado_()) migrateCafeUnidad20261202_(ss); } catch (e) { logError_(ss, 'migrateCafeUnidad20261202_', e, ''); } // round 39: Productos 'caf' unit → kg (after the round 37 row exists)
-  try { if (!prepAgotado_()) migrateMantProducto20261201_(ss); } catch (e) { logError_(ss, 'migrateMantProducto20261201_', e, ''); } // round 38: Productos 'mnt' (mantenimiento, no stock) when missing
-  try { if (!prepAgotado_()) migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
-  try { if (!prepAgotado_()) migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
-  try { if (!prepAgotado_()) migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
-  try { if (!prepAgotado_()) migrateArceoTarifas20261211_(ss); } catch (e) { logError_(ss, 'migrateArceoTarifas20261211_', e, ''); } // round 74: Ignacio Arceo Tarifas rows
-  try { if (!prepAgotado_()) migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
-  try { if (!prepAgotado_()) migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
-  try { if (!prepAgotado_()) migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
-  try { if (!prepAgotado_()) migrateCamposR58_(ss); } catch (e) { logError_(ss, 'migrateCamposR58_', e, ''); }
-  try { if (!prepAgotado_()) migrateAfiliadosFH20261206_(ss); } catch (e) { logError_(ss, 'migrateAfiliadosFH20261206_', e, ''); } // round 60: affiliate types from FareHarbor // round 58: 2030239 / 2030240 desayuno, 2030238 café
-  try { if (!prepAgotado_()) migratePagoSemana20261207_(ss); } catch (e) { logError_(ss, 'migratePagoSemana20261207_', e, ''); } // round 63: semana_pago → lunes
-  try { if (!prepAgotado_()) migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
-  try { if (!prepAgotado_()) migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
-  try { if (!prepAgotado_()) migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
-  try { if (!prepAgotado_()) migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
-  try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
-  try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
+  bc_('prep migrateCafeProducto20261130_'); try { if (!prepAgotado_()) migrateCafeProducto20261130_(ss); } catch (e) { logError_(ss, 'migrateCafeProducto20261130_', e, ''); } // round 37: Productos 'caf' (café, stock) when missing
+  bc_('prep migrateCafeUnidad20261202_'); try { if (!prepAgotado_()) migrateCafeUnidad20261202_(ss); } catch (e) { logError_(ss, 'migrateCafeUnidad20261202_', e, ''); } // round 39: Productos 'caf' unit → kg (after the round 37 row exists)
+  bc_('prep migrateMantProducto20261201_'); try { if (!prepAgotado_()) migrateMantProducto20261201_(ss); } catch (e) { logError_(ss, 'migrateMantProducto20261201_', e, ''); } // round 38: Productos 'mnt' (mantenimiento, no stock) when missing
+  bc_('prep migrateTrasladoCampos20261126_'); try { if (!prepAgotado_()) migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
+  bc_('prep migrateTrasladoTarifas20261126_'); try { if (!prepAgotado_()) migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
+  bc_('prep migratePersonasPrivado20261127_'); try { if (!prepAgotado_()) migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
+  bc_('prep migrateArceoTarifas20261211_'); try { if (!prepAgotado_()) migrateArceoTarifas20261211_(ss); } catch (e) { logError_(ss, 'migrateArceoTarifas20261211_', e, ''); } // round 74: Ignacio Arceo Tarifas rows
+  bc_('prep migrateTarifas4h20261202_'); try { if (!prepAgotado_()) migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
+  bc_('prep migrateConteoInicial20261201_'); try { if (!prepAgotado_()) migrateConteoInicial20261201_(ss); } catch (e) { logError_(ss, 'migrateConteoInicial20261201_', e, ''); } // round 47: opening stock count (Jesús' 5 purchases)
+  bc_('prep migrateTransporteCampo20261204_'); try { if (!prepAgotado_()) migrateTransporteCampo20261204_(ss); } catch (e) { logError_(ss, 'migrateTransporteCampo20261204_', e, ''); } // round 49: Campos 1984206 → 'transporte'
+  bc_('prep migrateCamposR58_'); try { if (!prepAgotado_()) migrateCamposR58_(ss); } catch (e) { logError_(ss, 'migrateCamposR58_', e, ''); }
+  bc_('prep migrateAfiliadosFH20261206_'); try { if (!prepAgotado_()) migrateAfiliadosFH20261206_(ss); } catch (e) { logError_(ss, 'migrateAfiliadosFH20261206_', e, ''); } // round 60: affiliate types from FareHarbor // round 58: 2030239 / 2030240 desayuno, 2030238 café
+  bc_('prep migratePagoSemana20261207_'); try { if (!prepAgotado_()) migratePagoSemana20261207_(ss); } catch (e) { logError_(ss, 'migratePagoSemana20261207_', e, ''); } // round 63: semana_pago → lunes
+  bc_('prep migrateCafeGramos20261207_'); try { if (!prepAgotado_()) migrateCafeGramos20261207_(ss); } catch (e) { logError_(ss, 'migrateCafeGramos20261207_', e, ''); } // round 63: cafe_gramos_salida → 250
+  bc_('prep migrateConceptoBarraYak20261207_'); try { if (!prepAgotado_()) migrateConceptoBarraYak20261207_(ss); } catch (e) { logError_(ss, 'migrateConceptoBarraYak20261207_', e, ''); } // round 63: Conceptos 'Consumo barra Yak'
+  bc_('prep migrateActivosSeed20261211_'); try { if (!prepAgotado_()) migrateActivosSeed20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosSeed20261211_', e, ''); } // round 75: Activos import from Monday
+  bc_('prep migrateActivosArchivos20261211_'); try { if (!prepAgotado_()) migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
+  bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
+  bc_('prep migrateHoraExtra20261126_'); try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}
   if (seeded || staffCh || snap1 !== snap0) bumpDataVer_();
@@ -3316,7 +3321,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -3337,29 +3342,93 @@ function esErrorTemporal_(err) {
   return /Service Spreadsheets failed|Service (Spreadsheets|Drive|Properties|Cache|Lock)\b[^]*\b(failed|timed out|unavailable)|Service error: (Spreadsheets|Drive)|Service timed out|Server error occurred|We.re sorry, a server error|Internal error encountered|temporarily unavailable|Too many simultaneous invocations/i.test(m);
 }
 const ERROR_TEMPORAL_TXT = 'Error temporal de Google (se reintenta)';
+
+// ---- Round 79: breadcrumbs of the 15-min trigger run. A run killed by Google ("Exceeded maximum execution time") writes nothing at its end, so every stage boundary stores
+// Script Property RUN_BC = {run, at, step, ms}; the NEXT run finds a RUN_BC whose step is not 'fin' / 'err' / 'temporal' and reports where it was cut. Invisible to users, never changes data or logic, never throws. ----
+var RUN_BC_ID_ = '';   // ISO start of the current run ('' = breadcrumbs off: recalcular, tests, menu runs)
+var RUN_BC_T0_ = 0, RUN_BC_LAST_ = 0, RUN_BC_D_ = [];
+const RUN_BC_ENDS_ = { fin: 1, err: 1, temporal: 1 };
+const RUN_KILLED_MAX = 10;
+/** Pure: previous RUN_BC text → the killed-run record, or null when the previous run ended normally / there is none / it cannot be read */
+function bcKilled_(prevTxt) {
+  try {
+    if (!prevTxt) return null;
+    const o = JSON.parse(prevTxt);
+    if (!o || !o.step || RUN_BC_ENDS_[o.step]) return null;
+    return { run: o.run || '', at: o.at || '', step: String(o.step), ms: Number(o.ms) || 0 };
+  } catch (e) { return null; }
+}
+/** Pure: Errores text of a killed run */
+function bcKilledTxt_(k) {
+  let t = String(k.run || '');
+  try { if (k.run) t = Utilities.formatDate(new Date(k.run), TZ, 'yyyy-MM-dd HH:mm'); } catch (e) {}
+  return "Cortado por Google en '" + k.step + "' a los " + Math.round((k.ms || 0) / 1000) + ' s (run ' + t + ')';
+}
+/** Pure: RUN_KILLED text + new record → JSON array text, last RUN_KILLED_MAX */
+function bcKilledList_(prevTxt, rec) {
+  let a = []; try { a = JSON.parse(prevTxt || '[]'); if (!Array.isArray(a)) a = []; } catch (e) { a = []; }
+  a.push(rec);
+  return JSON.stringify(a.slice(-RUN_KILLED_MAX));
+}
+/** Start of a trigger run: report the previous run when it was killed, then begin the new breadcrumb trail. Never throws. */
+function bcStart_() {
+  try {
+    RUN_BC_T0_ = Date.now(); RUN_BC_LAST_ = RUN_BC_T0_; RUN_BC_D_ = [];
+    const p = PropertiesService.getScriptProperties();
+    const k = bcKilled_(p.getProperty('RUN_BC'));
+    RUN_BC_ID_ = new Date(RUN_BC_T0_).toISOString();
+    if (k) {
+      try { p.setProperty('RUN_KILLED', bcKilledList_(p.getProperty('RUN_KILLED'), k)); } catch (e1) {}
+      try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', bcKilledTxt_(k), ''); } catch (e2) {}
+    }
+    bc_('start');
+  } catch (e) { RUN_BC_ID_ = RUN_BC_ID_ || ''; }
+}
+/** One breadcrumb (one setProperty). 'fin' also stores total and the slowest stage. Never throws. */
+function bc_(step) {
+  try {
+    if (!RUN_BC_ID_) return;
+    const now = Date.now(), base = RUN_T0_ || RUN_BC_T0_, ms = now - base;
+    RUN_BC_D_.push([String(step), now - RUN_BC_LAST_]); RUN_BC_LAST_ = now;
+    const o = { run: RUN_BC_ID_, at: new Date(now).toISOString(), step: String(step), ms: ms };
+    if (step === 'fin') {
+      o.total = ms;
+      let slow = ['', 0]; RUN_BC_D_.forEach(d => { if (d[1] > slow[1]) slow = d; });
+      o.slow = slow;
+    }
+    PropertiesService.getScriptProperties().setProperty('RUN_BC', JSON.stringify(o));
+  } catch (e) {}
+}
 /** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
 function rebuildFinanzas() {
   let r;
+  bcStart_(); // round 79: breadcrumbs (detects a previous run killed by Google); never throws
   try { r = rebuildFinanzasCuerpo_(); SpreadsheetApp.flush(); } // round 65: flush pending writes INSIDE the try, so a Google timeout while saving is caught here and not at the end of the execution (failure e-mail)
   catch (err) {
-    if (!esErrorTemporal_(err)) throw err;
+    if (!esErrorTemporal_(err)) { bc_('err'); throw err; }
+    bc_('temporal');
     try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200), ''); } catch (e2) {}
     try { SpreadsheetApp.flush(); } catch (e3) {} // round 69: the Errores row is a queued write; flush it HERE (guarded) so Apps Script has nothing left to flush after the function returns
     return { temporal: true };
   }
-  if (!(r && (r.aplazado || r.temporal || r.parcial))) { try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} }
+  bc_('ok flush');
+  if (!(r && (r.aplazado || r.temporal || r.parcial))) { bc_('gdWarm'); try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} bc_('ok gdWarm'); }
+  bc_('flush final');
   try { SpreadsheetApp.flush(); } catch (eF) { try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ' (flush final): ' + String((eF && eF.message) || eF).slice(0, 200), ''); SpreadsheetApp.flush(); } catch (eG) {} if (!esErrorTemporal_(eF)) { /* nothing is written after this point */ } } // round 69: last action; never throws // round 65 // round 54: leave a warm getData cache for the first open
+  bc_('fin'); // round 79: only a Script Property write (immediate, nothing queued)
   return r;
 }
 function rebuildFinanzasCuerpo_() {
   RUN_T0_ = Date.now();
-  recProp_('LAST_RUN');
+  recProp_('LAST_RUN'); bc_('LAST_RUN');
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   sistemaTab_(ss); // round 46b: copy of the timings / recalculation status into tab Sistema (readable from the sheet); never throws
+  bc_('ok sistemaTab_'); bc_('rebuildPrep_');
   const seeded = rebuildPrep_(ss);
+  bc_('ok rebuildPrep_');
   const fullRebuild = seeded || isRebuildPending_();
   // Beneficios de Afiliados: sales from Raw. Skipped in a run that does a full rebuild (it catches up next run) to stay inside the 6-min limit.
-  if (!fullRebuild) { try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } }
+  if (!fullRebuild) { bc_('vdSyncTick_'); try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } bc_('ok vdSyncTick_'); }
   if (seeded || isRebuildPending_()) {
     const enCurso = rebuildEnCurso_();
     if (!enCurso && Date.now() - RUN_T0_ > 60000) { setRebuildPending_(); return { aplazado: true }; } // too late in this run: the next trigger starts it fresh
@@ -3378,7 +3447,9 @@ function rebuildFinanzasCuerpo_() {
     // round 78: a half cycle ALWAYS continues (new FIN_DIRTY / webhooks never restart it); FIN_DIRTY is cleared when a NEW cycle starts (finCiclo_), so a webhook arriving meanwhile triggers another cycle afterwards
     if (!finEnCurso_(all) && !finDebeCorrer_(all, Date.now())) return { omitido: true };
   } catch (e) {}
+  bc_('finCiclo_');
   const rf = rebuildFinanzas_({ ciclo: true, t0: RUN_T0_ });
+  bc_('ok finCiclo_');
   return rf && rf.parcial ? { parcial: true, pieza: rf.pieza } : rf;
 }
 /** A phased rebuild is half done (checkpoint saved and still pending)? */
@@ -3394,7 +3465,7 @@ function finMarks_(t0, prev, acc0, cyc, prefix) {
     try {
       const now = Date.now();
       if (name === null) { const o = { at: new Date().toISOString(), total: (acc0 || 0) + now - t0, steps: (prev || []).concat(steps) }; if (cyc) o.cyc = cyc; PropertiesService.getScriptProperties().setProperty('T_FIN_STEPS', JSON.stringify(o)); return; }
-      steps.push([(prefix || '') + String(name), now - last]); last = now;
+      steps.push([(prefix || '') + String(name), now - last]); last = now; bc_('ok ' + (prefix || '') + String(name));
     } catch (e) {}
   };
 }
@@ -3447,7 +3518,9 @@ function finCiclo_(opts) {
     if (!finPuedeIniciar_(pieza, Date.now() - t0, primera)) break;
     primera = false;
     const tP = Date.now();
+    bc_('p' + pieza + ' start');
     const r = finPieza_(ss, Object.assign({}, opts, { pieza: pieza, gen: gen, acc: acc }));
+    bc_('p' + pieza + ' end');
     Object.assign(res, r); if (r && r.today) today = r.today;
     acc += Date.now() - tP;
     pieza++;
