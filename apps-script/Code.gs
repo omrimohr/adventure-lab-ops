@@ -598,8 +598,21 @@ function opsType_(b, M) {
 function fmtDate_(iso, pattern) {
   if (!iso) return '';
   const d = new Date(iso);
-  return (typeof Utilities !== 'undefined') ? Utilities.formatDate(d, TZ, pattern)
+  return (typeof Utilities !== 'undefined') ? fmtTz_(d, pattern)
     : (pattern === 'HH:mm' ? String(iso).slice(11, 16) : String(iso).slice(0, 10));
+}
+// Round 80: Utilities.formatDate is an Apps Script SERVICE call (slow, and 30-50 ms each on slow Google days). The finanzas loops call it thousands of times
+// (per departure ×9, ymd_ inside sort comparators…): that is what turned "salidas" / "lecturas" from ~2 s into 150 s and got the run killed. America/Cancun has been a
+// fixed UTC-5 (no DST) since 2015-02-01 02:00 local (08:00Z), so for those instants and the three patterns used in the loops the result is computed in pure JS (byte-identical);
+// anything else (older instants, other patterns, invalid dates) still goes through Utilities.formatDate.
+var CANCUN_FIJO_DESDE_ = Date.UTC(2015, 1, 1, 8); // var: a test can force the service path
+const CANCUN_FIJO_HASTA_ = Date.UTC(9999, 11, 31);
+function fmtTz_(d, pattern) {
+  const t = d.getTime();
+  if (!(t >= CANCUN_FIJO_DESDE_ && t < CANCUN_FIJO_HASTA_) || (pattern !== 'yyyy-MM-dd' && pattern !== 'HH:mm' && pattern !== 'yyyy-MM-dd HH:mm')) return Utilities.formatDate(d, TZ, pattern);
+  const x = new Date(t - 5 * 3600000), p2 = n => (n < 10 ? '0' : '') + n;
+  const day = x.getUTCFullYear() + '-' + p2(x.getUTCMonth() + 1) + '-' + p2(x.getUTCDate()), hm = p2(x.getUTCHours()) + ':' + p2(x.getUTCMinutes());
+  return pattern === 'yyyy-MM-dd' ? day : pattern === 'HH:mm' ? hm : day + ' ' + hm;
 }
 
 /**
@@ -1545,7 +1558,7 @@ function importReport_(ss, input, archivo) {
 }
 
 function fmtCell_(v) {
-  return (v instanceof Date) ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v);
+  return (v instanceof Date) ? fmtTz_(v, 'yyyy-MM-dd') : String(v); // round 80: pure JS for current dates (see fmtTz_)
 }
 
 // Comercial drops the FareHarbor export (CSV or Google Sheet) in the Drive folder;
@@ -3477,7 +3490,7 @@ function finMarks_(t0, prev, acc0, cyc, prefix) {
 // Checkpoint in Script Properties: FIN_PHASE (next piece 1..3; set when the cycle starts, absent = no cycle), FIN_GEN (cycle id), FIN_ACC (ms so far → T_FIN).
 // A cycle always finishes (new FIN_DIRTY / webhooks never restart it); a FIN_DIRTY set meanwhile triggers ANOTHER cycle afterwards (finDebeCorrer_).
 var FIN_BUDGET_MS = 240000;                       // a piece only starts while the run has used less than this minus its reserve
-var FIN_RESERVE_MS = { 1: 0, 2: 90000, 3: 60000 }; // piece 2 (costs) is the heaviest: only in the same run when < 150 s were used; piece 3 when < 180 s
+var FIN_RESERVE_MS = { 1: 0, 2: 120000, 3: 90000 }; // round 80 (was 90 s / 60 s): piece 2 (costs, heaviest) only starts in a run that has used < 120 s; piece 3 only when < 150 s; the first piece of a run always starts
 /** Pure: checkpoint → {pieza (next piece), gen, nuevo (no cycle in progress)} */
 function finEstado_(props) {
   props = props || {};
@@ -3548,34 +3561,37 @@ function finPieza_(ss, opts) {
   const fm = finMarks_(tFin0, prevSteps, P ? (opts.acc || 0) : 0, P ? opts.gen : '', P ? 'p' + P + ' ' : ''); // round 61: step timings → Script Property T_FIN_STEPS (Sistema tab); round 78: whole cycle
   const M = loadMapeos_(ss);
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  const productos = loadProductos_(ss);
-  const rules = readTab_(seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED).getParent(), 'Tarifas', TAR_HEADERS).filter(r => r[0] !== '');
+  // round 80: every tab / config is read ONCE per piece, and only what the piece uses (piece 1 = pay: no Productos / Compras / Ajustes / Tours cache; piece 3 = stock: no Tarifas / Tripulación / rentas)
+  const needCosts = P !== 1, needPay = P !== 3;
+  const productos = needCosts ? loadProductos_(ss) : [];
+  const rules = needPay ? readTab_(seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED).getParent(), 'Tarifas', TAR_HEADERS).filter(r => r[0] !== '') : [];
   const barcos = ensureBarco_(ss);
-  const compras = readTab_(ss, 'Compras', COMPRA_HEADERS).filter(r => r[0] !== '' && !/anul/i.test(String(r[10])));
-  const ajustes = readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== '');
+  const compras = needCosts ? readTab_(ss, 'Compras', COMPRA_HEADERS).filter(r => r[0] !== '' && !/anul/i.test(String(r[10]))) : [];
+  const ajustes = needCosts ? readTab_(ss, 'Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== '') : [];
   sheet_(ss, 'Comida empleado', COMIDA_HEADERS);
   const pagos = readTab_(ss, 'Pagos', PAGO_HEADERS).filter(r => r[1] !== '');
-  const payDow = payDow_(readConfig_(ss)); // pay week start day (Config semana_pago)
+  const cfgG = readConfig_(ss); // ONE Config read for the whole piece (was 2)
+  const payDow = payDow_(cfgG); // pay week start day (Config semana_pago)
   const salidas = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== '');
-  const crew = readTab_(ss, 'Tripulación', CREW_HEADERS);
+  const crew = needPay ? readTab_(ss, 'Tripulación', CREW_HEADERS) : [];
   const bit = readTab_(ss, 'Bitácora', BIT_HEADERS);
   const ajs = ajustesActivos_(readTab_(ss, AJS_TAB, AJS_HEADERS)); // round 20: manual pay adjustments / extra costs (not annulled)
   const ajBy = ajustesPorSalida_(ajs);
-  const rentasBy = rentasPorSalida_(rentasActivas_(readTab_(ss, RENTAS_TAB, RENTAS_HEADERS))); // round 71: external boat rentals entered in the app
+  const rentasBy = needPay ? rentasPorSalida_(rentasActivas_(readTab_(ss, RENTAS_TAB, RENTAS_HEADERS))) : {}; // round 71: external boat rentals entered in the app
   const salByAv = {}; salidas.forEach(s => { salByAv[String(s[0])] = s; });
 
   // Unit cost: latest purchase price, else Productos cost
   const lastCost = {};
-  compras.slice().sort((a, b) => ymd_(a[1]).localeCompare(ymd_(b[1]))).forEach(c => { if (c[5] !== '') lastCost[String(c[3])] = Number(c[5]); });
+  compras.map(c => [ymd_(c[1]), c]).sort((a, b) => a[0].localeCompare(b[0])).forEach(kc => { const c = kc[1]; if (c[5] !== '') lastCost[String(c[3])] = Number(c[5]); });
   const cost = id => { const p = productos.find(x => x.id === id); return lastCost[id] !== undefined ? lastCost[id] : (p && p.costo) || 0; };
 
   const byAv = (rows, col) => { const m = {}; rows.forEach(r => { const k = String(r[col]); (m[k] = m[k] || []).push(r); }); return m; };
   const crewBy = byAv(crew, 0), bitBy = byAv(bit, 0);
 
   const ev = [], ext = [], costos = [], consumoTot = {};
-  const gasAux = [], gasDeps = [], cfgG = readConfig_(ss), gasCompras = compras.filter(c => String(c[3]) === 'gas' && c[1] !== '')
+  const gasAux = [], gasDeps = [], gasCompras = compras.filter(c => String(c[3]) === 'gas' && c[1] !== '')
     .map(c => ({ fecha: ymd_(c[1]), precio: c[5] !== '' ? Number(c[5]) : ((Number(c[4]) > 0 && c[6] !== '') ? Number(c[6]) / Number(c[4]) : 0) }));
-  const toursC = loadToursCache_(ss);
+  const toursC = needCosts ? loadToursCache_(ss) : {};
   // round 49: ground transport per hotel per day (from Reservas: active customer bookings with the transport field ticked)
   const trTarifa = Number(cfgG.transporte_hotel) >= 0 && String(cfgG.transporte_hotel || '') !== '' ? Number(cfgG.transporte_hotel) : TRANSPORTE_HOTEL_DEFAULT;
   let trAsg = {};
@@ -3583,6 +3599,7 @@ function finPieza_(ss, opts) {
   if (w2) try { const resAll = readTab_(ss, 'Reservas', RES_HEADERS); trAsg = transporteAsignar_(transporteBookings_(resAll), trTarifa); ramAsg = ramonaPorSalida_(resAll, salidas, cfgG); } catch (eT) { logError_(ss, 'Transporte', eT, ''); }
   const cafeCompras = compras.filter(c => String(c[3]) === 'caf' && c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: 'caf', cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
   fm('lecturas');
+  const nowD = new Date(); // round 80: one clock reading per piece (was one per departure)
   const done = salidas.filter(s => fmtDate_(s[6], 'yyyy-MM-dd') <= today);
   // round 36: Fruta (MXN) = fruta personas × Config fruta_persona (estimate); the real purchases stay in Compras (allocateFruta_ is no longer used for the cost)
 
@@ -3590,8 +3607,9 @@ function finPieza_(ss, opts) {
     const pk = String(s[0]);
     const barco = barcos[String(s[1])] || '';
     const b = bitBy[pk] || [];
+    const fechaS = fmtDate_(s[6], 'yyyy-MM-dd'), horaS = fmtDate_(s[6], 'HH:mm'); // round 80: formatted once per departure
     const sg = String(s[SAL_SG] || '') === 'sí'; // round 69: Santiago-only departure: every automatic cost is 0
-    const p = w1 || w2 ? payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, new Date(), payDow, sg, rentasBy[pk] || { by: {}, extra: [] }) : { pay: [], ext: [], extMonto: 0 }; // round 78: piece 3 (stock) needs no pay
+    const p = w1 || w2 ? payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, nowD, payDow, sg, rentasBy[pk] || { by: {}, extra: [] }) : { pay: [], ext: [], extMonto: 0 }; // round 78: piece 3 (stock) needs no pay
     if (P === 1) { p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x)); return; } // piece 1 = pay only
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
     const bitG = {}; // round 41: litres per boat group (the bitácora's boat; no known boat → the Tours Barco group)
@@ -3608,12 +3626,12 @@ function finPieza_(ss, opts) {
     });
     const paxN = Number(String(s[9]).replace(/[^\d.]/g, '')) || 0;
     const tipo = (toursC[String(s[1])] || {}).tipo;
-    const sunrise = esSunrise_(barco, tipo, fmtDate_(s[6], 'HH:mm'));
+    const sunrise = esSunrise_(barco, tipo, horaS);
     const cafeOn = paxN > 0 && cafeAplica_(b, M, sunrise, productos); // round 36: bitácora checkbox wins; no row → default on only for sunrise. Round 39: one batch per departure (grams of its week's estimate), pax only gates (> 0)
-    const desD = desayunoCosto_(b, M, paxN, sunrise, fmtDate_(s[6], 'yyyy-MM-dd'), cfgG, cost('des'), productos), desayuno = desD.mxn; // round 32 (before the cutover) / round 52: by quantity
+    const desD = desayunoCosto_(b, M, paxN, sunrise, fechaS, cfgG, cost('des'), productos), desayuno = desD.mxn; // round 32 (before the cutover) / round 52: by quantity
     const fruP = frutaElegible_(barco, tipo) ? frutaPersonas_(b, M, productos) : 0; // round 36
     // round 37: gasolina / fruta / café are costed LATER with the estimate of the departure's week (patched below); `base` = everything else
-    gasDeps.push({ pk: pk, fecha: fmtDate_(s[6], 'yyyy-MM-dd'), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
+    gasDeps.push({ pk: pk, fecha: fechaS, ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
       activas: sg ? 0 : Number(s[8]) || 0, ext: p.ext.length > 0, bit: gasBit, bitG: bitG, gb: gb, fp: fruP, cafe: cafeOn ? 1 : 0 });
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
     // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
@@ -3626,9 +3644,9 @@ function finPieza_(ss, opts) {
     const alerts = [];
     if (/sin bit/i.test(String(s[11])) || /falta/i.test(String(s[11]))) alerts.push('Bitácora: ' + s[11]);
     p.pay.forEach(x => { if (x[16]) alerts.push(x[5] + ': ' + x[16]); });
-    const row = [pk, fmtDate_(s[6], 'yyyy-MM-dd'), fmtDate_(s[6], 'HH:mm'), s[2], barco, s[9], ingreso, s[18] || '', r2_(beb), r2_(hie), 0, 0, r2_(desayuno),
+    const row = [pk, fechaS, horaS, s[2], barco, s[9], ingreso, s[18] || '', r2_(beb), r2_(hie), 0, 0, r2_(desayuno),
       r2_(trip), r2_(total), ingreso ? Math.round(total / ingreso * 1000) / 10 : '', det.join(', '), alerts.join(' | '), costoAd, r2_(aj), '', '', 0, 0, r2_(trD.mxn), desayunoDetalle_(desD), ramD ? r2_(ramD.mxn) : '', ramD ? ramD.pax : ''];
-    costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk, fruP: fruP, cafeOn: cafeOn, dia: fmtDate_(s[6], 'yyyy-MM-dd') });
+    costos.push(row); gasAux.push({ row: row, total: total, ingreso: ingreso, pk: pk, fruP: fruP, cafeOn: cafeOn, dia: fechaS });
   });
   fm('salidas (' + costos.length + ')');
   // Round 37: gasolina / fruta / café = ESTIMATE of the departure's week (Estimados tab). Closed weeks are closed first (idempotent), so next week's estimate is already in force.

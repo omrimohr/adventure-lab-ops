@@ -54,8 +54,8 @@ test('pure: finEstado_ / finPuedeIniciar_ / finEnCurso_', () => {
   assert.deepStrictEqual(J(X.finEstado_({ FIN_PHASE: '9' })), { pieza: 1, gen: '', nuevo: true });
   assert.strictEqual(X.finEnCurso_({ FIN_PHASE: '3' }), true); assert.strictEqual(X.finEnCurso_({}), false); assert.strictEqual(X.finEnCurso_({ FIN_PHASE: '' }), false);
   assert.strictEqual(X.finPuedeIniciar_(1, 1e9, true), true, 'the first piece of a run always starts');
-  assert.strictEqual(X.finPuedeIniciar_(2, 149000, false), true); assert.strictEqual(X.finPuedeIniciar_(2, 151000, false), false, 'costs (heaviest) need > 90 s of room');
-  assert.strictEqual(X.finPuedeIniciar_(3, 179000, false), true); assert.strictEqual(X.finPuedeIniciar_(3, 181000, false), false);
+  assert.strictEqual(X.finPuedeIniciar_(2, 119000, false), true); assert.strictEqual(X.finPuedeIniciar_(2, 121000, false), false, 'costs (heaviest) need > 120 s of room (round 80)');
+  assert.strictEqual(X.finPuedeIniciar_(3, 149000, false), true); assert.strictEqual(X.finPuedeIniciar_(3, 151000, false), false);
 });
 
 test('equivalence: the 3 pieces in one go, and one piece per run, write exactly what the one-shot wrote (all finance tabs + Estimados)', () => {

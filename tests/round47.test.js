@@ -120,6 +120,6 @@ test('Compra ID not found: that product is skipped, one Errores row (not repeate
 
 test('wiring: rebuildPrep_ runs it; weekly real inputs (estCompras / gas / café) filter annulled purchases', () => {
   assert.ok(/function rebuildPrep_[\s\S]*migrateConteoInicial20261201_\(ss\)/.test(code));
-  assert.ok(/const compras = readTab_\(ss, 'Compras', COMPRA_HEADERS\)\.filter\(r => r\[0\] !== '' && !\/anul\/i\.test\(String\(r\[10\]\)\)\);/.test(code), 'rebuildFinanzas_ compras exclude anulada');
+  assert.ok(/const compras = needCosts \? readTab_\(ss, 'Compras', COMPRA_HEADERS\)\.filter\(r => r\[0\] !== '' && !\/anul\/i\.test\(String\(r\[10\]\)\)\) : \[\];/.test(code), 'rebuildFinanzas_ compras exclude anulada');
   assert.ok(/const estCompras = compras\.filter/.test(code) && /const cafeCompras = compras\.filter/.test(code) && /gasCompras = compras\.filter/.test(code));
 });
