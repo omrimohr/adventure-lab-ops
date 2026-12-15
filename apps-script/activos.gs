@@ -285,7 +285,7 @@ function planActivosSeed_(seed, haveAct, haveDoc, now) {
 
 // ---------------- Sheets glue ----------------
 function actEnsureTabs_(ss) {
-  const fresh = !ss.getSheetByName(DOCA_TAB);
+  const fresh = !sheetByName_(ss, DOCA_TAB);
   const a = sheet_(ss, ACT_TAB, ACT_HEADERS), d = sheet_(ss, DOCA_TAB, DOCA_HEADERS), l = sheet_(ss, ACTLOG_TAB, ACTLOG_HEADERS);
   if (fresh) { try { d.getRange(2, 4, Math.max(d.getMaxRows() - 1, 1), 1).setNumberFormat('@'); l.getRange(2, 3, Math.max(l.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} } // dates stay text 'yyyy-MM-dd'
   if (a.getLastColumn() < ACT_HEADERS.length) { try { a.getRange(1, 13, 1, ACT_HEADERS.length - 12).setValues([ACT_HEADERS.slice(12)]).setFontWeight('bold'); } catch (e) {} } // Round 76/77: Motor / Tipo de motor / Número de serie / Placa / VIN / Número de motor / Matrícula / Motores added to older sheets
@@ -293,9 +293,9 @@ function actEnsureTabs_(ss) {
 }
 /** Reads the three tabs if they exist (never creates them). */
 function actRead_(ss) {
-  const has = ss.getSheetByName(ACT_TAB);
+  const has = sheetByName_(ss, ACT_TAB);
   if (!has) return { assets: [], vers: [], log: [], existe: false };
-  const rd = (n, h) => ss.getSheetByName(n) ? readTab_(ss, n, h) : [];
+  const rd = (n, h) => sheetByName_(ss, n) ? readTab_(ss, n, h) : [];
   return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: [], existe: true };
 }
 /** Round 75 migration (guard MIG_R75_ACT, from rebuildPrep_): imports the Monday board. Idempotent by Monday ID (a rerun after a crash adds only what is missing). */
@@ -443,7 +443,7 @@ function migrateActivosIdent20261212_(ss, identOverride) {
   const props = PropertiesService.getScriptProperties(), ident = identOverride || ACT_IDENT_20261212_;
   if (props.getProperty('MIG_R77_ID') === '1') return { skipped: true };
   if (!Object.keys(ident || {}).length) return { vacio: true };
-  if (!ss.getSheetByName(ACT_TAB)) return { espera: true };
+  if (!sheetByName_(ss, ACT_TAB)) return { espera: true };
   const t = actEnsureTabs_(ss), vals = t.a.getLastRow() > 1 ? t.a.getRange(2, 1, t.a.getLastRow() - 1, ACT_HEADERS.length).getValues() : [];
   const assets = actFromRows_(vals).map(a => a); // actFromRows_ drops blank-id rows: recover the sheet row by id
   const rowOf = {}; vals.forEach((r, i) => { if (String(r[0]) !== '') rowOf[String(r[0])] = i + 2; });
@@ -615,7 +615,7 @@ function actImportarArchivos_(ss, io) {
     return { ok: false, sinToken: true, hechos: 0, errores: 0, pendientes: null, exhaustos: 0 };
   }
   const t0 = (io.now || Date.now)(), budget = io.budget || ACT_FILES_BUDGET_MS, nowMs = io.now || Date.now;
-  const d = ss.getSheetByName(DOCA_TAB); if (!d) return { ok: true, hechos: 0, errores: 0, pendientes: 0, exhaustos: 0 };
+  const d = sheetByName_(ss, DOCA_TAB); if (!d) return { ok: true, hechos: 0, errores: 0, pendientes: 0, exhaustos: 0 };
   const act = {}; actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).forEach(a => { act[a.id] = a.nombre; });
   let tries = {}; try { tries = JSON.parse(props.getProperty('MIG_R76_TRIES') || '{}') || {}; } catch (e) { tries = {}; }
   const plan = actFilesPlan_(actVersFromRows_(readTab_(ss, DOCA_TAB, DOCA_HEADERS)), tries);

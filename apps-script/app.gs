@@ -671,7 +671,7 @@ function recalcular(pin) {
   } finally { try { lock.releaseLock(); } catch (e) {} }
 }
 function ensureUsuarios_(ss) {
-  let sh = ss.getSheetByName('Usuarios');
+  let sh = sheetByName_(ss, 'Usuarios');
   if (!sh) {
     sh = ss.insertSheet('Usuarios');
     sh.getRange(1, 1, 1, USR_HEADERS.length).setValues([USR_HEADERS]).setFontWeight('bold');
@@ -683,7 +683,7 @@ function ensureUsuarios_(ss) {
   return sh;
 }
 function loadPerms_(ss) {
-  let sh = ss.getSheetByName('Permisos');
+  let sh = sheetByName_(ss, 'Permisos');
   if (!sh) sh = seedTab_(ss, 'Permisos', PERM_HEADERS, PERM_SEED);
   let rows = readTab_(ss, 'Permisos', PERM_HEADERS);
   const have = {}; rows.forEach(r => { have[r[0]] = true; });
@@ -861,7 +861,7 @@ function trFromCosto_(k, tarifa) {
   return { mxn: r2_(mxn), n: Math.max(1, Math.round(mxn / t)) };
 }
 function readConfig_(ss) {
-  return ss.getSheetByName('Config') ? configFromRows_(readTab_(ss, 'Config', CONFIG_HEADERS)) : Object.assign({}, CONFIG_DEFAULTS_);
+  return sheetByName_(ss, 'Config') ? configFromRows_(readTab_(ss, 'Config', CONFIG_HEADERS)) : Object.assign({}, CONFIG_DEFAULTS_);
 }
 // ---------------- Round 40: weekly full stock count (Inventario completo) reminder ----------------
 const CONTEO_OFFSET_MS_ = 5 * 3600000; // Cancún is UTC−5 all year (no daylight saving since 2015)
@@ -1046,7 +1046,7 @@ function salMaxT_(salidas) {
 function gdShared_(ss, desde, hasta, today, st) {
   const T = (name, fn, info) => st.time(name, fn, info);
   const rd = (name, headers) => T('read ' + name, () => readTab_(ss, name, headers), v => gdDim_(v) + ' (cols ' + headers.length + ')');
-  if (!ss.getSheetByName('Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
+  if (!sheetByName_(ss, 'Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
   seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED);
   const salidas = rd('Salidas', SAL_HEADERS).filter(r => r[0] !== '');
   const perms = T('perms', () => loadPerms_(ss));
@@ -1096,12 +1096,12 @@ function gdShared_(ss, desde, hasta, today, st) {
     activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]), sg: String(r[SAL_SG] || '') === 'sí' }));
   const lastRawMs = T('lastRawMs_', () => lastRawMs_(ss));
   const cancelAl = cancelAlerts_(deps, today), bitErrAl = bitErrAlerts_(deps, today), estAv = estAvisos_(estRows, cfg.estimado_umbral, today);
-  const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
+  const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, sheetByName_(ss, CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
   const comidas = rd('Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
   const concRows = T('read Conceptos', () => readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), gdDim_);
   let fbRows = null;
-  T('read Feedback', () => { try { if (ss.getSheetByName('Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
+  T('read Feedback', () => { try { if (sheetByName_(ss, 'Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
 
   return {
     perms: perms, cfg: cfg, items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
@@ -1194,7 +1194,7 @@ function fhInfo_(ss, today) {
       out.ultimo = fmtDate_(v[v.length - 1][0], 'yyyy-MM-dd HH:mm');
       v.slice(-6).reverse().forEach(r => out.eventos.push({ at: fmtDate_(r[0], 'yyyy-MM-dd HH:mm'), t: lab[String(r[5])] || String(r[5] || 'Evento'), s: String(r[8] || '') + (r[9] ? ' · ' + fmtDate_(r[9], 'yyyy-MM-dd HH:mm') : '') }));
     }
-    const er = ss.getSheetByName('Errores');
+    const er = sheetByName_(ss, 'Errores');
     if (er && er.getLastRow() >= 2) {
       const f = Math.max(2, er.getLastRow() - 99);
       er.getRange(f, 1, er.getLastRow() - f + 1, 3).getValues().forEach(r => { if (r[0] && fmtDate_(r[0], 'yyyy-MM-dd') === today) { if (esperaErr_(r[2])) out.esperas++; else out.errores++; } }); // round 46c: 'Sin candado' = saved in Raw, applied later → not an error
@@ -1206,7 +1206,7 @@ function fhInfo_(ss, today) {
 /** 'Recibido' of the last Raw row (ms) or null */
 function lastRawMs_(ss) {
   try {
-    const raw = ss.getSheetByName('Raw'), last = raw ? raw.getLastRow() : 0;
+    const raw = sheetByName_(ss, 'Raw'), last = raw ? raw.getLastRow() : 0;
     if (last < 2) return null;
     const v = raw.getRange(last, 1).getValue();
     const t = v instanceof Date ? v.getTime() : Date.parse(v);
@@ -1217,7 +1217,7 @@ function lastRawMs_(ss) {
 function seenFieldsFor_(ss, itemPks, reservas) {
   const out = {};
   if (!itemPks.length) return out;
-  const raw = ss.getSheetByName('Raw');
+  const raw = sheetByName_(ss, 'Raw');
   if (!raw) return out;
   itemPks.forEach(pk => {
     const rows = reservas.filter(r => String(r[7]) === pk && r[29]).slice(-3), bs = [];
@@ -1753,7 +1753,7 @@ function savePerm(pin, rol, permiso, valor) {
     if (rol !== 'admin' && rol !== 'op') throw new Error('Rol inválido');
     if (rol === 'admin' && permiso === 'config') throw new Error('Admin siempre conserva Configuración');
     loadPerms_(ss);
-    const sh = ss.getSheetByName('Permisos'), rows = readTab_(ss, 'Permisos', PERM_HEADERS), k = rows.findIndex(x => x[0] === permiso);
+    const sh = sheetByName_(ss, 'Permisos'), rows = readTab_(ss, 'Permisos', PERM_HEADERS), k = rows.findIndex(x => x[0] === permiso);
     if (k < 0) throw new Error('Permiso desconocido');
     sh.getRange(k + 2, rol === 'admin' ? 3 : 4).setValue(valor ? 'sí' : 'no');
     return { ok: true };
@@ -1765,7 +1765,7 @@ function saveTourBarco(pin, itemPk, barco) {
     const ss = ss_(), b = norm_(barco);
     if (!BARCO_LABEL[b]) throw new Error('Tipo de barco inválido');
     ensureBarco_(ss);
-    const sh = ss.getSheetByName('Tours'), n = sh.getLastRow() - 1;
+    const sh = sheetByName_(ss, 'Tours'), n = sh.getLastRow() - 1;
     const k = n >= 1 ? sh.getRange(2, 1, n, 1).getValues().findIndex(r => String(r[0]) === String(itemPk)) : -1;
     if (k < 0) throw new Error('Tour no encontrado');
     sh.getRange(k + 2, 7).setValue(b);
@@ -1806,14 +1806,14 @@ function mapeoRead_(ss, kind, key) {
   const find = (sh) => { const n = sh.getLastRow() - 1; const i = n >= 1 ? sh.getRange(2, 1, n, 1).getValues().findIndex(r => String(r[0]) === key) : -1; return i < 0 ? 0 : i + 2; };
   if (kind === 'item') {
     ensureBarco_(ss); ensureTourCols_(ss);
-    const sh = ss.getSheetByName('Tours'); if (!sh) miss();
+    const sh = sheetByName_(ss, 'Tours'); if (!sh) miss();
     const r = find(sh); if (!r) miss();
     const row = sh.getRange(r, 1, 1, TOURS_COLS).getValues()[0];
     return { sh: sh, r: r, row: row, sec: 'items', nombre: String(row[1] || ''), estado: tourEstado_(row[7], row[5]),
       cur: { tipo: lc(row[2]), barco: norm_(row[6]), fields: String(row[3] || '').split(',').map(x => x.trim()).filter(String).join(','), bitacora: yes_(row[4]) ? 'sí' : 'no' } };
   }
   const d = mapeoDef_(kind); if (!d) throw new Error('Tipo de configuración desconocido');
-  const sh = ss.getSheetByName(d.tab); if (!sh) miss();
+  const sh = sheetByName_(ss, d.tab); if (!sh) miss();
   const r = find(sh); if (!r) miss();
   const row = sh.getRange(r, 1, 1, d.h.length).getValues()[0], cur = {};
   d.cols.forEach(c => { cur[c[1]] = c[1] === 'prod' ? String(row[c[0] - 1] || '').trim() : lc(row[c[0] - 1]); });
@@ -1983,7 +1983,7 @@ function cfgApply_(ss, u, section, clave, campo, valor) {
     if (campo !== 'tipo') throw new Error('Campo inválido');
     const tipo = String(valor === undefined || valor === null ? '' : valor).toLowerCase().trim();
     if (AFIL_TIPOS.indexOf(tipo) < 0) throw new Error('Tipo inválido (billing o referral)');
-    const sh = ss.getSheetByName(AFIL_TAB), n = sh ? sh.getLastRow() - 1 : 0;
+    const sh = sheetByName_(ss, AFIL_TAB), n = sh ? sh.getLastRow() - 1 : 0;
     const i = n >= 1 ? sh.getRange(2, 1, n, 1).getValues().findIndex(r => String(r[0]) === key) : -1;
     if (i < 0) throw new Error('No encontré esto en la lista (¿ya cambió?). Actualiza la app.');
     const r = i + 2, row = sh.getRange(r, 1, 1, AFIL_HEADERS.length).getValues()[0], antes = AFIL_TIPOS.indexOf(String(row[2] || '').toLowerCase().trim()) >= 0 ? String(row[2]).toLowerCase().trim() : 'billing';
@@ -2071,21 +2071,21 @@ function cfgAvItemCampos(pin, token, itemPk) {
 function cfgAvGet(pin, token) {
   cfgTokenOk_(pin, token);
   const ss = ss_(), M = loadMapeos_(ss) || { ctype: {}, field: {}, role: {} };
-  const toursRows = ss.getSheetByName('Tours') ? readTab_(ss, 'Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR])).filter(r => r[0] !== '') : [];
+  const toursRows = sheetByName_(ss, 'Tours') ? readTab_(ss, 'Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR])).filter(r => r[0] !== '') : [];
   const items = toursRows.map(r => ({ pk: String(r[0]), nombre: String(r[1] || ''), tipo: String(r[2] || '').toLowerCase().trim(), barco: norm_(r[6]), fields: String(r[3] || '').split(',').map(x => x.trim()).filter(String), estado: tourEstado_(r[7], r[5]) }));
   const mk = (map, f) => Object.keys(map).map(k => Object.assign({ clave: k, nombre: map[k].nombre, estado: map[k].estado, en: map[k].en }, f(map[k])));
   const campos = mk(M.field, e => ({ uso: e.uso, prod: e.prod, ejemplo: e.ejemplo }));
   const tipos = mk(M.ctype, e => ({ uso: e.uso }));
   const roles = mk(M.role, e => ({ tarifa: e.tarifa, nombreRol: e.nombreRol }));
-  const afiliados = (ss.getSheetByName(AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : []).filter(r => r[0] !== '').map(r => ({ clave: String(r[0]), nombre: String(r[1] || ''), tipo: AFIL_TIPOS.indexOf(String(r[2] || '').toLowerCase().trim()) >= 0 ? String(r[2]).toLowerCase().trim() : 'billing', visto: fmtCell_(r[3]), notas: String(r[4] || '') })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const afiliados = (sheetByName_(ss, AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : []).filter(r => r[0] !== '').map(r => ({ clave: String(r[0]), nombre: String(r[1] || ''), tipo: AFIL_TIPOS.indexOf(String(r[2] || '').toLowerCase().trim()) >= 0 ? String(r[2]).toLowerCase().trim() : 'billing', visto: fmtCell_(r[3]), notas: String(r[4] || '') })).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const tarifaRoles = ROL_OPCIONES_.slice();
   readTab_(ss, 'Tarifas', TAR_HEADERS).forEach(r => { const x = norm_(r[0]); if (x && x !== '*' && x !== 'traslado' && tarifaRoles.indexOf(x) < 0) tarifaRoles.push(x); });
   const cfg = readConfig_(ss), extra = [];
-  if (ss.getSheetByName('Config')) readTab_(ss, 'Config', CONFIG_HEADERS).forEach(r => { const k = String(r[0] || '').trim(); if (k && !Object.prototype.hasOwnProperty.call(CONFIG_DEFAULTS_, k)) extra.push({ key: k, valor: String(r[1] === undefined ? '' : r[1]), por: String(r[3] || '') }); });
+  if (sheetByName_(ss, 'Config')) readTab_(ss, 'Config', CONFIG_HEADERS).forEach(r => { const k = String(r[0] || '').trim(); if (k && !Object.prototype.hasOwnProperty.call(CONFIG_DEFAULTS_, k)) extra.push({ key: k, valor: String(r[1] === undefined ? '' : r[1]), por: String(r[3] || '') }); });
   return { ok: true, items: items, campos: campos, tipos: tipos, roles: roles, afiliados: afiliados,
     conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), true),
     config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra, usuarios: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)).filter(x => x.activo).map(x => x.nombre),
-    historial: cambiosFromRows_(ss.getSheetByName(CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
+    historial: cambiosFromRows_(sheetByName_(ss, CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
     opciones: { tiposAfil: AFIL_TIPOS, usosT: USOS_CT, usosC: USOS_CF, tarifas: tarifaRoles, barcos: Object.keys(BARCO_LABEL), tipos: ITEM_TIPOS_, prods: readProdRows_(ss).filter(r => r[0] !== '').map(r => ({ id: String(r[0]), name: String(r[1] || '') })) },
     rebuildPending: isRebuildPending_() };
 }
@@ -2107,9 +2107,9 @@ function migrate20261124() {
       log.push('Tarifas Hobie agregadas: ' + plan.toInsert.length);
     } else log.push('Tarifas Hobie: ya existían');
     // 3) Private Healing Boat Tour (696746) = La Ramona, paga como velero (catamarán)
-    if (ss.getSheetByName('Tours')) {
+    if (sheetByName_(ss, 'Tours')) {
       ensureBarco_(ss);
-      const t = ss.getSheetByName('Tours'), n = t.getLastRow() - 1;
+      const t = sheetByName_(ss, 'Tours'), n = t.getLastRow() - 1;
       const k = n >= 1 ? t.getRange(2, 1, n, 1).getValues().findIndex(r => String(r[0]) === '696746') : -1;
       if (k >= 0) {
         t.getRange(k + 2, 7).setValue('catamaran');
@@ -2313,7 +2313,7 @@ function feedbackFromRows_(rows, user, max) {
 }
 function feedbackData_(ss, u) {
   try {
-    if (!ss.getSheetByName('Feedback')) return [];
+    if (!sheetByName_(ss, 'Feedback')) return [];
     return feedbackFromRows_(readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)), u, 100);
   } catch (e) { return []; }
 }
@@ -2602,7 +2602,7 @@ function rptBuild_(inp) {
 }
 // ---------------- Sheets glue (Reporte semanal tab) ----------------
 function rptRows_(ss) {
-  const sh = ss.getSheetByName(RPT_TAB); if (!sh || sh.getLastRow() < 2) return [];
+  const sh = sheetByName_(ss, RPT_TAB); if (!sh || sh.getLastRow() < 2) return [];
   return readTab_(ss, RPT_TAB, RPT_HEADERS).filter(r => r[0] !== '').map((r, i) => ({ row: i + 2, semana: ymd_(r[0]), estado: String(r[1] || 'abierta'), json: String(r[2] || ''), por: String(r[3] || ''),
     cerrado: r[4] instanceof Date ? fmtDate_(r[4], 'yyyy-MM-dd HH:mm') : String(r[4] || ''), notas: String(r[5] || ''), acuerdos: String(r[6] || '') }));
 }
@@ -2637,7 +2637,7 @@ function rptLive_(ss, lunes) {
   const mk = (w, prev) => rptBuild_({ lunes: w, deps: deps, prev: prev, compras: compras, items: items, estRows: estRows, seed: seed, umbral: um, nowKey: today + ' ' + now, today: today });
   const prev = weeks.slice(1).map(w => { const s = rptSnap_(rows.filter(r => r.semana === w)[0]); return s && s.flat ? { lunes: w, fuente: 'cerrada', flat: s.flat } : { lunes: w, fuente: 'viva', flat: mk(w, []).flat }; });
   const rep = mk(lunes, prev); rep.gate = rptGate_(deps.filter(d => d.date >= lunes && d.date <= addDays_(lunes, 6)), today + ' ' + now);
-  const cont = ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : [];
+  const cont = sheetByName_(ss, CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : [];
   rep.gate.conteo = rptConteo_(cfg, conteoEventos_(readTab_(ss, 'Ajustes', AJUSTE_HEADERS), cont), lunes, Date.now());
   rep.gate.rev = rptRevisadas_(deps.filter(d => d.date >= lunes && d.date <= addDays_(lunes, 6))); // round 63
   rep.gate.ok = rep.gate.n === 0 && !rep.gate.conteo.falta && rep.gate.rev.falta === 0;

@@ -277,17 +277,17 @@ function vdSecret_() {
 const VD_ENS_V = '2'; // bump when VD_CFG_DEFAULTS / seeds change
 function vdEnsure_(ss) {
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('VD_ENS') === VD_ENS_V && ss.getSheetByName(VD.AVISO)) return;
+  if (props.getProperty('VD_ENS') === VD_ENS_V && sheetByName_(ss, VD.AVISO)) return;
   const lock = LockService.getScriptLock(), had = lock.hasLock();
   if (!had) lock.waitLock(20000);
   try { vdEnsureNow_(ss); props.setProperty('VD_ENS', VD_ENS_V); } finally { if (!had) lock.releaseLock(); }
 }
 function vdEnsureNow_(ss) {
-  const cfg = ss.getSheetByName(VD.CFG);
+  const cfg = sheetByName_(ss, VD.CFG);
   if (!cfg) {
     const rows = Object.keys(VD_CFG_DEFAULTS).map(k => [k, VD_CFG_DEFAULTS[k], new Date(), 'inicial']);
     seedTab_(ss, VD.CFG, VD_H.CFG, rows);
-    ss.getSheetByName(VD.CFG).getRange(2, 2, rows.length, 1).setNumberFormat('@').setValues(rows.map(r => [String(r[1])]));
+    sheetByName_(ss, VD.CFG).getRange(2, 2, rows.length, 1).setNumberFormat('@').setValues(rows.map(r => [String(r[1])]));
   } else { // new keys added later
     const have = {}; readTab_(ss, VD.CFG, VD_H.CFG).forEach(r => have[r[0]] = 1);
     Object.keys(VD_CFG_DEFAULTS).forEach(k => { if (!have[k]) cfg.appendRow([k, String(VD_CFG_DEFAULTS[k]), new Date(), 'inicial']); });
@@ -343,7 +343,7 @@ function vdSyncTick_(ss, maxMs) {
   const t0 = Date.now(), cap = maxMs || 60000;
   const props = PropertiesService.getScriptProperties();
   let ptr = Number(props.getProperty('VD_RAW_PTR') || 1); // last processed sheet row
-  const raw = ss.getSheetByName('Raw'); if (!raw) return { ok: true, nuevos: 0 };
+  const raw = sheetByName_(ss, 'Raw'); if (!raw) return { ok: true, nuevos: 0 };
   const last = raw.getLastRow(); if (last <= ptr) return { ok: true, nuevos: 0, pendientes: 0 };
   const vent = vdSh_(ss, 'VENT');
   const idx = {}; const vrows = vent.getLastRow() > 1 ? vent.getRange(2, 1, vent.getLastRow() - 1, 1).getValues() : [];

@@ -377,6 +377,16 @@ function tourEstado_(estadoCell, notas) {
   return /^AUTO: revisar/i.test(String(notas || '')) ? ESTADO_NUEVO : ESTADO_OK;
 }
 /** Pure: Tours rows (any width ≥ 6) → {itemPk: {tipo, fields, bitacora, estado}} */
+/** Round 81: getSheetByName can throw "Sheet <id> not found" when the spreadsheet holds a
+ * broken sheet entry (seen 15 Dec 2026 after the Google account ran out of storage).
+ * Fall back to scanning getSheets(), which still works. Same result when nothing is broken. */
+function sheetByName_(ss, name) {
+  try { return ss.getSheetByName(name); } catch (e) {
+    const all = ss.getSheets();
+    for (let i = 0; i < all.length; i++) if (all[i].getName() === name) return all[i];
+    return null;
+  }
+}
 function toursFromRows_(rows) {
   const map = {};
   rows.forEach((r, i) => {
@@ -393,7 +403,7 @@ function toursFromRows_(rows) {
   return map;
 }
 function loadTours_(ss) {
-  let sh = ss.getSheetByName('Tours');
+  let sh = sheetByName_(ss, 'Tours');
   if (!sh) {
     sh = ss.insertSheet('Tours');
     sh.getRange(1, 1, 1, TOURS_HEADERS.length).setValues([TOURS_HEADERS]).setFontWeight('bold');
@@ -671,7 +681,7 @@ const BITACORA_RULE_V = '34'; // round 74: Ignacio Arceo pay by duration (pontó
 // Items that got OPS · Salida/Regreso bitácora fields in FareHarbor on 24 Nov 2026 → Tours "Lleva bitácora" = sí (sheet record only)
 const BITACORA_SI_20261124 = [244134, 398421, 243654, 398153, 337343, 337931, 398154, 703654, 689738, 185852, 703536, 770935];
 function markBitacoraSi_(ss) {
-  const sh = ss.getSheetByName('Tours'); if (!sh || sh.getLastRow() < 2) return 0;
+  const sh = sheetByName_(ss, 'Tours'); if (!sh || sh.getLastRow() < 2) return 0;
   const n = sh.getLastRow() - 1, rng = sh.getRange(2, 1, n, 5), v = rng.getValues(); let c = 0;
   v.forEach(r => { if (BITACORA_SI_20261124.indexOf(Number(r[0])) >= 0 && !/^s/i.test(String(r[4]))) { r[4] = 'sí'; c++; } });
   if (c) sh.getRange(2, 5, n, 1).setValues(v.map(r => [r[4]]));
@@ -1301,7 +1311,7 @@ function rebuildFase2_(ss, latest) {
 function rebuildCierre_(ss, latest, salN, ms) { // end of a complete rebuild: bookkeeping
   recProp_('LAST_FULL'); // round 43
   tiempoRec_('T_FULL', ms); // round 46
-  try { const rs = ss.getSheetByName('Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: latest ? Object.keys(latest).length : null, sal: salN }); } catch (eS) {}
+  try { const rs = sheetByName_(ss, 'Raw'); tamanoRec_({ raw: rs ? rs.getLastRow() - 1 : null, res: latest ? Object.keys(latest).length : null, sal: salN }); } catch (eS) {}
   bumpDataVer_(); // round 51
 }
 /**
@@ -1356,7 +1366,7 @@ function rebuildAll(opts) {
   const total = Number(p.getProperty('REBUILD_ACC') || 0);
   p.deleteProperty('REBUILD_PHASE'); p.deleteProperty('REBUILD_ACC'); p.deleteProperty('REBUILD_GEN');
   if (String(p.getProperty('PENDING_GEN') || '') === seen) { clearRebuildPending_(); } // round 78: FIN_DIRTY is NOT cleared here any more: the finanzas cycle of phase 3 cleared it when it started, so a webhook during the cycle still triggers another one // nothing new asked for a rebuild while this one ran (phase 3 just ran the finance step too)
-  if (!salN && salN !== 0) { try { const sh = ss.getSheetByName('Salidas'); salN = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e1) { salN = 0; } }
+  if (!salN && salN !== 0) { try { const sh = sheetByName_(ss, 'Salidas'); salN = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e1) { salN = 0; } }
   rebuildCierre_(ss, latest, salN, total || Date.now() - tFull0);
   return { completo: true, fase: 0, ms: Date.now() - tFull0, sal: salN };
 }
@@ -1406,7 +1416,7 @@ function replaceRows_(ss, name, headers, key, newRows) {
 }
 
 function writeTab_(ss, name, headers, rows) {
-  let sh = ss.getSheetByName(name);
+  let sh = sheetByName_(ss, name);
   if (sh) sh.clear(); else sh = ss.insertSheet(name);
   sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
   sh.setFrozenRows(1);
@@ -1416,7 +1426,7 @@ function writeTab_(ss, name, headers, rows) {
 // ---------------- Step 4: Ingresos (Comercial's report) ----------------
 // Ingresos tab = every booking line ever imported (append-only). Latest import wins.
 function loadIngresos_(ss) {
-  const sh = ss.getSheetByName('Ingresos');
+  const sh = sheetByName_(ss, 'Ingresos');
   const map = {};
   if (!sh || sh.getLastRow() < 2) return map;
   const n = Math.max(2, Math.min(sh.getLastColumn(), ING_HEADERS.length));
@@ -1687,7 +1697,7 @@ function planStaffMeals_(rows) {
   return out;
 }
 function ensureStaffMeals_(ss) {
-  const sh = ss.getSheetByName('Productos'); if (!sh || sh.getLastRow() < 1) return;
+  const sh = sheetByName_(ss, 'Productos'); if (!sh || sh.getLastRow() < 1) return;
   const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, 2).getValues() : [];
   const plan = planStaffMeals_(rows);
   plan.renames.forEach(x => sh.getRange(x.idx + 2, 2).setValue(x.name));
@@ -1738,7 +1748,7 @@ function planArceoTarifas_(rows) {
 function migrateArceoTarifas20261211_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R74_IGN) === '1') return { skipped: true };
-  const sh = ss.getSheetByName('Tarifas');
+  const sh = sheetByName_(ss, 'Tarifas');
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, TAR_HEADERS.length).getValues() : [];
@@ -2126,7 +2136,7 @@ function planCafeProducto_(rows) { return (rows || []).some(r => String(r[0]) ==
 function migrateCafeProducto20261130_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MIG_R37_CAF')) return;
-  const sh = ss.getSheetByName('Productos'); if (!sh || sh.getLastRow() < 1) return; // waits until the tab exists
+  const sh = sheetByName_(ss, 'Productos'); if (!sh || sh.getLastRow() < 1) return; // waits until the tab exists
   const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, 1).getValues() : [];
   planCafeProducto_(rows).forEach(r => sh.getRange(sh.getLastRow() + 1, 1, 1, r.length).setValues([r]));
   props.setProperty('MIG_R37_CAF', '1');
@@ -2136,13 +2146,13 @@ function planMantProducto_(rows) { return (rows || []).some(r => String(r[0]) ==
 function migrateMantProducto20261201_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MIG_R38_MNT')) return;
-  const sh = ss.getSheetByName('Productos'); if (!sh || sh.getLastRow() < 1) return; // waits until the tab exists
+  const sh = sheetByName_(ss, 'Productos'); if (!sh || sh.getLastRow() < 1) return; // waits until the tab exists
   const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, 1).getValues() : [];
   planMantProducto_(rows).forEach(r => sh.getRange(sh.getLastRow() + 1, 1, 1, r.length).setValues([r]));
   props.setProperty('MIG_R38_MNT', '1');
 }
 function loadEstimados_(ss) {
-  const sh = ss.getSheetByName(EST_TAB); if (!sh || sh.getLastRow() < 2) return [];
+  const sh = sheetByName_(ss, EST_TAB); if (!sh || sh.getLastRow() < 2) return [];
   return estRowsFrom_(readTab_(ss, EST_TAB, EST_HEADERS));
 }
 /** Sheets: rewrites the Estimados tab (only Round 37 code touches it; rebuilds never clear it). Text format keeps the Monday dates as text. */
@@ -2377,7 +2387,7 @@ function planHoraExtraMigration_(cfRows) {
 function migrateHoraExtra20261126_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R20_PROP) === '1') return { skipped: true };
-  const sh = ss.getSheetByName(CF_TAB);
+  const sh = sheetByName_(ss, CF_TAB);
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, CF_HEADERS.length).getValues() : [];
@@ -2412,7 +2422,7 @@ function migratePersonasPrivado20261127_(ss) {
   const props = PropertiesService.getScriptProperties();
   const done = String(props.getProperty(MIG_R26_PROP) || '').split(',').filter(Boolean);
   if (PERSONAS_PRIVADO_PKS.every(pk => done.indexOf(pk) >= 0)) return { skipped: true };
-  const sh = ss.getSheetByName(CF_TAB);
+  const sh = sheetByName_(ss, CF_TAB);
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, CF_HEADERS.length).getValues() : [];
@@ -2535,7 +2545,7 @@ function planTransporteCampo_(cfRows) {
 function migrateTransporteCampo20261204_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R49_PROP) === '1') return { skipped: true };
-  const sh = ss.getSheetByName(CF_TAB);
+  const sh = sheetByName_(ss, CF_TAB);
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, CF_HEADERS.length).getValues() : [];
@@ -2569,7 +2579,7 @@ function migrateCamposR58_(ss) {
   const props = PropertiesService.getScriptProperties(), done = {};
   String(props.getProperty('MIG_R58_CF') || '').split(',').filter(String).forEach(k => { done[k] = 1; });
   if (Object.keys(R58_CAMPOS).every(k => done[k])) return { skipped: true };
-  const sh = ss.getSheetByName(CF_TAB); if (!sh) return { found: false };
+  const sh = sheetByName_(ss, CF_TAB); if (!sh) return { found: false };
   const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, CF_HEADERS.length).getValues() : [];
   const plan = planCamposR58_(rows, done); let changed = 0;
   plan.rows.forEach(x => {
@@ -2598,7 +2608,7 @@ function planAfiliadosFH_(rows, lista) {
 function migrateAfiliadosFH20261206_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MIG_R60_AF') === '1') return { skipped: true };
-  const sh = ss.getSheetByName(AFIL_TAB); if (!sh) return { found: false };
+  const sh = sheetByName_(ss, AFIL_TAB); if (!sh) return { found: false };
   const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, AFIL_HEADERS.length).getValues() : [];
   const plan = planAfiliadosFH_(rows, AFIL_FH_20261206);
   plan.set.forEach(x => { sh.getRange(x.row, 3).setValue(x.tipo); sh.getRange(x.row, 5).setValue(x.nota); });
@@ -2649,7 +2659,7 @@ function planTrasladoCampos_(cfRows) {
 function migrateTrasladoCampos20261126_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R21_CF) === '1') return { skipped: true };
-  const sh = ss.getSheetByName(CF_TAB);
+  const sh = sheetByName_(ss, CF_TAB);
   if (!sh) return { found: false }; // tab not created yet: retry on the next run
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, CF_HEADERS.length).getValues() : [];
@@ -2682,7 +2692,7 @@ function planTrasladoTarifas_(rows) {
 function migrateTrasladoTarifas20261126_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R21_TAR) === '1') return { skipped: true };
-  const sh = ss.getSheetByName('Tarifas');
+  const sh = sheetByName_(ss, 'Tarifas');
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, TAR_HEADERS.length).getValues() : [];
@@ -2722,7 +2732,7 @@ function planTarifas4h_(rows) {
 function migrateTarifas4h20261202_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R43_4H) === '1') return { skipped: true };
-  const sh = ss.getSheetByName('Tarifas');
+  const sh = sheetByName_(ss, 'Tarifas');
   if (!sh) return { found: false };
   const n = sh.getLastRow() - 1;
   const rows = n >= 1 ? sh.getRange(2, 1, n, TAR_HEADERS.length).getValues() : [];
@@ -2780,7 +2790,7 @@ function conteoInicialSistema_(ss, excluirIds, momentMs) {
 function migrateConteoInicial20261201_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty(MIG_R47_CI) === '1') return { skipped: true };
-  const shC = ss.getSheetByName('Compras');
+  const shC = sheetByName_(ss, 'Compras');
   if (!shC) return { found: false };
   const momentMs = new Date(CI_MOMENT_ISO).getTime();
   const found = {}, missing = [];
@@ -2812,7 +2822,7 @@ function migrateConteoInicial20261201_(ss) {
     shA.getRange(shA.getLastRow() + 1, 1, 1, AJUSTE_HEADERS.length).setValues([row]); added++;
   });
   // 4) Productos unit costs (col I) + Config gasolina_precio through the config path (estManual_ + Cambios config)
-  const shP = ss.getSheetByName('Productos');
+  const shP = sheetByName_(ss, 'Productos');
   if (shP && shP.getLastRow() >= 2) {
     const ids = shP.getRange(2, 1, shP.getLastRow() - 1, 1).getValues();
     todo.forEach(c => {
@@ -3155,7 +3165,7 @@ function planCafeUnidad_(rows) {
 function migrateCafeUnidad20261202_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('MIG_R39_CAF')) return;
-  const sh = ss.getSheetByName('Productos'); if (!sh || sh.getLastRow() < 2) return;
+  const sh = sheetByName_(ss, 'Productos'); if (!sh || sh.getLastRow() < 2) return;
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
   if (!rows.some(r => String(r[0]) === 'caf')) return; // waits until the row exists (the round 37 migration appends it)
   planCafeUnidad_(rows).forEach(x => sh.getRange(x.row, 4).setValue(x.unidad));
@@ -3233,7 +3243,7 @@ function allocateFruta_(compras, salidas) {
 
 // ----- Sheets side -----
 function seedTab_(ss, name, headers, seed) {
-  let sh = ss.getSheetByName(name);
+  let sh = sheetByName_(ss, name);
   if (!sh) {
     sh = ss.insertSheet(name);
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
@@ -3253,7 +3263,7 @@ function readTab_(ss, name, headers) {
 }
 // Adds column G "Barco" to Tours (once) and fills it from BARCO_SEED where empty
 function ensureBarco_(ss) {
-  const sh = ss.getSheetByName('Tours');
+  const sh = sheetByName_(ss, 'Tours');
   if (!sh) return {};
   if (sh.getRange(1, 7).getValue() !== 'Barco') sh.getRange(1, 7).setValue('Barco (ponton/catamaran/monocasco/hobie/sup/kayak/otro)').setFontWeight('bold');
   const n = sh.getLastRow() - 1; if (n < 1) return {};
@@ -3299,9 +3309,9 @@ function rebuildPrep_(ss) {
     if (bitacoraRuleStale_(props.getProperty('BITACORA_RULE_V'))) { try { markBitacoraSi_(ss); } catch (e) { logError_(ss, 'markBitacoraSi', e, ''); } setRebuildPending_(); props.setProperty('BITACORA_RULE_V', BITACORA_RULE_V); }
   } catch (e) {}
   try { // Salidas created by an older version (fewer columns): recompute everything from Raw once
-    const sal = ss.getSheetByName('Salidas');
+    const sal = sheetByName_(ss, 'Salidas');
     if (sal && sal.getLastRow() >= 1 && salHeaderStale_(sal.getRange(1, 1, 1, SAL_HEADERS.length).getValues()[0])) setRebuildPending_();
-    const rsv = ss.getSheetByName('Reservas');
+    const rsv = sheetByName_(ss, 'Reservas');
     if (rsv && rsv.getLastRow() >= 1 && rsv.getMaxColumns() >= RES_HEADERS.length && resHeaderStale_(rsv.getRange(1, 1, 1, RES_HEADERS.length).getValues()[0])) setRebuildPending_();
     else if (rsv && rsv.getMaxColumns() < RES_HEADERS.length) setRebuildPending_();
   } catch (e) {}
@@ -3656,7 +3666,7 @@ function finPieza_(ss, opts) {
   const cierres = estSemanasPendientes_(estRows, today); if (opts && opts.forzar && cierres.indexOf(opts.forzar) < 0) cierres.push(opts.forzar);
   const estCompras = compras.filter(c => c[1] !== '').map(c => ({ fecha: ymd_(c[1]), id: String(c[3]), cant: Number(c[4]) || 0, precio: c[5] !== '' ? Number(c[5]) || 0 : 0, total: c[6] !== '' ? Number(c[6]) || 0 : 0 }));
   const cafeAj = ajustes.filter(a => a[0] !== '' && (String(a[1]) === 'caf' || String(a[3] || '') === 'Inventario completo')).map(a => ({ fecha: ymd_(a[0]), cant: Number(a[2]) || 0, mot: String(a[3] || ''), prod: String(a[1]) }));
-  (ss.getSheetByName(CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []).forEach(c => { if (c[0] !== '') cafeAj.push({ fecha: ymd_(c[0]), cant: 0, mot: 'Inventario completo', prod: '' }); }); // round 40: full counts without differences
+  (sheetByName_(ss, CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []).forEach(c => { if (c[0] !== '') cafeAj.push({ fecha: ymd_(c[0]), cant: 0, mot: 'Inventario completo', prod: '' }); }); // round 40: full counts without differences
   const cafeSesion = productos.some(p => p.id === 'caf' && p.stock); // loadProductos_ = active products; the conteo screen lists every controlled active one
   // round 39: system café consumption (grams of each departure's week / 1000) → stock level at the counts; weeks <= the one being closed are already fixed (closing only writes NEXT week's row)
   const cafeConsumos = () => gasDeps.filter(d => d.cafe > 0 && d.fecha <= today).map(d => ({ fecha: d.fecha, kg: cafeKg_(true, estimadosDe_(estRows, d.fecha, estSeed).cafe_g) }));
@@ -3871,10 +3881,10 @@ function loadMapeos_(ss, opts) {
 }
 /** Sheets: the rows of the 5 mapping tabs, or null if the first three do not exist yet */
 function loadMapeosRows_(ss) {
-  if (!ss.getSheetByName(CT_TAB) || !ss.getSheetByName(CF_TAB) || !ss.getSheetByName(ROL_TAB)) return null;
+  if (!sheetByName_(ss, CT_TAB) || !sheetByName_(ss, CF_TAB) || !sheetByName_(ss, ROL_TAB)) return null;
   return { ct: readTab_(ss, CT_TAB, CT_HEADERS), cf: readTab_(ss, CF_TAB, CF_HEADERS), rol: readTab_(ss, ROL_TAB, ROL_HEADERS),
-    res: ss.getSheetByName(RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
-    afil: ss.getSheetByName(AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : [] };
+    res: sheetByName_(ss, RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
+    afil: sheetByName_(ss, AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : [] };
 }
 // ---- round 25: always show the CURRENT FareHarbor name (display only; everything still matches by pk) ----
 /** Pure: clean resource name from a resource_uses[].resource ('' when none) */
@@ -3923,7 +3933,7 @@ function applyResNames_(resources, M) {
  */
 function registerNames_(ss, acc, tours, M) {
   let changed = false;
-  const sh = ss.getSheetByName('Tours');
+  const sh = sheetByName_(ss, 'Tours');
   Object.keys(acc.items || {}).forEach(pk => {
     const t = (tours || {})[pk], name = acc.items[pk].name;
     if (!t || !t.row || !name || t.nombre === name || !sh) return;
@@ -4061,7 +4071,7 @@ function registerUnknowns_(ss, bookings, M, ctx, now) {
       sh.getRange(sh.getLastRow() + 1, 1, all[k].length, d.headers.length).setValues(all[k]);
     });
     all.renames.forEach(r => {
-      const d = MAPEO_TABS_[r.kind], sh = ss.getSheetByName(d.tab); if (!sh) return;
+      const d = MAPEO_TABS_[r.kind], sh = sheetByName_(ss, d.tab); if (!sh) return;
       sh.getRange(r.row, 2).setValue(r.nuevo);
       const c = sh.getRange(r.row, d.notas), old = String(c.getValue() || '');
       c.setValue((old ? old + ' | ' : '') + 'Antes: ' + r.antes);
@@ -4139,7 +4149,7 @@ function rawEntries_(ss) {
 }
 /** One-time + idempotent: Tours "Estado"/"Visto primero" columns, Tripulación "Rol clave" header */
 function ensureTourCols_(ss) {
-  const sh = ss.getSheetByName('Tours');
+  const sh = sheetByName_(ss, 'Tours');
   if (!sh) return;
   if (sh.getRange(1, 8).getValue() !== TOURS_ESTADO_HDR) sh.getRange(1, 8).setValue(TOURS_ESTADO_HDR).setFontWeight('bold');
   if (sh.getRange(1, 9).getValue() !== TOURS_VISTO_HDR) sh.getRange(1, 9).setValue(TOURS_VISTO_HDR).setFontWeight('bold');
@@ -4161,11 +4171,11 @@ function ensureTourCols_(ss) {
 function ensureMapeos_(ss) {
   loadTours_(ss);
   ensureTourCols_(ss);
-  const trip = ss.getSheetByName('Tripulación');
+  const trip = sheetByName_(ss, 'Tripulación');
   if (trip && trip.getRange(1, CREW_HEADERS.length).getValue() !== CREW_HEADERS[CREW_HEADERS.length - 1]) {
     trip.getRange(1, 1, 1, CREW_HEADERS.length).setValues([CREW_HEADERS]).setFontWeight('bold');
   }
-  const missing = [CT_TAB, CF_TAB, ROL_TAB].filter(n => !ss.getSheetByName(n));
+  const missing = [CT_TAB, CF_TAB, ROL_TAB].filter(n => !sheetByName_(ss, n));
   if (!missing.length) return false;
   const tours = loadTours_(ss);
   const prodRows = readTab_(seedTab_(ss, 'Productos', PROD_HEADERS, PROD_SEED).getParent(), 'Productos', PROD_HEADERS);
@@ -4176,7 +4186,7 @@ function ensureMapeos_(ss) {
     const defs = [[CT_TAB, CT_HEADERS, seed.ctype], [CF_TAB, CF_HEADERS, seed.field], [ROL_TAB, ROL_HEADERS, seed.role]];
     let did = false;
     defs.forEach(([name, headers, rows]) => {
-      if (ss.getSheetByName(name)) return; // created meanwhile
+      if (sheetByName_(ss, name)) return; // created meanwhile
       const sh = ss.insertSheet(name);
       sh.getRange(1, 1, 1 + rows.length, headers.length).setValues([headers].concat(rows));
       sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
@@ -4263,7 +4273,7 @@ function sha1_(s) {
     .map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
 }
 function sheet_(ss, name, headers) {
-  let s = ss.getSheetByName(name);
+  let s = sheetByName_(ss, name);
   if (!s) {
     s = ss.insertSheet(name);
     s.appendRow(headers);
