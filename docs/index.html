@@ -620,7 +620,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v72';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v73';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1444,7 +1444,7 @@ function extGrupos(list){
 const extDebe=x=>{const w=String((x&&x.who)||'').trim();return w&&!/^[\d.,\s$]+$/.test(w)?w:''};   // «Se debe a» solo si es un nombre (no un número suelto)
 function extGroups(ext){
   const g=extGrupos(ext);
-  const row=x=>`<div class="cell"><span class="main"><span class="t">${esc(x.bc||'Barco externo')}</span><div class="s">${sd(x.d)} · ${esc(x.time)} · ${esc(x.item)}</div>${extDebe(x)?`<div class="s">Se debe a: ${esc(extDebe(x))}</div>`:''}${!x.note&&!x.monto?`<div class="s" style="color:var(--orange)">${WI}Falta nota: ¿a quién se debe?</div>`:''}${extAlerts(x).map(a=>`<div class="s" style="color:var(--orange)">${WI}${esc(a)}</div>`).join('')}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:`<span class="v" style="color:var(--orange)">falta costo</span>`}</div>`;
+  const row=x=>`<${x.pk?'button type="button"':'div'} class="cell"${x.pk?` data-extdep="${esc(x.pk)}" aria-label="Abrir la salida del ${esc(sd(x.d))} a las ${esc(x.time)}"`:''}><span class="main"><span class="t">${esc(x.bc||'Barco externo')}</span><div class="s">${sd(x.d)} · ${esc(x.time)} · ${esc(x.item)}</div>${extDebe(x)?`<div class="s">Se debe a: ${esc(extDebe(x))}</div>`:''}${!x.note&&!x.monto?`<div class="s" style="color:var(--orange)">${WI}Falta nota: ¿a quién se debe?</div>`:''}${extAlerts(x).map(a=>`<div class="s" style="color:var(--orange)">${WI}${esc(a)}</div>`).join('')}</span>${x.monto?`<span class="v">${fmt(x.monto)}</span>`:`<span class="v" style="color:var(--orange)">falta costo</span>`}${x.pk?chev+'</button>':'</div>'}`;
   return g.groups.map((e,i)=>`<div class="group">${i===0?gh('crew','Barcos externos (se pagan aparte)'):''}<div class="ghead">${esc(e.name)}</div><div class="list">${e.rows.map(row).join('')}<div class="cell tot"><span class="main t"><b>Subtotal${g.groups.length>1?' · '+esc(e.name):''}</b></span><span class="big">${fmt(e.sub)}</span></div></div></div>`).join('')
     +(g.groups.length>1?`<div class="group"><div class="list"><div class="cell tot"><span class="main t"><b>Total externos</b></span><span class="big">${fmt(g.total)}</span></div></div></div>`:'');
 }
@@ -1455,7 +1455,7 @@ function fbPayload(f,ctx){return {cid:ctx.cid,tipo:f.tipo==='Sugerencia'?'Sugere
 // Round 26: destino del botón ‹ (data-back / data-backview / data-backarg); la vista con id (p. ej. Eventuales › persona) recupera su id
 const backTarget=ds=>({tab:ds.back||'',sv:ds.backview?(ds.backarg!==undefined&&ds.backarg!==''?{name:ds.backview,arg:ds.backarg}:{name:ds.backview}):null});
 // Round 30: detalle de salida abierto desde Eventuales › persona ('ev|<persona>'): ‹ vuelve a esa persona con su id y su scroll
-const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock',backTo:'stock'};if(f.indexOf('rep|')===0)return {back:'Reporte semanal',backTo:'mas',backView:'reporte'};if(f.indexOf('ev|')===0&&f.length>3)return {back:f.slice(3),backTo:'ev',backView:'person',backArg:f.slice(3)};return {back:'Operación',backTo:'op'}};
+const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock',backTo:'stock'};if(f.indexOf('rep|')===0)return {back:'Reporte semanal',backTo:'mas',backView:'reporte'};if(f==='evx')return {back:'Eventuales',backTo:'ev'};if(f.indexOf('ev|')===0&&f.length>3)return {back:f.slice(3),backTo:'ev',backView:'person',backArg:f.slice(3)};return {back:'Operación',backTo:'op'}};
 // --- Configuración avanzada (ronda 27) ---
 const CFG_FIELD={tipos:'uso',roles:'tarifa',config:'valor',afiliados:'tipo'};
 const cfgCode6=c=>/^\d{6}$/.test(String(c==null?'':c));
@@ -3757,6 +3757,7 @@ document.addEventListener('click',e=>{
   const rbn=on('[data-rbnew]');if(rbn){openRb(rbn.dataset.rbnew,null);return}
   const rbo=on('[data-rbo]');if(rbo){const a=rbo.dataset.rbo.split('|');openRb(a[0],Number(a[1]));return}
   const ajn=on('[data-ajnew]');if(ajn){const a=ajn.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
+  const exd=on('[data-extdep]');if(exd){S.depFrom='evx';stackView={name:'dep',arg:exd.dataset.extdep};render();goTop();return}
   const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};render();goTop();return}
   const cnc=on('[data-conc]');if(cnc){const a=cnc.dataset.conc.split('|');openConc(a[0],a.slice(1).join('|'));return}
   const shr=on('[data-share]');if(shr){shareSlip(shr.dataset.share);return}
