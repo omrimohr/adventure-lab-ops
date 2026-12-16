@@ -461,6 +461,21 @@ function cfPk_(v) { return String(((v.custom_field || {}).pk) || ''); }
 /** Pax for one booking → {pax, unidades, alerta} */
 /** Round 82: customer type names that mean ONE person (OTA bookings of private items: "Adult", "Child"…). */
 const PERSONA_TIPO_RE_ = /\b(adult|adults|adulto|adultos|child|children|kid|kids|ni[ñn]o|ni[ñn]os|ni[ñn]a|menor|menores|infant|infante|beb[eé]|senior|person|persona|personas|student|estudiante|youth|joven)\b/i;
+/** Round 82 (owner): group size from the Customer Prototype name, the way all OTA private rates are built in FareHarbor ("2 Adults", "4 Adultos").
+ * Every pax customer must carry a prototype whose name starts with the same number N → N (the whole group); else null. */
+function protoGrupo_(cust) {
+  if (!cust.length) return null;
+  let n = null;
+  for (let i = 0; i < cust.length; i++) {
+    const pr = cust[i] && cust[i].customer_type_rate && cust[i].customer_type_rate.customer_prototype;
+    const m = pr && String(pr.display_name || '').match(/^\s*(\d{1,3})\b/);
+    if (!m) return null;
+    const k = Number(m[1]);
+    if (!(k > 0) || (n !== null && k !== n)) return null;
+    n = k;
+  }
+  return n;
+}
 /** Round 82: party size of a private OTA rate (customer_type_rate.minimum_party_size == maximum_party_size = N, same rate on every customer) → N, else null. */
 function partySize_(cust) {
   const r = cust.map(c => c && c.customer_type_rate).filter(Boolean);
@@ -496,7 +511,7 @@ function bookingPax_(b, tour, M) {
   // privado
   // round 82: OTA bookings (Viator…) of a private item come as per-person customer types (2 × Adult) without the people field → count them.
   if (people === null && seats === null) {
-    const party = partySize_(cust); // Viator private rates are per party size ("2 Adults": min = max party size = 2)
+    const party = protoGrupo_(cust) || partySize_(cust); // round 82: OTA private rates = one Customer Prototype per group size ("2 Adults", "4 Adults")
     if (party) return { pax: party, unidades: unidades, alerta: '' };
     if (cust.every(c => PERSONA_TIPO_RE_.test(custTypeName_(c)))) return { pax: unidades, unidades: unidades, alerta: '' };
   }
