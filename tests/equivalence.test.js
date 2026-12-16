@@ -20,6 +20,8 @@ const oldFix = o => { const s = o.salida.slice(); s[15] = r29(s[15]); return Obj
 const legacy = (n, o0) => { const o = oldFix(o0); const r = J(n.salida).slice(0, o.salida.length);
   r[15] = String(r[15]).split(' | ').filter(a => a !== 'Sin recurso asignado').join(' | ');
   if (r[11] === 'Sin bitácora' && o.salida[11] === 'No aplica' && r[3] !== 'renta') r[11] = 'No aplica';
+  // round 82: private booking of per-person customer types (2 × Adult) without people field: old '' + "Falta # de personas", new = count
+  if ((o.salida[9] === '' || o.salida[9] === 'pendiente') && r[9] !== o.salida[9] && /Falta # de personas/.test(String(o.salida[15]))) { r[9] = o.salida[9]; r[15] = o.salida[15]; }
   return r; };
 const departures = Object.keys(F.DEPARTURES).map(av => ({ av: av, list: F.DEPARTURES[av].map((p, i) => ({ b: p.booking, row: i + 2 })) }));
 

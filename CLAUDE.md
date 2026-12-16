@@ -610,3 +610,7 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Every `ss.getSheetByName(name)` now goes through `sheetByName_(ss, name)` (Code.gs): native call first, on error scan `getSheets()` by name. Identical result when nothing is broken. New code must use `sheetByName_` (test greps for direct `.getSheetByName(`).
 - Lesson: if the app shows "No tienes permiso…" / the trigger stops, check Google storage of ceo.gmiexperience@gmail.com first (one.google.com/storage; shared from omrimohr@gmail.com family plan).
 - Tests: `tests/round81.test.js`.
+
+## Round 82 (15 Dec 2026): pax de privados reservados por OTA (2 × Adult)
+- Real case #386223734 (244132 Private Boat Tour, 14 Dec, Viator API): 2 customers of type 505328 "Adult", no people field → "? pax" / "Falta # de personas". `bookingPax_`: for a private item with no people field and no seats, when EVERY pax customer's type name means one person (`PERSONA_TIPO_RE_`: adult/adulto/child/niño/infant/senior/person/persona…, `custTypeName_`), pax = number of those customers, no alert. Boat/unit types keep the alert. Only this booking matched in the DB (15 Dec).
+- `BITACORA_RULE_V` = '35' (Salidas / Reservas pax recalculated once). Server only. Tests: `tests/round82.test.js` (equivalence test maps the new pax back to the old "pendiente" for this shape).
