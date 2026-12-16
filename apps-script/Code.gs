@@ -461,6 +461,14 @@ function cfPk_(v) { return String(((v.custom_field || {}).pk) || ''); }
 /** Pax for one booking → {pax, unidades, alerta} */
 /** Round 82: customer type names that mean ONE person (OTA bookings of private items: "Adult", "Child"…). */
 const PERSONA_TIPO_RE_ = /\b(adult|adults|adulto|adultos|child|children|kid|kids|ni[ñn]o|ni[ñn]os|ni[ñn]a|menor|menores|infant|infante|beb[eé]|senior|person|persona|personas|student|estudiante|youth|joven)\b/i;
+/** Round 82: party size of a private OTA rate (customer_type_rate.minimum_party_size == maximum_party_size = N, same rate on every customer) → N, else null. */
+function partySize_(cust) {
+  const r = cust.map(c => c && c.customer_type_rate).filter(Boolean);
+  if (!r.length || r.length !== cust.length) return null;
+  const n = Number(r[0].minimum_party_size), m = Number(r[0].maximum_party_size);
+  if (!(n > 0) || n !== m) return null;
+  return r.every(x => Number(x.minimum_party_size) === n && Number(x.maximum_party_size) === n && x.pk === r[0].pk) ? n : null;
+}
 function custTypeName_(c) {
   const t = c && c.customer_type_rate && c.customer_type_rate.customer_type;
   return t ? String(t.singular || t.name || '') : '';
@@ -487,7 +495,11 @@ function bookingPax_(b, tour, M) {
   if (tipo === 'renta') return { pax: people !== null ? people : unidades, unidades: unidades, alerta: '' };
   // privado
   // round 82: OTA bookings (Viator…) of a private item come as per-person customer types (2 × Adult) without the people field → count them.
-  if (people === null && seats === null && cust.every(c => PERSONA_TIPO_RE_.test(custTypeName_(c)))) return { pax: unidades, unidades: unidades, alerta: '' };
+  if (people === null && seats === null) {
+    const party = partySize_(cust); // Viator private rates are per party size ("2 Adults": min = max party size = 2)
+    if (party) return { pax: party, unidades: unidades, alerta: '' };
+    if (cust.every(c => PERSONA_TIPO_RE_.test(custTypeName_(c)))) return { pax: unidades, unidades: unidades, alerta: '' };
+  }
   if (people === null && seats === null) return { pax: '', unidades: unidades, alerta: 'Falta # de personas' };
   if (people === null) return { pax: seats, unidades: unidades, alerta: 'Solo Seats (falta campo personas)' };
   // round 29: no "Personas ≠ Seats" alert (Omri); pax = people
