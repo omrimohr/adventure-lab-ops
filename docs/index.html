@@ -3318,8 +3318,8 @@ let ajncCur=null;
 function openAjnc(g){
   ajncCur={k:g.k,rw:g.rw,rg:g.rg};
   sheet('Autorizar ajuste',`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(String(g.texto||'').replace(/^Autorizar:\s*/,''))}</span></span></div></div>
-    <div class="gfoot">Si lo autorizas, este ajuste deja de contar como costo (stock y consumo). Puedes rechazarlo.</div></div>
-    <div class="stack"><button type="button" class="btn plain" data-ajncd="rechazado">Rechazar</button></div>`,{ok:()=>ajncDecide('autorizado'),okLabel:'Autorizar',closeLabel:'Cerrar'});
+    <div class="gfoot">Si lo autorizas, sigue contando como gasto, pero no entra en el costo del KPI.</div></div>
+    <div class="delact"><button type="button" class="link" data-ajncd="rechazado">Rechazar</button></div>`,{ok:()=>ajncDecide('autorizado'),okLabel:'Autorizar',closeLabel:'Cerrar'});
 }
 async function ajncDecide(dec){
   if(!ajncCur)return;const key=ajncCur;
