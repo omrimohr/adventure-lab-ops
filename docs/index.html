@@ -137,6 +137,7 @@ a.alink{color:var(--acc);font-size:14px;font-weight:500;padding:8px 6px;text-dec
 /* Buttons: min 44px; ONE filled (accent) per screen, the rest soft or plain accent text */
 .btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:0;font:inherit;font-weight:500;cursor:pointer;background:var(--acc);color:var(--acc-ink)}
 .btn.plain{background:var(--acc-soft);color:var(--acc)}
+.delact{text-align:center;margin:28px 0 8px}.delact .link{color:var(--red);padding:12px 16px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible,.cell:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.seg button:focus-visible,.sw:focus-visible,.drow:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .stack{display:grid;gap:8px;margin:0 0 28px}
@@ -620,7 +621,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v73';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v74';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1989,6 +1990,7 @@ activo(id){
     return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div>${dc.archivo?'':'<div class="s warnc">Falta subir archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
   if(can2)h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
   if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
+  if(S.cfgAv&&S.role==='admin')h+=`<div class="delact"><button type="button" class="link" data-actdel="${esc(a.id)}">Eliminar activo</button></div>`; // ronda 84: solo Omri
   return h;
 },
 sreport(){
@@ -3179,7 +3181,25 @@ async function actFetch(bg){
 }
 const actFind=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id);
 const ACT_TIPO_KEYS=['velero','catamaran','ponton','hobie','moto','auto','otro'];
-let au=null,ae=null;
+let au=null,ae=null,adl=null;
+// ronda 84: eliminar activo (solo Omri / Configuración avanzada). No borra la fila: el servidor lo oculta y deja la nota.
+function openActDel(id){
+  const a=actFind(id);if(!a)return;adl={id:id,nombre:a.nombre,busy:false};
+  sheet('Eliminar activo',`<div class="group"><div class="list"><div class="cell"><span class="main t" style="white-space:normal">¿Eliminar ${esc(a.nombre)}? Desaparece de la lista.</span></div>
+    <div class="field"><label for="adM">Motivo</label><input id="adM" maxlength="200" autocomplete="off" placeholder="Opcional"></div></div>
+    <div id="adErr" class="ferr" role="alert" hidden></div></div>`,{ok:saveActDel,okLabel:'Eliminar'});
+}
+async function saveActDel(){
+  if(!adl||adl.busy)return;adl.busy=true;const er=$('adErr');if(er){er.textContent='';er.hidden=true}
+  $('sheetOk').disabled=true;setBusy(1);
+  try{
+    await srv('eliminarActivo',adl.id,($('adM')&&$('adM').value||'').trim());
+    adl=null;closeSheet();toast('Eliminado');
+    stackView={name:'activos'};render();goTop();
+    load(...winArgs()).then(softRender).catch(()=>{});actFetch(true);
+  }catch(e){if(adl){adl.busy=false;if(er){er.textContent=errMsg(e);er.hidden=false}$('sheetOk').disabled=false}}
+  finally{setBusy(-1)}
+}
 // Hoja de un documento: versiones (la actual primero), Ver / Anular por versión y UN botón lleno «Subir nueva versión»
 function openActDoc(aid,i){
   const a=actFind(aid),dc=a&&a.docs[i];if(!dc)return;
@@ -3298,7 +3318,7 @@ function openActEdit(aid){
     <div class="field"><label for="aeMt">Matrícula</label><input id="aeMt" maxlength="30" autocomplete="off" value="${v('matricula')}" placeholder="Opcional"></div>
     <div id="aeMot">${aeMotHtml()}</div></div>
     <div class="field"><label for="aeO">Notas</label><input id="aeO" maxlength="300" autocomplete="off" value="${v('notas')}" placeholder="Opcional"></div>
-    ${a?`<div class="field"><span class="lab">Ya no es nuestro<div class="s">Se oculta de la lista, los avisos y el KPI</div></span><button type="button" class="sw" role="switch" aria-checked="${!ae.activo}" aria-label="Ya no es nuestro" data-aeswitch><i></i></button></div>`:''}</div>
+    </div>
     <div id="aeErr" class="ferr" role="alert" hidden></div><div class="gfoot">El barco en la app une este activo con las salidas: si un documento obligatorio venció, el detalle de la salida lo muestra en una línea tranquila. Para motos y autos se deja vacío.</div></div>`,
     {ok:saveActEdit,okLabel:'Guardar',disabled:!a,input:actEditRead});
   actEditRead();
@@ -3627,7 +3647,6 @@ document.addEventListener('click',e=>{
     if(on('[data-auxrm]')&&au){au.file='';au.fname='';const f=$('auFile');if(f)f.value='';$('auBox').innerHTML='';$('auFName').textContent='Foto o PDF del documento';return}
     const ama=on('[data-aemadd]');if(ama&&ae){aeMotRead();if(ae.motores.length<4){ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw()}return}
     const amr=on('[data-aemrm]');if(amr&&ae){aeMotRead();ae.motores.splice(+amr.dataset.aemrm,1);if(!ae.motores.length)ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw();return}
-    const aes=on('[data-aeswitch]');if(aes&&ae){ae.activo=!ae.activo;aes.setAttribute('aria-checked',!ae.activo);return}
     const aup=on('[data-actup]');if(aup){const x=aup.dataset.actup.split('|');closeSheet();openActUp(x[0],x[1]);return}
     const apv0=on('[data-actprev]');if(apv0){const b=$('actPrev');if(b){b.hidden=!b.hidden;apv0.setAttribute('aria-expanded',String(!b.hidden))}return}
     const avr0=on('[data-actver]');if(avr0){actVer(avr0.dataset.actver,false);return}
@@ -3721,6 +3740,7 @@ document.addEventListener('click',e=>{
   const aop=on('[data-actopen]');if(aop){stackView={name:'activo',arg:aop.dataset.actopen};render();goTop();return}
   if(on('[data-actgo]')){actFetch();return}
   const avr=on('[data-actver]');if(avr){actVer(avr.dataset.actver,false);return}
+  const adl2=on('[data-actdel]');if(adl2){openActDel(adl2.dataset.actdel);return}
   const adn=on('[data-actdocnew]');if(adn){openActUp(adn.dataset.actdocnew,'');return}
   const adc=on('[data-actdoc]');if(adc&&!(t.closest&&t.closest('.alink'))){const x=adc.dataset.actdoc.split('|');openActDoc(x[0],+x[1]);return}
   const mv=on('[data-movs]');if(mv){stackView={name:'movs'};render();goTop();return}

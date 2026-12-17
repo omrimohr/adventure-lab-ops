@@ -13,9 +13,10 @@ function env() {
   const rows = name => { const sh = ss.getSheetByName(name); return sh ? sh._d.rows.slice(1).filter(r => r.some(v => v !== '')) : null; };
   return { ss, fe, G, rows, post: p => G.ex.doPost({ postData: { contents: JSON.stringify(p) } }) };
 }
+let DAY = '2026-12-08'; // the end-to-end test moves it to 2 days ago (the bitácora warning only looks at the last 7 days)
 const SG_AFF = { name: 'Santiago Perez Grovas', shortname: 'santiagoperezgrovas-mxn', currency: 'MXN' };
 function bk(pk, av, o) {
-  const p = F.booking({ pk: pk, av: av, item: 694472, itemName: 'Private Rooftop Catamaran', start: '2026-12-08T15:00:00Z', end: '2026-12-08T18:00:00Z', customers: [F.cust(100, 'Adult')], paid: 300000, invoice: 100000, crew: [F.CREW[0]] });
+  const p = F.booking({ pk: pk, av: av, item: 694472, itemName: 'Private Rooftop Catamaran', start: DAY + 'T15:00:00Z', end: DAY + 'T18:00:00Z', customers: [F.cust(100, 'Adult')], paid: 300000, invoice: 100000, crew: [F.CREW[0]] });
   Object.assign(p.booking, o || {});
   const b0 = p.booking, sg0 = (b0.affiliate_company && /santiago/i.test(b0.affiliate_company.name || '')) || (b0.booked_by && /santiago/i.test(b0.booked_by.name || ''));
   if (sg0 && !(o && o.price)) { b0.receipt_total = 0; b0.amount_paid = 0; b0.invoice_price = 0; } // round 69: Santiago = $0 booking
@@ -72,6 +73,7 @@ test('computeSalida_: Santiago-only departure → Ingreso 0, Bitácora No aplica
 });
 
 test('end to end: webhook → Reservas / Salidas columns; getData sg flags, gross excludes Santiago; salud has no bitácora entry; no cancelled-crew need', () => {
+  DAY = new Date(Date.now() - 2 * 86400000 - 5 * 3600000).toISOString().slice(0, 10);
   const e = env();
   e.G.ex.ensureMapeos_(e.ss);
   e.post(bk(7001, 8001, { affiliate_company: SG_AFF }));                                   // Santiago-only departure
@@ -82,7 +84,7 @@ test('end to end: webhook → Reservas / Salidas columns; getData sg flags, gros
   assert.strictEqual(by(7001)[e.G.ex.RES_SG], 'sí'); assert.strictEqual(by(7003)[e.G.ex.RES_SG], ''); assert.strictEqual(by(7001)[30], 0);
   assert.strictEqual(sal('8001')[e.G.ex.SAL_SG], 'sí'); assert.strictEqual(sal('8002')[e.G.ex.SAL_SG], ''); assert.strictEqual(sal('8001')[11], 'No aplica');
   assert.strictEqual(sal('8002')[17], 1000);
-  const d = J(e.G.ex.getData('0000', '2026-12-01', '2026-12-15'));
+  const d = J(e.G.ex.getData('0000', DAY, DAY));
   const D = id => d.deps.find(x => x.id === id);
   assert.strictEqual(D('8001').sg, true); assert.strictEqual(D('8001').gross, 0); assert.strictEqual(D('8001').bookings[0].sg, true);
   assert.strictEqual(D('8002').sg, false); assert.strictEqual(D('8002').gross, 3000, 'only the non-Santiago booking gross (receipt_total 3000)');
@@ -91,8 +93,9 @@ test('end to end: webhook → Reservas / Salidas columns; getData sg flags, gros
   assert.ok(d.salud.some(s => s.tipo === 'bitacora' && s.av === '8002'), 'mixed departure still follows the normal rule');
   assert.ok(!(D('8003').cn && D('8003').cn.need), 'no cancelled-crew decision for a Santiago-only departure');
   // Control días: Santiago bookings are not counted
-  const ctl = e.G.ex.controlRows_(R, S, '2026-12-08', '2026-12-08')[0];
+  const ctl = e.G.ex.controlRows_(R, S, DAY, DAY)[0];
   assert.strictEqual(ctl[3], 1, 'only the non-Santiago booking counts');
+  DAY = '2026-12-08';
 });
 
 test('saludAlerts_ and rptRevisadas_ skip Santiago-only departures; depAvisos_ has no bitácora warning for them', () => {

@@ -22,7 +22,7 @@ test('round 76: no manual status anywhere (UI, API, availability, KPI)', () => {
   assert.ok(!/function setEstadoActivo/.test(act));
   const p = E.actPerfil_({ id: 'A', nombre: 'X', tipo: 'ponton', activo: true, estado: 'En taller' }, [], [], '2026-12-11');
   assert.ok(p.status.disp && p.estado === undefined && p.log === undefined && p.kpi.taller === undefined);
-  assert.ok(/Ya no es nuestro/.test(html), 'retire via the edit sheet');
+  assert.ok(!/Ya no es nuestro/.test(html) && /data-actdel/.test(html), 'round 84: retire = owner-only "Eliminar activo" button (the edit-sheet switch is gone)');
 });
 test('round 76: documents open INSIDE the app (getArchivoActivo → Blob, preview + download)', () => {
   assert.ok(/async function actVer\(vid,descargar\)/.test(html) && /srv\('getArchivoActivo',vid\)/.test(html) && /new Blob\(\[u8\],\{type:r\.mime\}\)/.test(html) && /createObjectURL/.test(html) && /l\.download=/.test(html));

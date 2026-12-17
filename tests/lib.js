@@ -65,6 +65,7 @@ function fakeSpreadsheet() {
       setFrozenRows: n => { d.frozen = n; },
       appendRow: vals => { const r = sh.getLastRow() + 1; grow(r, vals.length); d.rows[r - 1] = vals.slice(); },
       insertRowBefore: () => {},
+      deleteRows: (row, n) => { d.rows.splice(row - 1, n); },
       insertRowsBefore: (row, n) => { for (let i = 0; i < n; i++) d.rows.splice(row - 1, 0, []); },
       getParent: () => ss,
       getRange: (r, c, nr, nc) => {
@@ -106,7 +107,8 @@ function fakeEnv(ss) {
       waitLock: () => { if (!lockFree) throw new Error('Lock timeout'); held = true; }, tryLock: () => { if (!lockFree) return false; held = true; return true; },
       hasLock: () => held, releaseLock: () => { held = false; } }; } },
     ContentService: { createTextOutput: t => ({ text: t, setMimeType() { return this; } }), MimeType: { JSON: 'JSON' } },
-    DriveApp: {}
+    DriveApp: {},
+    ScriptApp: (() => { const trg = []; return { _triggers: trg, getProjectTriggers: () => trg.map(t => ({ getHandlerFunction: () => t.fn })), newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyMinutes: n => { t.min = n; return b; }, create: () => { trg.push(t); return t; } }; return b; } }; })()
   };
 }
 

@@ -20,9 +20,9 @@ test('pontón by duration: <=2 h 200, 2.5 h 250, 3 h 300, 4 h 350, then +50 per 
   exp.forEach(([h, m]) => assert.strictEqual(ar(TAR, 'ponton', h).monto, m, h + ' h'));
 });
 test('unknown duration (horas null): ranges ignored, the first row (200) wins', () => { assert.strictEqual(ar(TAR, 'ponton', null).monto, 200); });
-test('other boats: pending rate (no amount), person-specific; over 12 h on pontón too', () => {
-  ['catamaran', 'monocasco', 'hobie', 'sup', 'kayak'].forEach(b => { const r = ar(TAR, b, 3); assert.ok(r.pendiente && r.persona && r.monto === null, b); });
-  assert.ok(ar(TAR, 'ponton', 13).pendiente);
+test('other boats: Monto 0 (round 84: paid zero, NOT pending), person-specific; over 12 h on pontón stays pending', () => {
+  ['catamaran', 'monocasco', 'hobie', 'sup', 'kayak'].forEach(b => { const r = ar(TAR, b, 3); assert.ok(!r.pendiente && r.persona && r.monto === 0, b); });
+  assert.strictEqual(ar(TAR, 'ponton', 13).monto, 0); // round 84: > 12 h on pontón falls to the catch-all (0), no longer pending
 });
 test('Ignacio Gomez (and anyone else) keeps the normal rates', () => {
   const g = J(E.findRate_(TAR, 'capitan', 'ponton', 2, 'x', 'Ignacio Gomez')); assert.strictEqual(g.monto, 450); assert.ok(!g.persona);
@@ -48,8 +48,8 @@ test('payForSalida_: hora extra for Arceo = 50 per hour; Gomez 100', () => {
   assert.strictEqual(pay('Ignacio Arceo', 'ponton', 2, [hx(1)])[14], 250); assert.strictEqual(pay('Ignacio Arceo', 'ponton', 2, [hx(2)])[13], 100);
   assert.strictEqual(pay('Ignacio Gomez', 'ponton', 2, [hx(1)])[14], 450 + 100);
 });
-test('payForSalida_: Arceo on a catamaran → 0 and "Falta tarifa: Ignacio Arceo en catamaran" (traslado unchanged)', () => {
-  const p = pay('Ignacio Arceo', 'catamaran', 3); assert.strictEqual(p[10], 0); assert.strictEqual(p[14], 0); assert.strictEqual(p[16], 'Falta tarifa: Ignacio Arceo en catamaran');
+test('payForSalida_: Arceo on a catamaran → 0 and NO "Falta tarifa" alert since round 84 (traslado unchanged)', () => {
+  const p = pay('Ignacio Arceo', 'catamaran', 3); assert.strictEqual(p[10], 0); assert.strictEqual(p[14], 0); assert.strictEqual(p[16], '');
   const g = pay('Ignacio Gomez', 'catamaran', 3); assert.strictEqual(g[16], ''); assert.strictEqual(g[10], 600);
   // hora extra on a pending boat still follows the person rate (50), like any pay line
   assert.strictEqual(pay('Ignacio Arceo', 'catamaran', 3, [hx(1)])[13], 50);

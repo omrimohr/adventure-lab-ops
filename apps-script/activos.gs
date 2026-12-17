@@ -518,6 +518,20 @@ function addDocumentoActivo(pin, p) {
   });
 }
 /** Perm "activos": annuls a version (never deletes). The reason is required; annulling twice is a no-op. The previous version becomes the current one again. */
+/** Round 84: removes an asset from the app (CONFIGURATION OWNER only: user "Omri" with role admin; everybody else "No disponible para tu usuario"). The row is NOT deleted:
+ *  Activo = 'no' (same effect as the old "Ya no es nuestro": hidden from list / alerts / KPI / unavailable ranges) and Notas gets "Eliminado <yyyy-MM-dd> por <user>: <motivo>". Twice = no-op. */
+function eliminarActivo(pin, id, motivo) {
+  const u = cfgOwner_(pin), why = clean_(motivo, 200);
+  return withLock_(() => {
+    const ss = ss_(), t = actEnsureTabs_(ss), rows = readTab_(ss, ACT_TAB, ACT_HEADERS);
+    const i = rows.findIndex(r => String(r[0]) === String(id || '')); if (i < 0) throw new Error('No encontré el activo');
+    if (/^n/i.test(String(rows[i][8] || 'sí'))) return { ok: true, dup: true };
+    const nota = 'Eliminado ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') + ' por ' + u.nombre + ': ' + (why || 'sin motivo');
+    const prev = String(rows[i][7] || '').trim();
+    t.a.getRange(i + 2, 8, 1, 2).setValues([[prev ? prev + ' · ' + nota : nota, 'no']]);
+    bumpDataVer_(); return { ok: true };
+  });
+}
 function anularDocumentoActivo(pin, id, motivo) {
   const u = auth_(pin, 'activos'), why = clean_(motivo, 300);
   if (!why) throw new Error('Escribe el motivo de la anulación');
