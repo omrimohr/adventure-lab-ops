@@ -3786,7 +3786,7 @@ inc(id){
   if(!x)return topBar('Incidencia',bk)+'<div class="empty">No encontré esta incidencia.</div>';
   const ed=incPuede(),res=x.estado==='resuelta',dep=x.av?S.deps.find(d=>d.id===x.av):null;
   const pill=pillV(res?'Resuelta':'Pendiente',res?'gr':'or');
-  let h=topBar(incTitulo(x.texto),bk).replace(/<h1>([\s\S]*?)<\/h1>/,(m,a)=>`<div class="h1row"><h1>${a}</h1>${pill}</div>`);
+  let h=topBar('Incidencia',bk).replace(/<h1>([\s\S]*?)<\/h1>/,(m,a)=>`<div class="h1row"><h1>${a}</h1>${pill}</div>`);
   h+=`<div class="group"><div class="ghead">Qué pasó</div><div class="incq">${esc(x.texto)}</div></div>
   <div class="group"><div class="list">
     <div class="cell"><span class="main t">Reportó</span><span class="v">${esc(x.origen==='fareharbor'?'FareHarbor':x.por)} · ${esc(tareaDia(x.fecha).toLowerCase())}</span></div>
