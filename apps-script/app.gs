@@ -17,7 +17,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '1200', ramona_max: '2500', ramona_desde: '2026-12-01' }; // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01' }; // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
 // // round 49: ground transport MXN per hotel per day // round 40: weekly full stock count reminder (weekday, hour Cancún, who is reminded) // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
 const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED = [
@@ -799,6 +799,11 @@ function validateConfig_(key, value) {
     const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
     if (t === '' || !isFinite(n) || n < 0 || n > 10000) throw new Error('Monto inválido (MXN por desayuno, 0 o más)');
     return { key: k, value: String(Math.round(n * 100) / 100) };
+  }
+  if (k === 'ramona_pax_base') { // round 84c: pax covered by the minimum (whole number 0–100)
+    const t = String(value === null || value === undefined ? '' : value).trim(), n = Number(t);
+    if (!/^\d{1,3}$/.test(t) || n > 100) throw new Error('Número de pax inválido (0 a 100)');
+    return { key: k, value: String(n) };
   }
   if (k === 'ramona_persona' || k === 'ramona_min' || k === 'ramona_max') { // round 68: MXN, number >= 0
     const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
@@ -2039,7 +2044,7 @@ function cfgWrite_(ss, u, x) {
   if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_desde: 'La Ramona: renta desde' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.

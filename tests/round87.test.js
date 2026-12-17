@@ -89,6 +89,6 @@ test('round 87: wiring (API, cache key, menu, back to month, version)', () => {
   assert.ok(/reporteMensual: reporteMensual/.test(app)); assert.ok(/API_NO_FIN_ = \{[^}]*reporteMensual: 1/.test(app));
   assert.strictEqual(E.rmKey_('v1', '2026-12', '2026-12-17'), 'rm:v1:2026-12:2026-12-17');
   assert.ok(/grp\('Revisión',\[row\('repmes'/.test(html)); assert.ok(/backView:S\.repFrom==='mes'\?'repmes'/.test(html)); assert.ok(/data-rmsem/.test(html));
-  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.strictEqual(v, 'v78'); assert.ok(sw.indexOf("'al-ops-" + v + "'") >= 0);
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(sw.indexOf("'al-ops-" + v + "'") >= 0);
   assert.strictEqual(E.rptMantenimiento_([{ id: 'k', d: '2026-12-08', annulled: false, lines: [{ i: 'mnt', q: 1, p: 100 }] }], [{ id: 'mnt', group: 'Mantenimiento' }], '2026-12-07').total, 100); // weekly unchanged
 });

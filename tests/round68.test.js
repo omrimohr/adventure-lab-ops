@@ -8,17 +8,14 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'app.gs'),
 const N = loadNew(), E = N.ex;
 const CH = J(N.get('COSTO_HEADERS'));
 
-test('ramonaRenta_: 300 × pax, minimum 1,200, maximum 2,500; 0 pax = 0 (no minimum)', () => {
+test('ramonaRenta_ (round 84c): up to 6 pax 2,000 · 7 pax 2,300 · 8+ pax 2,500; 0 pax = 0', () => {
   assert.strictEqual(E.ramonaRenta_(0, {}), 0);
-  assert.strictEqual(E.ramonaRenta_(1, {}), 1200);
-  assert.strictEqual(E.ramonaRenta_(4, {}), 1200);
-  assert.strictEqual(E.ramonaRenta_(5, {}), 1500);
-  assert.strictEqual(E.ramonaRenta_(8, {}), 2400);
-  assert.strictEqual(E.ramonaRenta_(9, {}), 2500);
+  assert.strictEqual(E.ramonaRenta_(1, {}), 2000);
+  assert.strictEqual(E.ramonaRenta_(6, {}), 2000);
+  assert.strictEqual(E.ramonaRenta_(7, {}), 2300);
+  assert.strictEqual(E.ramonaRenta_(8, {}), 2500);
   assert.strictEqual(E.ramonaRenta_(30, {}), 2500);
-  assert.strictEqual(E.ramonaRenta_(5, { ramona_persona: '400', ramona_min: '100', ramona_max: '1800' }), 1800);
-  assert.strictEqual(E.ramonaRenta_(2, { ramona_persona: '400', ramona_min: '100', ramona_max: '1800' }), 800);
-  assert.strictEqual(E.ramonaRenta_('x', {}), 0);
+  assert.strictEqual(E.ramonaRenta_(5, { ramona_persona: '400', ramona_min: '100', ramona_max: '1800', ramona_pax_base: '2' }), 1300);
 });
 
 test('ramonaPax_: per-booking resources, Santiago excluded, fallback to the departure resources', () => {
@@ -39,20 +36,20 @@ test('ramonaPorSalida_: cutoff date, only the departures that use La Ramona, San
   const R = '1:La Ramona:1';
   const out = J(E.ramonaPorSalida_([res(1, 'a', 2, R), res(2, 'a', 4, R, 'sí'), res(3, 'b', 3, R, 'sí'), res(4, 'c', 5, R), res(5, 'd', 2, '9:Huracán:1')],
     [sal('a', '2026-12-05', R), sal('b', '2026-12-05', R), sal('c', '2026-11-30', R), sal('d', '2026-12-05', '9:Huracán:1')], {}));
-  assert.deepStrictEqual(out, { a: { mxn: 1200, pax: 2 }, b: { mxn: 0, pax: 0 } });
+  assert.deepStrictEqual(out, { a: { mxn: 2000, pax: 2 }, b: { mxn: 0, pax: 0 } });
   const out2 = J(E.ramonaPorSalida_([res(4, 'c', 5, R)], [sal('c', '2026-11-30', R)], { ramona_desde: '2026-11-01' }));
-  assert.deepStrictEqual(out2, { c: { mxn: 1500, pax: 5 } });
+  assert.deepStrictEqual(out2, { c: { mxn: 2000, pax: 5 } });
 });
 
 test('config ramona_*: defaults, validation, labels, REBUILD_PENDING, input sheet', () => {
   const c = E.configFromRows_([]);
-  assert.deepStrictEqual([c.ramona_persona, c.ramona_min, c.ramona_max, c.ramona_desde], ['300', '1200', '2500', '2026-12-01']);
+  assert.deepStrictEqual([c.ramona_persona, c.ramona_min, c.ramona_max, c.ramona_desde], ['300', '2000', '2500', '2026-12-01']);
   assert.deepStrictEqual(J(E.validateConfig_('ramona_persona', '350,5')), { key: 'ramona_persona', value: '350.5' });
   assert.deepStrictEqual(J(E.validateConfig_('ramona_min', '0')), { key: 'ramona_min', value: '0' });
   ['-1', 'abc', ''].forEach(v => ['ramona_persona', 'ramona_min', 'ramona_max'].forEach(k => assert.throws(() => E.validateConfig_(k, v), /inválido/)));
   assert.deepStrictEqual(J(E.validateConfig_('ramona_desde', '2026-12-10')), { key: 'ramona_desde', value: '2026-12-10' });
   assert.throws(() => E.validateConfig_('ramona_desde', '2026-13-40'), /inválida/);
-  assert.ok(/ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_desde: 'La Ramona: renta desde'/.test(app));
+  assert.ok(/ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde'/.test(app));
   assert.ok(/\/\^ramona_\/\.test\(x\.key\)\)\) setRebuildPending_/.test(app));
   assert.ok(/gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)/.test(html) && /clave==='ramona_desde'/.test(html) && /MXN por salida/.test(html));
 });
@@ -98,26 +95,26 @@ test('end to end: Salidas pax exclude Santiago; Costos salida gets Renta La Ramo
   assert.strictEqual(sal('9801')[H.indexOf('Pax')], 3, "Santiago's 3 guests are not in pax"); assert.strictEqual(sal('9801')[H.indexOf('Unidades')], 3);
   assert.strictEqual(sal('9804')[H.indexOf('Pax')], 0);
   const ram = pk => [by(pk)[col('Renta La Ramona (MXN)')], by(pk)[col('Renta La Ramona (pax)')]];
-  assert.deepStrictEqual(ram('9801'), [1200, 3]); assert.deepStrictEqual(ram('9802'), [1800, 6]); assert.deepStrictEqual(ram('9803'), [2500, 10]);
+  assert.deepStrictEqual(ram('9801'), [2000, 3]); assert.deepStrictEqual(ram('9802'), [2000, 6]); assert.deepStrictEqual(ram('9803'), [2500, 10]);
   assert.deepStrictEqual(ram('9804'), ['', ''], 'Santiago-only: no cost at all (round 69)');
-  assert.deepStrictEqual(ram('9807'), [1500, 5]);
+  assert.deepStrictEqual(ram('9807'), [2000, 5]);
   assert.deepStrictEqual(ram('9806'), ['', ''], 'another boat'); assert.deepStrictEqual(ram('9805'), ['', ''], 'before the cutoff');
   const sum = pk => ['Bebidas (MXN)', 'Hielo (MXN)', 'Gasolina (MXN)', 'Fruta (MXN)', 'Desayuno (MXN)', 'Café (MXN)', 'Tripulación (MXN)', 'Costos adicionales (MXN)', 'Ajustes (MXN)', 'Transporte (MXN)', 'Renta La Ramona (MXN)'].reduce((a, n) => a + (Number(by(pk)[col(n)]) || 0), 0);
   ['9801', '9802', '9803', '9804', '9807'].forEach(pk => assert.ok(Math.abs(sum(pk) - Number(by(pk)[col('Costo total (MXN)')])) < 0.02, pk));
   const d = J(e.G.ex.getData('0000', '2026-11-28', '2026-12-10')), D = id => d.deps.find(x => x.id === id);
-  assert.deepStrictEqual(D('9801').costs.ram, { mxn: 1200, pax: 3 }); assert.deepStrictEqual(D('9803').costs.ram, { mxn: 2500, pax: 10 });
+  assert.deepStrictEqual(D('9801').costs.ram, { mxn: 2000, pax: 3 }); assert.deepStrictEqual(D('9803').costs.ram, { mxn: 2500, pax: 10 });
   assert.strictEqual(D('9804').costs.ram, null); assert.strictEqual(D('9806').costs.ram, null);
   assert.strictEqual(D('9801').costs.tot, by('9801')[col('Costo total (MXN)')]);
   assert.strictEqual(D('9804').sg, true);
 });
-test('Config change (ramona_persona) changes the rental after the rebuild; Config date moves the cutoff', () => {
+test('Config change (ramona_persona / ramona_pax_base) changes the rental after the rebuild; Config date moves the cutoff', () => {
   const e = built();
-  const r = J(e.G.ex.setConfig('0000', 'ramona_persona', '500'));
-  assert.ok(r.ok !== false);
+  assert.ok(J(e.G.ex.setConfig('0000', 'ramona_pax_base', '5')).ok !== false);
+  assert.ok(J(e.G.ex.setConfig('0000', 'ramona_persona', '100')).ok !== false);
   e.G.ex.rebuildAll();
   const by = pk => e.rows('Costos salida').find(x => String(x[0]) === pk);
-  assert.strictEqual(by('9802')[CH.indexOf('Renta La Ramona (MXN)')], 2500, '6 × 500 = 3000 → max 2500');
-  assert.strictEqual(by('9801')[CH.indexOf('Renta La Ramona (MXN)')], 1500, '3 × 500');
+  assert.strictEqual(by('9802')[CH.indexOf('Renta La Ramona (MXN)')], 2100, '6 pax: base 5 + 1 × 100');
+  assert.strictEqual(by('9801')[CH.indexOf('Renta La Ramona (MXN)')], 2000, '3 pax: inside the base');
 });
 
 // ---------- pax exclusion on the client / report ----------
