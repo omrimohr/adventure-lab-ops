@@ -36,6 +36,21 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
   const lista = assets.map(a => J(E.actPerfil_(a, docs[a.id] || [], [], today)));
   const L = E.estLunes_(today), k = assets.map(a => E.actKpi_(a, docs[a.id] || [], [], L, add(L, 6), today)), fuera = k.reduce((t, x) => t + x.fuera, 0);
   stub = 'window.__DEMO_ACT=' + JSON.stringify({ ok: true, today: today, activos: lista, tipos: E.ACT_TIPOS, docNombres: ['Seguro de Responsabilidad Civil', 'Permiso náutico'], resumen: {} }) + ';window.__DEMO_ND=' + JSON.stringify({ nd: J(res.nd), hoy: res.hoy }) + ';window.__DEMO_FLOTA=' + JSON.stringify({ fuera: fuera, dias: k.reduce((t, x) => t + x.dias, 0), activos: assets.map((a, i) => ({ nombre: a.nombre, fuera: k[i].fuera })).filter(x => x.fuera) }) + ';\n' + stub;
+  // round 85: Mantenimiento of the demo = the real mantResumen_ over the seed assets (demo availability ids 9000/9001 exist in the demo stub)
+  {
+    const A = n => assets.find(x => x.nombre === n), mon = today.slice(0, 7) + '-', yr = today.slice(0, 4) + '-', dd = n => add(today, n);
+    const items = [{ id: 'mnt', group: 'Mantenimiento' }], C = (id, d, v, mant, barco) => ({ id, d, annulled: false, mant, barco, lines: [{ i: 'mnt', q: 1, p: v }] });
+    const compras = [C('m1', mon + '03', 1850, 'Preventivo', 'Huracán'), C('m2', mon + '02', 450, 'Preventivo', 'Barracuda'), C('m3', mon + '05', 2100, 'Correctivo', 'La Flaca'), C('m4', mon + '04', 1350, 'Correctivo', 'El Rey'),
+      C('m5', mon + '06', 1240, 'Preventivo', 'El Cormorán'), C('m6', mon + '07', 380, 'Preventivo', 'Tiamat'), C('m7', mon + '07', 120, 'Preventivo', 'Hobie Cat'), C('m8', yr + '02-10', 18700, 'Preventivo', 'Huracán')];
+    const corr = [
+      { id: 'CO1', activoId: A('El Rey').id, texto: 'Falla de la bomba de agua del motor', fuera: true, desde: dd(-2), hasta: '', costo: 1350, resolucion: '', estado: 'abierto', por: 'Jesús', cerradoPor: '', creado: 3, anulado: false },
+      { id: 'CO2', activoId: A('Huracán').id, texto: 'Cambio de hélice (golpe en el fondo)', fuera: true, desde: dd(-40), hasta: dd(-37), costo: 4200, resolucion: 'Hélice nueva instalada', estado: 'cerrado', por: 'Omri', cerradoPor: 'Omri', creado: 1, anulado: false },
+      { id: 'CO3', activoId: A('Huracán').id, texto: 'Fuga de aceite en la caja reductora', fuera: false, desde: dd(-12), hasta: dd(-10), costo: 2030, resolucion: 'Sello cambiado', estado: 'cerrado', por: 'Jesús', cerradoPor: 'Jesús', creado: 2, anulado: false }];
+    const S = (av, n, hh, item, s0, r0) => ({ av: av, fecha: dd(n), hora: hh, item: item, t: Date.parse(dd(n) + 'T' + hh + ':00Z'), hm: [{ barco: 'Huracán', s: s0, r: r0, h: r0 === null ? null : Math.round((r0 - s0) * 10) / 10 }] });
+    const sal = [S('9000', -1, '09:00', 'Bacalar Lagoon Boat Tour', 1236.2, 1239.8), S('9001', -1, '10:30', 'Shared Sailing Tour', 1239.1, 1242.4), S('8002', -3, '14:30', 'Private Boat Tour', 1233.0, 1236.1), S('8003', -4, '11:00', 'Private Boat Tour', 1226.4, 1229.8), S('8004', -5, '09:30', 'Bacalar Lagoon Boat Tour', 1222.9, 1226.3)];
+    const m = E.mantResumen_({ assets: assets.filter(a => a.activo !== false), corr: corr, compras: compras, items: items, salidas: sal, today: today });
+    stub = 'window.__DEMO_MANT=' + JSON.stringify({ ok: true, today: today, anio: today.slice(0, 4), boats: J(m.boats), otros: J(m.otros), proximos: [], tiposBarco: E.MANT_BOAT_TIPOS }) + ';\n' + stub;
+  }
 }
 const marker = '<script>\n(()=>{\n// ===== Estado.';
 if (html.indexOf(marker) < 0) throw new Error('main <script> marker not found in docs/index.html');

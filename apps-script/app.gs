@@ -44,17 +44,17 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(String(txt || '')); }
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
-    addAjuste: addAjuste, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
+    addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
@@ -198,8 +198,11 @@ function buildMoves_(ctx) {
   ctx.ajustes.forEach(a => {
     const p = it[String(a[1])]; if (!p || a[2] === '') return;
     const mot = String(a[3] || '');
-    mv.push({ d: ymd_(a[0]), i: p.id, q: Number(a[2]) || 0, c: p.price, t: mot === 'Inventario completo' ? mot : 'Ajuste · ' + (mot || 'Ajuste'), ref: String(a[4] || mot), noStock: !p.controlStock,
-      aj: true, mot: mot, nota: String(a[4] || ''), por: String(a[5] || ''), k: String(a[7] || '') });
+    mv.push(({ d: ymd_(a[0]), i: p.id, q: Number(a[2]) || 0, c: p.price, t: mot === 'Inventario completo' ? mot : 'Ajuste · ' + (mot || 'Ajuste'), ref: String(a[4] || mot), noStock: !p.controlStock,
+      aj: true, mot: mot, nota: String(a[4] || ''), por: String(a[5] || ''), k: String(a[7] || '') }));
+    const mm = mv[mv.length - 1];
+    mm.rw = a._row || 0; mm.rg = a[6] && typeof a[6].getTime === 'function' ? a[6].getTime() : (Date.parse(a[6]) || 0); // round 85: row number + registrado identify an adjustment without a cid
+    const nc = ajusteNcEstado_(a[8]); if (nc) { mm.nc = nc; mm.ncp = String(a[9] || ''); mm.ncf = a[10] ? ymd_(a[10]) : ''; }
   });
   ctx.salidas.forEach(s => {
     const bits = ctx.bitBy[String(s[0])];
@@ -459,6 +462,9 @@ function buildDeps_(inp) {
   const costBy = {}; inp.costos.forEach(r => { costBy[String(r[0])] = r; });
   const ajBy = {}; (inp.ajs || []).forEach(a => { (ajBy[String(a.av)] = ajBy[String(a.av)] || []).push(a); }); // round 20: active manual adjustments per departure
   const ids = list => String(list || '').split(',').map(x => x.trim()).filter(String);
+  // round 85: hour meter readings across ALL departures (a salida lower than the previous regreso of the same boat is an alert on the later departure)
+  const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
+  const hmCruce = horometroCruce_(inp.salidas.filter(r => r[SAL_HM]).map(r => ({ av: String(r[0]), t: tms(r[6]), lects: horometroFromText_(r[SAL_HM]) })));
   return wins.map(s => {
     const pk = String(s[0]), bits = bitBy[pk] || [], bq = bitQty_(bits, inp.productos, inp.M), st = String(s[11] || '');
     // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
@@ -509,7 +515,7 @@ function buildDeps_(inp) {
       out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb.map(x => x.none ? x : Object.assign({}, x, { url: firstUrl((x.pks || [x.pk]).map(String)) })), // round 57: each bitácora carries its FareHarbor link; round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
       nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoCeroBarcos_(bits, inp.productos, inp.M).length > 0, rcb: regresoCeroBarcos_(bits, inp.productos, inp.M).filter(Boolean), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
-      rev: inp.revs[pk] || null, bit: st, alerts: String(s[15] || ''), netSource: String(s[18] || ''),
+      rev: inp.revs[pk] || null, bit: st, alerts: [String(s[15] || '')].concat(hmCruce[pk] || []).filter(String).join(' | '), hm: horometroFromText_(s[SAL_HM]), netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), desD: String(k[25] || ''), ram: ramFrom_(k), cafe: r2_(k[22]), cafeG: r2_(k[23]), tr: trFromCosto_(k, inp.trTarifa), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: rentasDe_(extAv[pk] || [], rentaBy[pk]), // round 71: Renta de barco: one per external crew member + extra rentals; {barco, empresa, persona, monto, src, clave, id, pend}
         adic: r2_(k[18] - (extAv[pk] || []).reduce((a, x) => a + (Number(x[8]) || 0), 0)) } : null, // Costos adicionales without the external boat cost
@@ -1053,7 +1059,7 @@ function gdShared_(ss, desde, hasta, today, st) {
   const cfg = T('read Config', () => readConfig_(ss)); // once (it used to be read ~7 times)
   const prodRows = T('read Productos', () => readProdRows_(ss), gdDim_);
   const compras = groupCompras_(rd('Compras', COMPRA_HEADERS));
-  const ajustes = rd('Ajustes', AJUSTE_HEADERS).filter(r => r[1] !== '');
+  const ajustes = rd('Ajustes', AJUSTE_HEADERS).map((r, i) => { r._row = i + 2; return r; }).filter(r => r[1] !== ''); // round 85: _row = sheet row (identifies an adjustment without a cid)
   const bit = rd('Bitácora', BIT_HEADERS);
   const barcos = T('ensureBarco_ (Tours)', () => ensureBarco_(ss));
 
@@ -1109,7 +1115,7 @@ function gdShared_(ss, desde, hasta, today, st) {
     concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), rentasSug: rentasSugerencias_(extRows, today, 180), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
     // inputs of the per-request parts
     salSlim: salSlim, ctrlSlim: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), lastRawMs: lastRawMs,
-    cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv,
+    cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv, ajncSol: ajncSolicitudes_(moves, items), // round 85: requests waiting for the owner
     act: T('activos (resumen)', () => activosResumen_(ss, today, desde, hasta)) // round 75: unavailability ranges + document warnings (null without data)
   };
 }
@@ -1145,6 +1151,7 @@ function getData(pin, desde, hasta, opts) {
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u.rol, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
   if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
+  if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg })); // round 85: only the owner is asked to authorize
   let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }
 
   const out = {
@@ -1364,9 +1371,53 @@ function addAjuste(pin, p) {
     if (!isFinite(q) || q === 0) throw new Error('La cantidad del ajuste no puede ser 0');
     const sh = sheet_(ss, 'Ajustes', AJUSTE_HEADERS), cid = cidOf_(p.cid);
     ensureCidCol_(sh, AJUSTE_HEADERS);
-    if (cidRow_(sh, AJUSTE_HEADERS.length, cid)) return { ok: true, dup: true };
-    sh.appendRow([validYmd_(p.d) || today_(), String(p.i), q, clean_(p.motivo, 60) || 'Otro', clean_(p.nota, 300), u.nombre, new Date(), cid]);
+    if (cidRow_(sh, cidCol_(AJUSTE_HEADERS), cid)) return { ok: true, dup: true };
+    sh.appendRow(ajRowPad_([validYmd_(p.d) || today_(), String(p.i), q, clean_(p.motivo, 60) || 'Otro', clean_(p.nota, 300), u.nombre, new Date(), cid, p.nc ? 'solicitado' : '']));
     rebuildFin_();
+    return { ok: true };
+  });
+}
+/** Round 85 (pure): adjustments waiting for the owner → [{k, rw, rg, texto: 'Autorizar: Cerveza −60 no cuenta como costo (Jesus)'}] (oldest first) */
+function ajncSolicitudes_(moves, items) {
+  const nm = {}; (items || []).forEach(i => { nm[i.id] = i.name; });
+  return (moves || []).filter(m => m.aj && m.nc === 'solicitado').map(m => ({ k: m.k || '', rw: m.rw || 0, rg: m.rg || 0,
+    texto: 'Autorizar: ' + (nm[m.i] || m.i) + ' ' + (m.q < 0 ? '−' : '+') + Math.abs(m.q) + ' no cuenta como costo (' + (m.por || '?') + ')' }));
+}
+/** Round 85 (pure): key of an adjustment row → sheet row. key = {k: ID cliente, rw: row number, rg: Registrado in ms}. By cid when present; else row number, confirmed by Registrado (±1 s). Returns the 1-based row or 0. */
+function ajusteFila_(rows, key) {
+  key = key || {}; const k = String(key.k || '');
+  if (k) { for (let i = 0; i < rows.length; i++) if (String(rows[i][7]) === k) return i + 2; return 0; }
+  const rw = Number(key.rw), rg = Number(key.rg);
+  if (!(rw >= 2) || rw - 2 >= rows.length || !rg) return 0;
+  const c = rows[rw - 2][6], ms = c && typeof c.getTime === 'function' ? c.getTime() : Date.parse(c);
+  return Math.abs((ms || 0) - rg) <= 1000 ? rw : 0;
+}
+/** Round 85: the author of an adjustment (or an admin) asks that it does NOT count as cost. State '' → 'solicitado' (twice = no-op). Decided ones cannot be asked again. */
+function pedirAjusteNC(pin, key) {
+  const u = auth_(pin);
+  return withLock_(() => {
+    const ss = ss_(), sh = sheet_(ss, 'Ajustes', AJUSTE_HEADERS); ensureCidCol_(sh, AJUSTE_HEADERS);
+    const rows = readTab_(ss, 'Ajustes', AJUSTE_HEADERS), r = ajusteFila_(rows, key); if (!r) throw new Error('No encontré el ajuste');
+    const row = rows[r - 2];
+    if (u.rol !== 'admin' && String(row[5]) !== u.nombre) throw new Error('Solo quien lo hizo o un admin puede pedirlo');
+    const cur = ajusteNcEstado_(row[8]);
+    if (cur === 'solicitado') return { ok: true, dup: true };
+    if (cur) throw new Error('Este ajuste ya fue ' + cur);
+    sh.getRange(r, 9).setValue('solicitado');
+    return { ok: true };
+  });
+}
+/** Round 85: the configuration owner (user Omri, admin) authorizes or rejects a request. Only 'solicitado' can be decided; the same decision twice = no-op. */
+function autorizarAjusteNC(pin, key, decision) {
+  const u = cfgOwner_(pin), dec = String(decision || '').toLowerCase();
+  if (dec !== 'autorizado' && dec !== 'rechazado') throw new Error('Decisión inválida');
+  return withLock_(() => {
+    const ss = ss_(), sh = sheet_(ss, 'Ajustes', AJUSTE_HEADERS); ensureCidCol_(sh, AJUSTE_HEADERS);
+    const rows = readTab_(ss, 'Ajustes', AJUSTE_HEADERS), r = ajusteFila_(rows, key); if (!r) throw new Error('No encontré el ajuste');
+    const cur = ajusteNcEstado_(rows[r - 2][8]);
+    if (cur === dec) return { ok: true, dup: true };
+    if (cur !== 'solicitado') throw new Error(cur ? 'Este ajuste ya fue ' + cur : 'Nadie ha pedido autorización para este ajuste');
+    sh.getRange(r, 9, 1, 3).setValues([[dec, u.nombre, today_()]]);
     return { ok: true };
   });
 }
@@ -1378,7 +1429,7 @@ function addConteo(pin, p) {
     const ss = ss_(); p = p || {};
     const cid = cidOf_(p.cid), shA = sheet_(ss, 'Ajustes', AJUSTE_HEADERS), shC = sheet_(ss, CONTEOS_TAB, CONTEOS_HEADERS);
     ensureCidCol_(shA, AJUSTE_HEADERS); ensureCidCol_(shC, CONTEOS_HEADERS);
-    const dupA = !!cid && !!cidRow_(shA, AJUSTE_HEADERS.length, cid), dupC = !!cid && !!cidRow_(shC, CONTEOS_HEADERS.length, cid);
+    const dupA = !!cid && !!cidRow_(shA, cidCol_(AJUSTE_HEADERS), cid), dupC = !!cid && !!cidRow_(shC, CONTEOS_HEADERS.length, cid);
     if (dupC) return { ok: true, n: 0, dup: true }; // the Conteos row is written last: it carries the whole count
     const prodRows = readProdRows_(ss), compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS));
     const items = buildItems_(prodRows, lastCostFrom_(compras));
@@ -1393,7 +1444,7 @@ function addConteo(pin, p) {
     const now = new Date();
     if (diffs.length) {
       const d = validYmd_(p.d) || today_(), nota = clean_(p.nota, 300) || 'Conteo de inventario';
-      shA.getRange(shA.getLastRow() + 1, 1, diffs.length, AJUSTE_HEADERS.length).setValues(diffs.map((x, k) => [d, x.i, x.diff, 'Inventario completo', nota, u.nombre, now, k === 0 ? cid : (cid ? cid + '.' + k : '')]));
+      shA.getRange(shA.getLastRow() + 1, 1, diffs.length, AJUSTE_HEADERS.length).setValues(diffs.map((x, k) => ajRowPad_([d, x.i, x.diff, 'Inventario completo', nota, u.nombre, now, k === 0 ? cid : (cid ? cid + '.' + k : '')])));
     }
     shC.getRange(shC.getLastRow() + 1, 1, 1, CONTEOS_HEADERS.length).setValues([[now, u.nombre, items.filter(i => i.controlStock && i.active).length, diffs.length, cid]]);
     shC.getRange(shC.getLastRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm');
@@ -2722,6 +2773,6 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   rentasDe_, rentasSugerencias_, addRentaExterna, anularRentaExterna,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
-  mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
+  ajusteFila_, ajncSolicitudes_, pedirAjusteNC, autorizarAjusteNC, mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
   reporteSemanal, cerrarReporte, reabrirReporte, guardarReunion
 };

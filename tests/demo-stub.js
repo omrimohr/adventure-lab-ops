@@ -154,6 +154,9 @@ function init(){
   D.moves.push({d:addDays(-1),i:'agu',q:-30,c:9,t:'Bitácora',ref:'09:00 Bacalar Lagoon Boat Tour',dep:'9000'});
   D.moves.push({d:addDays(-1),i:'gas',q:-45,c:24.8,t:'Bitácora',ref:'10:30 Shared Sailing Tour',dep:'9001'});
   D.moves.push({d:addDays(-1),i:'cer',q:-6,c:17.5,t:'Ajuste · Merma',ref:'Se rompieron al descargar',aj:true,mot:'Merma',nota:'Se rompieron al descargar',por:'Jesús',k:'seed-aj-1'});
+  // round 85: ajustes que piden «no cuenta como costo» (uno pendiente para Omri, uno ya autorizado)
+  D.moves.push({d:addDays(-2),i:'cer',q:-60,c:17.5,t:'Ajuste · Merma',ref:'Cerveza vencida, se devolvió al proveedor',aj:true,mot:'Merma',nota:'Cerveza vencida, se devolvió al proveedor',por:'Jesús',k:'seed-aj-2',rw:12,rg:1,nc:'solicitado'});
+  D.moves.push({d:addDays(-3),i:'ref',q:-10,c:14,t:'Ajuste · Merma',ref:'Latas golpeadas',aj:true,mot:'Merma',nota:'Latas golpeadas',por:'Jesús',k:'seed-aj-3',rw:13,rg:2,nc:'autorizado'});
   D.moves.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   D.priceLog={cer:[{d:addDays(-30),p:16.5,cid:'x'},{d:addDays(-6),p:17.5,cid:'c1'}],gas:[{d:addDays(-3),p:24.8,cid:'c2'}]};
   D.rates=[
@@ -219,6 +222,8 @@ function init(){
   D.staff=['Ana Rosado','Carlos Pech','Diego May','Ignacio Arceo','Juan Pérez','Luis Martínez','Mauricio Canul','Pedro Chan','Rafael Tun'];
   const sumAj=l=>Math.round(l.reduce((a,x)=>a+x.monto,0)*100)/100;
   D.deps.forEach(d=>{d.aj=[]});
+  // round 85: horómetro de dos salidas de ayer (la segunda con aviso: salida menor que el regreso anterior)
+  {const h0=D.deps.find(x=>x.id==='9000'),h1=D.deps.find(x=>x.id==='9001');if(h0)h0.hm=[{barco:'Huracán',s:1236.2,r:1239.8,h:3.6}];if(h1){h1.hm=[{barco:'Huracán',s:1239.1,r:1242.4,h:3.3}];h1.alerts=(h1.alerts?h1.alerts+' | ':'')+'Horómetro: salida menor que el regreso anterior (Huracán)'}}
   const d0=D.deps.find(x=>x.id==='9000'),d3=D.deps.find(x=>x.id==='9003'),mkAj=(id,tipo,persona,concepto,monto,motivo,por,at)=>({id:id,tipo:tipo,persona:persona,concepto:concepto,monto:monto,motivo:motivo,por:por,creado:addDays(-1)+' '+at,cid:id});
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));
@@ -288,10 +293,14 @@ const API={
    const stale=D.staleOnce;D.staleOnce=false;
    return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri'},perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
-     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(window.__DEMO_AVISOS||[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
+     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar: Cerveza −60 no cuenta como costo (Jesús)',rol:'admin',k:'seed-aj-2',rw:12,rg:1}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
  reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
  getActivos:()=>JSON.parse(JSON.stringify(window.__DEMO_ACT)),
+ getMantenimiento:()=>JSON.parse(JSON.stringify(window.__DEMO_MANT)),
+ addCorrectivo:()=>({ok:true}),cerrarCorrectivo:()=>({ok:true}),anularCorrectivo:()=>({ok:true}),
+ pedirAjusteNC:(pin,k)=>{const m=D.moves.find(x=>x.k===k.k);if(m&&!m.nc)m.nc='solicitado';return {ok:true}},
+ autorizarAjusteNC:(pin,k,dec)=>{const m=D.moves.find(x=>x.k===k.k);if(m)m.nc=dec;return {ok:true}},
  saveActivo:()=>({ok:true}),addDocumentoActivo:()=>({ok:true,sinArchivo:true}),anularDocumentoActivo:()=>({ok:true}),getArchivoActivo:()=>({ok:true,name:'documento.png',mime:'image/png',b64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='}),
  cerrarReporte:(pin,l)=>{const me=who(pin);if(me.rol!=='admin')throw new Error('Solo admin puede cerrar la semana');RPT.closed[l]={por:me.nombre,at:'2026-12-08 08:30'};return RPT.view(me,l)},
  reabrirReporte:(pin,l,m)=>{if(!m)throw new Error('El motivo es obligatorio');delete RPT.closed[l];return RPT.view(who(pin),l)},

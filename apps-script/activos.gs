@@ -131,14 +131,18 @@ function actDiaFueraDet_(docs, day) {
   return rs;
 }
 /** Pure: why is the asset out of service on `day`? '' = in service. Round 76: only expired required documents (the manual state is gone; `tl` is ignored, kept for the signature). */
-function actDiaFuera_(tl, docs, day) { return actDiaFueraDet_(docs, day).map(x => actCorto_(x.documento) + ' vencido').join(' · '); }
+function actDiaFuera_(tl, docs, day, corr) {
+  const r = actDiaFueraDet_(docs, day).map(x => actCorto_(x.documento) + ' vencido');
+  if (corrFueraDia_(corr, day)) r.push('Correctivo'); // round 85: an open correctivo with "fuera de servicio" is an out-of-service day too
+  return r.join(' · ');
+}
 /** Pure KPI of one asset for desde..hasta (days after `today` are not counted): {dias, fuera, pct (available %, null without days), vencido, lista [days out]}. Only expired-document days count. */
-function actKpi_(a, docs, log, desde, hasta, today) {
-  const fin = hasta > today ? today : hasta, out = { dias: 0, fuera: 0, pct: null, vencido: 0, lista: [] };
+function actKpi_(a, docs, log, desde, hasta, today, corr) {
+  const fin = hasta > today ? today : hasta, out = { dias: 0, fuera: 0, pct: null, vencido: 0, corr: 0, lista: [] };
   if (!a.activo) return out;
   for (let d = desde; d <= fin; d = addDays_(d, 1)) {
-    const r = actDiaFuera_(null, docs, d);
-    out.dias++; if (r) { out.fuera++; out.lista.push(d); out.vencido++; }
+    const r = actDiaFuera_(null, docs, d, corr);
+    out.dias++; if (r) { out.fuera++; out.lista.push(d); if (actDiaFueraDet_(docs, d).length) out.vencido++; if (corrFueraDia_(corr, d)) out.corr++; }
   }
   out.pct = out.dias ? Math.round((out.dias - out.fuera) / out.dias * 1000) / 10 : null;
   return out;
@@ -294,9 +298,9 @@ function actEnsureTabs_(ss) {
 /** Reads the three tabs if they exist (never creates them). */
 function actRead_(ss) {
   const has = sheetByName_(ss, ACT_TAB);
-  if (!has) return { assets: [], vers: [], log: [], existe: false };
+  if (!has) return { assets: [], vers: [], log: [], corr: [], existe: false };
   const rd = (n, h) => sheetByName_(ss, n) ? readTab_(ss, n, h) : [];
-  return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: [], existe: true };
+  return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: [], corr: corrFromRows_(rd(CORR_TAB, CORR_HEADERS)), existe: true };
 }
 /** Round 75 migration (guard MIG_R75_ACT, from rebuildPrep_): imports the Monday board. Idempotent by Monday ID (a rerun after a crash adds only what is missing). */
 function migrateActivosSeed20261211_(ss) {
@@ -456,8 +460,8 @@ function migrateActivosIdent20261212_(ss, identOverride) {
 }
 
 // ---------------- API (perm "activos") ----------------
-function actPerfil_(a, docs, log, today) {
-  const st = actEstadoActivo_(a, docs, today), mes = today.slice(0, 7) + '-01', kp = actKpi_(a, docs, log, mes, today, today);
+function actPerfil_(a, docs, log, today, corr) {
+  const st = actEstadoActivo_(a, docs, today), mes = today.slice(0, 7) + '-01', kp = actKpi_(a, docs, log, mes, today, today, corr);
   const ver = (x, v) => ({ id: x.id, vence: x.vence, noVence: x.noVence, archivo: !!x.url, impreso: x.impreso, subido: x.subido, por: x.por === 'Monday' ? '' : x.por, importado: x.por === 'Monday', anulado: x.anulado, motivo: x.motivo, actual: x === v });
   return {
     id: a.id, nombre: a.nombre, tipo: a.tipo, dueno: a.dueno, marina: a.marina, barco: a.barco, placa: a.placa, vin: a.vin, motorNum: a.motorNum, matricula: a.matricula, motores: a.motores, ref: actRefIdent_(a), notas: a.notas, activo: a.activo, vehiculo: actEsVehiculo_(a.tipo),
@@ -475,7 +479,7 @@ function getActivos(pin) {
   auth_(pin, 'activos');
   const ss = ss_(), today = today_(), r = actRead_(ss), docs = actDocsPorActivo_(r.vers);
   const nombres = {}; r.vers.forEach(v => { if (!v.anulado && v.documento) nombres[gasNorm_(v.documento)] = v.documento; });
-  const lista = r.assets.filter(a => a.activo).map(a => actPerfil_(a, docs[a.id] || [], r.log, today));
+  const lista = r.assets.filter(a => a.activo).map(a => actPerfil_(a, docs[a.id] || [], r.log, today, corrDe_(r.corr, a.id)));
   const vivos = lista;
   return { ok: true, today: today, activos: lista, tipos: ACT_TIPOS, docNombres: Object.keys(nombres).map(k => nombres[k]).sort((x, y) => x.localeCompare(y, 'es')),
     resumen: { total: vivos.length, noDisp: vivos.filter(a => !a.status.disp).length, fuera: vivos.reduce((s, a) => s + a.kpi.fuera, 0) } };
@@ -562,7 +566,7 @@ function activosReport(pin, desde, hasta) {
 }
 function actKpiLista_(ss, desde, hasta, today) {
   const r = actRead_(ss), docs = actDocsPorActivo_(r.vers);
-  const lista = r.assets.filter(a => a.activo).map(a => { const k = actKpi_(a, docs[a.id] || [], r.log, desde, hasta, today); return { id: a.id, nombre: a.nombre, tipo: a.tipo, dias: k.dias, fuera: k.fuera, pct: k.pct, vencido: k.vencido }; });
+  const lista = r.assets.filter(a => a.activo).map(a => { const k = actKpi_(a, docs[a.id] || [], r.log, desde, hasta, today, corrDe_(r.corr, a.id)); return { id: a.id, nombre: a.nombre, tipo: a.tipo, dias: k.dias, fuera: k.fuera, pct: k.pct, vencido: k.vencido }; });
   const fuera = lista.reduce((s, x) => s + x.fuera, 0), dias = lista.reduce((s, x) => s + x.dias, 0);
   return { ok: true, desde: desde, hasta: hasta, activos: lista, fuera: fuera, dias: dias, pct: dias ? Math.round((dias - fuera) / dias * 1000) / 10 : null };
 }
@@ -571,6 +575,139 @@ function actFlotaSemana_(ss, lunes, today) {
   const r = actRead_(ss); if (!r.existe || !r.assets.length) return null;
   const k = actKpiLista_(ss, lunes, addDays_(lunes, 6), today);
   return { fuera: k.fuera, dias: k.dias, activos: k.activos.filter(x => x.fuera > 0).map(x => ({ nombre: x.nombre, fuera: x.fuera })) };
+}
+
+// ---------------- Round 85: Mantenimiento (correctivos, costs per boat, hour meter readings) ----------------
+const CORR_TAB = 'Correctivos';
+const CORR_HEADERS = ['ID', 'Creado', 'Activo ID', 'Qué pasó', 'Fuera de servicio', 'Desde', 'Hasta', 'Costo (MXN)', 'Resolución', 'Estado', 'Por', 'Cerrado por', 'Anulado', 'Motivo anulación', 'ID cliente'];
+const CORR_CID_COL = 15;
+const MANT_BOAT_TIPOS = ['velero', 'catamaran', 'ponton', 'hobie'];
+/** Pure: Correctivos rows → [{id, activoId, texto, fuera, desde, hasta, costo (number|null), resolucion, estado 'abierto'|'cerrado', por, cerradoPor, anulado, motivo, cid, creado}] (annulled ones included with anulado: true) */
+function corrFromRows_(rows) {
+  return (rows || []).filter(r => String(r[0]) !== '').map(r => {
+    const c = r[7] === '' || r[7] === null || r[7] === undefined ? null : Number(r[7]);
+    return { id: String(r[0]), creado: actMs_(r[1]), activoId: String(r[2] || ''), texto: String(r[3] || ''), fuera: yes_(r[4]), desde: ymd_(r[5]), hasta: ymd_(r[6]), costo: c !== null && isFinite(c) ? c : null,
+      resolucion: String(r[8] || ''), estado: /^c/i.test(String(r[9] || '')) ? 'cerrado' : 'abierto', por: String(r[10] || ''), cerradoPor: String(r[11] || ''), anulado: yes_(r[12]), motivo: String(r[13] || ''), cid: String(r[14] || '') };
+  });
+}
+/** Pure: active (not annulled) correctivos of an asset */
+function corrDe_(corr, activoId) { return (corr || []).filter(c => c.activoId === activoId && !c.anulado); }
+/** Pure: is the asset out of service on `day` because of a correctivo? "fuera de servicio" from `desde` while open; once closed, through `hasta` (inclusive). */
+function corrFueraDia_(corr, day) {
+  return (corr || []).some(c => !c.anulado && c.fuera && c.desde && c.desde <= day && (c.estado === 'abierto' || !c.hasta || day <= c.hasta));
+}
+/** Pure: validated payload of a new correctivo */
+function normCorrectivo_(p, today) {
+  p = p || {};
+  const activoId = String(p.activoId || '').trim(), texto = clean_(p.texto, 300);
+  if (!activoId) throw new Error('Elige el activo');
+  if (!texto) throw new Error('Escribe qué pasó');
+  const fuera = p.fuera === true || p.fuera === 'sí' || p.fuera === 'si' || p.fuera === 'true';
+  const desde = validYmd_(p.desde) || today;
+  const costo = costoNum_(p.costo);
+  return { activoId: activoId, texto: texto, fuera: fuera, desde: desde, costo: costo };
+}
+/** Pure: optional amount → number >= 0 or null (blank); throws on garbage */
+function costoNum_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(String(v).replace(/[$,\s]/g, '')); if (!isFinite(n) || n < 0) throw new Error('El costo debe ser un número');
+  return Math.round(n * 100) / 100;
+}
+const mantNorm_ = t => gasNorm_(t).replace(/^(el|la|los|las) /, '');
+/** Pure: does the text of a purchase (Barco), a departure (Horómetro boat) or a crew note refer to this asset? */
+function mantCoincide_(a, text) {
+  const t = String(text || '').trim(); if (!t) return false;
+  const k = mantNorm_(t), keys = actKeys_(a);
+  if (keys.indexOf(k) >= 0 || mantNorm_(a.nombre) === k) return true;
+  const g1 = gasBarco_(t), g2 = gasBarco_(a.barco || a.nombre);
+  return !!(g1 && g2 && g1.barco === g2.barco);
+}
+/**
+ * Pure: everything of the Mantenimiento screens.
+ * inp: {assets (active, actFromRows_), corr (corrFromRows_, annulled ones ignored), compras (groupCompras_), items (buildItems_), salidas [{av, fecha, hora, item, t, hm: horometroFromText_}], today}
+ * → {boats: [asset summary], otros: [asset summary]}. Summary: {id, nombre, tipo, barco (bool: boat-like), mes, anio, split {mes:{pre,cor,sin}, anio:{…}}, corrAnio, fuera (open correctivo out of service), horas (last regreso reading), lecturas [], correctivos []}.
+ */
+function mantResumen_(inp) {
+  const today = inp.today, mes = today.slice(0, 7), anio = today.slice(0, 4), mant = {};
+  (inp.items || []).forEach(i => { if (norm_(i.group) === norm_('Mantenimiento')) mant[i.id] = true; });
+  const mantCompras = (inp.compras || []).filter(c => !c.annulled && c.lines.some(l => mant[l.i])).map(c => ({ d: c.d, barco: c.barco, tipo: norm_(c.mant), v: c.lines.filter(l => mant[l.i]).reduce((a, l) => a + (Number(l.q) || 0) * (Number(l.p) || 0), 0) }));
+  const hm = (inp.salidas || []).filter(s => s.hm && s.hm.length).slice().sort((a, b) => (a.t - b.t) || String(a.av).localeCompare(String(b.av)));
+  const out = (inp.assets || []).map(a => {
+    const k = { mes: { pre: 0, cor: 0, sin: 0 }, anio: { pre: 0, cor: 0, sin: 0 } };
+    const add = (d, tipo, v) => { const t = tipo === 'preventivo' ? 'pre' : tipo === 'correctivo' ? 'cor' : 'sin'; if (d.slice(0, 4) === anio) k.anio[t] += v; if (d.slice(0, 7) === mes) k.mes[t] += v; };
+    mantCompras.filter(c => mantCoincide_(a, c.barco)).forEach(c => add(c.d, c.tipo, c.v));
+    const cs = corrDe_(inp.corr, a.id).slice().sort((x, y) => (y.desde || '').localeCompare(x.desde || '') || y.creado - x.creado);
+    let corrAnio = 0;
+    cs.forEach(c => { if (c.costo === null || !(c.costo > 0)) return; const d = (c.estado === 'cerrado' && c.hasta) || c.desde || today; add(d, 'correctivo', c.costo); if (d.slice(0, 4) === anio) corrAnio += c.costo; });
+    const sum = o => Math.round((o.pre + o.cor + o.sin) * 100) / 100, rnd = o => ({ pre: Math.round(o.pre * 100) / 100, cor: Math.round(o.cor * 100) / 100, sin: Math.round(o.sin * 100) / 100 });
+    const boat = MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0;
+    // hour meter readings of this boat, oldest first, with the two consistency checks
+    const lects = []; let prevR = null, horas = null;
+    if (boat) hm.forEach(s => s.hm.forEach(x => {
+      if (!mantCoincide_(a, x.barco)) return;
+      let w = '';
+      if (x.s !== null && x.r !== null && x.r < x.s - HM_TOL) w = 'Regreso ' + x.r + ' < salida ' + x.s + ' · revisar';
+      else if (x.s !== null && prevR !== null && x.s < prevR - HM_TOL) w = 'Salida ' + x.s + ' < regreso anterior ' + prevR + ' · revisar';
+      lects.push({ av: s.av, fecha: s.fecha, hora: s.hora, item: s.item, s: x.s, r: x.r, h: x.h, w: w });
+      if (x.r !== null) { prevR = x.r; horas = x.r; } else if (x.s !== null) prevR = prevR === null ? x.s : Math.max(prevR, x.s);
+    }));
+    return { id: a.id, nombre: a.nombre, tipo: a.tipo, barco: boat, mes: sum(k.mes), anio: sum(k.anio), split: { mes: rnd(k.mes), anio: rnd(k.anio) }, corrAnio: Math.round(corrAnio * 100) / 100,
+      fuera: cs.some(c => c.fuera && c.estado === 'abierto'), horas: horas, lecturas: lects.reverse().slice(0, 60),
+      correctivos: cs.map(c => ({ id: c.id, texto: c.texto, fuera: c.fuera, desde: c.desde, hasta: c.hasta, costo: c.costo, resolucion: c.resolucion, estado: c.estado, por: c.por, cerradoPor: c.cerradoPor })) };
+  });
+  return { boats: out.filter(x => x.barco), otros: out.filter(x => !x.barco) };
+}
+/** Perm "activos": data of Mantenimiento (all active assets at once; the screens only filter). `proximos` is empty until the preventive plan exists (owner will send the task list). */
+function getMantenimiento(pin) {
+  auth_(pin, 'activos');
+  const ss = ss_(), today = today_(), r = actRead_(ss);
+  const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(readProdRows_(ss), lastCostFrom_(compras));
+  const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
+  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && x[SAL_HM]).map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: horometroFromText_(x[SAL_HM]) }));
+  const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: compras, items: items, salidas: sal, today: today });
+  return { ok: true, today: today, anio: today.slice(0, 4), boats: res.boats, otros: res.otros, proximos: [], tiposBarco: MANT_BOAT_TIPOS };
+}
+/** Perm "activos" (queued, cid): a new correctivo (breakdown / repair). Open until closed. Idempotent by cid. */
+function addCorrectivo(pin, p) {
+  const u = auth_(pin, 'activos'), cid = cidOf_((p || {}).cid), f = normCorrectivo_(p, today_());
+  return withLock_(() => {
+    const ss = ss_(), t = corrEnsureTab_(ss);
+    if (!actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).some(a => a.id === f.activoId)) throw new Error('No encontré el activo');
+    const r0 = cidRow_(t, CORR_CID_COL, cid); if (r0) return { ok: true, id: String(t.getRange(r0, 1).getValue()), dup: true };
+    const now = new Date(), id = 'CO' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
+    t.appendRow([id, now, f.activoId, f.texto, f.fuera ? 'sí' : 'no', f.desde, '', f.costo === null ? '' : f.costo, '', 'abierto', u.nombre, '', '', '', cid]);
+    bumpDataVer_(); return { ok: true, id: id };
+  });
+}
+/** Perm "activos" (queued): closes a correctivo {hasta, costo, resolucion}. Closing twice = no-op. A blank costo keeps the one already stored. */
+function cerrarCorrectivo(pin, id, p) {
+  const u = auth_(pin, 'activos'); p = p || {};
+  const hasta = validYmd_(p.hasta) || today_(), costo = costoNum_(p.costo), res = clean_(p.resolucion, 300);
+  return withLock_(() => {
+    const ss = ss_(), t = corrEnsureTab_(ss), r = cidRow_(t, 1, String(id || '')); if (!r) throw new Error('No encontré el correctivo');
+    const row = t.getRange(r, 1, 1, CORR_HEADERS.length).getValues()[0];
+    if (yes_(row[12])) throw new Error('Este correctivo está anulado');
+    if (/^c/i.test(String(row[9] || ''))) return { ok: true, dup: true };
+    if (hasta < ymd_(row[5])) throw new Error('La fecha de cierre es anterior al inicio');
+    t.getRange(r, 7, 1, 6).setValues([[hasta, costo === null ? row[7] : costo, res, 'cerrado', row[10], u.nombre]]);
+    bumpDataVer_(); return { ok: true };
+  });
+}
+/** Perm "activos" (queued): annuls a correctivo (never deleted). Reason required; twice = no-op. */
+function anularCorrectivo(pin, id, motivo) {
+  const u = auth_(pin, 'activos'), why = clean_(motivo, 300);
+  if (!why) throw new Error('Escribe el motivo de la anulación');
+  return withLock_(() => {
+    const ss = ss_(), t = corrEnsureTab_(ss), r = cidRow_(t, 1, String(id || '')); if (!r) throw new Error('No encontré el correctivo');
+    if (yes_(t.getRange(r, 13).getValue())) return { ok: true, dup: true };
+    t.getRange(r, 13, 1, 2).setValues([['sí', why + ' · ' + u.nombre]]);
+    bumpDataVer_(); return { ok: true };
+  });
+}
+function corrEnsureTab_(ss) {
+  const fresh = !sheetByName_(ss, CORR_TAB), t = sheet_(ss, CORR_TAB, CORR_HEADERS);
+  if (fresh) { try { t.getRange(2, 6, Math.max(t.getMaxRows() - 1, 1), 2).setNumberFormat('@'); } catch (e) {} } // Desde / Hasta stay text 'yyyy-MM-dd'
+  return t;
 }
 
 // ---------------- Round 76c: import of the Monday files into Drive (one time, time-boxed, resumable) ----------------
@@ -694,4 +831,4 @@ function importarArchivosMonday(pin) {
 }
 function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const r = migrateActivosArchivos20261211_(ss); try { SpreadsheetApp.getUi().alert(JSON.stringify(r)); } catch (e) {} return r; }
 
-if (typeof module !== 'undefined') module.exports = { ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+if (typeof module !== 'undefined') module.exports = { CORR_TAB, CORR_HEADERS, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };

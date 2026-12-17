@@ -57,7 +57,7 @@ test('computeSalida_: Santiago-only departure → Ingreso 0, Bitácora No aplica
   const L = (...bs) => bs.map((b, i) => ({ b: b.booking, row: i + 1 }));
   const only = J(E.computeSalida_('5001', L(bk(1, 5001, { affiliate_company: SG_AFF }), bk(2, 5001, { affiliate_company: null, booked_by: { name: 'Santiago Perez Grovas' } })), tours, now, {}, null));
   const H = E.SAL_HEADERS, c = n => H.indexOf(n);
-  assert.strictEqual(H[H.length - 1], 'Solo Santiago'); assert.strictEqual(E.SAL_SG, H.length - 1); assert.strictEqual(only.salida.length, H.length);
+  assert.strictEqual(H[H.length - 2], 'Solo Santiago'); assert.strictEqual(E.SAL_SG, H.length - 2); assert.strictEqual(only.salida.length, H.length);
   assert.strictEqual(only.salida[c('Bitácora')], 'No aplica'); assert.strictEqual(only.salida[E.SAL_SG], 'sí');
   assert.strictEqual(only.salida[c('Ingreso neto (MXN)')], 0); assert.strictEqual(only.salida[c('Fuente ingreso')], '');
   assert.strictEqual(only.salida[c('Reservas activas')], 2);

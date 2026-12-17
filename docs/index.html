@@ -137,6 +137,8 @@ a.alink{color:var(--acc);font-size:14px;font-weight:500;padding:8px 6px;text-dec
 /* Buttons: min 44px; ONE filled (accent) per screen, the rest soft or plain accent text */
 .btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:0;font:inherit;font-weight:500;cursor:pointer;background:var(--acc);color:var(--acc-ink)}
 .btn.plain{background:var(--acc-soft);color:var(--acc)}
+.hmrow{font-size:12px;color:var(--ink3);padding:6px var(--px);display:flex;align-items:center;gap:8px}.hmrow svg{width:14px;height:14px;flex:none}.hmrow.warnc{color:var(--orange)}.hmrow b{font-weight:500;color:var(--ink2)}.hmrow.warnc b{color:var(--orange)}
+.sumrow{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}.sumrow .k{font-size:12px;color:var(--ink3)}.sumrow .c+.c{border-left:1px solid var(--sep2);padding-left:16px}.bigk{font-size:22px;font-weight:500;line-height:28px;font-variant-numeric:tabular-nums}.sub2{font-size:12px;color:var(--ink2)}.quiet{font-size:14px;color:var(--ink2);margin:20px 0 0}.cell.open .chev{transform:rotate(90deg)}.mntsp{height:24px}.dot.mnt{margin-left:8px;display:inline-block;vertical-align:middle}.cell .ncs{color:var(--ink3)}.cell .ncs.ok{color:var(--green)}.cell .ncs.wait{color:var(--orange)}
 .delact{text-align:center;margin:28px 0 8px}.delact .link{color:var(--red);padding:12px 16px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible,.cell:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.seg button:focus-visible,.sw:focus-visible,.drow:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -621,7 +623,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v74';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v76';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -829,6 +831,7 @@ const IC={
  okc:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l3 3 5-6"/>',
  kayak:'<path d="M3 15.5c4-3.2 14-3.2 18 0-4 3.2-14 3.2-18 0z"/><path d="M6.5 5.5l11 11"/><path d="M4.8 8.2l3-3M16.2 18.8l3-3"/>',
  fuel:'<path d="M5 20V5.5A1.5 1.5 0 016.5 4h6A1.5 1.5 0 0114 5.5V20"/><path d="M4 20h11"/><path d="M7.5 8h4"/><path d="M14 9h2.2A1.8 1.8 0 0118 10.8V16a1.5 1.5 0 003 0V9l-2.5-2.5"/>',
+ gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5"/><path d="M12 6.5v1.5"/>', wrench:'<path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z"/>',
  sailboat:'<path d="M12 3.5v11"/><path d="M12 4.5c3 2 5 5.5 5.5 9.5H12"/><path d="M10.5 7.5C8.5 9 7 11.5 6.5 14h4"/><path d="M4 17.5h16l-2.5 3h-11z"/>',
  boat:'<path d="M12 3v12"/><path d="M12 4.5l6 9.5h-6"/><path d="M12 8L7 14h5"/><path d="M4 17.5h16l-2.2 3.2H6.2z"/>',
  report:'<path d="M4 5.5A1.5 1.5 0 015.5 4h13A1.5 1.5 0 0120 5.5v9a1.5 1.5 0 01-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 014 14.5z"/><path d="M12 7.5v4M12 13.6v.1"/>',
@@ -1167,7 +1170,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento'};
+const Q_LABEL={addCorrectivo:'Correctivo',cerrarCorrectivo:'Cierre de correctivo',anularCorrectivo:'Anulación de correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1179,7 +1182,7 @@ function optApply(S,q,ctx){
     p.lines.forEach(l=>{const x=it(l.i);if(!x)return;x.price=l.p;S.moves.push({d:p.d,i:l.i,q:l.q,c:l.p,t:'Compra',ref:p.sup||'Sin proveedor',cid:id,noStock:!x.controlStock,k:q.id,pend:mark,pf:!!q.fail})});
   }else if(q.fn==='addAjuste'){
     const p=a[0]||{},x=it(p.i);if(!x||has(q.id))return;
-    S.moves.push({d:p.d,i:p.i,q:p.q,c:x.price,t:'Ajuste · '+p.motivo,ref:p.nota||p.motivo,aj:true,mot:p.motivo,nota:p.nota||'',por:ctx.user,k:q.id,noStock:!x.controlStock,pend:mark,pf:!!q.fail});
+    S.moves.push({d:p.d,i:p.i,q:p.q,c:x.price,t:'Ajuste · '+p.motivo,ref:p.nota||p.motivo,aj:true,mot:p.motivo,nota:p.nota||'',por:ctx.user,k:q.id,nc:p.nc?'solicitado':'',noStock:!x.controlStock,pend:mark,pf:!!q.fail});
   }else if(q.fn==='addConteo'){
     const p=a[0]||{};if(has(q.id))return;
     S.conteo=Object.assign({},S.conteo||{},{done:true,doneAt:ctx.today+'T'+ctx.hm+':00-05:00',por:ctx.user,lateHours:0});S.salud=(S.salud||[]).filter(x=>x.tipo!=='conteo');   // ronda 40: el recordatorio se apaga al instante
@@ -1225,6 +1228,20 @@ function optApply(S,q,ctx){
     }else{
       D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
     }
+  }else if(q.fn==='addCorrectivo'||q.fn==='cerrarCorrectivo'||q.fn==='anularCorrectivo'){
+    // ronda 85: se refleja al instante en Mantenimiento (S.mnt.data); el servidor manda cuando termina la cola
+    const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros),mk={pend:mark,pf:!!q.fail},mes=String(D.today||ctx.today).slice(0,7),anio=String(D.today||ctx.today).slice(0,4);
+    const cost=(x,c,v)=>{if(!(v>0))return;const d=(c.estado==='cerrado'&&c.hasta)||c.desde||ctx.today;if(String(d).slice(0,4)===anio){x.anio=r2c(x.anio+v);x.corrAnio=r2c(x.corrAnio+v)}if(String(d).slice(0,7)===mes)x.mes=r2c(x.mes+v)};
+    if(q.fn==='addCorrectivo'){
+      const p=a[0]||{},x=all.find(z=>z.id===p.activoId);if(!x||all.some(z=>z.correctivos.some(c=>c.cid===q.id)))return;
+      const c={id:'q:'+q.id,cid:q.id,texto:p.texto,fuera:!!p.fuera,desde:p.desde||ctx.today,hasta:'',costo:(p.costo===''||p.costo==null)?null:Number(p.costo),resolucion:'',estado:'abierto',por:ctx.user,pend:mark,pf:!!q.fail};
+      x.correctivos.unshift(c);if(c.fuera)x.fuera=true;cost(x,c,c.costo);
+    }else{
+      all.forEach(x=>{const i=x.correctivos.findIndex(c=>c.id===String(a[0]));if(i<0)return;const c=x.correctivos[i];
+        if(q.fn==='anularCorrectivo'){x.correctivos.splice(i,1)}
+        else if(c.estado!=='cerrado'){const p=a[1]||{},nc=(p.costo===''||p.costo==null)?null:Number(p.costo);Object.assign(c,{estado:'cerrado',hasta:p.hasta||ctx.today,resolucion:p.resolucion||'',pend:mark,pf:!!q.fail});if(nc!==null&&!(c.costo>0))cost(x,c,nc);if(nc!==null)c.costo=nc}
+        x.fuera=mntOpen(x).some(z=>z.fuera)});
+    }
   }else if(q.fn==='saveConcepto'){
     const p=a[0]||{},o=p.original,low=x=>String(x==null?'':x).trim().toLowerCase();S.conceptos=S.conceptos||[];
     let i=o?S.conceptos.findIndex(c=>c.t===o.tipo&&low(c.n)===low(o.concepto)):-1;
@@ -1247,13 +1264,14 @@ function optMark(S,q){
   if(q.fn==='saveConcepto')(S.conceptos||[]).forEach(c=>{if(c.pend){c.pend=mark;c.pf=pf}});
   if(/^(saveActivo|anularDocumentoActivo)$/.test(q.fn)&&S.act&&S.act.data)S.act.data.activos.forEach(x=>{if(x.pend){x.pend=mark;x.pf=pf}});
   if(q.fn==='addRentaExterna')S.deps.forEach(d=>(d.rbo||[]).forEach(x=>{if(x.pend&&x.cid===q.id){x.pend=mark;x.pf=pf}}));
+  if(/Correctivo$/.test(q.fn)&&S.mnt&&S.mnt.data)S.mnt.data.boats.concat(S.mnt.data.otros).forEach(x=>x.correctivos.forEach(c=>{if(c.pend){c.pend=mark;c.pf=pf}}));
 }
 // Notificaciones del sistema: [{id, kind, text, go}] (go: {t:'dep',date,av} | {t:'pend'} | {t:'fh'} | null). Para sumar otra clase de aviso, agrega aquí un push con su {kind,text,go}.
 function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
+    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
@@ -1456,7 +1474,7 @@ function fbPayload(f,ctx){return {cid:ctx.cid,tipo:f.tipo==='Sugerencia'?'Sugere
 // Round 26: destino del botón ‹ (data-back / data-backview / data-backarg); la vista con id (p. ej. Eventuales › persona) recupera su id
 const backTarget=ds=>({tab:ds.back||'',sv:ds.backview?(ds.backarg!==undefined&&ds.backarg!==''?{name:ds.backview,arg:ds.backarg}:{name:ds.backview}):null});
 // Round 30: detalle de salida abierto desde Eventuales › persona ('ev|<persona>'): ‹ vuelve a esa persona con su id y su scroll
-const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock',backTo:'stock'};if(f.indexOf('rep|')===0)return {back:'Reporte semanal',backTo:'mas',backView:'reporte'};if(f==='evx')return {back:'Eventuales',backTo:'ev'};if(f.indexOf('ev|')===0&&f.length>3)return {back:f.slice(3),backTo:'ev',backView:'person',backArg:f.slice(3)};return {back:'Operación',backTo:'op'}};
+const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock',backTo:'stock'};if(f.indexOf('rep|')===0)return {back:'Reporte semanal',backTo:'mas',backView:'reporte'};if(f==='evx')return {back:'Eventuales',backTo:'ev'};if(f.indexOf('ev|')===0&&f.length>3)return {back:f.slice(3),backTo:'ev',backView:'person',backArg:f.slice(3)};if(f.indexOf('mnt|')===0){const q=f.split('|');return {back:q.slice(2).join('|')||'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:q[1]}};return {back:'Operación',backTo:'op'}};
 // --- Configuración avanzada (ronda 27) ---
 const CFG_FIELD={tipos:'uso',roles:'tarifa',config:'valor',afiliados:'tipo'};
 const cfgCode6=c=>/^\d{6}$/.test(String(c==null?'':c));
@@ -1586,6 +1604,17 @@ const rpWhyNot=(d)=>{if(!d)return '';if(!d.terminada)return 'Se puede cerrar des
 const rpMantTxt=m=>!m||!(m.total>0)?'':'Mantenimiento '+fmt0(m.total)+' (prev. '+fmt0(m.preventivo)+' · corr. '+fmt0(m.correctivo)+(m.sinTipo>0?' · sin tipo '+fmt0(m.sinTipo):'')+') · aparte';
 // Variaciones: «Costo % +9% · Gasolina +12%» (una línea)
 const rpVarTxt=vs=>(vs||[]).map(v=>v.label+' '+rpPct(v.d)).join(' · ');
+// Round 85: horómetro (horas del motor) y ajustes que no cuentan como costo
+const hmN=n=>n===null||n===undefined||isNaN(n)?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+// ¿La lectura del barco tiene un aviso? (regreso < salida en la misma salida, o salida < regreso anterior: texto «Horómetro: …» en d.alerts)
+const hmWarn=(d,x)=>{if(!x)return false;if(x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s)return true;const a=String((d&&d.alerts)||'');return a.indexOf('Horómetro: salida menor que el regreso anterior'+(x.barco?' ('+x.barco+')':''))>=0};
+// «Salida 1,236.2 h · Regreso 1,239.8 h (3.6 h)» (regreso pendiente si falta)
+const hmTxt=x=>'Salida '+hmN(x.s)+' h · '+(x.r===null||x.r===undefined?'Regreso pendiente':'Regreso '+hmN(x.r)+' h'+(x.h===null||x.h===undefined?'':' ('+hmN(x.h)+' h)'));
+// Ajuste «no cuenta como costo»: texto y color del estado; ¿puede pedirlo este usuario?
+const ncLabel=m=>m&&m.nc==='autorizado'?['no cuenta como costo · autorizado','ok']:m&&m.nc==='solicitado'?['no cuenta como costo · pendiente','wait']:m&&m.nc==='rechazado'?['no cuenta como costo · rechazado','']:['',''];
+const ncCanAsk=(m,user,role)=>!!(m&&m.aj&&!m.nc&&!m.pend&&m.mot!=='Inventario completo'&&(role==='admin'||m.por===user));
+// Mantenimiento: costo de la lista (este mes) y de la página (año); correctivos abiertos
+const mntOpen=a=>((a&&a.correctivos)||[]).filter(c=>c.estado==='abierto');
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -1664,15 +1693,16 @@ function statusHtml(){
 function paintStatus(){const el=document.querySelector('.stat');if(el)el.outerHTML=statusHtml()}
 // Un movimiento abre su detalle: compra → la compra; bitácora → la salida (availability pk + fecha); ajuste → su detalle
 const mvGo=m=>m.cid?`data-purchase="${esc(m.cid)}"`:m.dep?`data-mvdep="${esc(m.dep)}|${esc(m.d)}"`:m.aj?`data-mvaj="${m._n}"`:'';
+const ncTag=m=>{const l=ncLabel(m);return l[0]?` · <span class="ncs ${l[1]}">no cuenta · ${esc(l[0].split(' · ')[1])}</span>`:''};
 const mvPend=m=>m.pend?` · <span class="sv${m.pf?' bad':''}">${m.pend}</span>`:'';
 function mvRow(m){
   const it=item(m.i),go=mvGo(m),tag=go?'button':'div';
-  return `<${tag} class="cell" ${go}><span class="ic">${it.icon}</span><span class="main"><span class="t">${esc(m.t)}</span><div class="s">${short(m.d)} · ${esc(m.ref)}${mvPend(m)}</div></span><span class="v ${m.q<0?'neg':'pos'}">${sg(m.q)}<div class="s">${esc(it.name)}</div></span>${go?chev:''}</${tag}>`;
+  return `<${tag} class="cell" ${go}><span class="ic">${it.icon}</span><span class="main"><span class="t">${esc(m.t)}</span><div class="s">${short(m.d)} · ${esc(m.ref)}${ncTag(m)}${mvPend(m)}</div></span><span class="v ${m.q<0?'neg':'pos'}">${sg(m.q)}<div class="s">${esc(it.name)}</div></span>${go?chev:''}</${tag}>`;
 }
 
 function mvRow2(m){
   const it=item(m.i),go=mvGo(m),tag=go?'button':'div';
-  return `<${tag} class="cell mv" ${go}><span class="main"><span class="t">${esc(m.t)} · ${esc(m.ref)}</span><div class="s">${short(m.d)} · ${esc(it.name)}${mvPend(m)}</div></span><span class="v ${m.q<0?'neg':'pos'}">${sg(m.q)}</span>${go?chev:''}</${tag}>`;
+  return `<${tag} class="cell mv" ${go}><span class="main"><span class="t">${esc(m.t)} · ${esc(m.ref)}</span><div class="s">${short(m.d)} · ${esc(it.name)}${ncTag(m)}${mvPend(m)}</div></span><span class="v ${m.q<0?'neg':'pos'}">${sg(m.q)}</span>${go?chev:''}</${tag}>`;
 }
 function openAjDetail(n){
   const m=S.moves[+n];if(!m||!m.aj)return;const it=item(m.i);
@@ -1682,8 +1712,10 @@ function openAjDetail(n){
     <div class="cell"><span class="main t">Fecha</span><span class="v">${short(m.d)}</span></div>
     <div class="cell"><span class="main t">Motivo</span><span class="v">${esc(m.mot||'—')}</span></div>
     ${m.por?`<div class="cell"><span class="main t">Por</span><span class="v">${esc(m.por)}</span></div>`:''}
-    ${m.pend?`<div class="cell"><span class="main t">Estado</span><span class="v">${m.pend}</span></div>`:''}</div></div>
-    <div class="group"><div class="ghead">Nota</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(m.nota||'Sin nota')}</span></div></div></div>`,{closeLabel:'Cerrar'});
+    ${m.pend?`<div class="cell"><span class="main t">Estado</span><span class="v">${m.pend}</span></div>`:''}
+    ${m.nc?`<div class="cell"><span class="main t">Costo</span><span class="v"><span class="ncs ${ncLabel(m)[1]}">${esc(ncLabel(m)[0])}</span></span></div>`:''}</div></div>
+    <div class="group"><div class="ghead">Nota</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(m.nota||'Sin nota')}</span></div></div></div>
+    ${ncCanAsk(m,S.user,S.role)?`<div class="stack"><button type="button" class="btn plain" data-ncask="${n}">Pedir: no cuenta como costo</button></div>`:''}`,{closeLabel:'Cerrar'});
 }
 // Salida de un movimiento de bitácora: si está fuera de la ventana cargada se pide ese día primero
 async function openDepFrom(pk,date){
@@ -1695,7 +1727,7 @@ const sortedMoves=()=>S.moves.map((m,n)=>({m,n})).filter(x=>!x.m.noStock).sort((
 
 // ===== Avisos de salud y Por configurar =====
 const USO_T=[['pax','Cuenta como persona'],['no cuenta','No cuenta'],['ops salida','Bitácora salida'],['ops regreso','Bitácora regreso']];
-const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['desayuno cliente','Desayuno clientes'],['desayuno instructor','Desayuno instructores'],['cafe','Café'],['transporte','Transporte'],['barco','Barco'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
+const USO_C=[['personas','Personas'],['seats','Seats'],['hora extra','Hora extra'],['traslado','Traslado'],['desayuno','Desayuno'],['desayuno cliente','Desayuno clientes'],['desayuno instructor','Desayuno instructores'],['cafe','Café'],['transporte','Transporte'],['barco','Barco'],['horometro salida','Horómetro salida'],['horometro regreso','Horómetro regreso'],['incidencia','Incidencia'],['extras','Extras (texto)'],['costo adicional','Costo adicional'],['ignorar','Ignorar']];
 const ROL_O=[['capitan','Capitán'],['marinero','Marinero'],['guia','Guía'],['instructor lider','Instructor líder'],['instructor asistente','Instructor asistente'],['externo','Externo'],['ignorar','Ignorar']];
 const AFIL_T=[['billing','Billing'],['referral','Referral']];
 const TIPOS_T=[['compartido','Compartido'],['privado','Privado'],['renta','Renta'],['otro','Otro']];
@@ -1727,7 +1759,7 @@ function pendLabel(p){
 }
 // ronda 74: Por configurar autoexplicativo. Descripciones de cada opción (efecto en la app) y textos de la fila
 const USO_T_D={'pax':'Cada uno cuenta como una persona (pax)','no cuenta':'No cuenta como persona ni como bitácora','ops salida':'Es la bitácora de salida (lo que sale al barco)','ops regreso':'Es la bitácora de regreso (lo que vuelve)'};
-const USO_C_D={'personas':'Es el número de personas (pax) del tour privado','seats':'Asientos o equipos reservados','hora extra':'Horas extra de la tripulación: se pagan','traslado':'Casilla de traslado: se paga por trayecto a la tripulación','desayuno':'Casilla de desayuno (forma anterior)','desayuno cliente':'Cantidad de desayunos de clientes: cuenta en el costo','desayuno instructor':'Cantidad de desayunos de instructores: cuenta en el costo','cafe':'Casilla de café: cuenta el café de la salida','transporte':'Casilla de transporte terrestre: se cobra una vez por hotel y día','barco':'Nombre del barco de la bitácora','extras':'Texto libre de extras a bordo: solo se guarda','costo adicional':'Texto de gastos extra: se guarda y se revisa, no se paga solo','ignorar':'No cuenta para nada'};
+const USO_C_D={'personas':'Es el número de personas (pax) del tour privado','seats':'Asientos o equipos reservados','hora extra':'Horas extra de la tripulación: se pagan','traslado':'Casilla de traslado: se paga por trayecto a la tripulación','desayuno':'Casilla de desayuno (forma anterior)','desayuno cliente':'Cantidad de desayunos de clientes: cuenta en el costo','desayuno instructor':'Cantidad de desayunos de instructores: cuenta en el costo','cafe':'Casilla de café: cuenta el café de la salida','transporte':'Casilla de transporte terrestre: se cobra una vez por hotel y día','barco':'Nombre del barco de la bitácora','horometro salida':'Lectura del horómetro del motor al salir: da las horas de uso del barco','horometro regreso':'Lectura del horómetro al regresar: las horas del viaje salen de la resta','incidencia':'Texto de lo que pasó en la salida: por ahora solo se guarda','extras':'Texto libre de extras a bordo: solo se guarda','costo adicional':'Texto de gastos extra: se guarda y se revisa, no se paga solo','ignorar':'No cuenta para nada'};
 const PROD_D='Producto de la bitácora: lo que salió y regresó se descuenta del stock';
 const ROL_D={'capitan':'Paga la tarifa de capitán','marinero':'Paga la tarifa de marinero','guia':'Paga la tarifa de guía','instructor lider':'Paga la tarifa de instructor líder','instructor asistente':'Paga la tarifa de instructor asistente','externo':'Capitán de barco externo: se cobra como renta, no como sueldo','ignorar':'No se paga ni cuenta como tripulación','otro':'Otro rol que ya existe en la hoja Tarifas'};
 const TIPOS_D={'compartido':'Varios grupos en la misma salida: pax = clientes','privado':'Un solo grupo: las personas vienen de un campo','renta':'Renta de equipo o barco por horas','otro':'Pase de día u otro: sin tripulación ni bitácora'};
@@ -1964,6 +1996,45 @@ estimados(){
   h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
   return h;
 },
+mant(){
+  const g=S.mnt||{};let h=topBar('Mantenimiento',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'corrnew',l:'Reportar correctivo',s:'+'}]:[]});
+  if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-mntgo>Reintentar</button></div>`;
+  if(!g.data)return h+'<div class="empty">Cargando…</div>';
+  const d=g.data,prox=d.proximos||[];
+  if(prox.length)h+=`<div class="group"><div class="ghead">Próximos</div><div class="list">${prox.map(x=>`<div class="cell"><span class="main t">${esc(x.texto||'')}</span><span class="v">${esc(x.cuando||'')}</span></div>`).join('')}</div></div>`;
+  h+=`<div class="group"><div class="ghead">Embarcaciones · este mes</div><div class="list">${d.boats.length?d.boats.map(a=>mntRow(a)).join(''):'<div class="empty">No hay embarcaciones activas.</div>'}</div></div>`;
+  if(d.otros.length)h+=`<div class="group"><div class="list"><button class="cell" data-view="mantotros"><span class="main t">Tablas, kayaks y vehículos</span>${chev}</button></div></div>`;
+  return h;
+},
+mantotros(){
+  const g=S.mnt||{},bk={back:'Mantenimiento',backTo:'mas',backView:'mant'};let h=topBar('Tablas, kayaks y vehículos',bk);
+  if(!g.data)return h+'<div class="empty">Cargando…</div>';
+  return h+`<div class="group"><div class="ghead">Este mes</div><div class="list">${g.data.otros.map(a=>mntRow(a)).join('')}</div></div>`;
+},
+mantboat(id){
+  const g=S.mnt||{},a=mntFind(id),bk={back:'Mantenimiento',backTo:'mas',backView:a&&!a.barco?'mantotros':'mant'};
+  if(!g.data)return topBar('Mantenimiento',bk)+'<div class="empty">Cargando…</div>';
+  if(!a)return topBar('Mantenimiento',bk)+'<div class="empty">No encontré este activo.</div>';
+  let h=topBar(a.nombre,Object.assign({sub:ACT_TIPO_L[a.tipo]||'',acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Reportar correctivo',s:'+'}]:[]},bk));
+  if(a.barco){
+    h+=`<div class="sumrow"><div class="c"><div class="k">Horas de motor</div><div class="bigk">${a.horas===null||a.horas===undefined?'—':hmN(a.horas)+' h'}</div></div><div class="c"><div class="k">Próximo servicio</div><div class="bigk" style="color:var(--ink3)">—</div></div></div>`;
+    const op=!!g.open;
+    h+=`<div class="group"><div class="list"><button class="cell${op?' open':''}" data-mntlec aria-expanded="${op}"><span class="main t">Lecturas de horómetro</span>${chev}</button>${op?(a.lecturas.length?a.lecturas.map(x=>mntLec(a,x)).join(''):'<div class="cell"><span class="main s">Todavía no hay lecturas.</span></div>'):''}
+      <div class="cell"><span class="main t">Plan preventivo</span><span class="v s">Pendiente</span></div>`
+      +`<button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Correctivos</span><span class="v">${a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(S.mnt.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'')}</span>${chev}</button></div></div>`;
+  }else{
+    h+=`<div class="group"><div class="list"><button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Correctivos</span><span class="v">${a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(S.mnt.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'')}</span>${chev}</button></div></div>`;
+  }
+  h+=`<p class="quiet">Este mes ${fmt0(a.mes)} · Año ${fmt0(a.anio)}</p>`;
+  return h;
+},
+mantcorr(id){
+  const a=mntFind(id),bk={back:a?a.nombre:'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:id};
+  if(!a)return topBar('Correctivos',bk)+'<div class="empty">Cargando…</div>';
+  let h=topBar('Correctivos',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Reportar correctivo',s:'+'}]:[]},bk));
+  if(!a.correctivos.length)return h+'<div class="empty">Sin correctivos. Toca + para reportar uno.</div>';
+  return h+`<div class="group"><div class="list">${a.correctivos.map(c=>`<button class="cell" data-corr="${esc(a.id)}|${esc(c.id)}"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span><div class="s">${esc(actDia(c.desde))}${c.estado==='abierto'?(c.fuera?' · <span class="redc">fuera de servicio</span>':' · abierto'):' · arreglado'+(c.hasta?' '+esc(actDia(c.hasta)):'')}${c.pend?` · <span class="sv${c.pf?' bad':''}">${c.pend}</span>`:''}</div></span><span class="v">${c.costo>0?fmt0(c.costo):''}</span>${chev}</button>`).join('')}</div></div>`;
+},
 activos(){
   const g=S.act||{};let h=topBar('Activos',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'actnew',l:'Agregar activo',s:'+'}]:[]});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
@@ -2054,7 +2125,9 @@ mas(){
     ${adm?row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Agregar y editar quién entra'):''}
     ${adm&&S.cfgAv?row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'):''}
     ${row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana')}
-    ${can('activos')?row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''):''}
+  </div></div>
+  ${can('activos')?`<div class="group"><div class="ghead">Activos y mantenimiento</div><div class="list">${row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')}${row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')}</div></div>`:''}
+  <div class="group"><div class="list">
     ${adm?row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'):''}
     ${adm?row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'):''}
     ${adm?row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`):''}
@@ -2401,7 +2474,8 @@ function openAjuste(pre){
     <div class="field"><label for="aCount">Conteo nuevo</label><input id="aCount" type="number" inputmode="decimal" step="any" placeholder="unidades"></div>
     <div class="field"><label for="aReason">Motivo</label><select id="aReason">${REASONS.map(r=>`<option>${r}</option>`).join('')}</select></div></div>
     <div class="gfoot" id="aHint"></div></div>
-    <div class="group"><div class="ghead">Nota (obligatoria)</div>${noteBox('aNote','Qué pasó')}</div>`,{ok:saveAjuste,disabled:true,input:ajusteUpdate});
+    <div class="group"><div class="ghead">Nota (obligatoria)</div>${noteBox('aNote','Qué pasó')}</div>
+    <div class="group"><div class="list"><div class="cell"><span class="main"><span class="t" style="white-space:normal">No cuenta como costo</span><div class="s">Pide autorización a Omri</div></span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="No cuenta como costo (pedir autorización)" data-ncsw id="aNc"><i></i></button></div></div></div>`,{ok:saveAjuste,disabled:true,input:ajusteUpdate});
   ajusteUpdate();
 }
 function ajusteUpdate(){
@@ -2412,8 +2486,9 @@ function ajusteUpdate(){
 }
 function saveAjuste(){
   const it=item($('aItem').value),v=$('aCount').value,note=$('aNote').value.trim(),df=(+v)-stock(it.id);if(v===''||!df||!note)return;
-  const mot=$('aReason').value;closeSheet();
-  enqueue('addAjuste',[{d:TODAY,i:it.id,q:r2(df),motivo:mot,nota:note,cid:uuid()}]);toast(`Ajuste ${sg(df)} ${it.units}`);
+  const mot=$('aReason').value;
+  const nc=$('aNc')&&$('aNc').getAttribute('aria-checked')==='true';closeSheet();
+  enqueue('addAjuste',[Object.assign({d:TODAY,i:it.id,q:r2(df),motivo:mot,nota:note,cid:uuid()},nc?{nc:true}:{})]);toast(nc?`Ajuste ${sg(df)} ${it.units} · pendiente de autorización`:`Ajuste ${sg(df)} ${it.units}`);
 }
 
 // --- Editar / anular compra (el original nunca se borra: se anula con motivo y se crea la nueva) ---
@@ -2568,6 +2643,8 @@ function bitRowsHtml(d,out,back,hasO,hasB,barco){
   return html+(anyPend?'<div class="pendn">Sin regreso todavía: se cuenta como consumido todo lo que salió.</div>':'');
 }
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
+// Round 85: una línea tranquila por barco con el horómetro (naranja si hay aviso)
+const hmRow=(d,x)=>`<div class="hmrow${hmWarn(d,x)?' warnc':''}">${svgI('gauge',14)}<span><b>Horómetro</b> · ${esc(hmTxt(x))}</span></div>`;
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
@@ -2579,6 +2656,7 @@ function bitSection(d,fut){
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;
   const bx=`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`;
   let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
+  const hmL=(d.hm||[]).slice(),hmUsed={};
   if(bp.blocks){ // Round 42: un bloque por reserva de bitácora (sus puntos Ida / Regreso arriba y su tabla debajo); luego el total de la salida
     const bbs=(d.bb||[]).filter(x=>!x.none),q=quietAlerts(d);
     bp.blocks.forEach((x,k)=>{
@@ -2586,14 +2664,17 @@ function bitSection(d,fut){
       const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||'#'+x.pk;
       const bu=g.url||'';  // round 57: ↗ de cada bitácora (misma reserva OPS para ida y regreso); sin link → gris a la salida
       h+=`<div class="cell bhd"><span class="main t"><b>${x.barco?esc(x.barco):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:''}</div>`;
+      const hx0=hmL.filter(y=>!hmUsed[y.barco]&&(y.barco===(x.barco||'')||(!x.barco&&!y.barco)))[0];if(hx0){hmUsed[hx0.barco]=1;h+=hmRow(d,hx0)}
       if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>');
     });
+    hmL.filter(y=>!hmUsed[y.barco]).forEach(y=>{hmUsed[y.barco]=1;h+=hmRow(d,y)});   // lecturas de un barco sin bloque propio
     q.forEach(a=>{h+=`<div class="cell"><span class="main"><span class="sn nobarco">${esc(a)}</span></span></div>`});
     if(open&&bp.blocks.filter(x=>!x.none).length>1)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null)||'<div class="empty">Sin productos anotados.</div>')+extra;
     else if(open)h+=extra;
     return h+'</div></div>';
   }
   h+=`<div class="cell bitrow">${part('Ida',bp.ida,d.salidaUrl)}${part('Regreso',bp.reg,d.regresoUrl)}${has?bx:''}</div>`;
+  hmL.forEach(y=>{h+=hmRow(d,y)});
   if(open){
     const rows=bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back);
     h+=BIT_TH+(rows||'<div class="empty">Sin productos anotados.</div>')+extra;
@@ -3171,6 +3252,86 @@ async function evFetch(){
   catch(e){if(tk!==r.tk)return;r.err=errMsg(e)}
   if(S.evp===r&&tab==='ev'&&!stackView){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
+// ===== Mantenimiento (ronda 85) =====
+function mntEnter(){S.mnt=S.mnt||{data:null,err:'',tk:0,open:false};mntFetch()}
+async function mntFetch(bg){
+  const g=S.mnt=S.mnt||{data:null,err:'',tk:0,open:false},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
+  try{const d=await srv('getMantenimiento');if(tk!==g.tk)return;g.data=d;qOverlay()}
+  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
+  if(stackView&&/^mant/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+}
+const mntDia=d=>{const x=pd(d);return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]};
+const mntFind=id=>{const D=S.mnt&&S.mnt.data;return D?D.boats.concat(D.otros).find(x=>x.id===id):null};
+const mntRow=a=>`<button class="cell" data-mntboat="${esc(a.id)}"><span class="main"><span class="t">${esc(a.nombre)}${a.fuera?' <i class="dot low mnt" aria-label="Fuera de servicio"></i>':''}</span></span><span class="v">${fmt0(a.mes)}</span>${chev}</button>`;
+function mntLec(a,x){
+  const w=!!x.w;
+  return `<button class="cell${w?' w-orange':''}" data-mntdep="${esc(x.av)}|${esc(x.fecha)}"><span class="main"><span class="t" style="white-space:normal">${esc(mntDia(x.fecha))} · ${esc(x.hora)} · ${esc(x.item)}</span><div class="s${w?' warnc':''}">Salida ${hmN(x.s)} → Regreso ${x.r===null||x.r===undefined?'pendiente':hmN(x.r)}</div>${w?`<div class="s warnc">${svgI('alert',13)} ${esc(x.w)}</div>`:''}</span><span class="v">${x.h===null||x.h===undefined?'':hmN(x.h)+' h'}</span>${chev}</button>`;
+}
+async function mntOpenDep(av,date,id,nombre){
+  if(!S.deps.some(x=>x.id===av))await ensureRange(date,date);
+  S.depFrom='mnt|'+id+'|'+nombre;stackView={name:'dep',arg:av};render();goTop();
+}
+// Reporte correctivo / detalle / cierre
+let cr=null;
+function openCorr(pre){
+  const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros);
+  cr={fuera:false};
+  sheet('Reporte correctivo',`<div class="group"><div class="list">
+    <div class="field"><label for="crA">Activo</label><select id="crA">${all.map(a=>`<option value="${esc(a.id)}"${a.id===pre?' selected':''}>${esc(a.nombre)}</option>`).join('')}</select></div></div></div>
+    <div class="group"><div class="ghead">Qué pasó (obligatorio)</div>${noteBox('crT','Ej. Falla de la bomba de agua')}</div>
+    <div class="group"><div class="list"><div class="cell"><span class="main t">¿Fuera de servicio?</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="Fuera de servicio" data-crfs id="crF"><i></i></button></div>
+    <div class="field"><label for="crD">Desde</label><input id="crD" type="date" value="${TODAY}" max="${TODAY}"></div>
+    <div class="field"><label for="crC">Costo (opcional)</label><input id="crC" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN"></div></div></div>`,
+    {ok:saveCorr,disabled:true,input:()=>{$('sheetOk').disabled=!$('crT').value.trim()}});
+}
+function saveCorr(){
+  const t=$('crT').value.trim();if(!t)return;const costo=$('crC').value.trim();
+  const p={activoId:$('crA').value,texto:t,fuera:$('crF').getAttribute('aria-checked')==='true',desde:$('crD').value||TODAY,costo:costo};
+  closeSheet();enqueue('addCorrectivo',[Object.assign(p,{cid:uuid()})]);toast('Correctivo guardado');
+}
+function openCorrDet(aid,cid){
+  const a=mntFind(aid),c=a&&a.correctivos.find(x=>x.id===cid);if(!c)return;
+  const ab=c.estado==='abierto'&&can('activos');
+  sheet('Correctivo',`<div class="group"><div class="list">
+    <div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span></span></div>
+    <div class="cell"><span class="main t">Activo</span><span class="v">${esc(a.nombre)}</span></div>
+    <div class="cell"><span class="main t">Desde</span><span class="v">${esc(actDia(c.desde))}</span></div>
+    <div class="cell"><span class="main t">Estado</span><span class="v">${c.estado==='abierto'?(c.fuera?'<span class="redc">Fuera de servicio</span>':'Abierto'):'Arreglado'+(c.hasta?' · '+esc(actDia(c.hasta)):'')}</span></div>
+    ${c.costo>0?`<div class="cell"><span class="main t">Costo</span><span class="v">${fmt0(c.costo)}</span></div>`:''}
+    ${c.resolucion?`<div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(c.resolucion)}</span><div class="s">Qué se hizo</div></span></div>`:''}
+    ${c.por?`<div class="cell"><span class="main t">Reportó</span><span class="v">${esc(c.por)}</span></div>`:''}</div></div>
+    ${can('activos')&&!c.pend?`<div class="stack">${ab?`<button type="button" class="btn" data-corrclose="${esc(aid)}|${esc(cid)}">Marcar como arreglado</button>`:''}<button type="button" class="btn plain redc" data-corranul="${esc(aid)}|${esc(cid)}">Anular</button></div>`:''}`,{closeLabel:'Cerrar'});
+}
+function openCorrClose(aid,cid){
+  const a=mntFind(aid),c=a&&a.correctivos.find(x=>x.id===cid);if(!c)return;
+  sheet('Marcar como arreglado',`<div class="group"><div class="ghead">Qué se hizo</div>${noteBox('ccR','Ej. Cambio de bomba')}</div>
+    <div class="group"><div class="list"><div class="field"><label for="ccH">Arreglado el</label><input id="ccH" type="date" value="${TODAY}" min="${esc(c.desde)}" max="${TODAY}"></div>
+    <div class="field"><label for="ccK">Costo final</label><input id="ccK" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN" value="${c.costo>0?c.costo:''}"></div></div></div>`,
+    {ok:()=>{const p={hasta:$('ccH').value||TODAY,costo:$('ccK').value.trim(),resolucion:$('ccR').value.trim()};closeSheet();enqueue('cerrarCorrectivo',[cid,p]);toast('Correctivo cerrado')},okLabel:'Cerrar correctivo'});
+}
+function openCorrAnul(aid,cid){
+  sheet('Anular correctivo',`<div class="group"><div class="ghead">Motivo (obligatorio)</div>${noteBox('caM','Por qué se anula')}</div>`,
+    {ok:()=>{const m=$('caM').value.trim();if(!m)return;closeSheet();enqueue('anularCorrectivo',[cid,m]);toast('Correctivo anulado')},okLabel:'Anular',disabled:true,input:()=>{$('sheetOk').disabled=!$('caM').value.trim()}});
+}
+// Ajuste «no cuenta como costo»: solo Omri autoriza
+let ajncCur=null;
+function openAjnc(g){
+  ajncCur={k:g.k,rw:g.rw,rg:g.rg};
+  sheet('Autorizar ajuste',`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(String(g.texto||'').replace(/^Autorizar:\s*/,''))}</span></span></div></div>
+    <div class="gfoot">Si lo autorizas, este ajuste deja de contar como costo (stock y consumo). Puedes rechazarlo.</div></div>
+    <div class="stack"><button type="button" class="btn plain" data-ajncd="rechazado">Rechazar</button></div>`,{ok:()=>ajncDecide('autorizado'),okLabel:'Autorizar',closeLabel:'Cerrar'});
+}
+async function ajncDecide(dec){
+  if(!ajncCur)return;const key=ajncCur;
+  const r=await act('autorizarAjusteNC',[key,dec]);
+  if(r){closeSheet();toast(dec==='autorizado'?'Autorizado':'Rechazado')}
+}
+async function ncAsk(n){
+  const m=S.moves[+n];if(!m)return;
+  const r=await act('pedirAjusteNC',[{k:m.k,rw:m.rw,rg:m.rg}]);
+  if(r){closeSheet();toast('Solicitud enviada')}
+}
+
 // ===== Activos (ronda 75) =====
 function actEnter(){S.act=S.act||{data:null,err:'',tk:0};actFetch()}
 async function actFetch(bg){
@@ -3600,6 +3761,7 @@ async function notifGo(id){
   if(g.t==='pend'){tab='mas';stackView={name:'pend'};render();goTop();return}
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
+  if(g.t==='ajnc'){openAjnc(g);return}
   if(g.t==='act'){tab='mas';stackView=g.id?{name:'activo',arg:g.id}:{name:'activos'};actEnter();goTop();return}
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
@@ -3643,6 +3805,12 @@ document.addEventListener('click',e=>{
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
+    const ncs=on('[data-ncsw]');if(ncs){ncs.setAttribute('aria-checked',ncs.getAttribute('aria-checked')!=='true');return}
+    const cfs=on('[data-crfs]');if(cfs){cfs.setAttribute('aria-checked',cfs.getAttribute('aria-checked')!=='true');return}
+    const nca=on('[data-ncask]');if(nca){ncAsk(nca.dataset.ncask);return}
+    const ajd=on('[data-ajncd]');if(ajd){ajncDecide(ajd.dataset.ajncd);return}
+    const ccl=on('[data-corrclose]');if(ccl){const x=ccl.dataset.corrclose.split('|');closeSheet();openCorrClose(x[0],x[1]);return}
+    const cna=on('[data-corranul]');if(cna){const x=cna.dataset.corranul.split('|');closeSheet();openCorrAnul(x[0],x[1]);return}
     const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv'){au.noVence=!au.noVence;asw2.setAttribute('aria-checked',au.noVence);const v=$('auV');if(v)v.disabled=au.noVence}else{}actUpRead();return}
     if(on('[data-auxrm]')&&au){au.file='';au.fname='';const f=$('auFile');if(f)f.value='';$('auBox').innerHTML='';$('auFName').textContent='Foto o PDF del documento';return}
     const ama=on('[data-aemadd]');if(ama&&ae){aeMotRead();if(ae.motores.length<4){ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw()}return}
@@ -3736,7 +3904,13 @@ document.addEventListener('click',e=>{
   const mja=on('[data-mvaj]');if(mja){openAjDetail(mja.dataset.mvaj);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte')rpEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte')rpEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const mbo=on('[data-mntboat]');if(mbo){stackView={name:'mantboat',arg:mbo.dataset.mntboat};render();goTop();return}
+  if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
+  const mco=on('[data-mntcorr]');if(mco){stackView={name:'mantcorr',arg:mco.dataset.mntcorr};render();goTop();return}
+  const mdq=on('[data-mntdep]');if(mdq){const x=mdq.dataset.mntdep.split('|'),a=stackView&&mntFind(stackView.arg);mntOpenDep(x[0],x[1],a?a.id:'',a?a.nombre:'');return}
+  const crr=on('[data-corr]');if(crr){const x=crr.dataset.corr.split('|');openCorrDet(x[0],x[1]);return}
+  if(on('[data-mntgo]')){mntFetch();return}
   const aop=on('[data-actopen]');if(aop){stackView={name:'activo',arg:aop.dataset.actopen};render();goTop();return}
   if(on('[data-actgo]')){actFetch();return}
   const avr=on('[data-actver]');if(avr){actVer(avr.dataset.actver,false);return}
@@ -3802,6 +3976,7 @@ document.addEventListener('click',e=>{
   if(act2==='sreport')openReport();
   if(act2==='addconc')openConc();
   if(act2==='actnew'&&can('activos'))openActEdit('');
+  if(act2==='corrnew'&&can('activos'))openCorr(pre);
   if(act2==='actedit'&&can('activos'))openActEdit(pre);
   if(act2==='addprod'&&can('config'))openProducto();
   if(act2==='menu'&&menuOk())openMenu(pre);
