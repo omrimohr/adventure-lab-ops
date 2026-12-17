@@ -179,7 +179,7 @@ test('Correctivos API: add (cid dedupe) → close → annul; availability KPI co
   const p = { activoId: hur.id, texto: 'Falla de la bomba', fuera: true, desde: '2026-12-10', costo: '1350', cid: 'c-1' };
   const a1 = e.api('addCorrectivo', jesus, p), a2 = e.api('addCorrectivo', jesus, p);
   assert.ok(a1.id && a2.dup && a2.id === a1.id); assert.strictEqual(e.rows('Correctivos').length, 1);
-  assert.ok(e.err('addCorrectivo', jesus, { activoId: hur.id, texto: '' }) !== '');
+  assert.ok(e.err('addCorrectivo', jesus, { activoId: hur.id, texto: '' }) !== '' && /Falta el costo/.test(e.err('addCorrectivo', jesus, { activoId: hur.id, texto: 'x' })));
   let m1 = e.api('getMantenimiento', jesus), h1 = m1.boats.find(x => x.id === hur.id);
   assert.ok(h1.fuera && h1.correctivos.length === 1 && h1.corrAnio === 1350);
   const cl = e.api('cerrarCorrectivo', jesus, a1.id, { hasta: '2026-12-12', costo: '1500', resolucion: 'Bomba nueva' }); assert.ok(cl.ok);
@@ -189,7 +189,7 @@ test('Correctivos API: add (cid dedupe) → close → annul; availability KPI co
   e.api('anularCorrectivo', jesus, a1.id, 'Duplicado'); assert.ok(e.api('anularCorrectivo', jesus, a1.id, 'Duplicado').dup);
   h1 = e.api('getMantenimiento', jesus).boats.find(x => x.id === hur.id); assert.strictEqual(h1.correctivos.length, 0); assert.strictEqual(h1.corrAnio, 0);
   // KPI: an open correctivo with fuera makes the days out of service
-  const a3 = e.api('addCorrectivo', jesus, { activoId: hur.id, texto: 'Otra', fuera: true, desde: '2026-12-10', cid: 'c-2' });
+  const a3 = e.api('addCorrectivo', jesus, { activoId: hur.id, texto: 'Otra', fuera: true, desde: '2026-12-10', costo: '800', cid: 'c-2' });
   const rep = e.api('activosReport', '0000', '2026-12-10', '2026-12-12'), row = (rep.activos || rep.rows || []).find(x => x.id === hur.id || x.nombre === 'Huracán');
   assert.ok(row && (row.fuera || row.dias_fuera) >= 3, JSON.stringify(row));
   assert.ok(a3.id);
@@ -246,7 +246,7 @@ test('identification falls back to row number + registrado when the row has no c
 test('bell: only the owner gets "Autorizar: …" (salud tipo ajnc); op and other admins never', () => {
   const { e, add } = ajEnv(); add('5555', 60, true);
   const tipo = pin => (e.api('getData', pin).salud || []).filter(s => s.tipo === 'ajnc');
-  const o = tipo('0000');assert.strictEqual(o.length, 1); assert.ok(/^Autorizar: .*\u221260 no cuenta como costo \(Carlos\)$/.test(o[0].texto), o[0].texto); assert.ok(o[0].k && o[0].rw);
+  const o = tipo('0000');assert.strictEqual(o.length, 1); assert.ok(/^Autorizar ajuste: .*\u221260$/.test(o[0].texto), o[0].texto); assert.ok(o[0].k && o[0].rw);
   assert.strictEqual(tipo('1234').length, 0); assert.strictEqual(tipo('5555').length, 0);
   e.api('autorizarAjusteNC', '0000', { k: o[0].k, rw: o[0].rw, rg: o[0].rg }, 'rechazado'); assert.strictEqual(tipo('0000').length, 0);
 });

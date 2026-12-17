@@ -8,7 +8,7 @@ const U = (r => r)(vm.runInNewContext(/\/\/ ==PURE-BEGIN==[^\n]*\n([\s\S]*?)\/\/
 const users = [
   { nombre: 'Omri', puesto: 'director', reporta: '', activo: true }, { nombre: 'Jesús', puesto: 'coordinador', reporta: 'Omri', activo: true },
   { nombre: 'Carlos Navarro', puesto: 'coordinador', reporta: 'Omri', activo: true }, { nombre: 'Angelica', puesto: 'asistente', reporta: 'Jesús', activo: true },
-  { nombre: 'Pedro', puesto: '', reporta: 'Jesús', activo: true }];
+  { nombre: 'Pedro', puesto: 'asistente', reporta: 'Jesús', activo: true }];  // round 88: fixed hierarchy (every asistente is under every coordinador)
 const NOW = Date.parse('2026-12-17T15:00:00Z'); // Thu 17 Dec 10:00 Cancún
 
 test('round 86: hierarchy — director sees everyone, others their subtree (server and client agree)', () => {
@@ -68,7 +68,7 @@ test('round 86: validateTarea_ / tareaPuede_ permissions', () => {
   assert.throws(() => E.validateTarea_({ tipo: 'tarea', nombre: '' }, users, act));
   const t = { persona: 'Angelica', por: 'Jesús' };
   assert.ok(E.tareaPuede_(users, { nombre: 'Angelica' }, t, 'completar')); assert.ok(!E.tareaPuede_(users, { nombre: 'Angelica' }, t, 'anular'));
-  assert.ok(E.tareaPuede_(users, { nombre: 'Omri' }, t, 'anular')); assert.ok(!E.tareaPuede_(users, { nombre: 'Carlos Navarro' }, t, 'completar'));
+  assert.ok(E.tareaPuede_(users, { nombre: 'Omri' }, t, 'anular')); assert.ok(E.tareaPuede_(users, { nombre: 'Carlos Navarro' }, t, 'completar'), 'round 88: any coordinador is above every asistente');
 });
 test('round 86: incidencias — only director / comercial / coordinador create; administración reads; asistente nothing', () => {
   ['director', 'comercial', 'coordinador'].forEach(p => { assert.ok(E.incPuede_({ puesto: p })); assert.ok(U.incPuedeC(p)); });

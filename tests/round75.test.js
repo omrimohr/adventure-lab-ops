@@ -335,7 +335,7 @@ test('client (Round 76): helpers (dots, groups, status wording, upload check, KP
 });
 test('client: notification for an asset warning goes to its page (Más › Activos › asset), dismissable per day through the days number in the text', () => {
   const n = J(U.notifBuild([{ tipo: 'activos', rol: 'todos', texto: 'Seguro RC de El Rey vence en menos de 30 días (1 ene)', aid: 'A9' }], [], 'op', [])); assert.deepStrictEqual([n[0].kind, n[0].go], ['activos', { t: 'act', id: 'A9' }]);
-  assert.ok(/g\.t==='act'/.test(html) && /name:'activo',arg:g\.id/.test(html));
+  assert.ok(/g\.t==='act'/.test(html) && /name:'boat',arg:g\.id/.test(html));
 });
 test('client wiring: Más row with perm, views, sheets, queue labels + optApply, direct upload (not queued), no colour emoji, one filled button per sheet', () => {
   assert.ok(/row\('activos','sailboat','Activos'/.test(html));
@@ -353,7 +353,7 @@ test('client wiring: Más row with perm, views, sheets, queue labels + optApply,
 test('server wiring: perm seed, API map, getData summary after the role filter, writers bump DATA_VER but not FIN_DIRTY, reads in API_NO_FIN_', () => {
   assert.ok(/\['activos', 'Activos y documentos', 'sí', 'sí'\]/.test(app));
   ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'getArchivoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
-  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ (?:addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, )?(?:pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, anularCorrectivo: 1, )?saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
+  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ (?:addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, )?(?:pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, (?:costoCorrectivo: 1, )?anularCorrectivo: 1, )?saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
   ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
   assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u\.rol, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
 });

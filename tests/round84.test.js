@@ -263,7 +263,7 @@ test('eliminarActivo: owner only (Omri admin); others "No disponible"; row kept 
 });
 
 test('client: owner-only red text button, confirm sheet with optional Motivo, direct call, toast, back to the list; edit switch removed; versions bumped together', () => {
-  assert.ok(/S\.cfgAv&&S\.role==='admin'\)h\+=`<div class="delact"><button type="button" class="link" data-actdel=/.test(html));
+  assert.ok(/S\.cfgAv&&S\.role==='admin'&&A\)h\+=`<div class="delact"><button type="button" class="link" data-actdel=/.test(html));
   assert.ok(/function openActDel\(id\)/.test(html) && /¿Eliminar \$\{esc\(a\.nombre\)\}\? Desaparece de la lista\./.test(html) && /okLabel:'Eliminar'/.test(html) && /placeholder="Opcional"/.test(html.slice(html.indexOf('function openActDel'))));
   assert.ok(/await srv\('eliminarActivo',adl\.id,/.test(html) && /toast\('Eliminado'\)/.test(html) && /stackView=\{name:'activos'\}/.test(html.slice(html.indexOf('async function saveActDel'))));
   assert.ok(!/data-aeswitch/.test(html) && !/Ya no es nuestro/.test(html));

@@ -106,6 +106,9 @@ h1{font-family:var(--serif);font-size:26px;font-weight:500;line-height:32px;marg
 h1+.group{margin-top:24px}
 .ghead{font-size:12px;color:var(--ink3);margin:0 0 8px;padding-top:4px}
 .gfoot{font-size:12px;color:var(--ink3);margin:8px 0 0}
+.dnrow{padding:12px var(--px)}.dnl{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink);cursor:pointer}.dnl{justify-content:flex-start;text-align:left}.field .dnl input,.dnl input{width:18px;height:18px;min-width:18px;margin:0;flex:none;padding:0}
+.tnlnk{font-size:12px;color:var(--ink3);text-decoration:underline;background:none;border:0;padding:8px 0}
+.ncbox{margin:36px 16px 8px;font-size:12px;color:var(--ink3)}.ncbox label{display:flex;gap:8px;align-items:center;cursor:pointer}.ncbox input{width:16px;height:16px;margin:0;flex:none}.ncbox .s{margin:4px 0 0 24px;font-size:12px;color:var(--ink3)}.ncbox .link{font-size:12px;color:var(--ink3);text-decoration:underline;background:none;border:0;padding:4px 0}
 .cntl{font-size:12px;color:var(--ink3);margin:-14px 0 16px}.cntl.late{color:var(--orange)}
 .list{background:var(--paper);margin:0 calc(-1*var(--px));border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .list>*+*{border-top:1px solid var(--sep2)}
@@ -137,8 +140,8 @@ a.alink{color:var(--acc);font-size:14px;font-weight:500;padding:8px 6px;text-dec
 /* Buttons: min 44px; ONE filled (accent) per screen, the rest soft or plain accent text */
 .btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:0;font:inherit;font-weight:500;cursor:pointer;background:var(--acc);color:var(--acc-ink)}
 .btn.plain{background:var(--acc-soft);color:var(--acc)}
-.hmrow{font-size:12px;color:var(--ink3);padding:6px var(--px);display:flex;align-items:center;gap:8px}.hmrow svg{width:14px;height:14px;flex:none}.hmrow.warnc{color:var(--orange)}.hmrow b{font-weight:500;color:var(--ink2)}.hmrow.warnc b{color:var(--orange)}
-.sumrow{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}.sumrow .k{font-size:12px;color:var(--ink3)}.sumrow .c+.c{border-left:1px solid var(--sep2);padding-left:16px}.bigk{font-size:22px;font-weight:500;line-height:28px;font-variant-numeric:tabular-nums}.sub2{font-size:12px;color:var(--ink2)}.quiet{font-size:14px;color:var(--ink2);margin:20px 0 0}.cell.open .chev{transform:rotate(90deg)}.mntsp{height:24px}.dot.mnt{margin-left:8px;display:inline-block;vertical-align:middle}.cell .ncs{color:var(--ink3)}.cell .ncs.ok{color:var(--green)}.cell .ncs.wait{color:var(--orange)}
+.hmrow .ic{color:var(--ink3);display:grid;place-items:center;width:24px;flex:none}.hmrow .s{font-size:14px;color:var(--ink2)}.hmrow .hmh{font-size:16px;font-weight:500;color:var(--ink)}.hmrow .hmh.neg{color:var(--red)}.hmrow.warnc .s{color:var(--orange)}.hmrow.warnc{box-shadow:inset 3px 0 0 var(--orange)}
+.sumrow{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}.sumrow .k{font-size:12px;color:var(--ink3)}.sumrow.bt{grid-template-columns:1fr 1fr;gap:12px}.sumrow.bt.b3{grid-template-columns:1fr 1fr 1fr;gap:8px}.sumrow.bt .c+.c{padding-left:8px}.bk3{font-size:16px;line-height:22px;margin-top:2px}.sumrow.bt .k{min-height:30px;line-height:15px}.sumrow .c+.c{border-left:1px solid var(--sep2);padding-left:16px}.bigk{font-size:22px;font-weight:500;line-height:28px;font-variant-numeric:tabular-nums}.sub2{font-size:12px;color:var(--ink2)}.quiet{font-size:14px;color:var(--ink2);margin:20px 0 0}.cell.open .chev{transform:rotate(90deg)}.mntsp{height:24px}.dot.mnt{margin-left:8px;display:inline-block;vertical-align:middle}.cell .ncs{color:var(--ink3)}.cell .ncs.ok{color:var(--green)}.cell .ncs.wait{color:var(--orange)}
 .delact{text-align:center;margin:28px 0 8px}.delact .link{color:var(--red);padding:12px 16px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible,.cell:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.seg button:focus-visible,.sw:focus-visible,.drow:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -636,7 +639,7 @@ window.addEventListener('unhandledrejection',function(e){try{var b=document.getE
 // ===== Estado. Todo viene de la hoja de Google (getData). Aquí no hay datos de ejemplo. =====
 let TODAY='',NOW='',bkCtx=null; // bkCtx = reserva abierta en la hoja {dep, pk} (swipe entre reservas)
 const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['config','Configuración (productos, tarifas y permisos)']];
-const ROLES=[['admin','Admin'],['op','Operación']];
+const ROLES=[['admin','Dirección'],['op','Operación']],ROLES_SUB={admin:'Director · Administración · Comercial',op:'Coordinador · Asistente'};
 const REASONS=['Merma','Pérdida','Rotura','Error de conteo','Otro'];
 const TYPES=[['ponton','Pontón'],['catamaran','Catamarán'],['monocasco','Monocasco'],['hobie','Hobie'],['sup','Paddle (SUP)'],['kayak','Kayak'],['otro','Otro']];
 const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'Aux.','Guía':'Guía'};
@@ -1194,7 +1197,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCorrectivo:'Correctivo',cerrarCorrectivo:'Cierre de correctivo',anularCorrectivo:'Anulación de correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento',addTarea:'Tarea',completarTarea:'Tarea hecha',anularTarea:'Anulación de tarea',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento',addTarea:'Tarea',completarTarea:'Tarea hecha',anularTarea:'Anulación de tarea',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1252,18 +1255,19 @@ function optApply(S,q,ctx){
     }else{
       D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
     }
-  }else if(q.fn==='addCorrectivo'||q.fn==='cerrarCorrectivo'||q.fn==='anularCorrectivo'){
+  }else if(q.fn==='addCorrectivo'||q.fn==='cerrarCorrectivo'||q.fn==='anularCorrectivo'||q.fn==='costoCorrectivo'){
     // ronda 85: se refleja al instante en Mantenimiento (S.mnt.data); el servidor manda cuando termina la cola
     const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros),mk={pend:mark,pf:!!q.fail},mes=String(D.today||ctx.today).slice(0,7),anio=String(D.today||ctx.today).slice(0,4);
     const cost=(x,c,v)=>{if(!(v>0))return;const d=(c.estado==='cerrado'&&c.hasta)||c.desde||ctx.today;if(String(d).slice(0,4)===anio){x.anio=r2c(x.anio+v);x.corrAnio=r2c(x.corrAnio+v)}if(String(d).slice(0,7)===mes)x.mes=r2c(x.mes+v)};
     if(q.fn==='addCorrectivo'){
       const p=a[0]||{},x=all.find(z=>z.id===p.activoId);if(!x||all.some(z=>z.correctivos.some(c=>c.cid===q.id)))return;
-      const c={id:'q:'+q.id,cid:q.id,texto:p.texto,fuera:!!p.fuera,desde:p.desde||ctx.today,hasta:'',costo:(p.costo===''||p.costo==null)?null:Number(p.costo),resolucion:'',estado:'abierto',por:ctx.user,pend:mark,pf:!!q.fail};
+      const c={id:'q:'+q.id,cid:q.id,faltaCosto:!(Number(p.costo)>0),texto:p.texto,fuera:!!p.fuera,desde:p.desde||ctx.today,hasta:'',costo:(p.costo===''||p.costo==null)?null:Number(p.costo),resolucion:'',estado:'abierto',por:ctx.user,pend:mark,pf:!!q.fail};
       x.correctivos.unshift(c);if(c.fuera)x.fuera=true;cost(x,c,c.costo);
     }else{
       all.forEach(x=>{const i=x.correctivos.findIndex(c=>c.id===String(a[0]));if(i<0)return;const c=x.correctivos[i];
         if(q.fn==='anularCorrectivo'){x.correctivos.splice(i,1)}
-        else if(c.estado!=='cerrado'){const p=a[1]||{},nc=(p.costo===''||p.costo==null)?null:Number(p.costo);Object.assign(c,{estado:'cerrado',hasta:p.hasta||ctx.today,resolucion:p.resolucion||'',pend:mark,pf:!!q.fail});if(nc!==null&&!(c.costo>0))cost(x,c,nc);if(nc!==null)c.costo=nc}
+        else if(q.fn==='costoCorrectivo'){const nv=Number(a[1]);if(nv>0){if(!(c.costo>0))cost(x,c,nv);c.costo=nv;c.faltaCosto=false;c.pend=mark;c.pf=!!q.fail;x.faltaCosto=x.correctivos.filter(z=>z.faltaCosto).length}}
+        else if(c.estado!=='cerrado'){const p=a[1]||{},nc=(p.costo===''||p.costo==null)?null:Number(p.costo);Object.assign(c,{estado:'cerrado',hasta:p.hasta||ctx.today,resolucion:p.resolucion||'',pend:mark,pf:!!q.fail});if(nc!==null&&!(c.costo>0))cost(x,c,nc);if(nc!==null){c.costo=nc;c.faltaCosto=!(nc>0)}}
         x.fuera=mntOpen(x).some(z=>z.fuera)});
     }
   }else if(q.fn==='saveConcepto'){
@@ -1290,13 +1294,13 @@ function optApply(S,q,ctx){
     if(q.fn==='addIncidencia'){
       if(S.incs.some(x=>x.cid===q.id))return;
       const d=(S.deps||[]).find(x=>x.id===String(p.av));
-      S.incs.unshift({id:'q:'+q.id,cid:q.id,creada:ctx.today+' '+ctx.hm,origen:'app',av:String(p.av||''),fecha:d?d.date:ctx.today,item:d?d.item:'',texto:String(p.texto||''),personas:(p.personas||[]).slice(),por:ctx.user,resolucion:'',costo:null,cobrar:'',estado:'pendiente',resuelta:'',resueltaPor:'',foto:p.img?'pending':'',pend:mark,pf:!!q.fail});
+      S.incs.unshift({id:'q:'+q.id,cid:q.id,creada:ctx.today+' '+ctx.hm,origen:'app',av:String(p.av||''),fecha:d?d.date:ctx.today,item:d?d.item:'',texto:String(p.texto||''),personas:(p.personas||[]).slice(),por:ctx.user,resolucion:'',costo:null,cobrar:'',estado:'pendiente',resuelta:'',resueltaPor:'',foto:p.img?'pending':'',corrId:p.dano?'q:'+q.id:'',barco:p.dano?(p.barco||''):'',pend:mark,pf:!!q.fail});
     }else if(q.fn==='anularIncidencia'){
       S.incs=S.incs.filter(x=>x.id!==String(a[0]));
     }else{
       const x=S.incs.find(z=>z.id===String(q.fn==='editIncidencia'?p.id:a[0]));if(!x)return;
       if(q.fn==='resolverIncidencia'){x.estado='resuelta';x.resueltaPor=ctx.user;x.resuelta=ctx.today+' '+ctx.hm}
-      else{if(p.personas!==undefined)x.personas=p.personas.slice();if(p.resolucion!==undefined)x.resolucion=String(p.resolucion);if(p.costo!==undefined)x.costo=(p.costo===''||p.costo===null)?null:Number(p.costo);if(p.cobrar!==undefined)x.cobrar=String(p.cobrar)}
+      else{if(p.personas!==undefined)x.personas=p.personas.slice();if(p.resolucion!==undefined)x.resolucion=String(p.resolucion);if(p.costo!==undefined)x.costo=(p.costo===''||p.costo===null)?null:Number(p.costo);if(p.cobrar!==undefined)x.cobrar=String(p.cobrar);if(p.dano&&!x.corrId){x.corrId='q:'+q.id;x.barco=p.barco||''}}
     }
   }
 }
@@ -1323,7 +1327,7 @@ function notifBuild(salud,pend,role,fb){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
-    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto}:a.tipo==='tareas'?{t:'tareas'}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
+    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
@@ -1669,11 +1673,17 @@ const ncCanAsk=(m,user,role)=>!!(m&&m.aj&&!m.nc&&!m.pend&&m.mot!=='Inventario co
 const mntOpen=a=>((a&&a.correctivos)||[]).filter(c=>c.estado==='abierto');
 // ===== Ronda 86: puestos, tareas e incidencias (puro) =====
 const PUESTOS_L={director:'Director',comercial:'Comercial',coordinador:'Coordinador',asistente:'Asistente',administracion:'Administración'};
+// ronda 88: UN solo rol por usuario. Dirección (director, administración, comercial) = permisos «admin»; coordinador y asistente = permisos «operación»
+const PUESTO_ROL={director:'admin',administracion:'admin',comercial:'admin',coordinador:'op',asistente:'op'};
+const rolDePuesto=p=>PUESTO_ROL[p]||'';
+const puestoDe=u=>u?(u.puesto||(u.rol==='admin'?'administracion':'coordinador')):'';
 const lowC=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-// Quién queda debajo de `nombre` en el árbol «Reporta a» (el director ve a todos). eq = [{nombre, puesto, reporta}] (solo activos)
+// Quién queda debajo de `nombre`. Jerarquía FIJA por rol (ronda 88): Asistente → Coordinador → Director; Comercial y Administración → Director. Sin rol: el árbol antiguo «Reporta a». eq = [{nombre, puesto, reporta}] (solo activos)
 function subordinadosC(eq,nombre){
-  const k=lowC(nombre),me=(eq||[]).find(u=>lowC(u.nombre)===k);
-  if(me&&me.puesto==='director')return (eq||[]).filter(u=>u!==me).map(u=>u.nombre);
+  const k=lowC(nombre),me=(eq||[]).find(u=>lowC(u.nombre)===k),pm=me?me.puesto:'';
+  if(pm==='director')return (eq||[]).filter(u=>u!==me).map(u=>u.nombre);
+  if(pm==='coordinador')return (eq||[]).filter(u=>u!==me&&u.puesto==='asistente').map(u=>u.nombre);
+  if(pm)return [];
   const out=[],seen={};seen[k]=1;let fr=[k];
   while(fr.length){const nx=[];(eq||[]).forEach(u=>{const j=lowC(u.nombre),b=lowC(u.reporta);if(b&&fr.indexOf(b)>=0&&!seen[j]){seen[j]=1;out.push(u.nombre);nx.push(j)}});fr=nx}
   return out;
@@ -1743,6 +1753,12 @@ const rmRaw=(k,x)=>{
   return ['',''];
 };
 
+function tareaCuando(k,today,fecha){ // PURA: «Hoy» · «Mañana» · «Esta semana» (hasta el domingo) · «Fecha…» → yyyy-MM-dd
+  if(k==='hoy')return today;
+  if(k==='manana')return addD(today,1);
+  if(k==='semana'){const dw=(pd(today).getDay()+6)%7;return addD(today,6-dw)}
+  return fecha||'';
+}
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -1844,7 +1860,7 @@ function openAjDetail(n){
     ${m.pend?`<div class="cell"><span class="main t">Estado</span><span class="v">${m.pend}</span></div>`:''}
     ${m.nc?`<div class="cell"><span class="main t">Costo</span><span class="v"><span class="ncs ${ncLabel(m)[1]}">${esc(ncLabel(m)[0])}</span></span></div>`:''}</div></div>
     <div class="group"><div class="ghead">Nota</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(m.nota||'Sin nota')}</span></div></div></div>
-    ${ncCanAsk(m,S.user,S.role)?`<div class="stack"><button type="button" class="btn plain" data-ncask="${n}">Pedir: no cuenta como costo</button></div>`:''}`,{closeLabel:'Cerrar'});
+    ${ncCanAsk(m,S.user,S.role)?`<div class="ncbox"><button type="button" class="link" data-ncask="${n}">Pedir: no cuenta como costo</button></div>`:''}`,{closeLabel:'Cerrar'});
 }
 // Salida de un movimiento de bitácora: si está fuera de la ventana cargada se pide ese día primero
 async function openDepFrom(pk,date){
@@ -2144,12 +2160,15 @@ estimados(){
   return h;
 },
 mant(){
-  const g=S.mnt||{};let h=topBar('Mantenimiento',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'corrnew',l:'Reportar correctivo',s:'+'}]:[]});
+  const g=S.mnt||{};let h=topBar('Mantenimiento',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'corrnew',l:'Mantenimiento correctivo',s:'+'}]:[]});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-mntgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Cargando…</div>';
-  const d=g.data,prox=d.proximos||[];
+  const d=g.data,prox=d.proximos||[],all=d.boats.concat(d.otros),mes=all.reduce((t,a)=>t+(a.mes||0),0),fuera=all.filter(a=>a.fuera).map(a=>a.nombre),fc=all.reduce((t,a)=>t+(a.faltaCosto||0),0);
+  const sm=[mes>0?'Este mes '+fmt0(mes):'',fuera.length?'Fuera de servicio: '+fuera.map(esc).join(', '):''].filter(Boolean);
+  if(sm.length)h+=`<p class="lede">${sm.map((x,i)=>i===1?`<span class="redc">${x}</span>`:x).join(' · ')}</p>`;
+  if(fc)h+=`<p class="lede warnc" style="margin-top:-12px">${fc} ${fc===1?'mantenimiento correctivo con costo pendiente':'mantenimientos correctivos con costo pendiente'}</p>`;
   if(prox.length)h+=`<div class="group"><div class="ghead">Próximos</div><div class="list">${prox.map(x=>`<div class="cell"><span class="main t">${esc(x.texto||'')}</span><span class="v">${esc(x.cuando||'')}</span></div>`).join('')}</div></div>`;
-  h+=`<div class="group"><div class="ghead">Embarcaciones · este mes</div><div class="list">${d.boats.length?d.boats.map(a=>mntRow(a)).join(''):'<div class="empty">No hay embarcaciones activas.</div>'}</div></div>`;
+  h+=`<div class="group"><div class="ghead">Embarcaciones</div><div class="list">${d.boats.length?d.boats.map(a=>mntRow(a)).join(''):'<div class="empty">No hay embarcaciones activas.</div>'}</div></div>`;
   if(d.otros.length)h+=`<div class="group"><div class="list"><button class="cell" data-view="mantotros"><span class="main t">Tablas, kayaks y vehículos</span>${chev}</button></div></div>`;
   return h;
 },
@@ -2158,29 +2177,67 @@ mantotros(){
   if(!g.data)return h+'<div class="empty">Cargando…</div>';
   return h+`<div class="group"><div class="ghead">Este mes</div><div class="list">${g.data.otros.map(a=>mntRow(a)).join('')}</div></div>`;
 },
+// Un barco = UNA página (ronda 88): se llega igual desde Activos y desde Mantenimiento
+boat(id){
+  const fr=S.boatFrom||'act',bk=fr==='mant'?{back:'Mantenimiento',backTo:'mas',backView:'mant'}:fr==='mantotros'?{back:'Mantenimiento',backTo:'mas',backView:'mantotros'}:{back:'Activos',backTo:'mas',backView:'activos'};
+  const A=boatAct(id),M=mntFind(id),ld=(S.act&&S.act.err)||(S.mnt&&S.mnt.err);
+  if(ld&&!A&&!M)return topBar('Activo',bk)+`<div class="warn">${esc(ld)} <button class="link" data-boatgo>Reintentar</button></div>`;
+  if(!A&&!M)return topBar('Activo',bk)+((S.act&&S.act.data)&&(S.mnt&&S.mnt.data)?'<div class="empty">No encontré este activo.</div>':'<div class="empty">Cargando…</div>');
+  const a=A||{nombre:M.nombre,tipo:M.tipo,docs:[],status:{texto:'',nivel:'verde'}},can2=can('activos'),isB=!!(M&&M.barco)||!!(A&&!A.vehiculo&&ACT_BOATS.indexOf(A.tipo)>=0);
+  let h=topBar(a.nombre,Object.assign({sub:ACT_TIPO_L[a.tipo]||'',acts:can2&&A?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
+  const st=a.status||{},tile=(k,v,c)=>`<div class="c"><div class="k">${k}</div><div class="bigk bk3${c||''}">${v}</div></div>`;
+  h+=`<div class="sumrow bt${isB?' b3':''}">${tile('Gastado este mes',M?fmt0(M.mes):'—')}${tile('Últimos 12 meses',M?fmt0(M.m12):'—')}${isB?tile('Ingreso neto 12 meses',M&&M.ingreso12!==null&&M.ingreso12!==undefined?fmt0(M.ingreso12):'—'):''}</div>`;
+  if(st.texto)h+=`<p class="lede ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}" style="margin-top:-12px">${esc(st.texto)}</p>`;
+  const nd=(a.docs||[]).length,mv=M?(M.fuera?'<span class="redc">Fuera de servicio</span>':M.faltaCosto?`<span class="warnc">falta costo</span>`:(M.horas!==null&&M.horas!==undefined?hmN(M.horas)+' h':'')):'';
+  const dd=st.nivel==='rojo'?'<span class="redc">vencido</span>':st.nivel==='naranja'?'<span class="warnc">por vencer</span>':(nd?nd+(nd===1?' documento':' documentos'):'');
+  h+=`<div class="group"><div class="list">
+    ${M?`<button type="button" class="cell" data-mntboatsub="${esc(a.id)}"><span class="main t">Mantenimiento</span><span class="v">${mv}</span>${chev}</button>`:''}
+    <button type="button" class="cell" data-boatdocs="${esc(a.id)}"><span class="main t">Documentos y permisos</span><span class="v">${dd}</span>${chev}</button>
+    <button type="button" class="cell" data-boatdet="${esc(a.id)}"><span class="main t">Detalles</span><span class="v">${esc(a.ref||'')}</span>${chev}</button></div></div>`;
+  if(S.cfgAv&&S.role==='admin'&&A)h+=`<div class="delact"><button type="button" class="link" data-actdel="${esc(a.id)}">Eliminar activo</button></div>`; // ronda 84: solo Omri
+  return h;
+},
+boatdocs(id){
+  const g=S.act||{},a=boatAct(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
+  if(!a)return topBar('Documentos y permisos',bk)+'<div class="empty">Cargando…</div>';
+  let h=topBar('Documentos y permisos',Object.assign({sub:a.nombre},bk));
+  h+=`<div class="group"><div class="list dlist">${a.docs.map((dc,i)=>{
+    const ln=actDocLine(dc);
+    return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div>${dc.archivo?'':'<div class="s warnc">Falta subir archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
+  if(can('activos'))h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
+  return h;
+},
+boatdet(id){
+  const a=boatAct(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
+  if(!a)return topBar('Detalles',bk)+'<div class="empty">Cargando…</div>';
+  const det=actDetalles(a).filter(x=>x[1]);
+  let h=topBar('Detalles',Object.assign({sub:a.nombre},bk));
+  h+=`<div class="group"><div class="list dlist">${det.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x[0])}</span></span><span class="v">${esc(x[1])}</span></div>`).join('')}</div></div>`;
+  if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
+  return h;
+},
+// Mantenimiento de un barco (sub-página de la página del barco)
 mantboat(id){
-  const g=S.mnt||{},a=mntFind(id),bk={back:'Mantenimiento',backTo:'mas',backView:a&&!a.barco?'mantotros':'mant'};
+  const g=S.mnt||{},a=mntFind(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
   if(!g.data)return topBar('Mantenimiento',bk)+'<div class="empty">Cargando…</div>';
   if(!a)return topBar('Mantenimiento',bk)+'<div class="empty">No encontré este activo.</div>';
-  let h=topBar(a.nombre,Object.assign({sub:ACT_TIPO_L[a.tipo]||'',acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Reportar correctivo',s:'+'}]:[]},bk));
+  let h=topBar('Mantenimiento',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Mantenimiento correctivo',s:'+'}]:[]},bk));
+  const corr=`<button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Mantenimiento correctivo</span><span class="v">${a.faltaCosto?`<span class="warnc">falta costo</span>`:a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(g.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'<span class="mut">ninguno</span>')}</span>${chev}</button>`;
   if(a.barco){
     h+=`<div class="sumrow"><div class="c"><div class="k">Horas de motor</div><div class="bigk">${a.horas===null||a.horas===undefined?'—':hmN(a.horas)+' h'}</div></div><div class="c"><div class="k">Próximo servicio</div><div class="bigk" style="color:var(--ink3)">—</div></div></div>`;
     const op=!!g.open;
     h+=`<div class="group"><div class="list"><button class="cell${op?' open':''}" data-mntlec aria-expanded="${op}"><span class="main t">Lecturas de horómetro</span>${chev}</button>${op?(a.lecturas.length?a.lecturas.map(x=>mntLec(a,x)).join(''):'<div class="cell"><span class="main s">Todavía no hay lecturas.</span></div>'):''}
-      <div class="cell"><span class="main t">Plan preventivo</span><span class="v s">Pendiente</span></div>`
-      +`<button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Correctivos</span><span class="v">${a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(S.mnt.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'')}</span>${chev}</button></div></div>`;
-  }else{
-    h+=`<div class="group"><div class="list"><button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Correctivos</span><span class="v">${a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(S.mnt.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'')}</span>${chev}</button></div></div>`;
-  }
-  h+=`<p class="quiet">Este mes ${fmt0(a.mes)} · Año ${fmt0(a.anio)}</p>`;
+      ${corr}
+      <div class="cell"><span class="main t">Plan preventivo</span><span class="v mut">sin plan todavía</span></div></div></div>`;
+  }else h+=`<div class="group"><div class="list">${corr}</div></div>`;
   return h;
 },
 mantcorr(id){
-  const a=mntFind(id),bk={back:a?a.nombre:'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:id};
-  if(!a)return topBar('Correctivos',bk)+'<div class="empty">Cargando…</div>';
-  let h=topBar('Correctivos',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Reportar correctivo',s:'+'}]:[]},bk));
-  if(!a.correctivos.length)return h+'<div class="empty">Sin correctivos. Toca + para reportar uno.</div>';
-  return h+`<div class="group"><div class="list">${a.correctivos.map(c=>`<button class="cell" data-corr="${esc(a.id)}|${esc(c.id)}"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span><div class="s">${esc(actDia(c.desde))}${c.estado==='abierto'?(c.fuera?' · <span class="redc">fuera de servicio</span>':' · abierto'):' · arreglado'+(c.hasta?' '+esc(actDia(c.hasta)):'')}${c.pend?` · <span class="sv${c.pf?' bad':''}">${c.pend}</span>`:''}</div></span><span class="v">${c.costo>0?fmt0(c.costo):''}</span>${chev}</button>`).join('')}</div></div>`;
+  const a=mntFind(id),bk={back:'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:id};
+  if(!a)return topBar('Mantenimiento correctivo',bk)+'<div class="empty">Cargando…</div>';
+  let h=topBar('Mantenimiento correctivo',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Mantenimiento correctivo',s:'+'}]:[]},bk));
+  if(!a.correctivos.length)return h+'<div class="empty">Sin mantenimientos correctivos. Toca + para agregar uno.</div>';
+  return h+`<div class="group"><div class="list">${a.correctivos.map(c=>`<button class="cell" data-corr="${esc(a.id)}|${esc(c.id)}"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span><div class="s">${esc(actDia(c.desde))}${c.estado==='abierto'?(c.fuera?' · <span class="redc">fuera de servicio</span>':' · abierto'):' · arreglado'+(c.hasta?' '+esc(actDia(c.hasta)):'')}${c.pend?` · <span class="sv${c.pf?' bad':''}">${c.pend}</span>`:''}</div></span><span class="v">${c.costo>0?fmt0(c.costo):c.faltaCosto?'<span class="warnc">falta costo</span>':''}</span>${chev}</button>`).join('')}</div></div>`;
 },
 activos(){
   const g=S.act||{};let h=topBar('Activos',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'actnew',l:'Agregar activo',s:'+'}]:[]});
@@ -2193,24 +2250,7 @@ activos(){
   h+=grp('Embarcaciones',gr.emb)+grp('Vehículos',gr.veh);
   return h;
 },
-activo(id){
-  const g=S.act||{},a=g.data&&g.data.activos.find(x=>x.id===id),bk={back:'Activos',backTo:'mas',backView:'activos'};
-  if(g.err)return topBar('Activo',bk)+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
-  if(!g.data)return topBar('Activo',bk)+'<div class="empty">Cargando…</div>';
-  if(!a)return topBar('Activo',bk)+'<div class="empty">No encontré este activo.</div>';
-  const st=a.status,can2=can('activos');
-  let h=topBar(a.nombre,Object.assign({acts:can2?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
-  h+=`<div class="group"><div class="list"><div class="cell"><i class="dot ${actDot(a)}"></i><span class="main">${st.texto?`<span class="t ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}">${esc(st.texto)}</span>`:`<span class="t" style="color:var(--ink3)">Sin avisos</span>`}</span></div></div></div>`;
-  const det=actDetalles(a).filter(x=>x[1]);
-  h+=`<div class="group"><div class="ghead">Detalles</div><div class="list dlist">${det.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x[0])}</span></span><span class="v">${esc(x[1])}</span></div>`).join('')}</div></div>`;
-  h+=`<div class="group"><div class="ghead">Documentos</div><div class="list dlist">${a.docs.map((dc,i)=>{
-    const ln=actDocLine(dc);
-    return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div>${dc.archivo?'':'<div class="s warnc">Falta subir archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
-  if(can2)h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
-  if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
-  if(S.cfgAv&&S.role==='admin')h+=`<div class="delact"><button type="button" class="link" data-actdel="${esc(a.id)}">Eliminar activo</button></div>`; // ronda 84: solo Omri
-  return h;
-},
+activo(id){return V.boat(id)},
 sreport(){
   const r=S.sr,one=r.desde===r.hasta,pre=[['hoy','Hoy'],['sem','Esta semana'],['sempas','Semana pasada'],['mes','Este mes'],['mespas','Mes pasado']];
   let h=topBar('Reporte de stock',{back:'Stock',backTo:'stock'})+`
@@ -2383,7 +2423,7 @@ usuarios(){
   let h=topBar('Usuarios',{back:'Más',backTo:'mas',lede:'Quién puede entrar a la app y con qué rol. Los PIN no se muestran.'});
   if(S.usersErr)return h+`<div class="warn">${esc(S.usersErr)} <button class="link" data-usersgo>Reintentar</button></div>`;
   if(!l)return h+'<div class="empty">Cargando…</div>';
-  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">${u.puesto?esc(PUESTOS_L[u.puesto]||u.puesto)+(u.reporta?" · reporta a "+esc(u.reporta):"")+" · ":""}PIN ••••</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${u.rol==='admin'?'Admin':'Operación'}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
+  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">PIN ••••</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${esc(PUESTOS_L[puestoDe(u)]||'')}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
     <button class="cell" data-useradd><span class="ic acc">${svgI('plus',20)}</span><span class="main t" style="color:var(--acc)">Agregar usuario</span></button></div></div>
   <div class="gfoot">Cada compra, ajuste, pago y revisión queda con el nombre de quien entró. Un usuario inactivo ya no puede entrar.</div>`;
 },
@@ -2407,7 +2447,7 @@ productos(){
 permisos(){
   return topBar('Permisos',{back:'Más',backTo:'mas'})+`
   <div class="group"><div class="list">
-    ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main t">${l}</span><span class="v">${Object.values(S.perms[k]).filter(Boolean).length} de ${PERMS.length}</span>${chev}</button>`).join('')}
+    ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main"><span class="t">${l}</span><div class="s">${ROLES_SUB[k]}</div></span><span class="v">${Object.values(S.perms[k]).filter(Boolean).length} de ${PERMS.length}</span>${chev}</button>`).join('')}
     ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o PIN</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
   </div></div>`;
 },
@@ -2604,7 +2644,7 @@ function openAjuste(pre){
     <div class="field"><label for="aReason">Motivo</label><select id="aReason">${REASONS.map(r=>`<option>${r}</option>`).join('')}</select></div></div>
     <div class="gfoot" id="aHint"></div></div>
     <div class="group"><div class="ghead">Nota (obligatoria)</div>${noteBox('aNote','Qué pasó')}</div>
-    <div class="group"><div class="list"><div class="cell"><span class="main"><span class="t" style="white-space:normal">No cuenta como costo</span><div class="s">Pide autorización a Omri</div></span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="No cuenta como costo (pedir autorización)" data-ncsw id="aNc"><i></i></button></div></div></div>`,{ok:saveAjuste,disabled:true,input:ajusteUpdate});
+    <div class="ncbox"><label><input type="checkbox" id="aNc" data-ncsw onchange="document.getElementById('aNcN').hidden=!this.checked"> No cuenta como costo (pedir autorización)</label><div class="s" id="aNcN" hidden>Omri lo tiene que autorizar</div></div>`,{ok:saveAjuste,disabled:true,input:ajusteUpdate});
   ajusteUpdate();
 }
 function ajusteUpdate(){
@@ -2616,7 +2656,7 @@ function ajusteUpdate(){
 function saveAjuste(){
   const it=item($('aItem').value),v=$('aCount').value,note=$('aNote').value.trim(),df=(+v)-stock(it.id);if(v===''||!df||!note)return;
   const mot=$('aReason').value;
-  const nc=$('aNc')&&$('aNc').getAttribute('aria-checked')==='true';closeSheet();
+  const nc=!!($('aNc')&&$('aNc').checked);closeSheet();
   enqueue('addAjuste',[Object.assign({d:TODAY,i:it.id,q:r2(df),motivo:mot,nota:note,cid:uuid()},nc?{nc:true}:{})]);toast(nc?`Ajuste ${sg(df)} ${it.units} · pendiente de autorización`:`Ajuste ${sg(df)} ${it.units}`);
 }
 
@@ -2773,7 +2813,10 @@ function bitRowsHtml(d,out,back,hasO,hasB,barco){
 }
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 // Round 85: una línea tranquila por barco con el horómetro (naranja si hay aviso)
-const hmRow=(d,x)=>`<div class="hmrow${hmWarn(d,x)?' warnc':''}">${svgI('gauge',14)}<span><b>Horómetro</b> · ${esc(hmTxt(x))}</span></div>`;
+const hmRow=(d,x)=>{const w=hmWarn(d,x),neg=x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s,hrs=x.r===null||x.r===undefined?'…':(x.h===null||x.h===undefined?'':(neg?'−':'')+hmN(Math.abs(x.h))+' h'),
+  line=(x.r===null||x.r===undefined)?'Salida '+hmN(x.s)+' h → Regreso pendiente':'Salida '+hmN(x.s)+' h → Regreso '+hmN(x.r)+' h',
+  why=!w?'':neg?'Regreso &lt; salida · corregir en FareHarbor':'Salida menor que el regreso anterior · corregir en FareHarbor';
+  return `<div class="cell hmrow${w?' warnc':''}"><span class="ic">${svgI('gauge',20)}</span><span class="main"><span class="t">Horómetro</span><div class="s">${esc(line)}</div>${why?`<div class="s">${why}</div>`:''}</span><span class="v hmh${neg?' neg':''}">${hrs}</span></div>`};
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
@@ -3387,11 +3430,19 @@ async function mntFetch(bg){
   const g=S.mnt=S.mnt||{data:null,err:'',tk:0,open:false},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
   try{const d=await srv('getMantenimiento');if(tk!==g.tk)return;g.data=d;qOverlay()}
   catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&/^mant/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+  if(stackView&&/^(mant|boat)/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
 const mntDia=d=>{const x=pd(d);return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]};
+const ACT_BOATS=['velero','catamaran','ponton','hobie','otro'];
+const boatAct=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id)||null;
+// la página del barco usa Activos (documentos, detalles) y Mantenimiento (costos, horómetro, correctivos): si falta uno se pide
+function boatEnsure(){ // se llama al ENTRAR (no dentro de render): lo que falta se pide, lo que ya hay se refresca en segundo plano
+  if(!S.act||!S.act.data)actEnter();else actFetch(true);
+  if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true);
+}
 const mntFind=id=>{const D=S.mnt&&S.mnt.data;return D?D.boats.concat(D.otros).find(x=>x.id===id):null};
-const mntRow=a=>`<button class="cell" data-mntboat="${esc(a.id)}"><span class="main"><span class="t">${esc(a.nombre)}${a.fuera?' <i class="dot low mnt" aria-label="Fuera de servicio"></i>':''}</span></span><span class="v">${fmt0(a.mes)}</span>${chev}</button>`;
+const mntRow=a=>{const sub=[a.horas!==null&&a.horas!==undefined&&a.barco?hmN(a.horas)+' h':'',a.ultimoCorr?'último correctivo '+short(a.ultimoCorr):'sin correctivos'].filter(Boolean).join(' · ');
+  return `<button class="cell" data-mntboat="${esc(a.id)}"><span class="main"><span class="t">${esc(a.nombre)}${a.fuera?' <i class="dot low mnt" aria-label="Fuera de servicio"></i>':''}</span><div class="s">${esc(sub)}</div>${a.faltaCosto?'<div class="s warnc">Mantenimiento correctivo · falta costo</div>':''}</span><span class="v">${fmt0(a.mes)}</span>${chev}</button>`};
 function mntLec(a,x){
   const w=!!x.w;
   return `<button class="cell${w?' w-orange':''}" data-mntdep="${esc(x.av)}|${esc(x.fecha)}"><span class="main"><span class="t" style="white-space:normal">${esc(mntDia(x.fecha))} · ${esc(x.hora)} · ${esc(x.item)}</span><div class="s${w?' warnc':''}">Salida ${hmN(x.s)} → Regreso ${x.r===null||x.r===undefined?'pendiente':hmN(x.r)}</div>${w?`<div class="s warnc">${svgI('alert',13)} ${esc(x.w)}</div>`:''}</span><span class="v">${x.h===null||x.h===undefined?'':hmN(x.h)+' h'}</span>${chev}</button>`;
@@ -3400,55 +3451,69 @@ async function mntOpenDep(av,date,id,nombre){
   if(!S.deps.some(x=>x.id===av))await ensureRange(date,date);
   S.depFrom='mnt|'+id+'|'+nombre;stackView={name:'dep',arg:av};render();goTop();
 }
-// Reporte correctivo / detalle / cierre
+// Mantenimiento correctivo: nuevo / detalle / cierre. El costo es OBLIGATORIO (solo el que nace de una incidencia puede llegar sin costo: «falta costo»).
 let cr=null;
+const costoOk=v=>{const n=Number(String(v==null?'':v).replace(/[$,\s]/g,''));return isFinite(n)&&n>0};
 function openCorr(pre){
   const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros);
   cr={fuera:false};
-  sheet('Reporte correctivo',`<div class="group"><div class="list">
+  sheet('Mantenimiento correctivo',`<div class="group"><div class="list">
     <div class="field"><label for="crA">Activo</label><select id="crA">${all.map(a=>`<option value="${esc(a.id)}"${a.id===pre?' selected':''}>${esc(a.nombre)}</option>`).join('')}</select></div></div></div>
     <div class="group"><div class="ghead">Qué pasó (obligatorio)</div>${noteBox('crT','Ej. Falla de la bomba de agua')}</div>
-    <div class="group"><div class="list"><div class="cell"><span class="main t">¿Fuera de servicio?</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="Fuera de servicio" data-crfs id="crF"><i></i></button></div>
-    <div class="field"><label for="crD">Desde</label><input id="crD" type="date" value="${TODAY}" max="${TODAY}"></div>
-    <div class="field"><label for="crC">Costo (opcional)</label><input id="crC" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN"></div></div></div>`,
-    {ok:saveCorr,disabled:true,input:()=>{$('sheetOk').disabled=!$('crT').value.trim()}});
+    <div class="group"><div class="list"><div class="field"><label for="crC">Costo</label><input id="crC" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN"></div>
+    <div class="cell"><span class="main t">¿Fuera de servicio?</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="Fuera de servicio" data-crfs id="crF"><i></i></button></div>
+    <div class="field"><label for="crD">Desde</label><input id="crD" type="date" value="${TODAY}" max="${TODAY}"></div></div>
+    <div class="gfoot warnc">Bloquéalo también en FareHarbor para que no se pueda reservar.</div></div>
+    <div id="crErr" class="ferr" role="alert" hidden></div>`,
+    {ok:saveCorr,disabled:true,input:()=>{$('sheetOk').disabled=!$('crT').value.trim();$('crErr').hidden=true}});
 }
 function saveCorr(){
   const t=$('crT').value.trim();if(!t)return;const costo=$('crC').value.trim();
+  if(!costoOk(costo)){const e=$('crErr');e.textContent='Falta el costo';e.hidden=false;$('crC').focus();return}
   const p={activoId:$('crA').value,texto:t,fuera:$('crF').getAttribute('aria-checked')==='true',desde:$('crD').value||TODAY,costo:costo};
-  closeSheet();enqueue('addCorrectivo',[Object.assign(p,{cid:uuid()})]);toast('Correctivo guardado');
+  closeSheet();enqueue('addCorrectivo',[Object.assign(p,{cid:uuid()})]);toast('Mantenimiento correctivo guardado');
 }
 function openCorrDet(aid,cid){
   const a=mntFind(aid),c=a&&a.correctivos.find(x=>x.id===cid);if(!c)return;
-  const ab=c.estado==='abierto'&&can('activos');
-  sheet('Correctivo',`<div class="group"><div class="list">
+  const ab=c.estado==='abierto'&&can('activos'),fc=c.faltaCosto&&can('activos')&&!c.pend;
+  sheet('Mantenimiento correctivo',`<div class="group"><div class="list">
     <div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span></span></div>
     <div class="cell"><span class="main t">Activo</span><span class="v">${esc(a.nombre)}</span></div>
     <div class="cell"><span class="main t">Desde</span><span class="v">${esc(actDia(c.desde))}</span></div>
     <div class="cell"><span class="main t">Estado</span><span class="v">${c.estado==='abierto'?(c.fuera?'<span class="redc">Fuera de servicio</span>':'Abierto'):'Arreglado'+(c.hasta?' · '+esc(actDia(c.hasta)):'')}</span></div>
-    ${c.costo>0?`<div class="cell"><span class="main t">Costo</span><span class="v">${fmt0(c.costo)}</span></div>`:''}
+    ${c.costo>0?`<div class="cell"><span class="main t">Costo</span><span class="v">${fmt0(c.costo)}</span></div>`:c.faltaCosto?`<div class="cell w-orange"><span class="main t warnc">Costo</span><span class="v warnc">falta costo</span></div>`:''}
+    ${c.incId?`<div class="cell"><span class="main t">Origen</span><span class="v">Incidencia</span></div>`:''}
     ${c.resolucion?`<div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(c.resolucion)}</span><div class="s">Qué se hizo</div></span></div>`:''}
     ${c.por?`<div class="cell"><span class="main t">Reportó</span><span class="v">${esc(c.por)}</span></div>`:''}</div></div>
-    ${can('activos')&&!c.pend?`<div class="stack">${ab?`<button type="button" class="btn" data-corrclose="${esc(aid)}|${esc(cid)}">Marcar como arreglado</button>`:''}<button type="button" class="btn plain redc" data-corranul="${esc(aid)}|${esc(cid)}">Anular</button></div>`:''}`,{closeLabel:'Cerrar'});
+    ${fc?`<div class="group"><div class="list"><div class="field"><label for="ccK2">Poner el costo</label><input id="ccK2" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN"></div></div><div id="ccE2" class="ferr" role="alert" hidden>Falta el costo</div></div><div class="stack"><button type="button" class="btn" data-corrcosto="${esc(cid)}">Guardar costo</button></div>`:''}
+    ${can('activos')&&!c.pend?`<div class="stack">${ab?`<button type="button" class="btn${fc?' plain':''}" data-corrclose="${esc(aid)}|${esc(cid)}">Marcar como arreglado</button>`:''}<button type="button" class="btn plain redc" data-corranul="${esc(aid)}|${esc(cid)}">Anular</button></div>`:''}`,{closeLabel:'Cerrar'});
 }
 function openCorrClose(aid,cid){
   const a=mntFind(aid),c=a&&a.correctivos.find(x=>x.id===cid);if(!c)return;
   sheet('Marcar como arreglado',`<div class="group"><div class="ghead">Qué se hizo</div>${noteBox('ccR','Ej. Cambio de bomba')}</div>
     <div class="group"><div class="list"><div class="field"><label for="ccH">Arreglado el</label><input id="ccH" type="date" value="${TODAY}" min="${esc(c.desde)}" max="${TODAY}"></div>
-    <div class="field"><label for="ccK">Costo final</label><input id="ccK" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN" value="${c.costo>0?c.costo:''}"></div></div></div>`,
-    {ok:()=>{const p={hasta:$('ccH').value||TODAY,costo:$('ccK').value.trim(),resolucion:$('ccR').value.trim()};closeSheet();enqueue('cerrarCorrectivo',[cid,p]);toast('Correctivo cerrado')},okLabel:'Cerrar correctivo'});
+    <div class="field"><label for="ccK">Costo final</label><input id="ccK" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN" value="${c.costo>0?c.costo:''}"></div></div><div id="ccE" class="ferr" role="alert" hidden>Falta el costo</div></div>`,
+    {ok:()=>{const k=$('ccK').value.trim();if(!costoOk(k)){$('ccE').hidden=false;$('ccK').focus();return}const p={hasta:$('ccH').value||TODAY,costo:k,resolucion:$('ccR').value.trim()};closeSheet();enqueue('cerrarCorrectivo',[cid,p]);toast('Mantenimiento correctivo cerrado')},okLabel:'Cerrar'});
 }
 function openCorrAnul(aid,cid){
   sheet('Anular correctivo',`<div class="group"><div class="ghead">Motivo (obligatorio)</div>${noteBox('caM','Por qué se anula')}</div>`,
-    {ok:()=>{const m=$('caM').value.trim();if(!m)return;closeSheet();enqueue('anularCorrectivo',[cid,m]);toast('Correctivo anulado')},okLabel:'Anular',disabled:true,input:()=>{$('sheetOk').disabled=!$('caM').value.trim()}});
+    {ok:()=>{const m=$('caM').value.trim();if(!m)return;closeSheet();enqueue('anularCorrectivo',[cid,m]);toast('Mantenimiento correctivo anulado')},okLabel:'Anular',disabled:true,input:()=>{$('sheetOk').disabled=!$('caM').value.trim()}});
 }
 // Ajuste «no cuenta como costo»: solo Omri autoriza
 let ajncCur=null;
 function openAjnc(g){
   ajncCur={k:g.k,rw:g.rw,rg:g.rg};
-  sheet('Autorizar ajuste',`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t" style="white-space:normal">${esc(String(g.texto||'').replace(/^Autorizar:\s*/,''))}</span></span></div></div>
-    <div class="gfoot">Si lo autorizas, sigue contando como gasto, pero no entra en el costo del KPI.</div></div>
-    <div class="delact"><button type="button" class="link" data-ajncd="rechazado">Rechazar</button></div>`,{ok:()=>ajncDecide('autorizado'),okLabel:'Autorizar',closeLabel:'Cerrar'});
+  const a=g.aj||{},row=(l,v)=>`<div class="cell" style="align-items:flex-start"><span class="main t" style="flex:none;width:auto;margin-right:16px">${l}</span><span class="v" style="white-space:normal;text-align:right;flex:1;min-width:0">${v}</span></div>`;
+  const q=+a.q||0,qt=a.q===undefined?'':`${q<0?'−':'+'}${num(Math.abs(q))}${a.units?' '+esc(a.units):''}`;
+  sheet('Autorizar ajuste',`<div class="group"><div class="list">
+    ${row('Producto',esc(a.nombre||String(g.texto||'').replace(/^Autorizar ajuste:\s*/,'')))}
+    ${qt?row('Cantidad',`<span class="${q<0?'neg':'pos'}">${qt}</span>`):''}
+    ${a.valor>0?row('Valor',fmt0(a.valor)):''}
+    ${a.mot?row('Motivo',esc(a.mot)):''}
+    ${a.nota?row('Nota',esc(a.nota)):''}
+    ${a.por?row('Pedido por',esc(a.por)+(a.d?' · '+short(a.d):'')):''}</div>
+    <div class="gfoot">Sigue contando como gasto, pero no entra en el costo del KPI.</div></div>
+    <div class="delact"><button type="button" class="link" data-ajncd="rechazado" style="color:var(--red)">Rechazar</button></div>`,{ok:()=>ajncDecide('autorizado'),okLabel:'Autorizar',closeLabel:'Cerrar'});
 }
 async function ajncDecide(dec){
   if(!ajncCur)return;const key=ajncCur;
@@ -3467,7 +3532,7 @@ async function actFetch(bg){
   const g=S.act=S.act||{data:null,err:'',tk:0},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
   try{const d=await srv('getActivos');if(tk!==g.tk)return;g.data=d;qOverlay()}
   catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&/^activos?$/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+  if(stackView&&/^(activos?|boat|boatdocs|boatdet|mantboat)$/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
 const actFind=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id);
 const ACT_TIPO_KEYS=['velero','catamaran','ponton','hobie','moto','auto','otro'];
@@ -3676,12 +3741,12 @@ async function usersFetch(){
 }
 function userSheet(u){
   const me=!!u&&u.nombre===S.user;
-  uu={orig:u?u.nombre:'',rol:u?u.rol:'op',activo:u?u.activo:true,pin:!u,me:me,puesto:u?(u.puesto||''):'',reporta:u?(u.reporta||''):''};
-  const seg=`<div class="group"><div class="ghead" id="urL">Rol</div><div class="seg" role="group" aria-labelledby="urL">${[['op','Operación'],['admin','Admin']].map(([k,l])=>`<button type="button" data-urol="${k}" aria-pressed="${uu.rol===k}" ${me?'disabled':''}>${l}</button>`).join('')}</div></div>`;
-  const pst=`<div class="group"><div class="ghead" id="upL">Puesto</div><div class="chips nip" role="group" aria-labelledby="upL">${[['','Sin puesto']].concat(Object.keys(PUESTOS_L).map(k=>[k,PUESTOS_L[k]])).map(([k,l])=>`<button type="button" class="chip" data-upue="${k}" aria-pressed="${uu.puesto===k}">${l}</button>`).join('')}</div></div><div class="group"><div class="list"><div class="field"><label for="uRep">Reporta a</label><select id="uRep"><option value="">Nadie</option>${(S.users||[]).filter(x=>x.activo&&x.nombre!==uu.orig).map(x=>`<option value="${esc(x.nombre)}"${lowC(x.nombre)===lowC(uu.reporta)?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select></div></div></div>`;
-  sheet(u?esc(u.nombre):'Nuevo usuario',(u?'':`<div class="group"><div class="list"><div class="field"><label for="uNom">Nombre</label><input id="uNom" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Ej. Daniel"></div><div class="field"><label for="uPin">PIN<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`)+seg+pst+
+  uu={orig:u?u.nombre:'',rol:u?u.rol:'op',activo:u?u.activo:true,pin:!u,me:me,puesto:u?puestoDe(u):'coordinador'};
+  // un solo campo «Rol»: la jerarquía es fija (Asistente → Coordinador → Director; Comercial y Administración → Director) y los permisos salen del rol
+  const pst=`<div class="group"><div class="ghead" id="upL">Rol</div><div class="chips nip" role="group" aria-labelledby="upL">${Object.keys(PUESTOS_L).map(k=>`<button type="button" class="chip" data-upue="${k}" aria-pressed="${uu.puesto===k}"${me&&rolDePuesto(k)!=='admin'?' disabled':''}>${PUESTOS_L[k]}</button>`).join('')}</div></div>`;
+  sheet(u?esc(u.nombre):'Nuevo usuario',(u?'':`<div class="group"><div class="list"><div class="field"><label for="uNom">Nombre</label><input id="uNom" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Ej. Daniel"></div><div class="field"><label for="uPin">PIN<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`)+pst+
     (u?`<div class="group"><div class="list"><div class="field"><span class="lab">Activo</span><button type="button" class="sw" role="switch" aria-checked="${uu.activo}" aria-label="Activo" data-uact ${me?'disabled':''}><i></i></button></div>
-      <div class="field" id="uPinRow"><span class="lab">PIN</span><span class="v mut">••••</span><button type="button" class="link" data-upin>Cambiar PIN</button></div></div>${me?'<div class="gfoot">No puedes desactivarte ni quitarte el rol de admin.</div>':''}</div>`:'')+
+      <div class="field" id="uPinRow"><span class="lab">PIN</span><span class="v mut">••••</span><button type="button" class="link" data-upin>Cambiar PIN</button></div></div>${me?'<div class="gfoot">No puedes desactivarte ni pasarte a un rol sin permisos de dirección.</div>':''}</div>`:'')+
     (u?`<div class="group" id="uPinBox" hidden><div class="list"><div class="field"><label for="uPin">PIN nuevo<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`:'')+`<div id="uErr" class="ferr" role="alert" hidden></div>`,
     {ok:saveUserSheet,okLabel:u?'Guardar':'Agregar',disabled:!u,input:()=>{const ok=$('sheetOk');if(!ok||ok.dataset.busy||!uu)return;$('uErr').hidden=true;ok.disabled=uu.orig?false:!!userCheck({nombre:$('uNom').value,pin:$('uPin').value},S.users||[],'')}});
   if($('uNom'))$('uNom').focus();
@@ -3691,7 +3756,7 @@ async function saveUserSheet(){
   const nom=uu.orig?uu.orig:($('uNom').value||''),pin=$('uPin')?$('uPin').value:'';
   const bad=userCheck({nombre:nom,pin:pin},S.users||[],uu.orig);
   if(bad){er.textContent=bad.m;er.hidden=false;const f=$(bad.f==='pin'?'uPin':'uNom');if(f)f.focus();return}
-  const p={nombre:String(nom).replace(/\s+/g,' ').trim(),rol:uu.rol,activo:uu.activo,puesto:uu.puesto,reporta:$('uRep')?$('uRep').value:uu.reporta};
+  const p={nombre:String(nom).replace(/\s+/g,' ').trim(),rol:rolDePuesto(uu.puesto),activo:uu.activo,puesto:uu.puesto};
   if(uu.orig)p.original=uu.orig;if(pin)p.pinNuevo=pin;
   ok.disabled=true;ok.dataset.busy='1';const lbl=ok.textContent;ok.textContent='Guardando…';setBusy(1);
   try{const r=await srv('saveUser',p);S.users=r.users||S.users;const nw=!uu.orig;uu=null;closeSheet();render();toast(nw?'Usuario agregado':'Cambios guardados')}
@@ -3827,9 +3892,8 @@ incp(arg){
 inc(id){
   const x=(S.incs||[]).find(z=>z.id===id),f=String(S.incFrom||'incs'),bk=f.indexOf('dep|')===0?{back:'Salida',backTo:'op',backView:'dep',backArg:f.slice(4)}:f.indexOf('incp|')===0?{back:f.slice(5)==='~'?'Sin asignar':f.slice(5),backTo:'mas',backView:'incp',backArg:f.slice(5)}:{back:'Incidencias',backTo:'mas',backView:'incs'};
   if(!x)return topBar('Incidencia',bk)+'<div class="empty">No encontré esta incidencia.</div>';
-  const ed=incPuede(),res=x.estado==='resuelta',dep=x.av?S.deps.find(d=>d.id===x.av):null;
-  const pill=pillV(res?'Resuelta':'Pendiente',res?'gr':'or');
-  let h=topBar('Incidencia',bk).replace(/<h1>([\s\S]*?)<\/h1>/,(m,a)=>`<div class="h1row"><h1>${a}</h1>${pill}</div>`);
+  const ed=incPuede(),dep=x.av?S.deps.find(d=>d.id===x.av):null;
+  let h=topBar('Incidencia',Object.assign({acts:ed?[{k:'incsave',pre:x.id,l:'Guardar',s:'Guardar'}]:[]},bk));
   h+=`<div class="group"><div class="ghead">Qué pasó</div><div class="incq">${esc(x.texto)}</div></div>
   <div class="group"><div class="list">
     <div class="cell"><span class="main t">Reportó</span><span class="v">${esc(x.origen==='fareharbor'?'FareHarbor':x.por)} · ${esc(tareaDia(x.fecha).toLowerCase())}</span></div>
@@ -3838,16 +3902,37 @@ inc(id){
     ${x.foto&&ed?`<a class="cell" href="${esc(x.foto)}" target="_blank" rel="noopener"><span class="main t">Foto</span><span class="v acl">Ver</span></a>`:''}
   </div></div>
   <div class="group"><div class="ghead">Resolución</div><textarea id="incRes" class="note" placeholder="Qué se hizo" aria-label="Resolución" ${ed?'':'disabled'}>${esc(x.resolucion)}</textarea></div>`;
-  const cb=x.cobrar!==''||S.incCb===x.id,opts=x.personas.length?x.personas:(S.staff||[]);
+  const cb=(x.cobrar!==''&&S.incCbOff!==x.id)||S.incCb===x.id,opts=x.personas.length?x.personas:(S.staff||[]);
   h+=`<div class="group"><div class="list"><div class="field"><label for="incCosto">Costo</label><input id="incCosto" inputmode="decimal" placeholder="$0" value="${x.costo===null?'':x.costo}" ${ed?'':'disabled'}></div>
     <div class="field"><span class="lab">Cobrar a la persona</span><button type="button" class="sw" role="switch" aria-checked="${cb}" aria-label="Cobrar a la persona" data-inccb="${esc(x.id)}" ${ed?'':'disabled'}><i></i></button></div>
     ${cb?`<div class="field"><label for="incCobrar">Persona</label><select id="incCobrar" ${ed?'':'disabled'}><option value="">Elige…</option>${opts.concat(x.cobrar&&opts.indexOf(x.cobrar)<0?[x.cobrar]:[]).map(n=>`<option value="${esc(n)}"${n===x.cobrar?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`:''}</div></div>`;
-  if(res)h+=`<div class="quiet">Resuelta${x.resueltaPor?' por '+esc(x.resueltaPor):''}${x.resuelta?' · '+esc(fdt(x.resuelta)):''}</div>`;
-  else if(ed)h+=`<div class="stack"><button type="button" class="btn" data-incres="${esc(x.id)}">Marcar resuelta</button></div>`;
+  const bts=S.boats&&S.boats.length?S.boats.filter(b=>b!=='General'):[];
+  if(x.corrId)h+=`<div class="group"><div class="list"><div class="cell"><span class="main t">Se dañó el barco · requiere reparación</span><span class="v">Mantenimiento correctivo${x.barco?' · '+esc(x.barco):''}</span></div></div></div>`;
+  else if(ed&&bts.length)h+=`<div class="group"><div class="list"><div class="field dnrow"><label class="dnl"><input type="checkbox" id="incDano" data-incdano> Se dañó el barco · requiere reparación</label></div>
+    <div class="field" id="incDanoB" hidden><label for="incDanoS">Barco</label><select id="incDanoS">${incBoatOpts(x.av).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></div></div><div class="gfoot">Crea un mantenimiento correctivo del barco, con el costo pendiente.</div></div>`;
   if(ed)h+=`<div class="delact"><button type="button" class="link" data-incanul="${esc(x.id)}">Anular incidencia</button></div>`;
   return h;
 }});
-const incRow=(x,sub)=>`<button type="button" class="cell" data-inc="${esc(x.id)}"><span class="main"><span class="t one">${esc(x.texto)}</span><div class="s">${esc(sub)}</div></span>${pillV(x.estado==='resuelta'?'Resuelta':'Pendiente',x.estado==='resuelta'?'gr':'or')}${chev}</button>`;
+// barcos de una salida (recursos / bitácora / nota de tripulación); si no hay, todos los barcos
+function incBoatOpts(av){
+  const all=(S.boats||[]).filter(b=>b!=='General'),d=av?S.deps.find(x=>x.id===String(av)):null;if(!d)return all;
+  const names=[].concat((d.res||[]).map(r=>r.name),(d.bb||[]).map(b=>b.barco),(d.crew||[]).map(c=>c.bc)).filter(Boolean);
+  const hit=all.filter(b=>names.some(n=>esBarcoRes(n,[b])));
+  return hit.length?hit:all;
+}
+function incSave(id){
+  const x=(S.incs||[]).find(z=>z.id===id);if(!x)return;
+  const p={id:id,cid:uuid(),resolucion:($('incRes')||{value:x.resolucion}).value||''};
+  const cv=String(($('incCosto')||{value:''}).value).replace(/[$,\s]/g,'');
+  if(cv!==''&&!isFinite(Number(cv))){toast('El costo debe ser un número','err');return}
+  p.costo=cv;
+  const cb=(x.cobrar!==''&&S.incCbOff!==x.id)||S.incCb===x.id;p.cobrar=cb?(($('incCobrar')||{value:x.cobrar}).value||''):'';
+  if($('incDano')&&$('incDano').checked){p.dano=true;p.barco=($('incDanoS')||{}).value||''}
+  x.resolucion=p.resolucion;x.costo=cv===''?null:Number(cv);x.cobrar=p.cobrar;
+  S.incCb='';S.incCbOff='';
+  enqueue('editIncidencia',[p],true);toast(p.dano?'Guardado · mantenimiento correctivo creado':'Guardado');render();
+}
+const incRow=(x,sub)=>`<button type="button" class="cell" data-inc="${esc(x.id)}"><span class="main"><span class="t one">${esc(x.texto)}</span><div class="s">${esc(sub)}</div></span>${chev}</button>`;
 const incDepSub=x=>(x.origen==='fareharbor'?'desde FareHarbor':x.por)+(x.personas.length?' · '+x.personas.join(', '):'');
 // grupo «Incidencias» al final del detalle de una salida (solo quien puede verlas); sin incidencias solo el encabezado con «+ Incidencia»
 function incGroupDep(d){
@@ -3859,38 +3944,40 @@ function incGroupDep(d){
 // ---- Tareas: hoja «+ Tarea» ----
 let tn=null;
 function openTarea(persona){
-  const subs=subordinadosC(S.equipo,S.user),pp=[S.user].concat(subs);
-  tn={tipo:'tarea',rep:'diario',persona:persona&&pp.some(n=>lowC(n)===lowC(persona))?persona:S.user};
+  const subs=subordinadosC(S.equipo,S.user),pp=[S.user].concat(subs),pu=myPuesto();
+  tn={tipo:'tarea',rep:'diario',cuando:'hoy',resp:false,persona:persona&&pp.some(n=>lowC(n)===lowC(persona))?persona:S.user,puede:pu==='director'||pu==='coordinador'};
   const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
-  sheet('Nueva tarea',`<div class="group"><div class="seg" role="group" aria-label="Tipo">${[['tarea','Tarea'],['responsabilidad','Responsabilidad']].map(([k,l])=>`<button type="button" data-tnt="${k}" aria-pressed="${tn.tipo===k}">${l}</button>`).join('')}</div><div class="gfoot" id="tnHelp">Se hace una vez, con fecha límite.</div></div>
-  <div class="group"><div class="list">
-    <div class="field"><label for="tnN">Nombre</label><input id="tnN" maxlength="120" autocomplete="off" placeholder="Ej. Pedir cotización"></div>
-    ${pp.length>1?`<div class="field"><label for="tnP">Persona</label><select id="tnP">${pp.map(n=>opt(n,n+(n===S.user?' (yo)':''),lowC(n)===lowC(tn.persona))).join('')}</select></div>`:''}
-    <div class="field" id="tnVr"><label for="tnV">Vence</label><input id="tnV" type="date"></div>
-    <div class="field" id="tnRr" hidden><label for="tnR">Repetir</label><select id="tnR">${[['diario','Diario'],['semanal','Semanal'],['mensual','Mensual']].map(([k,l])=>opt(k,l,k===tn.rep)).join('')}</select></div>
+  const chip=(att,k,l,on,x)=>`<button type="button" class="chip" ${att}="${esc(k)}" aria-pressed="${on}"${x||''}>${esc(l)}</button>`;
+  sheet('Nueva tarea',`<div class="group"><div class="list"><div class="field"><label for="tnN">¿Qué hay que hacer?</label><input id="tnN" maxlength="120" autocomplete="off" placeholder="Ej. Pedir cotización"></div></div></div>
+  ${pp.length>1?`<div class="group"><div class="ghead" id="tnPL">Para</div><div class="chips nip" role="group" aria-labelledby="tnPL" id="tnPC">${pp.map(n=>chip('data-tnp',n,n===S.user?n+' (yo)':n,lowC(n)===lowC(tn.persona))).join('')}</div></div>`:''}
+  <div class="group" id="tnCw"><div class="ghead" id="tnWL">Cuándo</div><div class="chips nip" role="group" aria-labelledby="tnWL" id="tnWC">${[['hoy','Hoy'],['manana','Mañana'],['semana','Esta semana'],['fecha','Fecha…']].map(([k,l])=>chip('data-tnw',k,l,tn.cuando===k)).join('')}</div>
+    <div class="list" id="tnVr" hidden style="margin-top:8px"><div class="field"><label for="tnV">Fecha</label><input id="tnV" type="date" min="${TODAY}"></div></div></div>
+  ${tn.puede?`<div class="group" id="tnRl"><button type="button" class="link tnlnk" data-tnresp>Es una responsabilidad que se repite</button></div>
+  <div class="group" id="tnRb" hidden><div class="ghead">Repetir</div><div class="list"><div class="field"><label for="tnR">Cada</label><select id="tnR">${[['diario','Día'],['semanal','Semana'],['mensual','Mes']].map(([k,l])=>opt(k,l,k===tn.rep)).join('')}</select></div>
     <div class="field" id="tnDr" hidden><label for="tnD">Día</label><select id="tnD">${['lunes','martes','miercoles','jueves','viernes','sabado','domingo'].map((k,i)=>opt(k,DOW_PL[i],k==='domingo')).join('')}</select></div>
     <div class="field" id="tnMr" hidden><label for="tnM">Día del mes</label><select id="tnM">${Array.from({length:31},(_,i)=>opt(String(i+1),String(i+1),i===0)).join('')}</select></div>
-    <div class="field"><label for="tnH">Hora<div class="s">Opcional</div></label><input id="tnH" type="time"></div>
-  </div></div><div id="tnErr" class="ferr" role="alert" hidden></div>`,
+    <div class="field"><label for="tnH">Hora<div class="s">Opcional</div></label><input id="tnH" type="time"></div></div><div class="gfoot">Se repite: cuenta como hecha o pendiente en cada periodo.</div></div>`:''}
+  <div id="tnErr" class="ferr" role="alert" hidden></div>`,
   {ok:saveTarea,okLabel:'Guardar',input:tareaInput});
   if($('tnN'))$('tnN').focus();
 }
 function tareaInput(e){
   if(!tn)return;const t=e.target;
-  if(t.id==='tnR'){tn.rep=t.value}
-  const resp=tn.tipo==='responsabilidad';
-  $('tnVr').hidden=resp;$('tnRr').hidden=!resp;$('tnDr').hidden=!resp||tn.rep!=='semanal';$('tnMr').hidden=!resp||tn.rep!=='mensual';
-  $('tnHelp').textContent=resp?'Se repite: cuenta como hecha o pendiente en cada periodo.':'Se hace una vez, con fecha límite.';
-  $('tnErr').hidden=true;
+  if(t&&t.id==='tnR'){tn.rep=t.value}
+  if($('tnVr'))$('tnVr').hidden=tn.resp||tn.cuando!=='fecha';
+  if($('tnDr'))$('tnDr').hidden=!tn.resp||tn.rep!=='semanal';
+  if($('tnMr'))$('tnMr').hidden=!tn.resp||tn.rep!=='mensual';
+  if($('tnErr'))$('tnErr').hidden=true;
 }
 function tareaPayload(){
-  const nom=($('tnN').value||'').replace(/\s+/g,' ').trim(),resp=tn.tipo==='responsabilidad';
+  const nom=($('tnN').value||'').replace(/\s+/g,' ').trim(),resp=tn.resp&&tn.puede;
   const rep=resp?(tn.rep==='semanal'?'semanal:'+$('tnD').value:tn.rep==='mensual'?'mensual:'+$('tnM').value:'diario'):'';
-  return {tipo:tn.tipo,nombre:nom,persona:$('tnP')?$('tnP').value:S.user,vence:resp?'':($('tnV').value||''),repetir:rep,hora:$('tnH').value||'',cid:uuid()};
+  return {tipo:resp?'responsabilidad':'tarea',nombre:nom,persona:tn.persona,vence:resp?'':tareaCuando(tn.cuando,TODAY,$('tnV')?$('tnV').value:''),repetir:rep,hora:resp&&$('tnH')?($('tnH').value||''):'',cid:uuid()};
 }
 function saveTarea(){
   if(!tn)return;const p=tareaPayload(),er=$('tnErr');
   if(!p.nombre){er.textContent='Escribe el nombre de la tarea';er.hidden=false;$('tnN').focus();return}
+  if(p.tipo==='tarea'&&tn.cuando==='fecha'&&!p.vence){er.textContent='Elige la fecha';er.hidden=false;return}
   tn=null;closeSheet();enqueue('addTarea',[p]);toast(p.tipo==='tarea'?'Tarea agregada':'Responsabilidad agregada');
 }
 function tareaToggle(id,hecho){
@@ -3919,11 +4006,14 @@ function openInc(av){
   <div class="group"><div class="ghead">Qué pasó</div><textarea id="niTxt" class="note" placeholder="Describe lo que pasó" aria-label="Qué pasó"></textarea></div>
   <div class="group"><div class="ghead">Personas involucradas</div><div class="chips nip" id="niChips">${incChipsHtml(incCrewOpts(ni.av),ni.personas)}</div></div>
   <div class="group"><div class="tkrow"><label>${svgI('camera',20)}<span id="niFN">Agregar foto</span><input id="niFile" type="file" accept="image/*" hidden></label></div><div id="niBox"></div><div id="niFErr" class="ferr" role="alert" hidden>La imagen es muy grande</div></div>
+  ${(S.boats||[]).filter(b=>b!=='General').length?`<div class="group"><div class="list"><div class="field dnrow"><label class="dnl"><input type="checkbox" id="niDano"> Se dañó el barco · requiere reparación</label></div>
+    <div class="field" id="niDanoB" hidden><label for="niDanoS">Barco</label><select id="niDanoS">${incBoatOpts(ni.av).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></div></div></div>`:''}
   <div id="niErr" class="ferr" role="alert" hidden></div>`,{ok:saveInc,okLabel:'Guardar',input:incInput});
 }
 async function incInput(e){
   if(!ni)return;const t=e.target;
-  if(t.id==='niSal'){ni.av=t.value;const o=incCrewOpts(ni.av).map(x=>x.n);ni.personas=ni.personas.filter(n=>o.indexOf(n)>=0);$('niChips').innerHTML=incChipsHtml(incCrewOpts(ni.av),ni.personas);return}
+  if(t.id==='niDano'){$('niDanoB').hidden=!t.checked;return}
+  if(t.id==='niSal'){ni.av=t.value;if($('niDanoS'))$('niDanoS').innerHTML=incBoatOpts(ni.av).map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');const o=incCrewOpts(ni.av).map(x=>x.n);ni.personas=ni.personas.filter(n=>o.indexOf(n)>=0);$('niChips').innerHTML=incChipsHtml(incCrewOpts(ni.av),ni.personas);return}
   if(t.id==='niFile'){
     const f=t.files&&t.files[0];if(!f)return;const u=await shrink(f,1600,.8);
     if(!ni||!$('niBox'))return;if(!u){toast('No pude leer la imagen','err');return}
@@ -3940,6 +4030,7 @@ function saveInc(){
   if(!ni)return;const tx=($('niTxt').value||'').replace(/\s+/g,' ').trim(),er=$('niErr');
   if(!tx){er.textContent='Escribe qué pasó';er.hidden=false;$('niTxt').focus();return}
   const p={av:ni.av,texto:tx,personas:ni.personas.slice(),img:ni.img||'',cid:uuid()};
+  if($('niDano')&&$('niDano').checked){p.dano=true;p.barco=($('niDanoS')||{}).value||'';if(!p.barco){er.textContent='Elige el barco';er.hidden=false;return}}
   ni=null;closeSheet();enqueue('addIncidencia',[p]);toast('Incidencia registrada');
 }
 let nip=null;
@@ -4089,7 +4180,7 @@ async function notifGo(id){
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
   if(g.t==='ajnc'){openAjnc(g);return}
-  if(g.t==='act'){tab='mas';stackView=g.id?{name:'activo',arg:g.id}:{name:'activos'};actEnter();goTop();return}
+  if(g.t==='act'){tab='mas';S.boatFrom='act';stackView=g.id?{name:'boat',arg:g.id}:{name:'activos'};actEnter();if(g.id)boatEnsure();goTop();return}
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='tareas'){tab='tareas';stackView=null;S.tv='mis';S.depFrom='';render();goTop();return}
   if(g.t==='inc'){tab='mas';incOpen(g.id,'incs');return}
@@ -4107,10 +4198,6 @@ document.addEventListener('input',e=>{
   if(e.target.matches&&e.target.matches('[data-cfgq]')){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#cfgList [data-q]').forEach(b=>{b.hidden=!!q&&b.dataset.q.indexOf(q)<0});return}
   if(inFn)inFn(e)});
 document.addEventListener('change',e=>{
-  const t=e.target,id=stackView&&stackView.name==='inc'?stackView.arg:'';
-  if(id&&t&&t.id==='incRes'){const x=(S.incs||[]).find(z=>z.id===id);if(x){x.resolucion=t.value;incEditQuiet(id,{resolucion:t.value})}}
-  else if(id&&t&&t.id==='incCosto'){const x=(S.incs||[]).find(z=>z.id===id),v=String(t.value).replace(/[$,\s]/g,'');if(x&&(v===''||isFinite(Number(v)))){x.costo=v===''?null:Number(v);incEditQuiet(id,{costo:v})}}
-  else if(id&&t&&t.id==='incCobrar'){const x=(S.incs||[]).find(z=>z.id===id);if(x){x.cobrar=t.value;incEditQuiet(id,{cobrar:t.value})}}
   if(inFn)inFn(e)});
 document.addEventListener('keydown',e=>{
   const bk=e.target&&e.target.closest&&e.target.closest('[data-bk]');
@@ -4139,7 +4226,8 @@ document.addEventListener('click',e=>{
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
-    const ncs=on('[data-ncsw]');if(ncs){ncs.setAttribute('aria-checked',ncs.getAttribute('aria-checked')!=='true');return}
+    
+    const ccs=on('[data-corrcosto]');if(ccs){const v=($('ccK2')||{}).value||'';if(!costoOk(v)){$('ccE2').hidden=false;return}closeSheet();enqueue('costoCorrectivo',[ccs.dataset.corrcosto,v]);toast('Costo guardado');return}
     const cfs=on('[data-crfs]');if(cfs){cfs.setAttribute('aria-checked',cfs.getAttribute('aria-checked')!=='true');return}
     const nca=on('[data-ncask]');if(nca){ncAsk(nca.dataset.ncask);return}
     const ajd=on('[data-ajncd]');if(ajd){ajncDecide(ajd.dataset.ajncd);return}
@@ -4189,11 +4277,12 @@ document.addEventListener('click',e=>{
     const cct=on('[data-cct]');if(cct&&cc){cc.tipo=cct.dataset.cct;document.querySelectorAll('[data-cct]').forEach(b=>b.setAttribute('aria-pressed',b===cct));$('cSgR').hidden=cc.tipo!=='pago';if(cc.orig)$('sheetOk').disabled=false;return}
     const csg=on('[data-ccsg]');if(csg&&cc){cc.sign=+csg.dataset.ccsg;document.querySelectorAll('[data-ccsg]').forEach(b=>b.setAttribute('aria-pressed',b===csg));if(cc.orig)$('sheetOk').disabled=false;return}
     const cca=on('[data-ccact]');if(cca&&cc){cc.activo=!cc.activo;cca.setAttribute('aria-checked',cc.activo);return}
-    const upu=on('[data-upue]');if(upu&&uu){uu.puesto=upu.dataset.upue;document.querySelectorAll('[data-upue]').forEach(b=>b.setAttribute('aria-pressed',b===upu));return}
-    const tnt=on('[data-tnt]');if(tnt&&tn){tn.tipo=tnt.dataset.tnt;document.querySelectorAll('[data-tnt]').forEach(b=>b.setAttribute('aria-pressed',b===tnt));tareaInput({target:tnt});return}
+    const upu=on('[data-upue]');if(upu&&uu&&!upu.disabled){uu.puesto=upu.dataset.upue;document.querySelectorAll('[data-upue]').forEach(b=>b.setAttribute('aria-pressed',b===upu));return}
+    const tnp=on('[data-tnp]');if(tnp&&tn){tn.persona=tnp.dataset.tnp;document.querySelectorAll('[data-tnp]').forEach(b=>b.setAttribute('aria-pressed',b===tnp));return}
+    const tnw=on('[data-tnw]');if(tnw&&tn){tn.cuando=tnw.dataset.tnw;document.querySelectorAll('[data-tnw]').forEach(b=>b.setAttribute('aria-pressed',b===tnw));tareaInput({target:tnw});if(tn.cuando==='fecha'&&$('tnV'))$('tnV').focus();return}
+    const tnr=on('[data-tnresp]');if(tnr&&tn){tn.resp=true;$('tnRl').hidden=true;$('tnRb').hidden=false;$('tnCw').hidden=true;tareaInput({target:tnr});return}
     const nip1=on('[data-nip]');if(nip1&&(ni||nip)){const L=ni?ni.personas:nip.sel,n=nip1.dataset.nip,i=L.indexOf(n);if(i>=0)L.splice(i,1);else L.push(n);nip1.setAttribute('aria-pressed',i<0);return}
     if(on('[data-nirm]')&&ni){ni.img='';ni.imgName='';const f=$('niFile');if(f)f.value='';incImgDraw();return}
-    const ur=on('[data-urol]');if(ur&&uu&&!ur.disabled){uu.rol=ur.dataset.urol;document.querySelectorAll('[data-urol]').forEach(b=>b.setAttribute('aria-pressed',b===ur));return}
     const ua=on('[data-uact]');if(ua&&uu&&!ua.disabled){uu.activo=!uu.activo;ua.setAttribute('aria-checked',uu.activo);return}
     if(on('[data-upin]')&&uu){$('uPinBox').hidden=false;$('uPinRow').hidden=true;$('uPin').focus();return}
     const cn=on('[data-calnav]');if(cn){cal.m+=+cn.dataset.calnav;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}calMonth();return}
@@ -4256,19 +4345,23 @@ document.addEventListener('click',e=>{
   const ip1=on('[data-incp]');if(ip1){stackView={name:'incp',arg:ip1.dataset.incp};render();goTop();return}
   const idp=on('[data-incdep]');if(idp){const a=idp.dataset.incdep.split('|');openDepFrom(a[0],a[1]);return}
   const ipe=on('[data-incpers]');if(ipe){openIncPers(ipe.dataset.incpers);return}
-  const icb=on('[data-inccb]');if(icb){const x=(S.incs||[]).find(z=>z.id===icb.dataset.inccb);if(x){if(x.cobrar!==''||S.incCb===x.id){S.incCb='';if(x.cobrar!==''){incEditQuiet(x.id,{cobrar:''});x.cobrar=''}}else S.incCb=x.id;render()}return}
-  const irs=on('[data-incres]');if(irs){enqueue('resolverIncidencia',[irs.dataset.incres]);toast('Incidencia resuelta');return}
+  const icb=on('[data-inccb]');if(icb){const x=(S.incs||[]).find(z=>z.id===icb.dataset.inccb);if(x){S.incCb=(S.incCb===x.id)?'':x.id;S.incCbOff=S.incCb===''?x.id:'';render()}return}
+  const isv=on('[data-incdano]');if(isv){const o=$('incDanoB');if(o)o.hidden=!isv.checked;return}
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
   const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
-  const mbo=on('[data-mntboat]');if(mbo){stackView={name:'mantboat',arg:mbo.dataset.mntboat};render();goTop();return}
+  const mbo=on('[data-mntboat]');if(mbo){const mf=stackView&&stackView.name==='mantotros'?'mantotros':'mant';S.boatFrom=mf;boatEnsure();stackView={name:'boat',arg:mbo.dataset.mntboat};render();goTop();return}
+  const mbs=on('[data-mntboatsub]');if(mbs){stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
+  const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
+  const bdt=on('[data-boatdet]');if(bdt){stackView={name:'boatdet',arg:bdt.dataset.boatdet};render();goTop();return}
   if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
   const mco=on('[data-mntcorr]');if(mco){stackView={name:'mantcorr',arg:mco.dataset.mntcorr};render();goTop();return}
-  const mdq=on('[data-mntdep]');if(mdq){const x=mdq.dataset.mntdep.split('|'),a=stackView&&mntFind(stackView.arg);mntOpenDep(x[0],x[1],a?a.id:'',a?a.nombre:'');return}
+  const mdq=on('[data-mntdep]');if(mdq){const x=mdq.dataset.mntdep.split('|'),a=stackView&&mntFind(stackView.arg);mntOpenDep(x[0],x[1],a?a.id:'','Mantenimiento');return}
   const crr=on('[data-corr]');if(crr){const x=crr.dataset.corr.split('|');openCorrDet(x[0],x[1]);return}
   if(on('[data-mntgo]')){mntFetch();return}
-  const aop=on('[data-actopen]');if(aop){stackView={name:'activo',arg:aop.dataset.actopen};render();goTop();return}
+  if(on('[data-boatgo]')){actFetch();mntFetch();return}
+  const aop=on('[data-actopen]');if(aop){S.boatFrom='act';boatEnsure();stackView={name:'boat',arg:aop.dataset.actopen};render();goTop();return}
   if(on('[data-actgo]')){actFetch();return}
   const avr=on('[data-actver]');if(avr){actVer(avr.dataset.actver,false);return}
   const adl2=on('[data-actdel]');if(adl2){openActDel(adl2.dataset.actdel);return}
@@ -4337,6 +4430,7 @@ document.addEventListener('click',e=>{
   if(act2==='actedit'&&can('activos'))openActEdit(pre);
   if(act2==='addprod'&&can('config'))openProducto();
   if(act2==='tnew'){openTarea(pre);return}
+  if(act2==='incsave'){incSave(pre);return}
   if(act2==='menu'&&menuOk())openMenu(pre);
   if(act2==='pmenu'&&can('editar'))openPMenu(pre);
 });

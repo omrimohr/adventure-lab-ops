@@ -3514,6 +3514,7 @@ function rebuildPrep_(ss) {
   bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
   bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users
+  bc_('prep migrateRolesR88_'); try { if (!prepAgotado_()) migrateRolesR88_(ss); } catch (e) { logError_(ss, 'migrateRolesR88_', e, ''); } // round 88: ONE role per user (Puesto) + derived Rol cell
   bc_('prep migrateTareasSeedR86_'); try { if (!prepAgotado_()) migrateTareasSeedR86_(ss); } catch (e) { logError_(ss, 'migrateTareasSeedR86_', e, ''); } // round 86: seed responsabilidades (Jesús)
   bc_('prep migrateHoraExtra20261126_'); try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
@@ -4583,7 +4584,7 @@ function sheet_(ss, name, headers) {
 
 // ---------------- Round 86: Incidencias (tab, FareHarbor sync) ----------------
 const INC_TAB = 'Incidencias', INC_FOLDER = 'Adventure Lab Ops – Incidencias';
-const INC_HEADERS = ['ID', 'Creada', 'Origen', 'Availability pk', 'Fecha', 'Item', 'Qué pasó', 'Personas', 'Reportada por', 'Resolución', 'Costo (MXN)', 'Cobrar a', 'Estado', 'Resuelta', 'Resuelta por', 'Anulado', 'Motivo', 'Ref FH', 'ID cliente', 'Foto'];
+const INC_HEADERS = ['ID', 'Creada', 'Origen', 'Availability pk', 'Fecha', 'Item', 'Qué pasó', 'Personas', 'Reportada por', 'Resolución', 'Costo (MXN)', 'Cobrar a', 'Estado', 'Resuelta', 'Resuelta por', 'Anulado', 'Motivo', 'Ref FH', 'ID cliente', 'Foto', 'Correctivo ID', 'Barco dañado'];  // round 88: link to the Mantenimiento correctivo created for a damaged boat
 const incId_ = () => 'IN' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function incTab_(ss) {
   const fresh = !sheetByName_(ss, INC_TAB), sh = sheet_(ss, INC_TAB, INC_HEADERS);

@@ -11,7 +11,8 @@
  * Money in MXN. Dates 'yyyy-MM-dd' in TZ (the spreadsheet time zone must be America/Cancun, as for the rest of the DB).
  */
 
-const USR_HEADERS = ['Nombre', 'PIN', 'Rol (admin/op)', 'Activo', 'Puesto', 'Reporta a']; // round 86: Puesto (job title) + Reporta a (hierarchy) are END columns; Rol stays the permission level
+const USR_HEADERS = ['Nombre', 'PIN', 'Rol (admin/op)', 'Activo', 'Puesto', 'Reporta a']; // round 88: the ONE visible role is the 'Puesto' column (Director…Asistente); 'Rol (admin/op)' is derived from it (rolDePuesto_) and 'Reporta a' is no longer used (fixed hierarchy)
+// // round 86: Puesto (job title) + Reporta a (hierarchy) are END columns; Rol stays the permission level
 const PERM_HEADERS = ['Permiso', 'Descripción', 'admin', 'op'];
 const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
@@ -50,11 +51,11 @@ function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Corta
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
-    addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
+    addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
@@ -94,7 +95,7 @@ function findUser_(rows, pin) {
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r[0] === '' || !notNo_(r[3])) continue;
-    if (pinStr_(r[1]) === p) return { nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() };
+    if (pinStr_(r[1]) === p) return { nombre: String(r[0]).trim(), rol: rolEfectivo_(r[2], r[4]), puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() };
   }
   return null;
 }
@@ -1160,7 +1161,7 @@ function getData(pin, desde, hasta, opts) {
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u.rol, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
   if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
-  if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg })); // round 85: only the owner is asked to authorize
+  if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg, aj: a })); // round 85: only the owner is asked to authorize
   // round 86: equipo (puestos), tareas (own + subordinados), incidencias; per request (never cached: they depend on the user), each guarded so a problem here never breaks the app
   let equipo = [], tareas = [], incidencias = [];
   try {
@@ -1398,8 +1399,12 @@ function addAjuste(pin, p) {
 /** Round 85 (pure): adjustments waiting for the owner → [{k, rw, rg, texto: 'Autorizar: Cerveza −60 no cuenta como costo (Jesus)'}] (oldest first) */
 function ajncSolicitudes_(moves, items) {
   const nm = {}; (items || []).forEach(i => { nm[i.id] = i.name; });
+  const un = {}, pr = {}; (items || []).forEach(i => { un[i.id] = i.units || i.unit || ''; pr[i.id] = Number(i.price) || 0; });
   return (moves || []).filter(m => m.aj && m.nc === 'solicitado').map(m => ({ k: m.k || '', rw: m.rw || 0, rg: m.rg || 0,
-    texto: 'Autorizar: ' + (nm[m.i] || m.i) + ' ' + (m.q < 0 ? '−' : '+') + Math.abs(m.q) + ' no cuenta como costo (' + (m.por || '?') + ')' }));
+    // round 88: short bell text; the sheet shows the detail (product, cantidad, valor, motivo, nota, pedido por)
+    texto: 'Autorizar ajuste: ' + (nm[m.i] || m.i) + ' ' + (m.q < 0 ? '−' : '+') + Math.abs(m.q),
+    i: m.i, nombre: nm[m.i] || m.i, q: m.q, units: un[m.i] || '', valor: Math.round(Math.abs(m.q) * (pr[m.i] || 0) * 100) / 100,
+    mot: m.mot || '', nota: m.nota || '', por: m.por || '', d: m.d || '' }));
 }
 /** Round 85 (pure): key of an adjustment row → sheet row. key = {k: ID cliente, rw: row number, rg: Registrado in ms}. By cid when present; else row number, confirmed by Registrado (±1 s). Returns the 1-based row or 0. */
 function ajusteFila_(rows, key) {
@@ -1658,7 +1663,7 @@ function eventualesReport(pin, desde, hasta) {
 /** Pure: Usuarios rows → [{nombre, rol, activo}] (no PIN). */
 function usersFromRows_(rows) {
   return (rows || []).filter(r => String(r[0] === undefined || r[0] === null ? '' : r[0]).trim() !== '')
-    .map(r => ({ nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', activo: notNo_(r[3]), puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() }));
+    .map(r => ({ nombre: String(r[0]).trim(), rol: rolEfectivo_(r[2], r[4]), activo: notNo_(r[3]), puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() }));
 }
 /**
  * Pure: validates one user edit against the current Usuarios rows (raw, with PIN). input = {nombre, pinNuevo?, rol, activo, original?}; actor = {nombre, rol}.
@@ -1671,20 +1676,24 @@ function validateUser_(input, rows, actor) {
   const low = s => String(s === undefined || s === null ? '' : s).trim().toLowerCase();
   const nombre = String(input.nombre === undefined || input.nombre === null ? '' : input.nombre).replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!nombre) throw new Error('Escribe el nombre');
-  const rl = low(input.rol), rol = rl === 'admin' ? 'admin' : (rl === 'op' || rl === 'operacion' || rl === 'operación') ? 'op' : '';
-  if (!rol) throw new Error('Rol inválido (admin u op)');
+  // round 88: ONE role (puesto). The permission level (admin | op) comes from it; an old client that only sends rol still works.
+  const pRaw = input.puesto === undefined || input.puesto === null ? undefined : String(input.puesto).trim();
+  const rl = low(input.rol), rolIn = rl === 'admin' ? 'admin' : (rl === 'op' || rl === 'operacion' || rl === 'operación') ? 'op' : '';
+  const rol = pRaw ? (rolDePuesto_(pRaw) || '') : rolIn;
+  if (pRaw && !rol) throw new Error('Rol inválido');
+  if (!rol) { if (input.rol === undefined && input.puesto === undefined && String(input.original || '').trim()) { /* edit without role data: keep stored */ } else throw new Error('Rol inválido (admin u op)'); }
   const find = n => rows.findIndex(r => low(r[0]) !== '' && low(r[0]) === low(n));
   const pinIn = input.pinNuevo === undefined || input.pinNuevo === null ? '' : String(input.pinNuevo).trim();
   const isNew = !String(input.original === undefined || input.original === null ? '' : input.original).trim();
   let idx = -1, dup = false;
   // round 86: Puesto (job title) and Reporta a (boss). undefined = keep the stored value (edit) / blank (new).
-  const pIn = input.puesto === undefined || input.puesto === null ? undefined : String(input.puesto).trim();
-  if (pIn && !puestoNorm_(pIn)) throw new Error('Puesto inválido');
+  const pIn = pRaw;
+  if (pIn && !puestoNorm_(pIn)) throw new Error('Rol inválido');
   if (isNew) {
     idx = find(nombre);
     if (idx >= 0) {
       const r = rows[idx];
-      if (pinIn && pinStr_(r[1]) === pinIn && /^a/i.test(String(r[2])) === (rol === 'admin') && notNo_(r[3]) === (input.activo === undefined ? true : !!input.activo) && (pIn === undefined || puestoNorm_(r[4]) === puestoNorm_(pIn))) dup = true;
+      if (pinIn && pinStr_(r[1]) === pinIn && rolEfectivo_(r[2], r[4]) === rol && notNo_(r[3]) === (input.activo === undefined ? true : !!input.activo) && (pIn === undefined || puestoNorm_(r[4]) === puestoNorm_(pIn))) dup = true;
       else throw new Error('Ya existe un usuario con ese nombre');
     }
   } else {
@@ -1706,14 +1715,15 @@ function validateUser_(input, rows, actor) {
   if (isNew && !pinIn) throw new Error('El PIN debe tener 4 dígitos');
   if (pinIn && !/^\d{4}$/.test(pinIn)) throw new Error('El PIN debe tener 4 dígitos');
   const effective = pinIn || (idx >= 0 ? pinStr_(rows[idx][1]) : '');
+  const rolFinal = (pRaw === undefined && idx >= 0 && puestoNorm_(rows[idx][4])) ? rolEfectivo_(rows[idx][2], rows[idx][4]) : (rol || (idx >= 0 ? rolEfectivo_(rows[idx][2], rows[idx][4]) : 'op'));
   const me = actor && low(actor.nombre) !== '' && idx >= 0 && low(rows[idx][0]) === low(actor.nombre);
   if (me && !activo) throw new Error('No puedes desactivarte a ti mismo');
-  if (me && rol !== 'admin') throw new Error('No puedes quitarte el rol de admin');
+  if (me && rolFinal !== 'admin') throw new Error('No puedes quitarte el rol de admin (director, administración o comercial)');
   if (activo && effective && rows.some((r, i) => i !== idx && low(r[0]) !== '' && notNo_(r[3]) && pinStr_(r[1]) === effective)) throw new Error('Ese PIN ya lo usa otro usuario');
-  const after = rows.map((r, i) => i === idx ? { rol: rol, activo: activo } : { rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', activo: notNo_(r[3]), blank: low(r[0]) === '' });
-  if (idx < 0) after.push({ rol: rol, activo: activo });
+  const after = rows.map((r, i) => i === idx ? { rol: rolFinal, activo: activo } : { rol: rolEfectivo_(r[2], r[4]), activo: notNo_(r[3]), blank: low(r[0]) === '' });
+  if (idx < 0) after.push({ rol: rolFinal, activo: activo });
   if (!after.some(x => !x.blank && x.activo && x.rol === 'admin')) throw new Error('Debe quedar al menos un admin activo');
-  return { create: idx < 0, dup: dup, idx: idx, nombre: idx >= 0 && !isNew ? String(rows[idx][0]).trim() : nombre, rol: rol, activo: activo, pin: pinIn, pinChanged: !!pinIn && !dup, puesto: puesto, reporta: reporta };
+  return { create: idx < 0, dup: dup, idx: idx, nombre: idx >= 0 && !isNew ? String(rows[idx][0]).trim() : nombre, rol: rolFinal, activo: activo, pin: pinIn, pinChanged: !!pinIn && !dup, puesto: puesto, reporta: reporta };
 }
 function adminOnly_(pin) {
   const u = auth_(pin);
@@ -1938,7 +1948,7 @@ const CFG_SECCIONES = ['items', 'campos', 'tipos', 'roles', 'conceptos', 'config
 const CFG_TOKEN_SECS = 900, CFG_LOCK_SECS = 600, CFG_MAX_TRIES = 5;
 const CFG_REVERTIBLE = ['items', 'campos', 'tipos', 'roles', 'config', 'afiliados'];
 /** Only the user named Omri with the admin role may see or use this screen. */
-function isCfgOwner_(u) { return !!u && u.rol === 'admin' && String(u.nombre || '').trim().toLowerCase() === 'omri'; }
+function isCfgOwner_(u) { return !!u && u.rol === 'admin' && (!u.puesto || u.puesto === 'director') && String(u.nombre || '').trim().toLowerCase() === 'omri'; } // round 88: Omri + director
 function cfgOwner_(pin) {
   const u = auth_(pin);
   if (!isCfgOwner_(u)) throw new Error('No disponible para tu usuario');
@@ -2981,6 +2991,12 @@ const TAR_OFF_ = 5 * 3600000; // Cancún = UTC−5 all year
 const MIG_R86_PUE = 'MIG_R86_PUE', MIG_R86_TAR = 'MIG_R86_TAR';
 const lowN_ = s => String(s === undefined || s === null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
+// round 88: the permission level derives from the role: director / administración / comercial = old 'admin'; coordinador / asistente = old 'op'
+const ROL_DE_PUESTO_ = { director: 'admin', administracion: 'admin', comercial: 'admin', coordinador: 'op', asistente: 'op' };
+const MIG_R88_ROL = 'MIG_R88_ROL';
+function rolDePuesto_(v) { return ROL_DE_PUESTO_[lowN_(v)] || ''; }
+/** Pure: the effective permission level of a Usuarios row: derived from the role when it has one, else the stored Rol cell (legacy) */
+function rolEfectivo_(rolCell, puestoCell) { const p = puestoNorm_(puestoCell); return p ? ROL_DE_PUESTO_[p] : (/^a/i.test(String(rolCell === undefined || rolCell === null ? '' : rolCell)) ? 'admin' : 'op'); }
 /** Pure: 'Director' / 'administración' → canonical puesto or '' */
 function puestoNorm_(v) { const s = lowN_(v); return PUESTOS.indexOf(s) >= 0 ? s : ''; }
 /**
@@ -2990,7 +3006,12 @@ function puestoNorm_(v) { const s = lowN_(v); return PUESTOS.indexOf(s) >= 0 ? s
 function subordinados_(users, nombre) {
   const act = (users || []).filter(u => u && u.activo !== false), k = lowN_(nombre);
   const me = act.find(u => lowN_(u.nombre) === k);
-  if (me && me.puesto === 'director') return act.filter(u => u !== me).map(u => u.nombre);
+  // round 88: FIXED hierarchy by role (no "Reporta a" picker): Asistente → Coordinador → Director; Comercial → Director; Administración → Director.
+  const pm = me ? puestoNorm_(me.puesto) : '';
+  if (pm === 'director') return act.filter(u => u !== me).map(u => u.nombre);
+  if (pm === 'coordinador') return act.filter(u => u !== me && puestoNorm_(u.puesto) === 'asistente').map(u => u.nombre);
+  if (pm) return [];
+  // legacy: a user without a role keeps the old "Reporta a" tree
   const out = [], seen = {}; seen[k] = 1; let frontier = [k];
   while (frontier.length) {
     const next = [];
@@ -3045,6 +3066,10 @@ function validateTarea_(p, users, actor) {
   p = p || {};
   const tipo = lowN_(p.tipo) === 'responsabilidad' ? 'responsabilidad' : lowN_(p.tipo) === 'tarea' || !p.tipo ? 'tarea' : '';
   if (!tipo) throw new Error('Tipo inválido');
+  if (tipo === 'responsabilidad') { // round 88: recurring responsibilities are created by Director / Coordinador only
+    const me = (users || []).find(x => lowN_(x.nombre) === lowN_(actor.nombre));
+    if (!me || ['director', 'coordinador'].indexOf(puestoNorm_(me.puesto)) < 0) throw new Error('Solo un director o coordinador puede crear responsabilidades');
+  }
   const nombre = String(p.nombre === undefined || p.nombre === null ? '' : p.nombre).replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!nombre) throw new Error('Escribe el nombre de la tarea');
   const target = String(p.persona === undefined || p.persona === null || p.persona === '' ? actor.nombre : p.persona).trim();
@@ -3213,6 +3238,33 @@ function migratePuestosR86_(ss) {
   props.setProperty(MIG_R86_PUE, '1');
   return { set: set.length };
 }
+/**
+ * Round 88 (pure): Usuarios rows → [{i, puesto, rol}] for the rows that must change so every user has ONE role and the stored Rol cell matches it.
+ * Omri → director; Jesus / Jesús and Carlos Navarro → coordinador; a role already stored is kept; otherwise rol admin → administracion, op → coordinador.
+ */
+function planRolesR88_(rows) {
+  const set = [];
+  (rows || []).forEach((r, i) => {
+    const k = lowN_(r[0]); if (!k) return;
+    const have = puestoNorm_(r[4]), isAdmin = /^a/i.test(String(r[2] === undefined || r[2] === null ? '' : r[2]));
+    const puesto = k === 'omri' ? 'director' : (k === 'jesus' || k === 'carlos navarro') ? 'coordinador' : have || (isAdmin ? 'administracion' : 'coordinador');
+    const rol = ROL_DE_PUESTO_[puesto];
+    if (puesto !== have || String(r[2] || '').trim().toLowerCase() !== rol) set.push({ i: i, puesto: puesto, rol: rol });
+  });
+  return set;
+}
+/** One time (guard MIG_R88_ROL, from rebuildPrep_): writes the role (Puesto) and the derived Rol cell. Never touches PIN / Activo / Reporta a. */
+function migrateRolesR88_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R88_ROL) === '1') return { skipped: true };
+  const sh = ensureUsuarios_(ss), n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, USR_HEADERS.length).getValues() : [];
+  if (!rows.length) return { waiting: true };
+  const set = planRolesR88_(rows);
+  set.forEach(x => { sh.getRange(x.i + 2, 3).setValue(x.rol); sh.getRange(x.i + 2, 5).setValue(x.puesto); });
+  if (set.length) bumpMapVer_();
+  props.setProperty(MIG_R88_ROL, '1');
+  return { set: set.length };
+}
 /** Seed (only when Tareas is empty and Jesús exists as a user): Inventario completo (semanal domingo 17:00), Revisar bitácoras del día (diario 21:00). */
 function migrateTareasSeedR86_(ss) {
   const props = PropertiesService.getScriptProperties();
@@ -3241,7 +3293,7 @@ function incidenciasFromRows_(rows, today) {
     const c = r[10] === '' || r[10] === null || r[10] === undefined ? null : Number(r[10]);
     out.push({ id: String(r[0]), creada: r[1] instanceof Date ? fmtDate_(r[1], 'yyyy-MM-dd HH:mm') : String(r[1] || ''), origen: lowN_(r[2]) === 'fareharbor' ? 'fareharbor' : 'app', av: String(r[3] || ''), fecha: fecha, item: String(r[5] || ''), texto: String(r[6] || ''),
       personas: incPersonas_(r[7]), por: String(r[8] || ''), resolucion: String(r[9] || ''), costo: c !== null && isFinite(c) ? c : null, cobrar: String(r[11] || ''), estado: estado,
-      resuelta: r[13] instanceof Date ? fmtDate_(r[13], 'yyyy-MM-dd HH:mm') : String(r[13] || ''), resueltaPor: String(r[14] || ''), foto: String(r[19] || ''), cid: String(r[18] || '') });
+      resuelta: r[13] instanceof Date ? fmtDate_(r[13], 'yyyy-MM-dd HH:mm') : String(r[13] || ''), resueltaPor: String(r[14] || ''), foto: String(r[19] || ''), cid: String(r[18] || ''), corrId: String(r[20] || ''), barco: String(r[21] || '') });
   });
   return out;
 }
@@ -3256,7 +3308,9 @@ function normIncidencia_(p) {
   const texto = clean_(String(p.texto === undefined || p.texto === null ? '' : p.texto).replace(/\s+/g, ' '), 1500);
   if (!texto) throw new Error('Escribe qué pasó');
   const personas = []; (Array.isArray(p.personas) ? p.personas : []).forEach(x => { const n = clean_(x, 60); if (n && personas.indexOf(n) < 0 && personas.length < 12) personas.push(n); });
-  return { av: String(p.av === undefined || p.av === null ? '' : p.av).trim(), texto: texto, personas: personas, img: typeof p.img === 'string' && p.img.indexOf('data:image/') === 0 ? p.img : '' };
+  const dano = p.dano === true || p.dano === 'sí' || p.dano === 'si' || p.dano === 'true', activoId = clean_(p.activoId, 80), barco = clean_(p.barco, 80);
+  if (dano && !activoId && !barco) throw new Error('Elige el barco que se dañó'); // round 88
+  return { av: String(p.av === undefined || p.av === null ? '' : p.av).trim(), texto: texto, personas: personas, img: typeof p.img === 'string' && p.img.indexOf('data:image/') === 0 ? p.img : '', dano: dano, activoId: dano ? activoId : '', barco: dano ? barco : '' };
 }
 function incAuth_(pin) {
   const u = auth_(pin);
@@ -3270,6 +3324,17 @@ function saveIncImg_(dataUrl, id) {
   const folder = it.hasNext() ? it.next() : DriveApp.createFolder(INC_FOLDER);
   return folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], id + '.jpg')).getUrl();
 }
+/** Round 88 (pure): the boat asset a damage report points to: by asset id, else by the boat name the app knows (FareHarbor / bitácora name, matched like Mantenimiento does) */
+function activoDeDano_(assets, f) {
+  const boats = (assets || []).filter(a => a.activo !== false);
+  if (f.activoId) return boats.find(a => a.id === f.activoId) || null;
+  const b = String(f.barco || '').trim(); if (!b) return null;
+  return boats.find(a => MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0 && mantCoincide_(a, b)) || null;
+}
+/** Round 88: older sheets have 20 columns; headers of the two new ones are written once */
+function incEnsureCols_(sh) {
+  for (let i = 21; i <= INC_HEADERS.length; i++) if (sh.getRange(1, i).getValue() !== INC_HEADERS[i - 1]) sh.getRange(1, i).setValue(INC_HEADERS[i - 1]).setFontWeight('bold');
+}
 function addIncidencia(pin, p) {
   const u = incAuth_(pin), f = normIncidencia_(p);
   return withLock_(() => {
@@ -3282,15 +3347,22 @@ function addIncidencia(pin, p) {
       if (!sal) throw new Error('No encontré la salida');
       fecha = fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]); item = String(sal[2] || '');
     }
-    const now = new Date(), id = incId_();
+    const now = new Date();
+    let id = incId_(), corrId = '', barcoD = '';
+    if (f.dano) { // round 88: the correctivo first (idempotent by the client cid); a retry after a crash reuses the incident id stored in it
+      const as = activoDeDano_(actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)), f); if (!as) throw new Error('No encontré ese barco en Activos');
+      const cr = corrDesdeIncidencia_(ss, u.nombre, id, as.id, f.texto, fecha, cid); corrId = cr.id; if (cr.dup && cr.incId) id = cr.incId;
+      barcoD = as.nombre || '';
+    }
     let url = ''; if (f.img) { try { url = saveIncImg_(f.img, id); } catch (e) { logError_(ss, 'foto incidencia', e, id); } }
-    sh.appendRow([id, now, 'app', f.av, fecha, item, f.texto, JSON.stringify(f.personas), u.nombre, '', '', '', 'pendiente', '', '', '', '', '', cid, url]);
-    return { ok: true, id: id };
+    incEnsureCols_(sh);
+    sh.appendRow([id, now, 'app', f.av, fecha, item, f.texto, JSON.stringify(f.personas), u.nombre, '', '', '', 'pendiente', '', '', '', '', '', cid, url, corrId, barcoD]);
+    return { ok: true, id: id, corrId: corrId };
   });
 }
 /** p = {id, personas?, resolucion?, costo? (number | ''), cobrar? (name | '')}: only the keys sent are changed. */
 function editIncidencia(pin, p) {
-  incAuth_(pin); p = p || {};
+  const u = incAuth_(pin); p = p || {};
   return withLock_(() => {
     const ss = ss_(), sh = incTab_(ss), r = cidRow_(sh, 1, String(p.id || ''));
     if (!r) throw new Error('No encontré la incidencia');
@@ -3304,7 +3376,15 @@ function editIncidencia(pin, p) {
       sh.getRange(r, 11).setValue(c);
     }
     if (p.cobrar !== undefined) sh.getRange(r, 12).setValue(clean_(p.cobrar, 60));
-    return { ok: true };
+    let corrId = String(row[20] || '');
+    if (p.dano === true && !corrId) { // round 88: ticked later in the detail → ONE linked correctivo (twice = the same one)
+      const f = normIncidencia_({ texto: row[6] || 'x', dano: true, activoId: p.activoId, barco: p.barco });
+      const as = activoDeDano_(actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)), f); if (!as) throw new Error('No encontré ese barco en Activos');
+      const cr = corrDesdeIncidencia_(ss, u.nombre, String(row[0]), as.id, String(row[6] || ''), ymd_(row[4]) || today_());
+      corrId = cr.id; incEnsureCols_(sh);
+      sh.getRange(r, 21, 1, 2).setValues([[corrId, as.nombre || '']]);
+    }
+    return { ok: true, corrId: corrId };
   });
 }
 function resolverIncidencia(pin, id) {
@@ -3349,4 +3429,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
   rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
-if (typeof module !== 'undefined') Object.assign(module.exports, { PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });
+if (typeof module !== 'undefined') Object.assign(module.exports, { activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });

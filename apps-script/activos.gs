@@ -579,15 +579,15 @@ function actFlotaSemana_(ss, lunes, today) {
 
 // ---------------- Round 85: Mantenimiento (correctivos, costs per boat, hour meter readings) ----------------
 const CORR_TAB = 'Correctivos';
-const CORR_HEADERS = ['ID', 'Creado', 'Activo ID', 'Qué pasó', 'Fuera de servicio', 'Desde', 'Hasta', 'Costo (MXN)', 'Resolución', 'Estado', 'Por', 'Cerrado por', 'Anulado', 'Motivo anulación', 'ID cliente'];
-const CORR_CID_COL = 15;
+const CORR_HEADERS = ['ID', 'Creado', 'Activo ID', 'Qué pasó', 'Fuera de servicio', 'Desde', 'Hasta', 'Costo (MXN)', 'Resolución', 'Estado', 'Por', 'Cerrado por', 'Anulado', 'Motivo anulación', 'ID cliente', 'Incidencia ID'];
+const CORR_CID_COL = 15, CORR_INC_COL = 16; // round 88: link to the incident that created it (cid stays at 15)
 const MANT_BOAT_TIPOS = ['velero', 'catamaran', 'ponton', 'hobie'];
 /** Pure: Correctivos rows → [{id, activoId, texto, fuera, desde, hasta, costo (number|null), resolucion, estado 'abierto'|'cerrado', por, cerradoPor, anulado, motivo, cid, creado}] (annulled ones included with anulado: true) */
 function corrFromRows_(rows) {
   return (rows || []).filter(r => String(r[0]) !== '').map(r => {
     const c = r[7] === '' || r[7] === null || r[7] === undefined ? null : Number(r[7]);
     return { id: String(r[0]), creado: actMs_(r[1]), activoId: String(r[2] || ''), texto: String(r[3] || ''), fuera: yes_(r[4]), desde: ymd_(r[5]), hasta: ymd_(r[6]), costo: c !== null && isFinite(c) ? c : null,
-      resolucion: String(r[8] || ''), estado: /^c/i.test(String(r[9] || '')) ? 'cerrado' : 'abierto', por: String(r[10] || ''), cerradoPor: String(r[11] || ''), anulado: yes_(r[12]), motivo: String(r[13] || ''), cid: String(r[14] || '') };
+      resolucion: String(r[8] || ''), estado: /^c/i.test(String(r[9] || '')) ? 'cerrado' : 'abierto', por: String(r[10] || ''), cerradoPor: String(r[11] || ''), anulado: yes_(r[12]), motivo: String(r[13] || ''), cid: String(r[14] || ''), incId: String(r[15] || ''), faltaCosto: !(c !== null && isFinite(c) && c > 0) };
   });
 }
 /** Pure: active (not annulled) correctivos of an asset */
@@ -597,7 +597,7 @@ function corrFueraDia_(corr, day) {
   return (corr || []).some(c => !c.anulado && c.fuera && c.desde && c.desde <= day && (c.estado === 'abierto' || !c.hasta || day <= c.hasta));
 }
 /** Pure: validated payload of a new correctivo */
-function normCorrectivo_(p, today) {
+function normCorrectivo_(p, today, opts) {
   p = p || {};
   const activoId = String(p.activoId || '').trim(), texto = clean_(p.texto, 300);
   if (!activoId) throw new Error('Elige el activo');
@@ -605,6 +605,7 @@ function normCorrectivo_(p, today) {
   const fuera = p.fuera === true || p.fuera === 'sí' || p.fuera === 'si' || p.fuera === 'true';
   const desde = validYmd_(p.desde) || today;
   const costo = costoNum_(p.costo);
+  if (!(opts && opts.sinCosto) && !(costo > 0)) throw new Error('Falta el costo'); // round 88: required (only the one created from an incident may start without)
   return { activoId: activoId, texto: texto, fuera: fuera, desde: desde, costo: costo };
 }
 /** Pure: optional amount → number >= 0 or null (blank); throws on garbage */
@@ -623,6 +624,22 @@ function mantCoincide_(a, text) {
   return !!(g1 && g2 && g1.barco === g2.barco);
 }
 /**
+ * Round 88 (pure): net income of the last 12 months per boat. deps = [{fecha 'yyyy-MM-dd', neto (number), names: [boat / resource names of the departure]}].
+ * A departure counts for the boats (assets of boat type, matched with mantCoincide_) among its names; with N different boats its neto is split equally. No boat = not counted.
+ * → {assetId: MXN}
+ */
+function boatIngreso_(assets, deps, today) {
+  const d12 = ymdAdd_(today, -365), boats = (assets || []).filter(a => MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0), out = {};
+  (deps || []).forEach(s => {
+    const f = String(s.fecha || ''), neto = Number(s.neto) || 0;
+    if (!f || f <= d12 || f > today || !neto) return;
+    const hit = []; boats.forEach(a => { if ((s.names || []).some(n => mantCoincide_(a, n))) hit.push(a.id); });
+    if (!hit.length) return;
+    hit.forEach(id => { out[id] = (out[id] || 0) + neto / hit.length; });
+  });
+  return out;
+}
+/**
  * Pure: everything of the Mantenimiento screens.
  * inp: {assets (active, actFromRows_), corr (corrFromRows_, annulled ones ignored), compras (groupCompras_), items (buildItems_), salidas [{av, fecha, hora, item, t, hm: horometroFromText_}], today}
  * → {boats: [asset summary], otros: [asset summary]}. Summary: {id, nombre, tipo, barco (bool: boat-like), mes, anio, split {mes:{pre,cor,sin}, anio:{…}}, corrAnio, fuera (open correctivo out of service), horas (last regreso reading), lecturas [], correctivos []}.
@@ -631,6 +648,7 @@ function mantResumen_(inp) {
   const today = inp.today, mes = today.slice(0, 7), anio = today.slice(0, 4), mant = {};
   (inp.items || []).forEach(i => { if (norm_(i.group) === norm_('Mantenimiento')) mant[i.id] = true; });
   const mantCompras = (inp.compras || []).filter(c => !c.annulled && c.lines.some(l => mant[l.i])).map(c => ({ d: c.d, barco: c.barco, tipo: norm_(c.mant), v: c.lines.filter(l => mant[l.i]).reduce((a, l) => a + (Number(l.q) || 0) * (Number(l.p) || 0), 0) }));
+  const ing = boatIngreso_(inp.assets, inp.salidas, today);
   const hm = (inp.salidas || []).filter(s => s.hm && s.hm.length).slice().sort((a, b) => (a.t - b.t) || String(a.av).localeCompare(String(b.av)));
   const out = (inp.assets || []).map(a => {
     const k = { mes: { pre: 0, cor: 0, sin: 0 }, anio: { pre: 0, cor: 0, sin: 0 } };
@@ -651,11 +669,23 @@ function mantResumen_(inp) {
       lects.push({ av: s.av, fecha: s.fecha, hora: s.hora, item: s.item, s: x.s, r: x.r, h: x.h, w: w });
       if (x.r !== null) { prevR = x.r; horas = x.r; } else if (x.s !== null) prevR = prevR === null ? x.s : Math.max(prevR, x.s);
     }));
-    return { id: a.id, nombre: a.nombre, tipo: a.tipo, barco: boat, mes: sum(k.mes), anio: sum(k.anio), split: { mes: rnd(k.mes), anio: rnd(k.anio) }, corrAnio: Math.round(corrAnio * 100) / 100,
+    // round 88: last 12 months, last correctivo, correctivos waiting for their cost, net income of the departures that used this boat
+    const d12 = ymdAdd_(today, -365); let m12 = 0;
+    mantCompras.filter(c => mantCoincide_(a, c.barco) && c.d > d12 && c.d <= today).forEach(c => { m12 += c.v; });
+    cs.forEach(c => { if (c.costo === null || !(c.costo > 0)) return; const d = (c.estado === 'cerrado' && c.hasta) || c.desde || today; if (d > d12 && d <= today) m12 += c.costo; });
+    const ult = cs.length ? cs[0].desde : '', faltan = cs.filter(c => c.faltaCosto).length;
+    return { id: a.id, nombre: a.nombre, tipo: a.tipo, barco: boat, m12: Math.round(m12 * 100) / 100, ultimoCorr: ult, faltaCosto: faltan, ingreso12: boat ? Math.round((ing[a.id] || 0) * 100) / 100 : null, mes: sum(k.mes), anio: sum(k.anio), split: { mes: rnd(k.mes), anio: rnd(k.anio) }, corrAnio: Math.round(corrAnio * 100) / 100,
       fuera: cs.some(c => c.fuera && c.estado === 'abierto'), horas: horas, lecturas: lects.reverse().slice(0, 60),
-      correctivos: cs.map(c => ({ id: c.id, texto: c.texto, fuera: c.fuera, desde: c.desde, hasta: c.hasta, costo: c.costo, resolucion: c.resolucion, estado: c.estado, por: c.por, cerradoPor: c.cerradoPor })) };
+      correctivos: cs.map(c => ({ id: c.id, texto: c.texto, fuera: c.fuera, desde: c.desde, hasta: c.hasta, costo: c.costo, faltaCosto: c.faltaCosto, incId: c.incId, resolucion: c.resolucion, estado: c.estado, por: c.por, cerradoPor: c.cerradoPor })) };
   });
   return { boats: out.filter(x => x.barco), otros: out.filter(x => !x.barco) };
+}
+/** Pure (round 88): boat / resource names of a departure = resources (Recursos pk text, current names when M is known) + boats named by its bitácoras (Salidas 'Bitácora barcos') */
+function salBoatNames_(recursosPk, bitBarcos, M) {
+  const out = [];
+  try { (M ? applyResNames_(resFromText_(recursosPk), M) : resFromText_(recursosPk)).forEach(r => { if (r && r.name) out.push(String(r.name)); }); } catch (e) {}
+  boatsFromText_(bitBarcos).forEach(b => { if (b.barco) out.push(b.barco); });
+  return out;
 }
 /** Perm "activos": data of Mantenimiento (all active assets at once; the screens only filter). `proximos` is empty until the preventive plan exists (owner will send the task list). */
 function getMantenimiento(pin) {
@@ -663,7 +693,9 @@ function getMantenimiento(pin) {
   const ss = ss_(), today = today_(), r = actRead_(ss);
   const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(readProdRows_(ss), lastCostFrom_(compras));
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
-  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && x[SAL_HM]).map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: horometroFromText_(x[SAL_HM]) }));
+  let M = null; try { M = loadMapeos_(ss); } catch (e) { M = null; }
+  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
+    neto: Number(x[17]) || 0, names: salBoatNames_(x[20], x[SAL_BOATS], M) }));
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: compras, items: items, salidas: sal, today: today });
   return { ok: true, today: today, anio: today.slice(0, 4), boats: res.boats, otros: res.otros, proximos: [], tiposBarco: MANT_BOAT_TIPOS };
 }
@@ -675,7 +707,7 @@ function addCorrectivo(pin, p) {
     if (!actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).some(a => a.id === f.activoId)) throw new Error('No encontré el activo');
     const r0 = cidRow_(t, CORR_CID_COL, cid); if (r0) return { ok: true, id: String(t.getRange(r0, 1).getValue()), dup: true };
     const now = new Date(), id = 'CO' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
-    t.appendRow([id, now, f.activoId, f.texto, f.fuera ? 'sí' : 'no', f.desde, '', f.costo === null ? '' : f.costo, '', 'abierto', u.nombre, '', '', '', cid]);
+    t.appendRow([id, now, f.activoId, f.texto, f.fuera ? 'sí' : 'no', f.desde, '', f.costo === null ? '' : f.costo, '', 'abierto', u.nombre, '', '', '', cid, '']);
     bumpDataVer_(); return { ok: true, id: id };
   });
 }
@@ -683,15 +715,42 @@ function addCorrectivo(pin, p) {
 function cerrarCorrectivo(pin, id, p) {
   const u = auth_(pin, 'activos'); p = p || {};
   const hasta = validYmd_(p.hasta) || today_(), costo = costoNum_(p.costo), res = clean_(p.resolucion, 300);
+  if (costo !== null && !(costo > 0)) throw new Error('Falta el costo');
   return withLock_(() => {
     const ss = ss_(), t = corrEnsureTab_(ss), r = cidRow_(t, 1, String(id || '')); if (!r) throw new Error('No encontré el correctivo');
     const row = t.getRange(r, 1, 1, CORR_HEADERS.length).getValues()[0];
     if (yes_(row[12])) throw new Error('Este correctivo está anulado');
     if (/^c/i.test(String(row[9] || ''))) return { ok: true, dup: true };
     if (hasta < ymd_(row[5])) throw new Error('La fecha de cierre es anterior al inicio');
+    if (costo === null && !(Number(row[7]) > 0)) throw new Error('Falta el costo'); // round 88
     t.getRange(r, 7, 1, 6).setValues([[hasta, costo === null ? row[7] : costo, res, 'cerrado', row[10], u.nombre]]);
     bumpDataVer_(); return { ok: true };
   });
+}
+/** Round 88 (perm activos, queued): fills the cost of a correctivo that was created without it (the one made from an incident). Cost > 0; any open or closed, not annulled. */
+function costoCorrectivo(pin, id, costo) {
+  auth_(pin, 'activos');
+  const c = costoNum_(costo); if (!(c > 0)) throw new Error('Falta el costo');
+  return withLock_(() => {
+    const ss = ss_(), t = corrEnsureTab_(ss), r = cidRow_(t, 1, String(id || '')); if (!r) throw new Error('No encontré el correctivo');
+    if (yes_(t.getRange(r, 13).getValue())) throw new Error('Este correctivo está anulado');
+    t.getRange(r, 8).setValue(c);
+    bumpDataVer_(); return { ok: true };
+  });
+}
+/**
+ * Round 88: creates (once) the correctivo linked to an incident ("Se dañó el barco"). Idempotent: its client id is 'inc-<incidencia id>', so a retry finds it (seed = the client cid of the incident when there is one, else the incident id).
+ * The cost may be empty ONLY here (state "falta costo"). Returns {id, dup}. Caller holds the script lock.
+ */
+function corrDesdeIncidencia_(ss, user, incId, activoId, texto, fecha, seed) {
+  const t = corrEnsureTab_(ss), cid = cidOf_('inc-' + (seed || incId)), r0 = cidRow_(t, CORR_CID_COL, cid);
+  if (r0) return { id: String(t.getRange(r0, 1).getValue()), incId: String(t.getRange(r0, CORR_INC_COL).getValue() || ''), dup: true };
+  const f = normCorrectivo_({ activoId: activoId, texto: texto, desde: fecha, fuera: false, costo: '' }, today_(), { sinCosto: true });
+  if (!actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)).some(a => a.id === f.activoId)) throw new Error('No encontré el barco');
+  if (t.getRange(1, CORR_INC_COL).getValue() !== CORR_HEADERS[CORR_INC_COL - 1]) t.getRange(1, CORR_INC_COL).setValue(CORR_HEADERS[CORR_INC_COL - 1]).setFontWeight('bold');
+  const now = new Date(), id = 'CO' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
+  t.appendRow([id, now, f.activoId, f.texto, 'no', f.desde, '', '', '', 'abierto', user, '', '', '', cid, incId]);
+  return { id: id, incId: incId, dup: false };
 }
 /** Perm "activos" (queued): annuls a correctivo (never deleted). Reason required; twice = no-op. */
 function anularCorrectivo(pin, id, motivo) {
@@ -831,4 +890,4 @@ function importarArchivosMonday(pin) {
 }
 function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const r = migrateActivosArchivos20261211_(ss); try { SpreadsheetApp.getUi().alert(JSON.stringify(r)); } catch (e) {} return r; }
 
-if (typeof module !== 'undefined') module.exports = { CORR_TAB, CORR_HEADERS, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+if (typeof module !== 'undefined') module.exports = { CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
