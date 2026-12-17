@@ -1408,6 +1408,7 @@ function rebuildFase2_(ss, latest) {
   sal.sort((a, b) => String(a[6]).localeCompare(String(b[6])));
   writeTab_(ss, 'Salidas', SAL_HEADERS, sal);
   writeTab_(ss, 'Bitácora', BIT_HEADERS, bit);
+  try { incidenciasFhSync_(ss, bit, M, now); } catch (eInc) { logError_(ss, 'Incidencias FH', eInc, ''); } // round 86 (idempotent by Ref FH)
   writeTab_(ss, 'Tripulación', CREW_HEADERS, crew);
   return sal.length;
 }
@@ -1498,6 +1499,7 @@ function recomputeSalidas_(ss, avPks, tours, ing, M) {
     const out = computeSalida_(String(avPk), list, tours, now, ing, M);
     replaceRows_(ss, 'Salidas', SAL_HEADERS, avPk, [out.salida]);
     replaceRows_(ss, 'Bitácora', BIT_HEADERS, avPk, out.bit);
+    try { incidenciasFhSync_(ss, out.bit, M, now); } catch (eInc) { logError_(ss, 'Incidencias FH', eInc, String(avPk)); } // round 86: incidents typed in the bitácora (Uso 'incidencia')
     replaceRows_(ss, 'Tripulación', CREW_HEADERS, avPk, out.crew);
   });
 }
@@ -3507,6 +3509,8 @@ function rebuildPrep_(ss) {
   bc_('prep migrateActivosArchivos20261211_'); try { if (!prepAgotado_()) migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
   bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
+  bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users
+  bc_('prep migrateTareasSeedR86_'); try { if (!prepAgotado_()) migrateTareasSeedR86_(ss); } catch (e) { logError_(ss, 'migrateTareasSeedR86_', e, ''); } // round 86: seed responsabilidades (Jesús)
   bc_('prep migrateHoraExtra20261126_'); try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}
@@ -4573,7 +4577,54 @@ function sheet_(ss, name, headers) {
   return s;
 }
 
+// ---------------- Round 86: Incidencias (tab, FareHarbor sync) ----------------
+const INC_TAB = 'Incidencias', INC_FOLDER = 'Adventure Lab Ops – Incidencias';
+const INC_HEADERS = ['ID', 'Creada', 'Origen', 'Availability pk', 'Fecha', 'Item', 'Qué pasó', 'Personas', 'Reportada por', 'Resolución', 'Costo (MXN)', 'Cobrar a', 'Estado', 'Resuelta', 'Resuelta por', 'Anulado', 'Motivo', 'Ref FH', 'ID cliente', 'Foto'];
+const incId_ = () => 'IN' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function incTab_(ss) {
+  const fresh = !sheetByName_(ss, INC_TAB), sh = sheet_(ss, INC_TAB, INC_HEADERS);
+  if (fresh) { try { sh.getRange(2, 5, 2000, 1).setNumberFormat('@'); } catch (e) {} } // Fecha stays text
+  return sh;
+}
+/** Pure: Bitácora rows (BIT_HEADERS layout) → one entry per (booking pk, field pk) whose field has Uso 'incidencia' and non-empty text: [{ref, av, fecha, item, texto}] */
+function incidenciasFhItems_(bit, M) {
+  const by = {}, out = [];
+  (bit || []).forEach(r => {
+    if (!r || bitUso_(r, M).uso !== 'incidencia') return;
+    const txt = String(r[9] === undefined || r[9] === null ? '' : r[9]).replace(/\s+/g, ' ').trim();
+    if (!txt) return;
+    const ref = String(r[4]) + '|' + String(r[7]);
+    if (!by[ref]) { by[ref] = { ref: ref, av: String(r[0]), fecha: ymd_(r[1]), item: String(r[3] || ''), texto: txt }; out.push(by[ref]); }
+    else if (txt.length > by[ref].texto.length) by[ref].texto = txt; // two customers of the same booking carry the same field: keep one
+  });
+  return out;
+}
+/**
+ * Pure: FareHarbor items + existing Incidencias rows → {add: [new rows], upd: [{row (sheet row), texto}]}. Idempotent by Ref FH.
+ * An annulled incident is never re-created; a resolved one is never touched; a pending one only gets its text updated when FareHarbor's text changed.
+ */
+function incidenciasFhPlan_(items, rows, now, idFn) {
+  const by = {}; (rows || []).forEach((r, i) => { const ref = String(r[17] || ''); if (ref && !by[ref]) by[ref] = { r: r, row: i + 2 }; });
+  const add = [], upd = [];
+  (items || []).forEach(it => {
+    const e = by[it.ref];
+    if (!e) { add.push([idFn(), now, 'fareharbor', it.av, it.fecha, it.item, it.texto, '[]', 'FareHarbor', '', '', '', 'pendiente', '', '', '', '', it.ref, '', '']); by[it.ref] = { r: [], row: -1 }; }
+    else if (e.row > 0 && !/^s/i.test(String(e.r[15] || '')) && String(e.r[12]).toLowerCase() !== 'resuelta' && String(e.r[6]) !== it.texto) upd.push({ row: e.row, texto: it.texto });
+  });
+  return { add: add, upd: upd };
+}
+/** Creates / updates the FareHarbor incidents of these Bitácora rows (cheap: nothing is read or created when there is no incident text). Returns {added, updated}. */
+function incidenciasFhSync_(ss, bit, M, now) {
+  const items = incidenciasFhItems_(bit, M);
+  if (!items.length) return { added: 0, updated: 0 };
+  const sh = incTab_(ss), n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, INC_HEADERS.length).getValues() : [];
+  const plan = incidenciasFhPlan_(items, rows, now || new Date(), incId_);
+  plan.add.forEach(r => sh.appendRow(r));
+  plan.upd.forEach(x => sh.getRange(x.row, 7).setValue(x.texto));
+  return { added: plan.add.length, updated: plan.upd.length };
+}
 if (typeof module !== 'undefined') module.exports = { RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
   bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+if (typeof module !== 'undefined') Object.assign(module.exports, { INC_TAB, INC_HEADERS, INC_FOLDER, incidenciasFhItems_, incidenciasFhPlan_, incidenciasFhSync_, incTab_ });

@@ -11,7 +11,7 @@
  * Money in MXN. Dates 'yyyy-MM-dd' in TZ (the spreadsheet time zone must be America/Cancun, as for the rest of the DB).
  */
 
-const USR_HEADERS = ['Nombre', 'PIN', 'Rol (admin/op)', 'Activo'];
+const USR_HEADERS = ['Nombre', 'PIN', 'Rol (admin/op)', 'Activo', 'Puesto', 'Reporta a']; // round 86: Puesto (job title) + Reporta a (hierarchy) are END columns; Rol stays the permission level
 const PERM_HEADERS = ['Permiso', 'Descripción', 'admin', 'op'];
 const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
@@ -50,12 +50,13 @@ function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Corta
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
+    addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, activosReport: activosReport,
@@ -93,7 +94,7 @@ function findUser_(rows, pin) {
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r[0] === '' || !notNo_(r[3])) continue;
-    if (pinStr_(r[1]) === p) return { nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op' };
+    if (pinStr_(r[1]) === p) return { nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() };
   }
   return null;
 }
@@ -683,8 +684,11 @@ function ensureUsuarios_(ss) {
     sh.getRange(1, 1, 1, USR_HEADERS.length).setValues([USR_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange(2, 2, 200, 1).setNumberFormat('@'); // keep leading zeros
-    sh.getRange(2, 1, 1, 4).setValues([['Omri', '0000', 'admin', 'sí']]); // seed: owner changes the PIN
+    sh.getRange(2, 1, 1, 6).setValues([['Omri', '0000', 'admin', 'sí', 'director', '']]); // seed: owner changes the PIN
     bumpMapVer_(); // round 54
+  } else if (sh.getRange(1, 5).getValue() !== USR_HEADERS[4]) { // round 86: older sheets get the two END columns
+    sh.getRange(1, 5, 1, 2).setValues([[USR_HEADERS[4], USR_HEADERS[5]]]).setFontWeight('bold');
+    bumpMapVer_();
   }
   return sh;
 }
@@ -1152,10 +1156,19 @@ function getData(pin, desde, hasta, opts) {
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u.rol, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
   if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
   if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg })); // round 85: only the owner is asked to authorize
+  // round 86: equipo (puestos), tareas (own + subordinados), incidencias; per request (never cached: they depend on the user), each guarded so a problem here never breaks the app
+  let equipo = [], tareas = [], incidencias = [];
+  try {
+    const usersAll = usersFromRows_(usersRows_(ss, false));
+    equipo = usersAll.filter(x => x.activo).map(x => ({ nombre: x.nombre, puesto: x.puesto, reporta: x.reporta }));
+    tareas = tareasDe_(ss, u, usersAll, sh.conteoEv, Date.now());
+    incidencias = incidenciasDe_(ss, u, today);
+    equipoAvisos_(u, tareas, incidencias).forEach(a => salud.push(a));
+  } catch (eEq) { equipo = equipo || []; }
   let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }
 
   const out = {
-    ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u) }, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
+    ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u), puesto: u.puesto || '' }, equipo: equipo, tareas: tareas, incidencias: incidencias, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
     items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
     rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
     tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff, rentasSug: sh.rentasSug || { empresas: [], barcos: [] },
@@ -1640,7 +1653,7 @@ function eventualesReport(pin, desde, hasta) {
 /** Pure: Usuarios rows → [{nombre, rol, activo}] (no PIN). */
 function usersFromRows_(rows) {
   return (rows || []).filter(r => String(r[0] === undefined || r[0] === null ? '' : r[0]).trim() !== '')
-    .map(r => ({ nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', activo: notNo_(r[3]) }));
+    .map(r => ({ nombre: String(r[0]).trim(), rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', activo: notNo_(r[3]), puesto: puestoNorm_(r[4]), reporta: String(r[5] === undefined || r[5] === null ? '' : r[5]).trim() }));
 }
 /**
  * Pure: validates one user edit against the current Usuarios rows (raw, with PIN). input = {nombre, pinNuevo?, rol, activo, original?}; actor = {nombre, rol}.
@@ -1659,11 +1672,14 @@ function validateUser_(input, rows, actor) {
   const pinIn = input.pinNuevo === undefined || input.pinNuevo === null ? '' : String(input.pinNuevo).trim();
   const isNew = !String(input.original === undefined || input.original === null ? '' : input.original).trim();
   let idx = -1, dup = false;
+  // round 86: Puesto (job title) and Reporta a (boss). undefined = keep the stored value (edit) / blank (new).
+  const pIn = input.puesto === undefined || input.puesto === null ? undefined : String(input.puesto).trim();
+  if (pIn && !puestoNorm_(pIn)) throw new Error('Puesto inválido');
   if (isNew) {
     idx = find(nombre);
     if (idx >= 0) {
       const r = rows[idx];
-      if (pinIn && pinStr_(r[1]) === pinIn && /^a/i.test(String(r[2])) === (rol === 'admin') && notNo_(r[3]) === (input.activo === undefined ? true : !!input.activo)) dup = true;
+      if (pinIn && pinStr_(r[1]) === pinIn && /^a/i.test(String(r[2])) === (rol === 'admin') && notNo_(r[3]) === (input.activo === undefined ? true : !!input.activo) && (pIn === undefined || puestoNorm_(r[4]) === puestoNorm_(pIn))) dup = true;
       else throw new Error('Ya existe un usuario con ese nombre');
     }
   } else {
@@ -1672,6 +1688,16 @@ function validateUser_(input, rows, actor) {
     if (low(nombre) !== low(rows[idx][0])) throw new Error('No se puede cambiar el nombre');
   }
   const activo = input.activo === undefined ? true : (input.activo === true || input.activo === 'sí' || input.activo === 'si' || input.activo === 'true');
+  const puesto = pIn === undefined ? (idx >= 0 ? puestoNorm_(rows[idx][4]) : '') : puestoNorm_(pIn);
+  let reporta = input.reporta === undefined || input.reporta === null ? (idx >= 0 ? String(rows[idx][5] || '').trim() : '') : String(input.reporta).replace(/\s+/g, ' ').trim();
+  if (reporta) {
+    const ri = find(reporta);
+    if (ri < 0 || !notNo_(rows[ri][3])) throw new Error('El jefe debe ser un usuario activo');
+    reporta = String(rows[ri][0]).trim();
+    if (low(reporta) === low(nombre)) throw new Error('Nadie puede reportarse a sí mismo');
+    const seen = {}; let cur = ri;
+    while (cur >= 0 && !seen[cur]) { seen[cur] = 1; if (low(rows[cur][0]) === low(nombre)) throw new Error('Eso crearía un ciclo en la jerarquía'); const up = String(rows[cur][5] || '').trim(); cur = up ? find(up) : -1; }
+  }
   if (isNew && !pinIn) throw new Error('El PIN debe tener 4 dígitos');
   if (pinIn && !/^\d{4}$/.test(pinIn)) throw new Error('El PIN debe tener 4 dígitos');
   const effective = pinIn || (idx >= 0 ? pinStr_(rows[idx][1]) : '');
@@ -1682,7 +1708,7 @@ function validateUser_(input, rows, actor) {
   const after = rows.map((r, i) => i === idx ? { rol: rol, activo: activo } : { rol: /^a/i.test(String(r[2])) ? 'admin' : 'op', activo: notNo_(r[3]), blank: low(r[0]) === '' });
   if (idx < 0) after.push({ rol: rol, activo: activo });
   if (!after.some(x => !x.blank && x.activo && x.rol === 'admin')) throw new Error('Debe quedar al menos un admin activo');
-  return { create: idx < 0, dup: dup, idx: idx, nombre: idx >= 0 && !isNew ? String(rows[idx][0]).trim() : nombre, rol: rol, activo: activo, pin: pinIn, pinChanged: !!pinIn && !dup };
+  return { create: idx < 0, dup: dup, idx: idx, nombre: idx >= 0 && !isNew ? String(rows[idx][0]).trim() : nombre, rol: rol, activo: activo, pin: pinIn, pinChanged: !!pinIn && !dup, puesto: puesto, reporta: reporta };
 }
 function adminOnly_(pin) {
   const u = auth_(pin);
@@ -1703,9 +1729,9 @@ function saveUser(pin, p) {
     if (!v.dup) {
       const row = v.create ? Math.max(sh.getLastRow(), 1) + 1 : v.idx + 2;
       if (v.create || v.pinChanged) sh.getRange(row, 2).setNumberFormat('@');
-      if (v.create) sh.getRange(row, 1, 1, 4).setValues([[v.nombre, v.pin, v.rol, v.activo ? 'sí' : 'no']]);
+      if (v.create) sh.getRange(row, 1, 1, 6).setValues([[v.nombre, v.pin, v.rol, v.activo ? 'sí' : 'no', v.puesto, v.reporta]]);
       else {
-        sh.getRange(row, 3, 1, 2).setValues([[v.rol, v.activo ? 'sí' : 'no']]);
+        sh.getRange(row, 3, 1, 4).setValues([[v.rol, v.activo ? 'sí' : 'no', v.puesto, v.reporta]]);
         if (v.pinChanged) sh.getRange(row, 2).setValue(v.pin);
       }
     }
@@ -2766,6 +2792,373 @@ function guardarReunion(pin, lunes, notas, acuerdos) {
   const l = rptWeek_(lunes), n = String(notas || '').slice(0, 5000), a = String(acuerdos || '').slice(0, 5000);
   return withLock_(() => { const ss = ss_(); rptSave_(ss, l, { notas: n, acuerdos: a }); return { ok: true, notas: n, acuerdos: a }; });
 }
+// ---------------- Round 86: puestos, jerarquía, tareas e incidencias ----------------
+const PUESTOS = ['director', 'comercial', 'coordinador', 'asistente', 'administracion'];
+const INC_PUESTOS_ = ['director', 'comercial', 'coordinador']; // who can create / edit / resolve incidencias in the app (asistente reports through FareHarbor)
+const TAREAS_TAB = 'Tareas', TAREAS_HEADERS = ['ID', 'Tipo', 'Nombre', 'Persona', 'Creada por', 'Creada', 'Vence', 'Repetir', 'Hora', 'Estado', 'Hecha', 'Hecha por', 'Anulado', 'Motivo', 'ID cliente'];
+const HECHAS_TAB = 'Tareas hechas', HECHAS_HEADERS = ['Tarea ID', 'Periodo', 'Hecha', 'Por', 'ID cliente', 'Anulado', 'Anulado por'];
+const TAR_DOW_ = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+const TAR_OFF_ = 5 * 3600000; // Cancún = UTC−5 all year
+const MIG_R86_PUE = 'MIG_R86_PUE', MIG_R86_TAR = 'MIG_R86_TAR';
+const lowN_ = s => String(s === undefined || s === null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/** Pure: 'Director' / 'administración' → canonical puesto or '' */
+function puestoNorm_(v) { const s = lowN_(v); return PUESTOS.indexOf(s) >= 0 ? s : ''; }
+/**
+ * Pure: names below `nombre` in the "Reporta a" tree (active users only, never the person). A director sees everyone. users = usersFromRows_() output.
+ * Names are compared ignoring case and accents. Cycle-safe.
+ */
+function subordinados_(users, nombre) {
+  const act = (users || []).filter(u => u && u.activo !== false), k = lowN_(nombre);
+  const me = act.find(u => lowN_(u.nombre) === k);
+  if (me && me.puesto === 'director') return act.filter(u => u !== me).map(u => u.nombre);
+  const out = [], seen = {}; seen[k] = 1; let frontier = [k];
+  while (frontier.length) {
+    const next = [];
+    act.forEach(u => { const j = lowN_(u.nombre), b = lowN_(u.reporta); if (b && frontier.indexOf(b) >= 0 && !seen[j]) { seen[j] = 1; out.push(u.nombre); next.push(j); } });
+    frontier = next;
+  }
+  return out;
+}
+const incPuede_ = u => !!u && INC_PUESTOS_.indexOf(puestoNorm_(u.puesto)) >= 0;
+/** Pure: can this user SEE the incidencias (the editing set + administración, read-only) */
+const incVe_ = u => incPuede_(u) || (!!u && puestoNorm_(u.puesto) === 'administracion');
+
+// ---- Tareas: pure helpers ----
+const ymdAdd_ = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const ymdDow_ = ymd => (new Date(ymd + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = lunes
+const ymdOfMs_ = ms => new Date(ms - TAR_OFF_).toISOString().slice(0, 10);
+/** Pure: 'diario' | 'semanal:domingo' | 'mensual:15' → {k, dow?, dia?} or null */
+function repetirParse_(s) {
+  s = lowN_(s);
+  if (s === 'diario') return { k: 'diario' };
+  let m = /^semanal:([a-z]+)$/.exec(s);
+  if (m) { const i = TAR_DOW_.indexOf(m[1]); return i >= 0 ? { k: 'semanal', dow: i } : null; }
+  m = /^mensual:(\d{1,2})$/.exec(s);
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 31) return { k: 'mensual', dia: Number(m[1]) };
+  return null;
+}
+/** Pure: canonical text of a repetition ('' when invalid) */
+function repetirNorm_(s) { const r = repetirParse_(s); return !r ? '' : r.k === 'diario' ? 'diario' : r.k === 'semanal' ? 'semanal:' + TAR_DOW_[r.dow] : 'mensual:' + r.dia; }
+/**
+ * Pure: current period of a responsabilidad at nowMs (Cancún). → {periodo, dueDay}. diario: the day. semanal: the MONDAY of the week (due on the chosen weekday).
+ * mensual: 'yyyy-MM' (due on that day of the month, clamped to the month length).
+ */
+function tareaPeriodo_(repetir, nowMs) {
+  const r = repetirParse_(repetir), today = ymdOfMs_(nowMs);
+  if (!r) return null;
+  if (r.k === 'diario') return { periodo: today, dueDay: today };
+  if (r.k === 'semanal') { const mon = ymdAdd_(today, -ymdDow_(today)); return { periodo: mon, dueDay: ymdAdd_(mon, r.dow) }; }
+  const ym = today.slice(0, 7), len = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+  return { periodo: ym, dueDay: ym + '-' + String(Math.min(r.dia, len)).padStart(2, '0') };
+}
+/** Pure: due moment (ms) of a day + optional 'HH:mm' (no hour = end of that day) */
+const tareaDueMs_ = (dueDay, hora) => Date.parse(dueDay + 'T' + (/^\d{2}:\d{2}$/.test(String(hora || '')) ? hora + ':00' : '23:59:59') + '-05:00');
+/** Pure: is this period string valid for the repetition kind? */
+const periodoOk_ = (repetir, p) => { const r = repetirParse_(repetir); p = String(p || ''); return !!r && (r.k === 'mensual' ? /^\d{4}-\d{2}$/.test(p) : /^\d{4}-\d{2}-\d{2}$/.test(p)); };
+const esInventario_ = t => lowN_(t.nombre) === 'inventario completo' && t.repetir.indexOf('semanal') === 0;
+
+/**
+ * Pure: validates the payload of addTarea. users = usersFromRows_(); actor = {nombre}. → normalized {tipo, nombre, persona, vence, repetir, hora}; throws a Spanish message.
+ * Anyone creates tasks for themselves; a user creates them for people in subordinados_; a director for everyone.
+ */
+function validateTarea_(p, users, actor) {
+  p = p || {};
+  const tipo = lowN_(p.tipo) === 'responsabilidad' ? 'responsabilidad' : lowN_(p.tipo) === 'tarea' || !p.tipo ? 'tarea' : '';
+  if (!tipo) throw new Error('Tipo inválido');
+  const nombre = String(p.nombre === undefined || p.nombre === null ? '' : p.nombre).replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!nombre) throw new Error('Escribe el nombre de la tarea');
+  const target = String(p.persona === undefined || p.persona === null || p.persona === '' ? actor.nombre : p.persona).trim();
+  const u = (users || []).find(x => x.activo !== false && lowN_(x.nombre) === lowN_(target));
+  if (!u) throw new Error('Elige a una persona del equipo');
+  if (lowN_(u.nombre) !== lowN_(actor.nombre) && subordinados_(users, actor.nombre).map(lowN_).indexOf(lowN_(u.nombre)) < 0) throw new Error('Solo puedes asignar tareas a ti y a tu equipo');
+  const hora = String(p.hora === undefined || p.hora === null ? '' : p.hora).trim();
+  if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Error('Hora inválida (HH:mm)');
+  let vence = '', repetir = '';
+  if (tipo === 'tarea') {
+    vence = String(p.vence || '').trim();
+    if (vence && !validYmd_(vence)) throw new Error('Fecha inválida');
+  } else {
+    repetir = repetirNorm_(p.repetir);
+    if (!repetir) throw new Error('Elige cada cuánto se repite');
+  }
+  return { tipo: tipo, nombre: nombre, persona: u.nombre, vence: vence, repetir: repetir, hora: hora };
+}
+/** Pure: can `actor` touch (complete / annul) a task row? complete: the person, the creator or someone above; annul: the creator or someone above (never the person alone, unless they made it). */
+function tareaPuede_(users, actor, t, accion) {
+  const me = lowN_(actor.nombre), above = subordinados_(users, actor.nombre).map(lowN_).indexOf(lowN_(t.persona)) >= 0, creator = lowN_(t.por) === me;
+  return accion === 'anular' ? (creator || above) : (lowN_(t.persona) === me || creator || above);
+}
+/**
+ * Pure: Tareas rows (+ Tareas hechas rows) → items with the state of the CURRENT period at nowMs. Annulled rows are out.
+ * item = {id, tipo, nombre, persona, por, vence, repetir, hora, periodo, due ('yyyy-MM-dd[ HH:mm]'), done, doneAt ('yyyy-MM-dd HH:mm'), doneBy, vencida, auto}
+ * tarea: vencida = not done and Vence < today; done tareas show only on the day they were done. responsabilidad: state of its period; vencida = not done and the due moment (day + Hora, else end of day) passed.
+ * "Inventario completo" (semanal) is marked done by itself when a full stock count exists from 6 h before its due moment (conteoEv = events of conteoEventos_: {mot, fecha, reg (ms | ISO | Date), por}).
+ */
+function tareasItems_(rows, hechas, nowMs, conteoEv) {
+  const today = ymdOfMs_(nowMs), hecBy = {}, ts = v => v instanceof Date ? v.getTime() : (v === '' || v === undefined || v === null ? NaN : (typeof v === 'number' ? v : Date.parse(v)));
+  const stamp = ms => isNaN(ms) ? '' : new Date(ms - TAR_OFF_).toISOString().slice(0, 16).replace('T', ' ');
+  (hechas || []).forEach(h => { if (h[0] === '' || yes_(h[5])) return; hecBy[String(h[0]) + '|' + String(ymd_(h[1]))] = h; });
+  const out = [];
+  (rows || []).forEach(r => {
+    if (r[0] === '' || yes_(r[12])) return;
+    const t = { id: String(r[0]), tipo: lowN_(r[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea', nombre: String(r[2] || ''), persona: String(r[3] || ''), por: String(r[4] || ''), vence: ymd_(r[6]), repetir: repetirNorm_(r[7]), hora: hhmmCell_(r[8]), periodo: '', due: '', done: false, doneAt: '', doneBy: '', vencida: false, auto: false };
+    if (t.tipo === 'tarea') {
+      t.done = lowN_(r[9]) === 'hecha';
+      const dm = ts(r[10]);
+      if (t.done) { t.doneAt = stamp(dm); t.doneBy = String(r[11] || ''); if (t.doneAt.slice(0, 10) !== today) return; }
+      t.due = t.vence; t.vencida = !t.done && !!t.vence && t.vence < today;
+    } else {
+      const pp = tareaPeriodo_(t.repetir, nowMs); if (!pp) return;
+      t.periodo = pp.periodo; t.due = pp.dueDay + (t.hora ? ' ' + t.hora : '');
+      const dueMs = tareaDueMs_(pp.dueDay, t.hora), h = hecBy[t.id + '|' + pp.periodo];
+      if (h) { t.done = true; t.doneAt = stamp(ts(h[2])); t.doneBy = String(h[3] || ''); }
+      else if (esInventario_(t)) {
+        let best = null;
+        (conteoEv || []).forEach(e => {
+          if (String(e.mot) !== 'Inventario completo') return;
+          const ms = ts(e.reg), timed = !isNaN(ms), fe = e.fecha ? String(e.fecha).slice(0, 10) : '';
+          const ok = timed ? ms >= dueMs - 6 * 3600000 && ms <= nowMs : (fe && fe >= pp.dueDay && fe <= today);
+          if (ok && (!best || (timed ? ms : 0) >= best.ms)) best = { ms: timed ? ms : Date.parse(fe + 'T12:00:00-05:00'), por: String(e.por || '') };
+        });
+        if (best) { t.done = true; t.auto = true; t.doneAt = stamp(best.ms); t.doneBy = best.por; }
+      }
+      t.vencida = !t.done && nowMs > dueMs;
+    }
+    out.push(t);
+  });
+  return out;
+}
+
+// ---- Tareas: sheet access ----
+function tareasTab_(ss) {
+  const fresh = !sheetByName_(ss, TAREAS_TAB), sh = sheet_(ss, TAREAS_TAB, TAREAS_HEADERS);
+  if (fresh) { try { [6, 8].forEach(c => sh.getRange(2, c, 1000, 1).setNumberFormat('@')); } catch (e) {} } // Vence / Hora stay text
+  return sh;
+}
+function hechasTab_(ss) {
+  const fresh = !sheetByName_(ss, HECHAS_TAB), sh = sheet_(ss, HECHAS_TAB, HECHAS_HEADERS);
+  if (fresh) { try { sh.getRange(2, 2, 2000, 1).setNumberFormat('@'); } catch (e) {} } // Periodo stays text ('2026-12' would become a date)
+  return sh;
+}
+/** Reads a tab only when it exists (getData never creates tabs) */
+function readOpt_(ss, name, headers) { return sheetByName_(ss, name) ? readTab_(ss, name, headers) : []; }
+const tareaId_ = () => 'TA' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+/** getData part: the user's own items + the items of their subordinados (director: everyone) */
+function tareasDe_(ss, u, users, conteoEv, nowMs) {
+  const rows = readOpt_(ss, TAREAS_TAB, TAREAS_HEADERS);
+  if (!rows.length) return [];
+  const ok = {}; ok[lowN_(u.nombre)] = 1; subordinados_(users, u.nombre).forEach(n => { ok[lowN_(n)] = 1; });
+  return tareasItems_(rows.filter(r => ok[lowN_(r[3])]), readOpt_(ss, HECHAS_TAB, HECHAS_HEADERS), nowMs, conteoEv);
+}
+function addTarea(pin, p) {
+  const u = auth_(pin);
+  return withLock_(() => {
+    const ss = ss_(), users = usersFromRows_(usersRows_(ss, false)), f = validateTarea_(p, users, u);
+    const sh = tareasTab_(ss), cid = cidOf_((p || {}).cid);
+    const r0 = cidRow_(sh, 15, cid);
+    if (r0) return { ok: true, id: String(sh.getRange(r0, 1).getValue()), dup: true };
+    const id = tareaId_();
+    sh.appendRow([id, f.tipo, f.nombre, f.persona, u.nombre, new Date(), f.vence, f.repetir, f.hora, f.tipo === 'tarea' ? 'pendiente' : '', '', '', '', '', cid]);
+    return { ok: true, id: id };
+  });
+}
+/** p = {id, hecho (default true), periodo?, cid}. tarea → Estado hecha / pendiente. responsabilidad → one row in Tareas hechas for the period (hecho false annuls that row). Idempotent. */
+function completarTarea(pin, p) {
+  const u = auth_(pin);
+  p = p || {};
+  return withLock_(() => {
+    const ss = ss_(), sh = tareasTab_(ss), r = cidRow_(sh, 1, String(p.id || ''));
+    if (!r) throw new Error('No encontré la tarea');
+    const row = sh.getRange(r, 1, 1, TAREAS_HEADERS.length).getValues()[0];
+    if (yes_(row[12])) throw new Error('Esa tarea ya fue anulada');
+    const users = usersFromRows_(usersRows_(ss, false)), t = { persona: String(row[3] || ''), por: String(row[4] || '') };
+    if (!tareaPuede_(users, u, t, 'completar')) throw new Error('No puedes marcar esta tarea');
+    const hecho = p.hecho === undefined ? true : !!p.hecho, now = new Date();
+    if (lowN_(row[1]) !== 'responsabilidad') {
+      const ya = lowN_(row[9]) === 'hecha';
+      if (hecho === ya) return { ok: true, dup: true };
+      if (hecho) sh.getRange(r, 10, 1, 3).setValues([['hecha', now, u.nombre]]); else sh.getRange(r, 10, 1, 3).setValues([['pendiente', '', '']]);
+      return { ok: true };
+    }
+    const rep = repetirNorm_(row[7]), pp = tareaPeriodo_(rep, now.getTime());
+    if (!pp) throw new Error('Repetición inválida');
+    const periodo = periodoOk_(rep, p.periodo) && String(p.periodo) <= pp.periodo ? String(p.periodo) : pp.periodo;
+    const hs = hechasTab_(ss), cid = cidOf_(p.cid);
+    ensureCidCol_(hs, HECHAS_HEADERS);
+    if (cid && cidRow_(hs, 5, cid)) return { ok: true, dup: true };
+    const n = hs.getLastRow() - 1, rows = n >= 1 ? hs.getRange(2, 1, n, HECHAS_HEADERS.length).getValues() : [];
+    const idx = rows.findIndex(h => String(h[0]) === String(row[0]) && String(ymd_(h[1])) === periodo && !yes_(h[5]));
+    if (hecho) {
+      if (idx >= 0) return { ok: true, dup: true };
+      hs.appendRow([String(row[0]), periodo, now, u.nombre, cid, '', '']);
+    } else {
+      if (idx < 0) return { ok: true, dup: true };
+      hs.getRange(idx + 2, 6, 1, 2).setValues([['sí', u.nombre]]);
+    }
+    return { ok: true, periodo: periodo };
+  });
+}
+/** The creator or someone above; the reason is required; annulling twice is a no-op. Nothing is deleted. */
+function anularTarea(pin, id, motivo) {
+  const u = auth_(pin), why = clean_(motivo, 300) || 'Anulada';
+  return withLock_(() => {
+    const ss = ss_(), sh = tareasTab_(ss), r = cidRow_(sh, 1, String(id || ''));
+    if (!r) throw new Error('No encontré la tarea');
+    const row = sh.getRange(r, 1, 1, TAREAS_HEADERS.length).getValues()[0];
+    if (yes_(row[12])) return { ok: true, dup: true };
+    if (!tareaPuede_(usersFromRows_(usersRows_(ss, false)), u, { persona: String(row[3] || ''), por: String(row[4] || '') }, 'anular')) throw new Error('Solo quien la creó o su jefe puede anularla');
+    sh.getRange(r, 13, 1, 2).setValues([['sí', why + ' · ' + u.nombre]]);
+    return { ok: true };
+  });
+}
+
+// ---- One-time migrations (guards in Script Properties; called from rebuildPrep_) ----
+/** Pure: Usuarios rows → [{i, puesto, reporta}] for the rows whose Puesto cell is empty: Omri → director; Jesus / Jesús and Carlos Navarro → coordinador, Reporta a Omri (when the cell is empty). */
+function planPuestosR86_(rows) {
+  const omri = (rows || []).find(r => lowN_(r[0]) === 'omri'), set = [];
+  (rows || []).forEach((r, i) => {
+    const k = lowN_(r[0]); if (!k || puestoNorm_(r[4])) return;
+    if (k === 'omri') set.push({ i: i, puesto: 'director', reporta: String(r[5] || '').trim() });
+    else if (k === 'jesus' || k === 'carlos navarro') set.push({ i: i, puesto: 'coordinador', reporta: String(r[5] || '').trim() || (omri ? String(omri[0]).trim() : '') });
+  });
+  return set;
+}
+function migratePuestosR86_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R86_PUE) === '1') return { skipped: true };
+  const sh = ensureUsuarios_(ss), n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, USR_HEADERS.length).getValues() : [];
+  const set = planPuestosR86_(rows);
+  set.forEach(x => sh.getRange(x.i + 2, 5, 1, 2).setValues([[x.puesto, x.reporta]]));
+  if (set.length) bumpMapVer_();
+  props.setProperty(MIG_R86_PUE, '1');
+  return { set: set.length };
+}
+/** Seed (only when Tareas is empty and Jesús exists as a user): Inventario completo (semanal domingo 17:00), Revisar bitácoras del día (diario 21:00). */
+function migrateTareasSeedR86_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R86_TAR) === '1') return { skipped: true };
+  const jes = usersFromRows_(usersRows_(ss, true)).find(x => x.activo && lowN_(x.nombre) === 'jesus');
+  if (!jes) return { waiting: true };
+  const sh = tareasTab_(ss);
+  if (sh.getLastRow() >= 2) { props.setProperty(MIG_R86_TAR, '1'); return { skipped: true }; }
+  const now = new Date();
+  sh.appendRow(['TA-seed-inventario', 'responsabilidad', 'Inventario completo', jes.nombre, 'Seed R86', now, '', 'semanal:domingo', '17:00', '', '', '', '', '', 'seed-r86-inv']);
+  sh.appendRow(['TA-seed-bitacoras', 'responsabilidad', 'Revisar bitácoras del día', jes.nombre, 'Seed R86', now, '', 'diario', '21:00', '', '', '', '', '', 'seed-r86-bit']);
+  props.setProperty(MIG_R86_TAR, '1');
+  bumpDataVer_();
+  return { seeded: 2 };
+}
+
+// ---- Incidencias (API; the tab, the pure helpers and the FareHarbor sync live in Code.gs) ----
+function incPersonas_(v) { try { const a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(x => String(x)).filter(Boolean) : []; } catch (e) { return []; } }
+/** Pure: Incidencias rows → items for getData (annulled rows out; last 120 days or still pendiente). */
+function incidenciasFromRows_(rows, today) {
+  const lim = ymdAdd_(today, -120), out = [];
+  (rows || []).forEach(r => {
+    if (r[0] === '' || yes_(r[15])) return;
+    const fecha = ymd_(r[4]), estado = lowN_(r[12]) === 'resuelta' ? 'resuelta' : 'pendiente';
+    if (estado === 'resuelta' && fecha && fecha < lim) return;
+    const c = r[10] === '' || r[10] === null || r[10] === undefined ? null : Number(r[10]);
+    out.push({ id: String(r[0]), creada: r[1] instanceof Date ? fmtDate_(r[1], 'yyyy-MM-dd HH:mm') : String(r[1] || ''), origen: lowN_(r[2]) === 'fareharbor' ? 'fareharbor' : 'app', av: String(r[3] || ''), fecha: fecha, item: String(r[5] || ''), texto: String(r[6] || ''),
+      personas: incPersonas_(r[7]), por: String(r[8] || ''), resolucion: String(r[9] || ''), costo: c !== null && isFinite(c) ? c : null, cobrar: String(r[11] || ''), estado: estado,
+      resuelta: r[13] instanceof Date ? fmtDate_(r[13], 'yyyy-MM-dd HH:mm') : String(r[13] || ''), resueltaPor: String(r[14] || ''), foto: String(r[19] || ''), cid: String(r[18] || '') });
+  });
+  return out;
+}
+function incidenciasDe_(ss, u, today) {
+  if (!incVe_(u)) return [];
+  const rows = readOpt_(ss, INC_TAB, INC_HEADERS);
+  return rows.length ? incidenciasFromRows_(rows, today) : [];
+}
+/** Pure: validates addIncidencia. → {av, texto, personas[], img}; throws a Spanish message. */
+function normIncidencia_(p) {
+  p = p || {};
+  const texto = clean_(String(p.texto === undefined || p.texto === null ? '' : p.texto).replace(/\s+/g, ' '), 1500);
+  if (!texto) throw new Error('Escribe qué pasó');
+  const personas = []; (Array.isArray(p.personas) ? p.personas : []).forEach(x => { const n = clean_(x, 60); if (n && personas.indexOf(n) < 0 && personas.length < 12) personas.push(n); });
+  return { av: String(p.av === undefined || p.av === null ? '' : p.av).trim(), texto: texto, personas: personas, img: typeof p.img === 'string' && p.img.indexOf('data:image/') === 0 ? p.img : '' };
+}
+function incAuth_(pin) {
+  const u = auth_(pin);
+  if (!incPuede_(u)) throw new Error('Tu puesto no puede registrar incidencias');
+  return u;
+}
+function saveIncImg_(dataUrl, id) {
+  const m = /^data:(image\/[a-z]+);base64,(.+)$/i.exec(String(dataUrl || ''));
+  if (!m) return '';
+  const it = DriveApp.getFoldersByName(INC_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(INC_FOLDER);
+  return folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], id + '.jpg')).getUrl();
+}
+function addIncidencia(pin, p) {
+  const u = incAuth_(pin), f = normIncidencia_(p);
+  return withLock_(() => {
+    const ss = ss_(), sh = incTab_(ss), cid = cidOf_((p || {}).cid);
+    const r0 = cidRow_(sh, 19, cid);
+    if (r0) return { ok: true, id: String(sh.getRange(r0, 1).getValue()), dup: true };
+    let fecha = today_(), item = '';
+    if (f.av) {
+      const sal = readTab_(ss, 'Salidas', SAL_HEADERS).find(r => String(r[0]) === f.av);
+      if (!sal) throw new Error('No encontré la salida');
+      fecha = fmtDate_(sal[6], 'yyyy-MM-dd') || ymd_(sal[4]); item = String(sal[2] || '');
+    }
+    const now = new Date(), id = incId_();
+    let url = ''; if (f.img) { try { url = saveIncImg_(f.img, id); } catch (e) { logError_(ss, 'foto incidencia', e, id); } }
+    sh.appendRow([id, now, 'app', f.av, fecha, item, f.texto, JSON.stringify(f.personas), u.nombre, '', '', '', 'pendiente', '', '', '', '', '', cid, url]);
+    return { ok: true, id: id };
+  });
+}
+/** p = {id, personas?, resolucion?, costo? (number | ''), cobrar? (name | '')}: only the keys sent are changed. */
+function editIncidencia(pin, p) {
+  incAuth_(pin); p = p || {};
+  return withLock_(() => {
+    const ss = ss_(), sh = incTab_(ss), r = cidRow_(sh, 1, String(p.id || ''));
+    if (!r) throw new Error('No encontré la incidencia');
+    const row = sh.getRange(r, 1, 1, INC_HEADERS.length).getValues()[0];
+    if (yes_(row[15])) throw new Error('Esa incidencia ya fue anulada');
+    if (p.personas !== undefined) { const f = normIncidencia_({ texto: 'x', personas: p.personas }); sh.getRange(r, 8).setValue(JSON.stringify(f.personas)); }
+    if (p.resolucion !== undefined) sh.getRange(r, 10).setValue(clean_(p.resolucion, 1500));
+    if (p.costo !== undefined) {
+      const c = p.costo === '' || p.costo === null ? '' : Number(p.costo);
+      if (c !== '' && (!isFinite(c) || c < 0)) throw new Error('Costo inválido');
+      sh.getRange(r, 11).setValue(c);
+    }
+    if (p.cobrar !== undefined) sh.getRange(r, 12).setValue(clean_(p.cobrar, 60));
+    return { ok: true };
+  });
+}
+function resolverIncidencia(pin, id) {
+  const u = incAuth_(pin);
+  return withLock_(() => {
+    const ss = ss_(), sh = incTab_(ss), r = cidRow_(sh, 1, String(id || ''));
+    if (!r) throw new Error('No encontré la incidencia');
+    const row = sh.getRange(r, 1, 1, INC_HEADERS.length).getValues()[0];
+    if (yes_(row[15])) throw new Error('Esa incidencia ya fue anulada');
+    if (lowN_(row[12]) === 'resuelta') return { ok: true, dup: true };
+    sh.getRange(r, 13, 1, 3).setValues([['resuelta', new Date(), u.nombre]]);
+    return { ok: true };
+  });
+}
+function anularIncidencia(pin, id, motivo) {
+  const u = incAuth_(pin), why = clean_(motivo, 300);
+  if (!why) throw new Error('Escribe el motivo de la anulación');
+  return withLock_(() => {
+    const ss = ss_(), sh = incTab_(ss), r = cidRow_(sh, 1, String(id || ''));
+    if (!r) throw new Error('No encontré la incidencia');
+    if (yes_(sh.getRange(r, 16).getValue())) return { ok: true, dup: true };
+    sh.getRange(r, 16, 1, 2).setValues([['sí', why + ' · ' + u.nombre]]);
+    return { ok: true };
+  });
+}
+/** Pure: salud entries for ONE user: own overdue tasks; for director / coordinador, new incidencias that came from FareHarbor and still have nobody assigned. */
+function equipoAvisos_(u, tareas, incs) {
+  const out = [], me = lowN_(u.nombre), n = (tareas || []).filter(t => t.vencida && lowN_(t.persona) === me).length;
+  if (n) out.push({ nivel: 'warn', tipo: 'tareas', texto: n + (n === 1 ? ' tarea vencida' : ' tareas vencidas'), rol: 'todos' });
+  if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && x.estado === 'pendiente' && !x.personas.length) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
+  return out;
+}
+
 if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
@@ -2776,3 +3169,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   ajusteFila_, ajncSolicitudes_, pedirAjusteNC, autorizarAjusteNC, mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
   reporteSemanal, cerrarReporte, reabrirReporte, guardarReunion
 };
+if (typeof module !== 'undefined') Object.assign(module.exports, { PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });

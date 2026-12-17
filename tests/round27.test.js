@@ -238,7 +238,7 @@ test('client pure helpers: cfgChanges per section, cfgCode6, cfgOk (token + expi
   assert.deepStrictEqual(['tipo', 'campo', 'rol', 'item', 'x'].map(U.cfgSecOf), ['tipos', 'campos', 'roles', 'items', '']);
 });
 test('client wiring: Más row only for cfgAv (not for other admins), lock screen, sections, search, edit sheets, Historial/Revertir, token on writes, Conceptos redirect, Por configurar link', () => {
-  assert.ok(/\$\{adm&&S\.cfgAv\?row\('cfgav','lock','Configuración avanzada'/.test(html), 'Más row');
+  assert.ok(/adm&&S\.cfgAv&&row\('cfgav','lock','Configuración avanzada'/.test(html), 'Más row');
   assert.ok(!/row\('conceptos','tag','Conceptos'/.test(html), 'Conceptos row moved');
   assert.ok(/S\.cfgAv=!!r\.cfgAv/.test(html) && /S\.cfgAv=!!d\.user\.cfgAv/.test(html), 'flag from login and getData');
   ['Crea el código de configuración', 'Confirma el código', 'data-cfgunlock', 'data-cfgsec=', 'data-cfgq', 'data-cfgedit=', 'data-ce=', 'data-cfgrev=', 'Historial de cambios', 'Revertir', 'Cambiar código', 'Bloquear ahora', 'Reglas generales', 'Conceptos de ajuste', 'Roles → Rol tarifa', 'Custom fields', 'Customer types']

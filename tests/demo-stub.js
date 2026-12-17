@@ -146,7 +146,7 @@ function init(){
   const buys=[
    {id:'c1',d:addDays(-6),sup:'Depósito Bacalar',lines:[{i:'cer',q:240,p:17.5},{i:'ref',q:120,p:14}],ticket:'',note:'',annulled:false,hasta:'',history:[{d:addDays(-6),a:'Registrada · Omri',r:''}]},
    {id:'c2',d:addDays(-3),sup:'Gasolinera Chetumal',lines:[{i:'gas',q:200,p:24.8}],ticket:'',note:'',annulled:false,hasta:'',history:[{d:addDays(-3),a:'Registrada · Jesús',r:''}]},
-   {id:'c3',d:addDays(-2),sup:'Súper del Lago',lines:[{i:'agu',q:144,p:9},{i:'vin',q:12,p:185}],ticket:'',note:'Para el fin de semana',annulled:false,hasta:'',history:[{d:addDays(-2),a:'Registrada · Edder',r:''}]}];
+   {id:'c3',d:addDays(-2),sup:'Súper del Lago',lines:[{i:'agu',q:144,p:9},{i:'vin',q:12,p:185}],ticket:'',note:'Para el fin de semana',annulled:false,hasta:'',history:[{d:addDays(-2),a:'Registrada · Jesús',r:''}]}];
   D.purchases=buys;
   D.moves=[];
   buys.forEach(c=>c.lines.forEach(l=>D.moves.push({d:c.d,i:l.i,q:l.q,c:l.p,t:'Compra',ref:c.sup,cid:c.id,noStock:!D.items.find(x=>x.id===l.i).controlStock})));
@@ -215,7 +215,7 @@ function init(){
            op:{compras:true,revisar:true,pagar:false,inventario:false,ajuste:false,editar:false,comida:true,ajustes:true,activos:true,config:false}};
   D.feedback=[
    {id:'F1',cid:'d1',fecha:addDays(-1)+' 18:42',usuario:'Jesús',tipo:'Error',texto:'Al abrir la bitácora de la salida de las 14:00 la lista de tripulación aparece vacía hasta que actualizo la pantalla dos veces.',pantalla:'Detalle de salida',fechaApp:addDays(-1),version:'v12',url:'https://drive.google.com/demo-captura',estado:'Nuevo',notas:''},
-   {id:'F2',cid:'d2',fecha:addDays(-2)+' 09:15',usuario:'Edder',tipo:'Sugerencia',texto:'Sería útil poder filtrar las salidas por barco.',pantalla:'Operación',fechaApp:addDays(-2),version:'v12',url:'',estado:'En curso',notas:'Lo vemos en la próxima ronda'}];
+   {id:'F2',cid:'d2',fecha:addDays(-2)+' 09:15',usuario:'Jesús',tipo:'Sugerencia',texto:'Sería útil poder filtrar las salidas por barco.',pantalla:'Operación',fechaApp:addDays(-2),version:'v12',url:'',estado:'En curso',notas:'Lo vemos en la próxima ronda'}];
   // round 20: conceptos, personal (staff) y ajustes de ejemplo (un festivo, una cancelación, un descuento y un costo "Hielo extra")
   D.conceptos=[{n:'Día festivo',t:'pago',m:150,a:true},{n:'Cancelación 50%',t:'pago',m:null,a:true},{n:'Bono',t:'pago',m:null,a:true},{n:'Descuento',t:'pago',m:null,a:true},{n:'Otro',t:'pago',m:null,a:true},
     {n:'Hielo extra',t:'costo',m:null,a:true},{n:'Gasolina extra',t:'costo',m:null,a:true},{n:'Comida tripulación',t:'costo',m:null,a:true},{n:'Reparación',t:'costo',m:null,a:true},{n:'Otro',t:'costo',m:null,a:true},{n:'Propina vieja',t:'pago',m:null,a:false}];
@@ -234,7 +234,7 @@ function init(){
 init();
 
 // round 17: users (PINs never leave the stub) + pay history for the Eventuales period view
-D.users=[{nombre:'Omri',pin:'0000',rol:'admin',activo:true},{nombre:'Carlos',pin:'1111',rol:'admin',activo:true},{nombre:'Daniel',pin:'2222',rol:'admin',activo:true},{nombre:'Jesús',pin:'3333',rol:'op',activo:true}];
+D.users=[{nombre:'Omri',pin:'0000',rol:'admin',activo:true,puesto:'director',reporta:''},{nombre:'Carlos Navarro',pin:'1111',rol:'admin',activo:true,puesto:'coordinador',reporta:'Omri'},{nombre:'Jesús',pin:'3333',rol:'op',activo:true,puesto:'coordinador',reporta:'Omri'},{nombre:'Angelica',pin:'4444',rol:'op',activo:true,puesto:'asistente',reporta:'Jesús'},{nombre:'Pedro Chan',pin:'5555',rol:'op',activo:true,puesto:'',reporta:'Jesús'},{nombre:'Ignacio Arceo',pin:'6666',rol:'op',activo:true,puesto:'',reporta:'Jesús'}];
 const who=pin=>D.users.find(u=>u.activo&&String(u.pin)===String(pin))||D.users[0];
 // ---------- configuración avanzada (demo) ----------
 const isOwner=pin=>{const u=who(pin);return u.rol==='admin'&&u.nombre==='Omri'};
@@ -257,7 +257,7 @@ function cfgSet(sec,clave,campo,valor){
   CFG.hist.push({id:++CFG.seq+10,fecha:addDays(0)+' '+hm(),por:'Omri',sec:sec,clave:clave,nombre:nombre,campo:campo,antes:String(antes),despues:String(valor),rev:true});CFG.pending=true;
   return {ok:true,changed:true,rebuildPending:true}}
 
-const usersOut=()=>D.users.map(u=>({nombre:u.nombre,rol:u.rol,activo:u.activo}));
+const usersOut=()=>D.users.map(u=>({nombre:u.nombre,rol:u.rol,activo:u.activo,puesto:u.puesto||'',reporta:u.reporta||''}));
 (function history(){
   // ~9 weeks of earlier departures per person (deterministic) → rows like the Eventuales tab: {d, av, n, r, tot}; Pagos for every completed pay week, paid 7 days after the week starts (some people still owed)
   D.evHist=[];D.pagos=[];
@@ -285,15 +285,44 @@ const RPT={closed:{},meet:{'2026-11-30':{notas:'Revisar gasolina del pontón.\nB
  view(me,l){const B=window.__DEMO_REPORT||{},cur=B.lunes,wk=[];for(let i=0;i<8;i++){const d=new Date(cur+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-7*i);const k=d.toISOString().slice(0,10);wk.push({lunes:k,label:'sem '+Number(k.slice(8))+' '+['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(k.slice(5,7))-1],estado:RPT.closed[k]?'cerrada':'abierta'})}
   l=l||cur;const m=RPT.meet[l]||{notas:'',acuerdos:''},c=RPT.closed[l],o=JSON.parse(JSON.stringify(B));o.lunes=l;o.label=(wk.find(x=>x.lunes===l)||wk[0]).label;
   o.estado=c?'cerrada':'abierta';o.cerradoPor=c?c.por:'';o.cerrado=c?c.at:'';o.notas=m.notas;o.acuerdos=m.acuerdos;o.semanas=wk;o.admin=me.rol==='admin';o.terminada=true;o.ok=true;if(c)o.gate={n:0,deps:[],ok:true,conteo:{req:false,done:true,falta:false,texto:''}};return o}};
+
+// ---------- round 86: tareas, equipo, incidencias (demo) ----------
+{
+  const low=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  D.low=low;
+  D.t86=me=>{const o=[],n=D.tareas.filter(t=>t.vencida&&low(t.persona)===low(me.nombre)).length;if(n)o.push({nivel:'warn',tipo:'tareas',texto:n+(n===1?' tarea vencida':' tareas vencidas'),rol:'todos'});
+    if(['director','coordinador'].indexOf(me.puesto)>=0)D.incs.forEach(x=>{if(x.origen==='fareharbor'&&x.estado==='pendiente'&&!x.personas.length){const d=D.deps.find(z=>z.id===x.av);o.push({nivel:'info',tipo:'incidencia',texto:'Incidencia nueva: '+(d?d.item:'general'),rol:'todos',iid:x.id})}});return o};
+  D.subs=nm=>{const me=D.users.find(u=>low(u.nombre)===low(nm));if(me&&me.puesto==='director')return D.users.filter(u=>u!==me&&u.activo).map(u=>u.nombre);const out=[],seen={};seen[low(nm)]=1;let fr=[low(nm)];while(fr.length){const nx=[];D.users.forEach(u=>{const b=low(u.reporta);if(u.activo&&b&&fr.indexOf(b)>=0&&!seen[low(u.nombre)]){seen[low(u.nombre)]=1;out.push(u.nombre);nx.push(low(u.nombre))}});fr=nx}return out};
+  const sun=(()=>{const d=new Date(addDays(0)+'T12:00:00Z'),k=(7-d.getUTCDay())%7;return addDays(k)})(), mon=(()=>{const d=new Date(addDays(0)+'T12:00:00Z'),k=(8-d.getUTCDay())%7||7;return addDays(k)})();
+  const T=(id,persona,tipo,nombre,o)=>Object.assign({id:id,tipo:tipo,nombre:nombre,persona:persona,por:'Omri',vence:'',repetir:'',hora:'',periodo:'',due:'',done:false,doneAt:'',doneBy:'',vencida:false,auto:false},o||{});
+  const R=(id,persona,nombre,rep,hora,done)=>T(id,persona,'responsabilidad',nombre,{repetir:rep,hora:hora,due:(rep==='diario'?addDays(0):rep==='semanal:domingo'?sun:mon)+(hora?' '+hora:''),done:!!done,doneAt:done?addDays(0)+' '+done:'',doneBy:done?persona:''});
+  D.tareas=[
+    T('TA1','Omri','tarea','Renovar permiso náutico de Huracán',{vence:addDays(-2),vencida:true}),
+    R('TA2','Omri','Revisar ventas del día','diario','', '08:05'),R('TA3','Omri','Revisar costos del día','diario','','08:40'),R('TA4','Omri','Revisar incidencias','diario','',''),R('TA5','Omri','Reporte semanal','semanal:lunes','10:00',''),
+    T('TA6','Omri','tarea','Pagar renta de la bodega',{vence:addDays(1)}),T('TA7','Omri','tarea','Llamar al contador',{vence:addDays(5)}),
+    R('TB1','Jesús','Inventario completo','semanal:domingo','17:00',''),R('TB2','Jesús','Revisar bitácoras del día','diario','21:00',''),
+    T('TB3','Jesús','tarea','Confirmar hielo con el proveedor',{vence:addDays(-1),vencida:true}),T('TB4','Jesús','tarea','Revisar chalecos salvavidas',{vence:addDays(3)}),
+    R('TC1','Carlos Navarro','Cerrar caja del día','diario','20:00','09:30'),T('TC2','Carlos Navarro','tarea','Cotizar pintura para El Rey',{vence:addDays(3)}),
+    R('TD1','Angelica','Confirmar reservas de mañana','diario','', '09:10'),T('TD2','Angelica','tarea','Enviar reporte de ocupación',{vence:addDays(-3),vencida:true}),T('TD3','Angelica','tarea','Actualizar lista de hoteles',{vence:addDays(4)}),
+    R('TE1','Pedro Chan','Revisar combustible de los barcos','diario','', '07:20'),
+    R('TF1','Ignacio Arceo','Lavar los chalecos','semanal:domingo','', '')
+  ];
+  D.incs=[
+    {id:'IN1',origen:'app',av:'9000',texto:'Se rompió un remo durante el tour. El cliente no tuvo problema.',personas:['Juan Pérez'],por:'Jesús',resolucion:'',costo:450,cobrar:'Juan Pérez',estado:'pendiente',creada:-1},
+    {id:'IN2',origen:'fareharbor',av:'9000',texto:'Faltó agua fría a bordo, el cliente lo comentó al bajar.',personas:[],por:'FareHarbor',resolucion:'',costo:null,cobrar:'',estado:'pendiente',creada:-1},
+    {id:'IN3',origen:'app',av:'',texto:'Golpe leve al muelle al atracar. Hay que pintar el costado.',personas:['Juan Pérez'],por:'Carlos Navarro',resolucion:'',costo:750,cobrar:'Juan Pérez',estado:'pendiente',creada:-3},
+    {id:'IN4',origen:'app',av:'9001',texto:'Marinero llegó 20 minutos tarde a la salida.',personas:['Pedro Chan'],por:'Jesús',resolucion:'Hablé con él, no se repite.',costo:null,cobrar:'',estado:'resuelta',resuelta:1,resueltaPor:'Jesús',creada:-1}
+  ];
+}
 // ---------- API ----------
 const API={
  login:(pin)=>{const u=D.users.find(x=>x.activo&&String(x.pin)===String(pin));return u?{ok:true,nombre:u.nombre,rol:u.rol,perms:D.perms,cfgAv:u.rol==='admin'&&u.nombre==='Omri'}:{ok:false}},
  getData:(pin,from,to)=>{const me=who(pin);
    const today=addDays(0);D.calls++;
    const stale=D.staleOnce;D.staleOnce=false;
-   return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri'},perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
+   return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri',puesto:me.puesto||''},equipo:D.users.filter(u=>u.activo).map(u=>({nombre:u.nombre,puesto:u.puesto||'',reporta:u.reporta||''})),tareas:D.tareas.filter(t=>[me.nombre].concat(D.subs(me.nombre)).map(D.low).indexOf(D.low(t.persona))>=0),incidencias:(['director','comercial','coordinador','administracion'].indexOf(me.puesto)>=0?D.incs.map(x=>{const d=D.deps.find(z=>z.id===x.av);const o=Object.assign({},x,{fecha:d?d.date:addDays(x.creada||0),item:d?d.item:'',resuelta:x.estado==='resuelta'?addDays(x.resuelta||0)+' 10:15':'',resueltaPor:x.resueltaPor||'',foto:'',cid:x.cid||''});o.creada=addDays(x.creada||0)+' 09:30';return o}):[]),perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
-     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar: Cerveza −60 no cuenta como costo (Jesús)',rol:'admin',k:'seed-aj-2',rw:12,rg:1}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
+     tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(D.t86(me),window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar: Cerveza −60 no cuenta como costo (Jesús)',rol:'admin',k:'seed-aj-2',rw:12,rg:1}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
  reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
  getActivos:()=>JSON.parse(JSON.stringify(window.__DEMO_ACT)),
@@ -307,6 +336,15 @@ const API={
  guardarReunion:(pin,l,n,a)=>{RPT.meet[l]={notas:n,acuerdos:a};return {ok:true,notas:n,acuerdos:a}},
  refreshFin:()=>({ran:true}),
  eventualesReport:(pin,a,b)=>evReport(a,b),
+
+ addTarea:(pin,p)=>{const me=who(pin);if(!p.nombre)throw new Error('Escribe el nombre de la tarea');const per=p.persona||me.nombre;if(D.low(per)!==D.low(me.nombre)&&D.subs(me.nombre).map(D.low).indexOf(D.low(per))<0)throw new Error('Solo puedes asignar tareas a ti y a tu equipo');
+   if(p.cid&&D.tareas.some(t=>t.cid===p.cid))return {ok:true,dup:true};D.tareas.push({id:'TN'+Date.now()%100000,cid:p.cid||'',tipo:p.tipo||'tarea',nombre:p.nombre,persona:per,por:me.nombre,vence:p.vence||'',repetir:p.repetir||'',hora:p.hora||'',periodo:'',due:'',done:false,doneAt:'',doneBy:'',vencida:false,auto:false});return {ok:true}},
+ completarTarea:(pin,p)=>{const t=D.tareas.find(x=>x.id===String(p.id));if(!t)throw new Error('No encontré la tarea');const h=p.hecho!==false;t.done=h;t.doneAt=h?addDays(0)+' '+hm():'';t.doneBy=h?who(pin).nombre:'';if(h)t.vencida=false;return {ok:true}},
+ anularTarea:(pin,id)=>{D.tareas=D.tareas.filter(x=>x.id!==String(id));return {ok:true}},
+ addIncidencia:(pin,p)=>{if(p.cid&&D.incs.some(x=>x.cid===p.cid))return {ok:true,dup:true};D.incs.unshift({id:'IN'+Date.now()%100000,cid:p.cid||'',origen:'app',av:String(p.av||''),texto:p.texto,personas:p.personas||[],por:who(pin).nombre,resolucion:'',costo:null,cobrar:'',estado:'pendiente',creada:0});return {ok:true}},
+ editIncidencia:(pin,p)=>{const x=D.incs.find(z=>z.id===p.id);if(x){['personas','resolucion','cobrar'].forEach(k=>{if(p[k]!==undefined)x[k]=p[k]});if(p.costo!==undefined)x.costo=p.costo===''?null:Number(p.costo)}return {ok:true}},
+ resolverIncidencia:(pin,id)=>{const x=D.incs.find(z=>z.id===id);if(x){x.estado='resuelta';x.resuelta=0;x.resueltaPor=who(pin).nombre}return {ok:true}},
+ anularIncidencia:(pin,id)=>{D.incs=D.incs.filter(z=>z.id!==id);return {ok:true}},
  listUsers:(pin)=>({users:usersOut()}),
  saveUser:(pin,p)=>{
    const me=who(pin);if(me.rol!=='admin')throw new Error('Solo el admin puede administrar usuarios');
@@ -318,7 +356,7 @@ const API={
    const eff=pinIn||(u?u.pin:'');
    if(act&&eff&&D.users.some(x=>x!==u&&x.activo&&String(x.pin)===eff&&!(dup&&low(x.nombre)===low(nom))))throw new Error('Ese PIN ya lo usa otro usuario');
    if(u&&low(u.nombre)===low(me.nombre)&&(!act||p.rol!=='admin'))throw new Error(!act?'No puedes desactivarte a ti mismo':'No puedes quitarte el rol de admin');
-   if(!dup){if(u){u.rol=p.rol;u.activo=act;if(pinIn)u.pin=pinIn}else D.users.push({nombre:nom,pin:pinIn,rol:p.rol,activo:act})}
+   if(!dup){if(u){u.rol=p.rol;u.activo=act;if(p.puesto!==undefined)u.puesto=p.puesto;if(p.reporta!==undefined)u.reporta=p.reporta;if(pinIn)u.pin=pinIn}else D.users.push({nombre:nom,pin:pinIn,rol:p.rol,activo:act,puesto:p.puesto||'',reporta:p.reporta||''})}
    return {ok:true,dup:dup||undefined,users:usersOut()}},
  addCompra:(pin,p)=>{const dup=D.purchases.find(x=>p.cid&&x.cid===p.cid);if(dup)return {ok:true,id:dup.id,dup:true};
    const id='c'+(D.purchases.length+1)+Date.now()%1000;

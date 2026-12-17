@@ -190,7 +190,7 @@ test('client helpers: est. when monday-est or price estimated; month chips (this
 });
 test('app wiring: Costos line "Gasolina · N L" + est., Más › Gasolina (admin), view, fetch, config input sheet', () => {
   assert.ok(/Gasolina\$\{c\.gas&&c\.gas\.l\?' · '\+num\(c\.gas\.l\)\+' L':''\}/.test(html) && /gasEst\(c\.gas\)\?' <span class="est">est\.<\/span>'/.test(html));
-  assert.ok(/adm\?row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srv\('gasolinaReport',m\.desde,m\.hasta\)/.test(html) && /gasolina:'Gasolina'/.test(html));
+  assert.ok(/adm&&row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srv\('gasolinaReport',m\.desde,m\.hasta\)/.test(html) && /gasolina:'Gasolina'/.test(html));
   assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)\/.test\(clave\)/.test(html));
   assert.ok(/gasolinaReport: gasolinaReport/.test(read('apps-script/app.gs')));
 });

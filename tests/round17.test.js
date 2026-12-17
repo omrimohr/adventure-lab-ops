@@ -114,22 +114,22 @@ test('round 17: validateUser_ — identical "add" again is an idempotent no-op (
 });
 test('round 17: usersFromRows_ never exposes the PIN; blank rows skipped; Activo parsed', () => {
   const l = J(E.usersFromRows_(rowsU().concat([['', '', '', '']])));
-  assert.deepStrictEqual(l, [{ nombre: 'Omri', rol: 'admin', activo: true }, { nombre: 'Carlos', rol: 'admin', activo: true }, { nombre: 'Jesús', rol: 'op', activo: true }, { nombre: 'Viejo', rol: 'op', activo: false }]);
+  assert.deepStrictEqual(l, [{ nombre: 'Omri', rol: 'admin', activo: true }, { nombre: 'Carlos', rol: 'admin', activo: true }, { nombre: 'Jesús', rol: 'op', activo: true }, { nombre: 'Viejo', rol: 'op', activo: false }].map(x => Object.assign(x, { puesto: '', reporta: '' }))); // round 86: puesto / reporta
   assert.ok(JSON.stringify(l).indexOf('0000') < 0);
 });
 test('round 17: saveUser / listUsers — admin role only, writes the tab, PIN stays text, retry is a no-op, response has no PINs', () => {
   const e = env(), G = e.G.ex;
-  assert.deepStrictEqual(J(G.listUsers('0000').users), [{ nombre: 'Omri', rol: 'admin', activo: true }]);
+  assert.deepStrictEqual(J(G.listUsers('0000').users), [{ nombre: 'Omri', rol: 'admin', activo: true, puesto: 'director', reporta: '' }]); // round 86: the seed row is the director
   const a = J(G.saveUser('0000', { nombre: 'Daniel', pinNuevo: '0123', rol: 'op' })); assert.ok(a.ok && !a.dup); assert.strictEqual(a.users.length, 2); assert.ok(JSON.stringify(a).indexOf('0123') < 0);
-  assert.deepStrictEqual(J(e.rows('Usuarios')[1]), ['Daniel', '0123', 'op', 'sí']);
+  assert.deepStrictEqual(J(e.rows('Usuarios')[1]).slice(0, 4), ['Daniel', '0123', 'op', 'sí']);
   const b = J(G.saveUser('0000', { nombre: 'Daniel', pinNuevo: '0123', rol: 'op' })); assert.ok(b.dup); assert.strictEqual(e.rows('Usuarios').length, 2, 'no double add');
   assert.throws(() => G.saveUser('0000', { nombre: 'daniel', pinNuevo: '9999', rol: 'op' }), /Ya existe/);
   assert.throws(() => G.listUsers('0123'), /Solo el admin/); assert.throws(() => G.saveUser('0123', { nombre: 'X', pinNuevo: '1212', rol: 'op' }), /Solo el admin/);
   G.saveUser('0000', { nombre: 'Carlos', pinNuevo: '1111', rol: 'admin' });
   G.saveUser('0000', { nombre: 'Daniel', original: 'Daniel', rol: 'admin', activo: true, pinNuevo: '2222' });
-  assert.deepStrictEqual(J(e.rows('Usuarios')[1]), ['Daniel', '2222', 'admin', 'sí']);
+  assert.deepStrictEqual(J(e.rows('Usuarios')[1]).slice(0, 4), ['Daniel', '2222', 'admin', 'sí']);
   G.saveUser('0000', { nombre: 'Daniel', original: 'Daniel', rol: 'op', activo: false });
-  assert.deepStrictEqual(J(e.rows('Usuarios')[1]), ['Daniel', '2222', 'op', 'no'], 'PIN kept when not changed');
+  assert.deepStrictEqual(J(e.rows('Usuarios')[1]).slice(0, 4), ['Daniel', '2222', 'op', 'no'], 'PIN kept when not changed');
   assert.throws(() => G.saveUser('0000', { nombre: 'Omri', original: 'Omri', rol: 'admin', activo: false }), /desactivarte/);
 });
 test('round 17: login ignores inactive users; a new user can log in; a changed PIN replaces the old', () => {
@@ -151,7 +151,7 @@ test('round 17: UI — userCheck rules; Más › Usuarios admin only; PINs never
   assert.strictEqual(U.userCheck({ nombre: 'Jesús', pin: '' }, us, 'Jesús'), null, 'editing: PIN optional');
   assert.strictEqual(U.userCheck({ nombre: 'Jesús', pin: '12' }, us, 'Jesús').f, 'pin');
   assert.strictEqual(U.screenName('mas', 'usuarios', {}), 'Usuarios');
-  assert.ok(/\$\{adm\?row\('usuarios','users','Usuarios'/.test(html), 'Más row only for admin');
+  assert.ok(/adm&&row\('usuarios','users','Usuarios'/.test(html), 'Más row only for admin');
   const usr = /\nusuarios\(\)\{[\s\S]*?\n\},\npend/.exec(html)[0];
   assert.ok(usr.indexOf('PIN ••••') > 0 && usr.indexOf('.pin') < 0 && usr.indexOf('u.pin') < 0 && usr.indexOf('class="btn') < 0);
   assert.ok(/srv\('listUsers'\)/.test(html) && /srv\('saveUser',p\)/.test(html));
