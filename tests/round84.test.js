@@ -159,20 +159,41 @@ test('transient Google error: ONE Errores row, nothing thrown, queue kept for th
   assert.strictEqual(e.fe.LockService.getScriptLock().tryLock(1), true, 'lock released');
 });
 
-test('trigger install: guarded migration in rebuildPrep_, one 1-minute finRapido trigger, never duplicated', () => {
+test('trigger install: guarded migration in rebuildPrep_, one 5-minute finRapido trigger; an older 1-minute one is deleted and replaced; never duplicated', () => {
   const e = env(), T = e.fe.ScriptApp._triggers;
-  assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1); assert.strictEqual(T[0].min, 1); assert.strictEqual(e.fe.props.MIG_R84_TRG, '1');
-  delete e.fe.props.MIG_R84_TRG; e.G.ctx.rebuildPrep_(e.ss); assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1, 'existing trigger is reused'); assert.strictEqual(e.fe.props.MIG_R84_TRG, '1');
+  assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1); assert.strictEqual(T[0].min, 5); assert.strictEqual(e.fe.props.MIG_R84_TRG, '5');
+  T.length = 0; T.push({ fn: 'finRapido', min: 1 }); T.push({ fn: 'otra', min: 15 }); e.fe.props.MIG_R84_TRG = '1'; // older install
+  e.G.ctx.rebuildPrep_(e.ss);
+  assert.deepStrictEqual(T.map(t => t.fn + ':' + t.min).sort(), ['finRapido:5', 'otra:15']); assert.strictEqual(e.fe.props.MIG_R84_TRG, '5');
+  e.G.ctx.rebuildPrep_(e.ss); assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1, 'guard: no second install');
   T.length = 0; delete e.fe.props.MIG_R84_TRG; assert.strictEqual(J(e.G.ctx.migrateTriggerRapido20261217_(e.ss)).creado, true); assert.strictEqual(T.length, 1);
-  assert.deepStrictEqual(J(e.G.ctx.migrateTriggerRapido20261217_(e.ss)), { hecho: true }); assert.strictEqual(T.length, 1);
-  // a failure is logged once and retried (guard not set)
   T.length = 0; delete e.fe.props.MIG_R84_TRG; const na = e.fe.ScriptApp.newTrigger; e.fe.ScriptApp.newTrigger = () => { throw new Error('auth'); };
   const n0 = e.rows('Errores').length; e.G.ctx.migrateTriggerRapido20261217_(e.ss); e.G.ctx.migrateTriggerRapido20261217_(e.ss);
   assert.strictEqual(e.rows('Errores').length, n0 + 1); assert.strictEqual(e.fe.props.MIG_R84_TRG, undefined); e.fe.ScriptApp.newTrigger = na;
 });
 
+test('daily budget: RAPIDO_DIA {day, ms} accumulates each run; over 20 min returns at once for the rest of the day; a new day resets', () => {
+  const e = env(); e.G.ctx.rebuildFinanzas_(); const G = e.G.ctx, hoy = G.Utilities.formatDate(new Date(), 'x', 'yyyy-MM-dd');
+  assert.deepStrictEqual(J(G.rapidoDia_('{"day":"2020-01-01","ms":5}', hoy)), { day: hoy, ms: 0 }); assert.deepStrictEqual(J(G.rapidoDia_(null, hoy)), { day: hoy, ms: 0 });
+  assert.strictEqual(e.G.ex.RAPIDO_BUDGET_MS, 1200000);
+  delete e.fe.props.RAPIDO_DIA; e.fe.props.FIN_AV_Q = JSON.stringify([avs(e)[0]]); G.finRapido();
+  const d = JSON.parse(e.fe.props.RAPIDO_DIA); assert.strictEqual(d.day, hoy); assert.ok(d.ms >= 0);
+  e.fe.props.RAPIDO_DIA = JSON.stringify({ day: hoy, ms: 1200001 }); e.fe.props.FIN_AV_Q = JSON.stringify(['1']); const c = calls(e);
+  assert.deepStrictEqual(J(G.finRapido()), { presupuesto: true }); assert.strictEqual(c.n, 0); assert.deepStrictEqual(JSON.parse(e.fe.props.FIN_AV_Q), ['1']); c.restore();
+  e.fe.props.RAPIDO_DIA = JSON.stringify({ day: '2020-01-01', ms: 9e9 }); e.fe.props.FIN_AV_Q = JSON.stringify([avs(e)[0]]);
+  assert.strictEqual(J(G.finRapido()).rapido, true, 'new day = fresh budget'); assert.strictEqual(JSON.parse(e.fe.props.RAPIDO_DIA).day, hoy);
+});
+
+test('skip when the 15-min cycle is imminent: FIN_DIRTY set and LAST_RUN older than 13 min; otherwise it runs', () => {
+  const e = env(); e.G.ctx.rebuildFinanzas_(); const G = e.G.ctx, q = JSON.stringify([avs(e)[0]]);
+  e.fe.props.FIN_DIRTY = '1'; e.fe.props.LAST_RUN = new Date(Date.now() - 14 * 60000).toISOString(); e.fe.props.FIN_AV_Q = q;
+  assert.deepStrictEqual(J(G.finRapido()), { ciclo: true }); assert.strictEqual(e.fe.props.FIN_AV_Q, q);
+  e.fe.props.LAST_RUN = new Date(Date.now() - 12 * 60000).toISOString(); assert.strictEqual(J(G.finRapido()).rapido, true, 'cycle not imminent');
+  e.fe.props.FIN_AV_Q = q; delete e.fe.props.FIN_DIRTY; e.fe.props.LAST_RUN = new Date(Date.now() - 30 * 60000).toISOString(); assert.strictEqual(J(G.finRapido()).rapido, true, 'not dirty: runs');
+});
+
 test('Sistema keys + wiring', () => {
-  ['FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG'].forEach(k => assert.ok(new RegExp("'" + k + "'").test(code.slice(code.indexOf('const SISTEMA_KEYS')).split('\n')[0]), k));
+  ['FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA'].forEach(k => assert.ok(new RegExp("'" + k + "'").test(code.slice(code.indexOf('const SISTEMA_KEYS')).split('\n')[0]), k));
   assert.ok(/finAvEncolar_\(av\.pk\)/.test(code) && /function finRapido\(\)/.test(code) && /opts\.rapido/.test(code));
   assert.ok(!/finPieza_|rebuildFinanzas_|finRapido/.test(code.slice(code.indexOf('function doPost'), code.indexOf('function rawOnly_') > 0 ? code.indexOf('function rawOnly_') : code.indexOf('function doPost') + 6000)), 'doPost does no finance work');
 });

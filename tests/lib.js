@@ -108,7 +108,7 @@ function fakeEnv(ss) {
       hasLock: () => held, releaseLock: () => { held = false; } }; } },
     ContentService: { createTextOutput: t => ({ text: t, setMimeType() { return this; } }), MimeType: { JSON: 'JSON' } },
     DriveApp: {},
-    ScriptApp: (() => { const trg = []; return { _triggers: trg, getProjectTriggers: () => trg.map(t => ({ getHandlerFunction: () => t.fn })), newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyMinutes: n => { t.min = n; return b; }, create: () => { trg.push(t); return t; } }; return b; } }; })()
+    ScriptApp: (() => { const trg = []; return { _triggers: trg, getProjectTriggers: () => trg.map(t => ({ _t: t, getHandlerFunction: () => t.fn })), deleteTrigger: x => { const i = trg.indexOf(x._t); if (i >= 0) trg.splice(i, 1); }, newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyMinutes: n => { t.min = n; return b; }, create: () => { trg.push(t); return t; } }; return b; } }; })()
   };
 }
 
