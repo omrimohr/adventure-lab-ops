@@ -482,6 +482,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .rv{flex:0 0 auto;text-align:right;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}.rv.warnc{color:var(--orange)}
 .dlist .main>.t,.dlist .main>.sn,.dlist .main>.s{display:block}.rptxt{white-space:pre-wrap;display:block;margin-top:4px}
 .field.col{display:block}.field.col textarea{width:100%;min-height:88px;font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--hair);border-radius:8px;padding:8px;box-sizing:border-box}
+.rmk{align-items:flex-start}.rmk .s.q{color:var(--ink3);opacity:.8}.rmsc{flex:0 0 auto;font-family:var(--serif);font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.rmsc.rmok{color:var(--green)}.rmsc.rmwarn{color:var(--orange)}.rmsc.rmbad{color:var(--red)}.rmw{white-space:nowrap}.cp-n{color:var(--ink)}
 .rtiles+table.rt{margin-top:12px}
 .rpst{font-size:12px;color:var(--ink3);margin:0 0 20px}.rpst.rtotal{text-align:center;margin:8px 0 0}.rpban{margin:0 0 20px}
 .chips.rpchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*var(--px));padding-right:var(--px);margin-bottom:8px}.chips.rpchips::-webkit-scrollbar{display:none}.chips.rpchips .chip{flex:none;white-space:nowrap}
@@ -644,7 +645,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v77';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v78';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1724,6 +1725,24 @@ function incGrupos(incs,mes){
   return out;
 }
 
+// --- Reporte mensual (ronda 87): helpers puros ---
+const RM_MIN='2026-11';
+const rmMesesC=today=>{const o=[];let y=Number(String(today).slice(0,4)),m=Number(String(today).slice(5,7));for(let i=0;i<60;i++){const k=y+'-'+String(m).padStart(2,'0');if(k<RM_MIN)break;o.push(k);m--;if(m<1){m=12;y--}}return o.length?o:[String(today).slice(0,7)]};
+// calificación 0–100: verde ≥ 80, naranja 60–79, rojo < 60
+const rmCls=s=>s===null||s===undefined||isNaN(s)?'':s>=80?'ok':s>=60?'warn':'bad';
+const rmCss=s=>{const c=rmCls(s);return c?'rm'+c:''};
+const rmWeekLabel=l=>{const a=pd(l),b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6),m=x=>MON[x.getMonth()];return a.getMonth()===b.getMonth()?a.getDate()+'–'+b.getDate()+' '+m(b):a.getDate()+' '+m(a)+' – '+b.getDate()+' '+m(b)};
+const rmDias=n=>n+(n===1?' día':' días');
+// texto pequeño de cada dato: [línea 1, línea 2 (callada)]
+const rmRaw=(k,x)=>{
+  if(k==='costo')return [x.pct===null||x.pct===undefined?'Sin ingreso neto todavía':(Math.round(x.pct*10)/10)+'% del neto',''];
+  if(k==='disp'){if(x.pct===null||x.pct===undefined)return ['Sin datos','Negados: pendiente'];
+    return [(Math.round(x.pct*10)/10)+' % · '+(x.fuera?rmDias(x.fuera)+' fuera ('+x.por.map(p=>p.nombre+' '+p.fuera).join(' · ')+')':'ningún día fuera'),'Negados: pendiente']}
+  if(k==='sat')return [x.n?x.n+(x.n===1?' incidencia':' incidencias')+(x.por100!==null&&x.por100!==undefined?' · '+String(Math.round(x.por100*10)/10)+' por 100 pax':''):'Sin incidencias','Reseñas: pendiente'];
+  if(k==='orden')return [x.partes.length?x.partes.map(p=>p.label+' '+(p.k==='conteos'?p.ok+'/'+p.n:p.pct+' %')).join(' · '):'Sin datos todavía',''];
+  return ['',''];
+};
+
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -2049,7 +2068,7 @@ gasolina(){
   return h+`<div class="gfoot">${esc(gasNote(d.cfg&&d.cfg.desde))}. «Costo» = horas del tour × litros por hora del estimado de la semana × precio. Las cargas se comparan en Estimados.</div><div class="stack"><button class="btn plain" data-view="estimados">Ver Estimados</button></div>`;
 },
 reporte(){
-  const g=S.rep;let h=topBar('Reporte semanal',{back:'Más',backTo:'mas',acts:[{k:'rpprint',s:'Compartir',l:'Compartir o guardar PDF'}]});
+  const g=S.rep;let h=topBar('Reporte semanal',{back:S.repFrom==='mes'?'Reporte mensual':'Más',backTo:'mas',backView:S.repFrom==='mes'?'repmes':undefined,acts:[{k:'rpprint',s:'Compartir',l:'Compartir o guardar PDF'}]});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-rpgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,T=d.tours,um=d.umbral,adm=!!d.admin,closed=d.estado==='cerrada',gt=d.gate||{n:0,deps:[]},K=Object.fromEntries(T.kpis.map(k=>[k.k,k])),CK=Object.fromEntries(T.costosK.map(k=>[k.k,k]));
@@ -2094,6 +2113,23 @@ reporte(){
   h+=`<div class="stack rpno">${adm&&!closed?`<button class="btn" data-rpcerrar="${d.lunes}"${why||g.busy?' disabled':''}>Cerrar semana</button>${why?`<div class="gfoot">${esc(why)}</div>`:''}`:''}${adm&&closed?`<button class="btn plain" data-rpreabrir="${d.lunes}">Reabrir</button>`:''}</div>`;
   // 12. Total empresa
   h+=`<p class="rpst rtotal">Total empresa: bruto ${fmt0(d.empresa.bruto)} · neto ${fmt0(d.empresa.neto)} · costo ${fmt0(d.empresa.costo)}</p>`;
+  return h;
+},
+repmes(){
+  const g=S.rm||{},ms=rmMesesC(TODAY);let h=topBar('Reporte mensual',{back:'Más',backTo:'mas'});
+  const mes=g.mes&&ms.indexOf(g.mes)>=0?g.mes:ms[0];
+  h+=`<div class="chips sm rpchips" role="group" aria-label="Mes">${ms.map(m=>`<button type="button" class="chip" data-rmmes="${m}" aria-pressed="${m===mes}">${mesLabel(m)}</button>`).join('')}</div>`;
+  if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-rmgo>Reintentar</button></div>`;
+  if(!g.data)return h+'<div class="empty">Calculando…</div>';
+  const d=g.data,K=d.kpis,R=d.resumen;
+  h+=`<p class="rpst">${d.actual?'En vivo · hasta '+esc(fdate(d.corte,true)):'Mes completo'} · ${fmt0(R.bruto)} bruto · ${fmt0(R.neto)} neto · ${num(R.pax)} pax</p>`;
+  const kr=(k,l,x)=>{const t=rmRaw(k,x),c=rmCss(x.score);return `<div class="cell rmk"><span class="main"><span class="t">${l}</span><div class="s">${esc(t[0])}</div>${t[1]?`<div class="s q">${esc(t[1])}</div>`:''}</span><span class="rmsc ${c}">${x.score===null||x.score===undefined?'—':x.score}</span></div>`};
+  h+=`<div class="group"><div class="list">${kr('costo','Costo',K.costo)+kr('disp','Disponibilidad',K.disp)+kr('sat','Satisfacción',K.sat)+kr('orden','Orden y cumplimiento',K.orden)}</div></div>`;
+  if(d.semanas.length)h+=`<div class="group"><div class="ghead">Semanas</div><div class="list">${d.semanas.map(w=>`<button type="button" class="cell" data-rmsem="${w.lunes}"><span class="main t">${esc(rmWeekLabel(w.lunes))}</span><span class="v rmw">${w.costoPct===null||w.costoPct===undefined?'<span class="mut">—</span>':`<span class="cp-${costCls(w.costoPct)||'n'}">${rpVal('pct',w.costoPct)}</span>`}<span class="mut">&nbsp;·&nbsp;${w.estado==='cerrada'?'cerrada ✓':'abierta'}</span></span>${chev}</button>`).join('')}</div></div>`;
+  const C=d.costos;
+  h+=`<div class="group"><div class="ghead">Costos por concepto</div><table class="rt rt3"><colgroup><col><col style="width:28%"><col style="width:22%"></colgroup><thead><tr><th></th><th>Monto</th><th>% del neto</th></tr></thead><tbody>${C.rows.map(r=>`<tr><td>${esc(r.label)}</td><td>${fmt0(r.monto)}</td><td class="mut">${rpVal('pct',r.pct)}</td></tr>`).join('')}<tr class="rtot"><td>Total</td><td>${fmt0(C.total.monto)}</td><td><span class="cp-${costCls(C.total.pct)||'n'}">${rpVal('pct',C.total.pct)}</span></td></tr></tbody></table>`
+    +(d.mermas.excl&&d.mermas.excl.n?`<div class="rfoot">Mermas autorizadas como no costo: ${fmt0(d.mermas.excl.valor)} (no suman)</div>`:'')+`</div>`;
+  h+=`<p class="rpst rtotal">Mantenimiento ${fmt0(d.mant.total)} (no entra en el costo %) · Incidencias ${d.incN}</p>`;
   return h;
 },
 estimados(){
@@ -2229,7 +2265,7 @@ mas(){
   return topBar('Más')
   +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`),hasTeam()&&`<button class="cell" data-teamgo><span class="ic acc">${svgI('check',20)}</span><span class="main"><span class="t">Tareas del equipo</span><div class="s">Qué tiene pendiente cada persona</div></span>${tn?`<span class="badge red">${tn}</span>`:''}${chev}</button>`])
-  +grp('Revisión',[row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
+  +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +`
   <div class="group"><div class="list"><button class="cell" data-logout><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Cerrar sesión</span><div class="s">${esc(S.user)} · ${S.realRole==='admin'?'Admin':'Operación'}</div></span></button></div></div>`;
@@ -3615,7 +3651,14 @@ async function rpAct(fn,args,msg){
   catch(e){toast(errMsg(e))}
   g.busy=false;if(stackView&&stackView.name==='reporte'){const y=window.scrollY;render();window.scrollTo(0,y)}
 }
-function rpEnter(){S.rep=S.rep||{sem:'',data:null,err:'',tk:0,busy:false,ver:false,edit:false,open:{}};rpFetch()}
+function rpEnter(lunes){S.rep=S.rep||{sem:'',data:null,err:'',tk:0,busy:false,ver:false,edit:false,open:{}};rpFetch(lunes)}
+async function rmFetch(mes){
+  const g=S.rm,tk=++g.tk;g.err='';if(mes)g.mes=mes;g.data=null;render();
+  try{const d=await srv('reporteMensual',g.mes||'');if(tk!==g.tk)return;g.data=d;g.mes=d.mes}
+  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
+  if(stackView&&stackView.name==='repmes'){const y=window.scrollY;render();window.scrollTo(0,y)}
+}
+function rmEnter(){S.rm=S.rm||{mes:'',data:null,err:'',tk:0};rmFetch()}
 // ===== Gasolina (solo admin) =====
 
 async function gasFetch(){
@@ -4174,6 +4217,9 @@ document.addEventListener('click',e=>{
   if(on('[data-usersgo]')){usersFetch();return}
   if(on('[data-useradd]')){userSheet(null);return}
   const usr=on('[data-user]');if(usr){userSheet((S.users||[]).find(x=>x.nombre===usr.dataset.user)||null);return}
+  const rms=on('[data-rmmes]');if(rms&&S.rm){rmFetch(rms.dataset.rmmes);return}
+  if(on('[data-rmgo]')&&S.rm){rmFetch();return}
+  const rmw=on('[data-rmsem]');if(rmw){S.repFrom='mes';stackView={name:'reporte'};render();goTop();rpEnter(rmw.dataset.rmsem);return}
   const rs=on('[data-rpsem]');if(rs&&S.rep){rpFetch(rs.dataset.rpsem);return}
   if(on('[data-rpgo]')&&S.rep){rpFetch();return}
   if(on('[data-rpver]')&&S.rep){S.rep.ver=!S.rep.ver;render();return}
@@ -4215,7 +4261,7 @@ document.addEventListener('click',e=>{
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte')rpEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
   const mbo=on('[data-mntboat]');if(mbo){stackView={name:'mantboat',arg:mbo.dataset.mntboat};render();goTop();return}
   if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
   const mco=on('[data-mntcorr]');if(mco){stackView={name:'mantcorr',arg:mco.dataset.mntcorr};render();goTop();return}

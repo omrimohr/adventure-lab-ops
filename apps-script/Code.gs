@@ -3519,7 +3519,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};

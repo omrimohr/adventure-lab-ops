@@ -50,6 +50,28 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
     const sal = [S('9000', -1, '09:00', 'Bacalar Lagoon Boat Tour', 1236.2, 1239.8), S('9001', -1, '10:30', 'Shared Sailing Tour', 1239.1, 1242.4), S('8002', -3, '14:30', 'Private Boat Tour', 1233.0, 1236.1), S('8003', -4, '11:00', 'Private Boat Tour', 1226.4, 1229.8), S('8004', -5, '09:30', 'Bacalar Lagoon Boat Tour', 1222.9, 1226.3)];
     const m = E.mantResumen_({ assets: assets.filter(a => a.activo !== false), corr: corr, compras: compras, items: items, salidas: sal, today: today });
     stub = 'window.__DEMO_MANT=' + JSON.stringify({ ok: true, today: today, anio: today.slice(0, 4), boats: J(m.boats), otros: J(m.otros), proximos: [], tiposBarco: E.MANT_BOAT_TIPOS }) + ';\n' + stub;
+    // round 87: Reporte mensual of the demo = the real rmBuild_ over realistic month data (departures of tests/report-fixture.js, losses, incidents, tareas, conteos, correctivos)
+    {
+      const RF = require('./report-fixture'), rep = {}, meses = E.rmMeses_(today), cfg = { conteo_dia: 'domingo', conteo_hora: '17:00' };
+      meses.forEach((mes, mi) => {
+        const deps = []; E.rmSemanas_(mes).forEach((l, wi) => RF.week(l, 0.42 + 0.04 * ((wi + mi) % 3)).forEach((d, k) => { d.id = 'm' + mi + 'w' + wi + 'd' + k; if ((k + wi) % 6 === 4) d.rev = null; if ((k + wi) % 9 === 7) d.bit = 'Falta regreso'; deps.push(d); }));
+        const it = [{ id: 'cer', name: 'Cerveza' }, { id: 'ref', name: 'Refresco' }, { id: 'vin', name: 'Vino' }], mo = mes + '-', L = (d, i, q, c, mot, nc) => ({ aj: true, d: mo + d, i: i, q: q, c: c, mot: mot, nc: nc || '', noStock: false });
+        const moves = [L('05', 'cer', -24, 15.4, 'Merma'), L('09', 'ref', -6, 10.7, 'Pérdida'), L('11', 'vin', -2, 180, 'Rotura'), L('06', 'cer', -60, 15.4, 'Merma', 'autorizado'), L('12', 'cer', -12, 15.4, 'Error de conteo'), L('07', 'ref', 10, 10.7, 'Otro')];
+        const inc = (d, t) => ['INC' + d, mo + d, 'app', '', mo + d, 'Bacalar Lagoon Boat Tour', t, '[]', 'Jesús', '', '', '', 'pendiente', '', '', '', '', '', 'c' + d, ''];
+        const incRows = [inc('03', 'Se perdió un chaleco'), inc('08', 'Cliente se quejó del retraso')];
+        const T = (id, nom, rep, creada) => [id, 'responsabilidad', nom, 'Jesús', 'Omri', creada, '', rep, '21:00', 'activa', '', '', '', '', 'c' + id];
+        const tareasRows = [T('R1', 'Revisar bitácoras del día', 'diario', mo + '01'), T('R2', 'Limpiar tablas de SUP', 'semanal:viernes', mo + '01'),
+          ['T1', 'tarea', 'Renovar permiso de la marina', 'Jesús', 'Omri', mo + '01', mo + '10', '', '', 'hecha', mo + '09 10:00', 'Jesús', '', '', 'cT1'], ['T2', 'tarea', 'Comprar chalecos', 'Jesús', 'Omri', mo + '01', mo + '12', '', '', 'hecha', mo + '14 10:00', 'Jesús', '', '', 'cT2']];
+        const hechasRows = []; for (let d = 1; d <= 31; d++) if (d % 6 !== 0) hechasRows.push(['R1', mo + String(d).padStart(2, '0'), mo + String(d).padStart(2, '0') + ' 21:30', 'Jesús', 'h' + d, '', '']);
+        E.rmSemanas_(mes).forEach(w => { if (w.slice(0, 7) >= mes) hechasRows.push(['R2', w, w + ' 18:00', 'Jesús', 'hw' + w, '', '']); });
+        const dom = d => Date.parse(d + 'T23:00:00Z'), conteoEv = []; E.rmSemanas_(mes).forEach((w, wi) => { const d = RF.day(w, 6); if (wi % 3 !== 2) conteoEv.push({ mot: 'Inventario completo', fecha: d, reg: dom(d), por: 'Jesús' }); });
+        const w1 = E.rmSemanas_(mes)[0], semRows = [{ semana: w1, estado: 'cerrada', json: JSON.stringify({ tours: { kpis: [{ k: 'costoPct', v: 31 }, { k: 'tours', v: 12 }] } }) }];
+        rep[mes] = J(E.rmBuild_({ mes: mes, today: today, nowMs: Date.now(), deps: deps, compras: [{ id: 'k1', d: mo + '04', annulled: false, mant: 'Preventivo', barco: 'Huracán', lines: [{ i: 'mnt', q: 1, p: 7490 }] }], items: [{ id: 'mnt', group: 'Mantenimiento' }], moves: moves, nombres: { cer: 'Cerveza', ref: 'Refresco', vin: 'Vino' },
+          assets: assets.filter(a => a.activo !== false), docs: docs, corr: corr, incRows: incRows, tareasRows: tareasRows, hechasRows: hechasRows, cfg: cfg, conteoEv: conteoEv, semRows: semRows }));
+        rep[mes].meses = meses;
+      });
+      stub = 'window.__DEMO_REPMES=' + JSON.stringify(rep) + ';\n' + stub;
+    }
   }
 }
 const marker = '<script>\n(()=>{\n// ===== Estado.';

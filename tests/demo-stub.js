@@ -324,6 +324,7 @@ const API={
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
      tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(D.t86(me),window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar: Cerveza −60 no cuenta como costo (Jesús)',rol:'admin',k:'seed-aj-2',rw:12,rg:1}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false}));
  },
+ reporteMensual:(pin,mes)=>{const R=window.__DEMO_REPMES||{},ks=Object.keys(R);return R[mes]||R[ks[0]]},
  reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
  getActivos:()=>JSON.parse(JSON.stringify(window.__DEMO_ACT)),
  getMantenimiento:()=>JSON.parse(JSON.stringify(window.__DEMO_MANT)),

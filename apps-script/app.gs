@@ -44,7 +44,7 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(String(txt || '')); }
 
@@ -55,7 +55,7 @@ const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: t
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
-    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
+    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
@@ -2496,10 +2496,12 @@ function rptCostos_(list) {
   return o;
 }
 /** Pure: maintenance purchases of the week (product group Mantenimiento, active purchases, by purchase date) → {total, preventivo, correctivo, sinTipo, n, porBarco [{barco, total}]} */
-function rptMantenimiento_(compras, items, lunes) {
+function rptMantenimiento_(compras, items, lunes) { return rptMantenimientoRango_(compras, items, lunes, addDays_(lunes, 6)); }
+/** Pure (round 87): same rule over any date range (the monthly report) */
+function rptMantenimientoRango_(compras, items, desde, hasta) {
   const mant = {}; (items || []).forEach(i => { if (norm_(i.group) === norm_(MANT_GRUPO)) mant[i.id] = true; });
-  const dom = addDays_(lunes, 6), o = { total: 0, preventivo: 0, correctivo: 0, sinTipo: 0, n: 0, porBarco: [] }, by = {};
-  (compras || []).filter(c => !c.annulled && c.d >= lunes && c.d <= dom).forEach(c => {
+  const o = { total: 0, preventivo: 0, correctivo: 0, sinTipo: 0, n: 0, porBarco: [] }, by = {};
+  (compras || []).filter(c => !c.annulled && c.d >= desde && c.d <= hasta).forEach(c => {
     const v = c.lines.filter(l => mant[l.i]).reduce((a, l) => a + (Number(l.q) || 0) * (Number(l.p) || 0), 0);
     if (!c.lines.some(l => mant[l.i])) return;
     o.n++; o.total += v;
@@ -2791,6 +2793,178 @@ function guardarReunion(pin, lunes, notas, acuerdos) {
   if (u.rol !== 'admin') throw new Error('Solo admin puede editar la reunión');
   const l = rptWeek_(lunes), n = String(notas || '').slice(0, 5000), a = String(acuerdos || '').slice(0, 5000);
   return withLock_(() => { const ss = ss_(); rptSave_(ss, l, { notas: n, acuerdos: a }); return { ok: true, notas: n, acuerdos: a }; });
+}
+// ---------------- Round 87: Reporte mensual (live, no closing) ----------------
+const RM_MIN_MES = '2026-11';                       // first month of the app
+const RM_MOTIVOS_ = ['merma', 'perdida', 'rotura', 'otro']; // Ajustes Motivo that are LOSSES (Inventario completo / Conteo inicial / Error de conteo are counting, never cost)
+const RM_COSTO_OK = 32, RM_COSTO_CERO = 60;         // score 100 at <= 32 % of neto, 0 at >= 60 %
+const RM_INC_POR_100 = 20;                          // points lost per incident per 100 pax
+/** Pure: months of the report, current first, back to RM_MIN_MES */
+function rmMeses_(today) {
+  const out = []; let y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7));
+  for (let i = 0; i < 60; i++) { const k = y + '-' + String(m).padStart(2, '0'); if (k < RM_MIN_MES) break; out.push(k); m--; if (m < 1) { m = 12; y--; } }
+  return out.length ? out : [String(today).slice(0, 7)];
+}
+/** Pure: 'yyyy-MM' → {desde, hasta (last day), corte (= min(hasta, today): days after today are not counted), actual} */
+function rmRango_(mes, today) {
+  const y = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const desde = mes + '-01', hasta = mes + '-' + String(last).padStart(2, '0');
+  return { desde: desde, hasta: hasta, corte: hasta > today ? today : hasta, actual: today >= desde && today <= hasta };
+}
+/** Pure: Mondays of the Monday–Sunday weeks that overlap the month (oldest first) */
+function rmSemanas_(mes) {
+  const r = rmRango_(mes, '9999-12-31'), out = []; let w = estLunes_(r.desde);
+  while (w <= r.hasta) { out.push(w); w = addDays_(w, 7); }
+  return out;
+}
+const rmClamp_ = n => Math.max(0, Math.min(100, Math.round(n)));
+/** Pure: cost score. 100 at <= 32 % of neto, linear to 0 at 60 %; null without a cost % */
+function rmScoreCosto_(pct) {
+  if (pct === null || pct === undefined || !isFinite(pct)) return null;
+  if (pct <= RM_COSTO_OK) return 100; if (pct >= RM_COSTO_CERO) return 0;
+  return rmClamp_((RM_COSTO_CERO - pct) / (RM_COSTO_CERO - RM_COSTO_OK) * 100);
+}
+/** Pure: satisfaction score from incidents only: 100 at 0, minus 20 per incident per 100 pax, floor 0. null without pax. */
+function rmScoreInc_(n, pax) { return !(pax > 0) ? null : rmClamp_(100 - RM_INC_POR_100 * (Number(n) || 0) / pax * 100); }
+/** Pure: 'ok' (>= 80, green) | 'warn' (60–79, orange) | 'bad' (< 60, red) | '' (no score) */
+function rmColor_(score) { return score === null || score === undefined || !isFinite(score) ? '' : score >= 80 ? 'ok' : score >= 60 ? 'warn' : 'bad'; }
+/**
+ * Pure: inventory losses of the month valued at unit cost. moves = buildMoves_ output (Ajustes moves carry aj, mot, nc, q, c). Only Motivo Merma / Pérdida / Rotura / Otro with a NEGATIVE quantity;
+ * an adjustment the owner authorized as "no cuenta como costo" (ajusteCuentaCosto_, Round 85) is left out (reported in `excl`). → {total, n, items [{nombre|id, valor}], excl {n, valor}}
+ */
+function rmMermas_(moves, desde, hasta, nombres) {
+  const by = {}, o = { total: 0, n: 0, items: [], excl: { n: 0, valor: 0 } };
+  (moves || []).forEach(m => {
+    if (!m.aj || m.noStock || m.d < desde || m.d > hasta || !(m.q < 0) || RM_MOTIVOS_.indexOf(norm_(m.mot)) < 0) return;
+    const v = -m.q * (Number(m.c) || 0);
+    if (!ajusteCuentaCosto_(m)) { o.excl.n++; o.excl.valor += v; return; }
+    o.n++; o.total += v; by[m.i] = (by[m.i] || 0) + v;
+  });
+  o.total = r2_(o.total); o.excl.valor = r2_(o.excl.valor);
+  o.items = Object.keys(by).map(i => ({ id: i, nombre: (nombres && nombres[i]) || i, valor: r2_(by[i]) })).sort((a, b) => b.valor - a.valor);
+  return o;
+}
+/**
+ * Pure: availability of the own boats (active Activos that are not vehicles) = boat-days in service ÷ boat-days, from the first day of the month through `corte` (never after today).
+ * Out of service = expired required document or an open correctivo "fuera de servicio" (actKpi_ / actDiaFuera_, Rounds 75–85). → {dias, fuera, pct (1 decimal | null), por [{nombre, fuera}] (most days first)}
+ */
+function rmDisponibilidad_(assets, docsMap, corr, desde, corte, today) {
+  const o = { dias: 0, fuera: 0, pct: null, por: [] };
+  (assets || []).filter(a => a.activo && !actEsVehiculo_(a.tipo)).forEach(a => {
+    const k = actKpi_(a, (docsMap || {})[a.id] || [], [], desde, corte, today, corrDe_(corr, a.id));
+    o.dias += k.dias; o.fuera += k.fuera; if (k.fuera > 0) o.por.push({ nombre: a.nombre, fuera: k.fuera });
+  });
+  o.por.sort((a, b) => b.fuera - a.fuera || a.nombre.localeCompare(b.nombre));
+  o.pct = o.dias ? Math.round((o.dias - o.fuera) / o.dias * 1000) / 10 : null;
+  return o;
+}
+/**
+ * Pure: responsabilidad periods whose due moment fell inside the month (and before now) and tareas (one-time) due in the month, from the raw Tareas / Tareas hechas rows.
+ * Responsabilidad: each period (day / week / month) counts once, from the day it was created; done = a non-annulled Tareas hechas row. "Inventario completo" is left out (it is the Conteos part).
+ * Tarea: Vence inside the month; counts when its date passed or it was done; ok = done on or before Vence. → {n, ok, resp {n, ok}, tar {n, ok}}
+ */
+function rmTareas_(rows, hechas, desde, hasta, nowMs) {
+  const today = ymdOfMs_(nowMs), hec = {}, resp = { n: 0, ok: 0 }, tar = { n: 0, ok: 0 };
+  (hechas || []).forEach(h => { if (h[0] === '' || yes_(h[5])) return; hec[String(h[0]) + '|' + String(ymd_(h[1]))] = 1; });
+  (rows || []).forEach(r => {
+    if (r[0] === '' || yes_(r[12])) return;
+    const id = String(r[0]), rep = repetirNorm_(r[7]);
+    if (lowN_(r[1]) === 'responsabilidad') {
+      if (!rep || esInventario_({ nombre: String(r[2] || ''), repetir: rep })) return;
+      const p = repetirParse_(rep), creada = ymd_(r[5]) || desde, hora = hhmmCell_(r[8]), ds = [];
+      if (p.k === 'diario') { for (let d = desde; d <= hasta; d = ymdAdd_(d, 1)) ds.push([d, d]); }
+      else if (p.k === 'semanal') { for (let mon = estLunes_(desde); mon <= hasta; mon = ymdAdd_(mon, 7)) { const dd = ymdAdd_(mon, p.dow); if (dd >= desde && dd <= hasta) ds.push([mon, dd]); } }
+      else { const len = Number(hasta.slice(8, 10)), dd = desde.slice(0, 8) + String(Math.min(p.dia, len)).padStart(2, '0'); ds.push([desde.slice(0, 7), dd]); }
+      ds.forEach(x => { if (x[1] < creada || tareaDueMs_(x[1], hora) > nowMs) return; resp.n++; if (hec[id + '|' + x[0]]) resp.ok++; });
+    } else {
+      const vence = ymd_(r[6]); if (!vence || vence < desde || vence > hasta) return;
+      const hecha = lowN_(r[9]) === 'hecha', hd = hecha ? ymd_(r[10]) : '';
+      if (!hecha && vence >= today) return; // still open and not late
+      tar.n++; if (hecha && (!hd || hd <= vence)) tar.ok++;
+    }
+  });
+  return { n: resp.n + tar.n, ok: resp.ok + tar.ok, resp: resp, tar: tar };
+}
+/** Pure: weekly stock counts due inside the month (and already due) → {n, ok}: each Monday–Sunday week whose count moment (Config conteo_dia / conteo_hora) falls in the month, done by rptConteo_ (Round 50 rule) */
+function rmConteos_(cfg, eventos, desde, hasta, nowMs) {
+  const o = { n: 0, ok: 0 };
+  for (let w = estLunes_(desde); w <= hasta; w = addDays_(w, 7)) {
+    const dueMs = conteoDueMs_(cfg, Date.parse(addDays_(w, 6) + 'T23:59:59-05:00')), dueY = cancunYmd_(new Date(dueMs));
+    if (dueY < desde || dueY > hasta || dueMs > nowMs) continue;
+    const r = rptConteo_(cfg, eventos, w, nowMs); if (!r.req) continue;
+    o.n++; if (r.done) o.ok++;
+  }
+  return o;
+}
+/** Pure: parts {bit, rev, tareas, conteos} each {n, ok} → {score (mean of the parts that have data, null when none), partes [{k, label, n, ok, pct}], peor (weakest part | null)} */
+function rmCumplimiento_(p) {
+  const L = [['bit', 'Bitácoras'], ['rev', 'Revisadas'], ['tareas', 'Tareas'], ['conteos', 'Conteos']];
+  const partes = L.filter(x => p[x[0]] && p[x[0]].n > 0).map(x => ({ k: x[0], label: x[1], n: p[x[0]].n, ok: p[x[0]].ok, pct: Math.round(p[x[0]].ok / p[x[0]].n * 100) }));
+  const score = partes.length ? rmClamp_(partes.reduce((a, x) => a + x.pct, 0) / partes.length) : null;
+  return { score: score, partes: partes, peor: partes.length ? partes.slice().sort((a, b) => a.pct - b.pct)[0] : null };
+}
+/**
+ * Pure: the whole month. inp = {mes, today, nowMs, deps (buildDeps_ covering the month's weeks), compras, items, moves, nombres {product id: name}, assets, docs (actDocsPorActivo_), corr,
+ *   incRows, tareasRows, hechasRows, cfg, conteoEv, semRows (rptRows_)}. Tours only for the cost KPI (same segmentation as the weekly report: rptSegment_ / rptDepNums_).
+ */
+function rmBuild_(inp) {
+  const mes = inp.mes, today = inp.today, R = rmRango_(mes, today), desde = R.desde, corte = R.corte;
+  const act = w0 => (inp.deps || []).filter(d => d.date >= w0[0] && d.date <= w0[1] && ((d.bookings || []).length || rptCanc_(d))).map(d => Object.assign({ d: d, n: rptDepNums_(d) }, rptSegment_(d)));
+  const tr = act([desde, corte]).filter(x => x.seg === 'tours'), nums = tr.map(x => x.n);
+  const tours = rptAgg_(nums), cT = rptCostos_(nums), mer = rmMermas_(inp.moves, desde, corte, inp.nombres);
+  const costoTot = r2_(tours.costo + mer.total), pct = tours.neto > 0 ? rptR1_(costoTot / tours.neto * 100) : null, pctDe = v => tours.neto > 0 ? rptR1_(v / tours.neto * 100) : null;
+  const mant = rptMantenimientoRango_(inp.compras, inp.items, desde, corte);
+  const incRows = (inp.incRows || []).filter(r => r[0] !== '' && !yes_(r[15]) && ymd_(r[4]) >= desde && ymd_(r[4]) <= corte), incN = incRows.length;
+  // Cumplimiento: past tour departures of the month (bitácora complete / No aplica, revisada)
+  const pasadas = tr.filter(x => x.n.tours && !x.d.sg && x.d.date < today);
+  const bit = { n: pasadas.length, ok: pasadas.filter(x => /^(Completa|No aplica)$/.test(String(x.d.bit || ''))).length }, rev = { n: pasadas.length, ok: pasadas.filter(x => !!x.d.rev).length };
+  const tareas = rmTareas_(inp.tareasRows, inp.hechasRows, desde, R.hasta, inp.nowMs), conteos = rmConteos_(inp.cfg, inp.conteoEv, desde, R.hasta, inp.nowMs);
+  const cum = rmCumplimiento_({ bit: bit, rev: rev, tareas: tareas, conteos: conteos });
+  const disp = rmDisponibilidad_(inp.assets, inp.docs, inp.corr, desde, corte, today);
+  const closed = {}; (inp.semRows || []).forEach(r => { closed[r.semana] = r; });
+  const semanas = rmSemanas_(mes).map(w => {
+    const snap = rptSnap_(closed[w]), cerr = !!snap;
+    let cp = null, nt = 0;
+    if (snap && snap.tours) { const k = (snap.tours.kpis || []).filter(x => x.k === 'costoPct')[0], t = (snap.tours.kpis || []).filter(x => x.k === 'tours')[0]; cp = k ? k.v : null; nt = t ? t.v : 0; }
+    else { const a = rptAgg_(act([w, addDays_(w, 6) < today ? addDays_(w, 6) : today]).filter(x => x.seg === 'tours').map(x => x.n)); cp = a.costoPct; nt = a.tours; }
+    return { lunes: w, costoPct: cp === undefined ? null : cp, tours: nt, estado: cerr ? 'cerrada' : 'abierta', futura: w > today };
+  }).filter(w => !w.futura);
+  const rows = [['tripulacion', 'Tripulación', cT.tripulacion], ['bebidas', 'Bebidas y stock', cT.bebidas], ['mermas', 'Mermas de inventario', mer.total], ['gasolina', 'Gasolina', cT.gasolina], ['renta', 'Renta de barco', cT.renta],
+    ['fcd', 'Fruta · café · desayuno', cT.fcd], ['transporte', 'Transporte', cT.transporte], ['ajo', 'Ajustes · otros', cT.ajo]].filter(x => Number(x[2]) !== 0).map(x => ({ k: x[0], label: x[1], monto: r2_(x[2]), pct: pctDe(x[2]) }));
+  return { ok: true, mes: mes, desde: desde, hasta: R.hasta, corte: corte, actual: R.actual, hoy: today,
+    resumen: { bruto: tours.bruto, neto: tours.neto, costo: costoTot, pax: tours.pax, tours: tours.tours },
+    kpis: { costo: { score: rmScoreCosto_(pct), pct: pct, costo: costoTot, mermas: mer.total },
+      disp: { score: disp.pct === null ? null : rmClamp_(disp.pct), pct: disp.pct, dias: disp.dias, fuera: disp.fuera, por: disp.por },
+      sat: { score: rmScoreInc_(incN, tours.pax), n: incN, pax: tours.pax, por100: tours.pax > 0 ? rptR1_(incN / tours.pax * 100) : null },
+      orden: { score: cum.score, partes: cum.partes, peor: cum.peor } },
+    semanas: semanas, costos: { rows: rows, total: { monto: costoTot, pct: pct } }, mermas: { total: mer.total, n: mer.n, items: mer.items.slice(0, 5), excl: mer.excl },
+    mant: { total: mant.total }, incN: incN };
+}
+// ---- Sheets glue ----
+function rmLoad_(ss, mes, today) {
+  const R = rmRango_(mes, today), semanas = rmSemanas_(mes), d0 = semanas[0], d1 = addDays_(semanas[semanas.length - 1], 6);
+  const deps = rptLoadDeps_(ss, d0, d1 > today ? today : d1);
+  const prodRows = readProdRows_(ss), compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(prodRows, lastCostFrom_(compras)), nombres = {}; items.forEach(i => { nombres[i.id] = i.name; });
+  const ajustes = readTab_(ss, 'Ajustes', AJUSTE_HEADERS), moves = buildMoves_({ items: items, purchases: [], ajustes: ajustes.filter(r => r[1] !== ''), salidas: [], bitBy: {}, productos: [], today: today, M: null, cafeKg: null });
+  const a = actRead_(ss), cont = readOpt_(ss, CONTEOS_TAB, CONTEOS_HEADERS);
+  return { mes: mes, today: today, nowMs: Date.now(), deps: deps, compras: compras, items: items, moves: moves, nombres: nombres, assets: a.assets, docs: actDocsPorActivo_(a.vers), corr: a.corr,
+    incRows: readOpt_(ss, INC_TAB, INC_HEADERS), tareasRows: readOpt_(ss, TAREAS_TAB, TAREAS_HEADERS), hechasRows: readOpt_(ss, HECHAS_TAB, HECHAS_HEADERS),
+    cfg: readConfig_(ss), conteoEv: conteoEventos_(ajustes, cont), semRows: rptRows_(ss), _R: R };
+}
+/** Pure: cache key of the monthly report (DATA_VER + month + Cancún day) */
+function rmKey_(ver, mes, today) { return 'rm:' + String(ver || '0') + ':' + mes + ':' + today; }
+/** Any user (read, same as the weekly report): live monthly report of 'yyyy-MM' (default: current month). Cached like stockReport (DATA_VER key, TTL 600 s); opts.nocache for tests. */
+function reporteMensual(pin, mes, opts) {
+  auth_(pin);
+  const t0 = Date.now(), today = today_(), meses = rmMeses_(today), m = /^\d{4}-\d{2}$/.test(String(mes || '')) ? String(mes) : meses[0];
+  if (meses.indexOf(m) < 0) throw new Error('Mes fuera de rango');
+  let ver = ''; try { ver = PropertiesService.getScriptProperties().getProperty('DATA_VER') || ''; } catch (e) {}
+  const key = rmKey_(ver, m, today), useCache = !(opts && opts.nocache);
+  if (useCache) { const hit = gdCacheGet_(key); if (hit && hit.ok) { tiempoRec_('T_REPMES', Date.now() - t0); return hit; } }
+  const rep = rmBuild_(rmLoad_(ss_(), m, today)); rep.meses = meses;
+  if (useCache) gdCachePut_(key, rep);
+  tiempoRec_('T_REPMES', Date.now() - t0);
+  return rep;
 }
 // ---------------- Round 86: puestos, jerarquía, tareas e incidencias ----------------
 const PUESTOS = ['director', 'comercial', 'coordinador', 'asistente', 'administracion'];
@@ -3167,6 +3341,7 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
   ajusteFila_, ajncSolicitudes_, pedirAjusteNC, autorizarAjusteNC, mantBarcos_, normMantenimiento_, cidCol_, MANT_GRUPO, rptSegment_, rptExt_, rptConteo_, rptRevisadas_, rptBitParts_, rptBitAlert_, rptDepNums_, rptAgg_, rptTipos_, rptCostos_, rptMantenimiento_, rptEstimados_, rptFlat_, rptDelta_, rptAvg_, rptKpi_, depAvisos_, rptGate_, rptRevisadas_, rptBuild_, rptSemanas_, RPT_HEADERS, RPT_TAB,
-  reporteSemanal, cerrarReporte, reabrirReporte, guardarReunion
+  reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
+  rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });

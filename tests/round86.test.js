@@ -134,6 +134,6 @@ test('round 86: wiring — five tabs with badge, Más groups, general triangle, 
   assert.ok(!/Abiertas/.test(html.replace(/<style[\s\S]*?<\/style>/g, '')), 'never "Abiertas"');
   assert.ok(/ACT_WRITERS_ = \{ addTarea: 1[^}]*addIncidencia: 1/.test(app));
   ['addTarea', 'completarTarea', 'anularTarea', 'addIncidencia', 'editIncidencia', 'resolverIncidencia', 'anularIncidencia'].forEach(k => assert.ok(new RegExp(k + ':').test(app) || new RegExp("'" + k + "'").test(app) || new RegExp('\\b' + k + '\\b').test(app), k));
-  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.strictEqual(v, 'v77'); assert.ok(sw.indexOf("'al-ops-" + v + "'") >= 0);
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(/^v\d+$/.test(v)); assert.ok(sw.indexOf("'al-ops-" + v + "'") >= 0);
   assert.ok(!/Edder/.test(read('tests/demo-stub.js')));
 });
