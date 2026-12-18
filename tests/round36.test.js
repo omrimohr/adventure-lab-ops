@@ -156,7 +156,9 @@ test('client: "Nota en bitácora: revisar costo" counts in ⚠ until revisada or
   assert.strictEqual(own(Object.assign({}, D0, { aj: [{ tipo: 'pago', monto: 50 }] }), '').length, 1, 'a pago adjustment does not clear it');
   assert.deepStrictEqual(own(Object.assign({}, D0, { nb: { ida: '', reg: '', monto: null } }), ''), []);
   const z = Object.assign({}, D0, { alerts: 'Regreso en cero: revisar bitácora', rev: { by: 'x' } });
-  assert.deepStrictEqual(own(z, ''), ['Regreso en cero: revisar bitácora'], 'revisada does not clear it');
+  assert.deepStrictEqual(own(z, ''), [], 'round 97: revisada clears Regreso en cero');
+  const z2 = Object.assign({}, D0, { alerts: 'Regreso mayor que salida: Agua 1 → 3', rev: { by: 'x' } });
+  assert.deepStrictEqual(own(z2, ''), ['Regreso mayor que salida: Agua 1 → 3'], 'other alerts are not cleared by revisada');
   assert.strictEqual(U.notaTxt(D0), 'Regreso: hielo $300');
   assert.strictEqual(U.notaTxt({ nb: { ida: 'vino', reg: 'hielo', monto: null } }), 'Ida: vino · Regreso: hielo');
   assert.deepStrictEqual(own({ alerts: 'Costo adicional sin monto: x', bookings: [{}], crew: [], aj: [] }, ''), [], 'old stored alert hidden');

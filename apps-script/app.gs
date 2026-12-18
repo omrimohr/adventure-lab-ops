@@ -436,7 +436,7 @@ function bitErrAlerts_(deps, today) {
   const lo = addDays_(today, -14), out = [];
   (deps || []).forEach(d => {
     if (d.date < lo || d.date > today) return;
-    (d.rcb && d.rcb.length ? d.rcb : d.rc ? [''] : []).forEach(bn => out.push({ nivel: 'warn', tipo: 'biterr', texto: regresoCeroTexto_(bn) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) })); // round 36 (round 41: one per boat)
+    (d.rev ? [] : d.rcb && d.rcb.length ? d.rcb : d.rc ? [''] : []).forEach(bn => out.push({ nivel: 'warn', tipo: 'biterr', texto: regresoCeroTexto_(bn) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) })); // round 36 (round 41: one per boat)
     if (!d.be || !d.be.length) return;
     d.be.forEach(e => out.push({ nivel: 'warn', tipo: 'biterr', texto: bitErrorTexto_(e) + ' · ' + d.date + ' ' + d.time + ' ' + d.item, rol: 'todos', fecha: d.date, av: String(d.id) }));
   });
@@ -2730,7 +2730,7 @@ function depAvisos_(d, nowKey) {
   if (rptPase_(d)) a = st.filter(x => !/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/.test(x) && !/^Costo adicional sin monto/.test(x));
   else if (rptCanc_(d)) a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptCancPend_(d) ? ['Cancelada con tripulación: ¿se paga?' + (d.cn.min !== null && d.cn.min !== undefined ? ' · ' + cancelAntesTxt_(d.cn.min) : '')] : []);
   else a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptNoRes_(d) ? ['Sin recurso asignado'] : []).concat(rptBitAlert_(d, nowKey) || []);
-  a = a.filter(x => !(d && d.rev && /^No show/.test(x)));
+  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero)/.test(x))); // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
   const nb = d && d.nb;
   if (nb && (nb.ida || nb.reg) && !d.rev && !(d.aj || []).some(x => x.tipo === 'costo')) a = a.concat(['Nota en bitácora: revisar costo']);
   if (!rptPase_(d)) (d.crew || []).forEach(c => { if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (c.alert) a.push(String(c.alert)); });

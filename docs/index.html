@@ -708,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v90';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v91';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -922,7 +922,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -1222,11 +1222,12 @@ const rpFlotaTxt=f=>!f||!f.dias?'':f.fuera?'Flota: '+f.fuera+(f.fuera===1?' día
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
+const RCERO_RE=/^Regreso en cero/;   // ronda 97: como No show, se quita al marcar la salida revisada
 // Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
 const notaPend=d=>!!(d&&d.nb&&(d.nb.ida||d.nb.reg))&&!d.rev&&!(d.aj||[]).some(a=>a.tipo==='costo');
-const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&NOSHOW_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
+const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&(NOSHOW_RE.test(a)||RCERO_RE.test(a)))).concat(notaPend(d)?[NOTA_TXT]:[]);
 const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
 // Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
 const TABLAS_RE=/^\s*tablas de sup/i;
@@ -2176,6 +2177,8 @@ const PEND_GROUPS=[['tipo','Tipos de cliente','tag'],['campo','Campos','sliders'
 const PEND_TITLE={tipo:'Tipo de cliente nuevo',campo:'Campo nuevo',rol:'Rol nuevo',item:'Tour nuevo'};
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
+// Ronda 97: arriba de Stock, la lista de productos bajo el mínimo (mismos productos y misma visibilidad que el número rojo de la pestaña)
+function stockLowBox(){const a=stkA();if(!a.length)return '';return `<div class="group lowg"><div class="ghead">Bajo el mínimo · pedir</div><div class="list">${a.map(x=>{const i=S.items.find(y=>String(y.id)===x.id);if(!i)return '';const n=stock(i.id);return `<button class="cell" data-item="${esc(x.id)}"><span class="dot low"></span><span class="ic">${i.icon}</span><span class="main"><span class="t">Pedir ${esc(i.name)}</span><div class="s">Hay ${stockNum(n)} ${n===1?esc(i.unit):esc(i.units)} · mínimo ${stockNum(i.min)}</div></span>${chev}</button>`}).join('')}</div></div>`}
 const stkA=()=>S.moves&&S.items&&S.perms?stockAlerts(S.items,stock,S.role,can,TODAY):[];
 const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback,stkA());   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
 const ndKey=()=>'adv_ops_nd:'+strHash(String(S.user||''));
@@ -2264,7 +2267,7 @@ dep(id){
   if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
   actNdInfo(d,ACT_ND).forEach((m,k)=>{h+='<div class="crewhint actwarn"'+(k===0&&hintOk?' style="margin-top:12px"':'')+'>'+WI+esc(m)+'</div>'});
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
-  const nsq=d.rev?noShowAlerts(d):[],nsHint=!d.rev&&noShowAlerts(d).length&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar</span></span></div>':'';
+  const rcs=String(d.alerts||'').split(' | ').filter(a=>RCERO_RE.test(a)),nsq=d.rev?noShowAlerts(d).concat(rcs):[],nsHint=!d.rev&&(noShowAlerts(d).length||rcs.length)&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar y quitar el aviso</span></span></div>':'';
   if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
@@ -2353,7 +2356,7 @@ stock(){
   const value=its.reduce((a,i)=>a+stock(i.id)*i.price,0);
   const recent=sortedMoves().slice(0,8);
   const cl=conteoLine(S.conteo);
-  return topBar('Stock actual',{acts:[(S.role==='admin'||S.role==='op')&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+(cl?`<div class="cntl${cl.late?' late':''}" id="cntLine">${esc(cl.txt)}</div>`:'')+`
+  return topBar('Stock actual',{acts:[(S.role==='admin'||S.role==='op')&&{k:'sreport',l:'Reporte de stock',s:'Reporte'},PLUS(),DOTS()],lede:`Valor en bodega ${fmt0(value)}`})+(cl?`<div class="cntl${cl.late?' late':''}" id="cntLine">${esc(cl.txt)}</div>`:'')+stockLowBox()+`
   <label class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Buscar" value="${esc(S.q||'')}" aria-label="Buscar producto"></label>
   ${groups.map(g=>`<div class="group"><div class="ghead">${esc(g)}</div><div class="list">
     ${its.filter(i=>i.group===g).map(i=>{const s=stock(i.id),l=level(i);return `<button class="cell" data-item="${i.id}"><span class="dot ${l}"></span><span class="ic">${i.icon}</span><span class="main"><span class="t">${esc(i.name)}</span><div class="s">${packs(i,s)}</div></span><span class="big">${num(s)}<small>${i.units}</small></span>${chev}</button>`}).join('')}
@@ -4783,7 +4786,7 @@ document.addEventListener('click',e=>{
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:gasMonths(TODAY,6)[0].k,data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
   const mbo=on('[data-mntboat]');if(mbo){const mf=stackView&&stackView.name==='mantotros'?'mantotros':'mant';S.boatFrom=mf;boatEnsure();stackView={name:'boat',arg:mbo.dataset.mntboat};render();goTop();return}
   const mbs=on('[data-mntboatsub]');if(mbs){stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
   const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
