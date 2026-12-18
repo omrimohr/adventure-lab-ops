@@ -3,7 +3,7 @@
 // downloads the fresh shell, deletes old caches, and the page reloads once.
 // Round 93: the shell is fetched with a ?v=<CACHE> query (past the browser AND GitHub's CDN cache) and stored under its plain URL;
 // activate only deletes OUR old caches (al-ops-*), never the sellers' app cache (al-vend-*).
-const CACHE = 'al-ops-v83';
+const CACHE = 'al-ops-v84';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

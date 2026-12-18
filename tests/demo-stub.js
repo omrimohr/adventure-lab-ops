@@ -244,7 +244,8 @@ const CFG={set:true,code:'123456',bad:0,lock:false,tok:'',pending:false,seq:2,
  tipos:[{clave:'1331886',nombre:'OPS · Salida',uso:'ops salida',estado:'OK'},{clave:'1332005',nombre:'OPS · Regreso',uso:'ops regreso',estado:'OK'},{clave:'1105001',nombre:'Adult',uso:'pax',estado:'OK'}],
  roles:[{clave:'11',nombre:'Capitan',nombreRol:'Capitán',tarifa:'capitan',estado:'OK'},{clave:'12',nombre:'Marinero',nombreRol:'Marinero',tarifa:'marinero',estado:'OK'},{clave:'13',nombre:'Guia',nombreRol:'Guía',tarifa:'guia',estado:'Nuevo – revisar'}],
  hist:[{id:2,fecha:addDays(-1)+' 16:40',por:'Omri',sec:'items',clave:'244132',nombre:'Private Boat Tour',campo:'barco',antes:'catamaran',despues:'ponton',rev:true},{id:3,fecha:addDays(-1)+' 16:42',por:'Omri',sec:'config',clave:'semana_pago',nombre:'Semana de pago de eventuales',campo:'valor',antes:'lunes',despues:'jueves',rev:true},{id:4,fecha:addDays(0)+' 09:05',por:'Omri',sec:'conceptos',clave:'pago:Bono',nombre:'Bono',campo:'monto',antes:'',despues:'300',rev:false}]};
-const cfgTok=()=>{CFG.tok='tok'+Date.now();return {token:CFG.tok,segundos:900}};
+if(/[?&]nocode/.test(location.search))CFG.set=false;   // round 94: ?nocode shows the create-code flow
+const cfgTok=()=>{CFG.tok='tok'+Date.now();return {token:CFG.tok,segundos:21600}};
 const cfgChk=(pin,tok)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');if(!tok||tok!==CFG.tok)throw new Error('Sesión de configuración vencida. Ingresa el código otra vez.')};
 function cfgSet(sec,clave,campo,valor){
   let row,nombre,antes;
@@ -403,11 +404,10 @@ const API={
  // ---- Configuración avanzada (round 27): demo code 123456 ----
  cfgAvEstado:(pin)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');return {ok:true,set:CFG.set,bloqueado:CFG.lock}},
  cfgAvUnlock:(pin,code,code2)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');
-   if(!CFG.set){if(!/^\d{6}$/.test(code||''))throw new Error('El código debe tener exactamente 6 dígitos');if(code!==code2)throw new Error('Los dos códigos no coinciden');CFG.code=code;CFG.set=true;return Object.assign({ok:true,creado:true},cfgTok())}
-   if(CFG.lock)throw new Error('Demasiados intentos. Espera 10 minutos.');
-   if(code!==CFG.code){CFG.bad++;if(CFG.bad>=5){CFG.lock=true;throw new Error('Demasiados intentos. Espera 10 minutos.')}throw new Error('Código incorrecto. Te quedan '+(5-CFG.bad)+(5-CFG.bad===1?' intento.':' intentos.'))}
-   CFG.bad=0;return Object.assign({ok:true},cfgTok())},
- cfgAvChangeCode:(pin,tok,a,n,n2)=>{cfgChk(pin,tok);if(a!==CFG.code)throw new Error('Código incorrecto. Te quedan 4 intentos.');if(!/^\d{6}$/.test(n||''))throw new Error('El código debe tener exactamente 6 dígitos');if(n!==n2)throw new Error('Los dos códigos no coinciden');CFG.code=n;return Object.assign({ok:true},cfgTok())},
+   if(!CFG.set){if(!/^\d{6}$/.test(code||''))throw new Error('El código debe tener exactamente 6 dígitos');if(code!==code2)throw new Error('Los dos códigos no coinciden');CFG.code=code;CFG.set=true;const r=Object.assign({ok:true,creado:true},cfgTok());r.d=API.cfgAvGet(pin,CFG.tok);return r}
+   if(code!==CFG.code)throw new Error('Código incorrecto');
+   const r=Object.assign({ok:true},cfgTok());r.d=API.cfgAvGet(pin,CFG.tok);return r},
+ cfgAvChangeCode:(pin,tok,a,n,n2)=>{cfgChk(pin,tok);if(a!==CFG.code)throw new Error('Código incorrecto');if(!/^\d{6}$/.test(n||''))throw new Error('El código debe tener exactamente 6 dígitos');if(n!==n2)throw new Error('Los dos códigos no coinciden');CFG.code=n;return Object.assign({ok:true},cfgTok())},
  cfgAvGet:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,items:CFG.items,campos:CFG.campos,tipos:CFG.tipos,roles:CFG.roles,conceptos:D.conceptos,config:[{key:'semana_pago',label:'Semana de pago de eventuales',valor:D.config.semana_pago},{key:'semana_inicio',label:'Semana del reporte de stock',valor:D.config.semana_inicio}],configExtra:[],
    historial:CFG.hist.slice().reverse(),opciones:{tarifas:['capitan','marinero','guia','instructor lider','instructor asistente','externo','ignorar'],barcos:[],tipos:[],prods:[],usosT:[],usosC:[]},rebuildPending:CFG.pending}},
  cfgAvItemCampos:(pin,tok,pk)=>{cfgChk(pin,tok);return {ok:true,campos:[{pk:'1463805',name:'Sailboat (4 hours)',ejemplo:'0'},{pk:'1463814',name:'Sailboat (3 hours)',ejemplo:'2'},{pk:'1889802',name:'Number of people',ejemplo:'4'}]}},

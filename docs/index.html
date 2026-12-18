@@ -473,6 +473,17 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .keys button:active{background:var(--fill)}
 .keys .ghost{background:none;box-shadow:none;font-size:20px;color:var(--ink2)}
 .keys button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cpad{display:flex;flex-direction:column;align-items:center;padding:24px 0 8px}
+.cpad .cpt{font-family:var(--serif);font-size:22px;color:var(--ink);text-align:center;margin:0 0 20px;min-height:24px}
+.cpad .pdots{margin:0 0 8px;transition:opacity .15s}
+.cpad .pdots i{width:14px;height:14px}
+.cpad.wait .pdots{opacity:.4}
+.cpad .cph{min-height:20px;font-size:13px;color:var(--ink2);text-align:center;margin:0 0 20px}
+.cpad .cph.bad{color:var(--red)}
+.cpad .keys button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.cpad .keys .gap{width:72px;height:72px;display:block}
+.cpad.wait .keys button{pointer-events:none}
+@media (max-height:640px){.cpad{padding-top:8px}.cpad .cpt{margin-bottom:12px}.cpad .cph{margin-bottom:10px}.cpad .keys{gap:8px 24px}.cpad .keys button,.cpad .keys .gap{width:64px;height:64px}.cpad .keys{grid-template-columns:repeat(3,64px)}}
 .boot{position:fixed;inset:0;z-index:55;background:var(--sand);display:grid;place-items:center;text-align:center;color:var(--ink2);padding:24px}
 .boot .btn{margin-top:16px;width:auto;padding:0 32px}
 .busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:70;overflow:hidden}
@@ -661,7 +672,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v83';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v84';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -764,7 +775,7 @@ async function load(from,to){
   const d=await srv('getData',from||'',to||'');
   cacheSave(from||'',to||'',d);applyData(d);S.offline=false;S.winDef=!from&&!to;   // round 66: default window → refreshes keep updating the start cache (''|'')   // la caché se guarda ANTES de mezclar los cambios por guardar
   if(d.stale)bgFin();
-  rcPrefetch();
+  rcPrefetch();cfgPrefetch();
   if(S.realRole==='admin'&&healDue(S.sistema,Date.now(),healTried)){healTried=true;recalcNow(true)}
 }
 let healTried=false;
@@ -1614,6 +1625,43 @@ const depBack=from=>{const f=String(from||'');if(f==='stock')return {back:'Stock
 const CFG_FIELD={tipos:'uso',roles:'tarifa',config:'valor',afiliados:'tipo'};
 const cfgCode6=c=>/^\d{6}$/.test(String(c==null?'':c));
 const cfgOk=(c,now)=>!!(c&&c.tok&&c.exp>now);
+// --- Teclado de código (ronda 94): 6 puntos + teclado 3×4 dibujado en la app (nunca aparece el teclado del sistema) ---
+let CPAD=null;
+function codePad(o){
+  if(CPAD&&CPAD.id===o.id){CPAD.o=o;return CPAD}   // un re-render (p. ej. refresco) conserva lo ya tecleado
+  const N=o.len||6;
+  const p={id:o.id,o:o,N:N,val:'',busy:false,title:o.title||'',hint:'',bad:false,
+    html(){
+      const keys=['1','2','3','4','5','6','7','8','9'].map(k=>`<button type="button" data-cpk="${k}" aria-label="${k}">${k}</button>`).join('')+'<span class="gap" aria-hidden="true"></span><button type="button" data-cpk="0" aria-label="0">0</button><button type="button" class="ghost" data-cpk="del" aria-label="Borrar">⌫</button>';
+      return `<div class="cpad${p.busy?' wait':''}" id="cpad"><div class="cpt" id="cptitle">${esc(p.title)}</div><div class="pdots" id="cpdots" role="img" aria-label="${p.val.length} de ${N} dígitos">${Array.from({length:N},(_,i)=>`<i${i<p.val.length?' class="on"':''}></i>`).join('')}</div><div class="cph${p.bad?' bad':''}" id="cphint" role="status">${esc(p.hint)}</div><div class="keys">${keys}</div></div>`;
+    },
+    paint(){
+      const r=document.getElementById('cpad');if(!r)return;
+      r.classList.toggle('wait',p.busy);
+      const d=document.getElementById('cpdots');if(d){[].forEach.call(d.children,(el,i)=>el.classList.toggle('on',i<p.val.length));d.setAttribute('aria-label',p.val.length+' de '+N+' dígitos')}
+      const t=document.getElementById('cptitle');if(t)t.textContent=p.title;
+      const h=document.getElementById('cphint');if(h){h.textContent=p.hint;h.classList.toggle('bad',p.bad)}
+    },
+    key(k){
+      if(p.busy)return;
+      if(k==='del'){p.val=p.val.slice(0,-1)}
+      else if(/^\d$/.test(k)&&p.val.length<N){if(!p.val.length){p.hint='';p.bad=false}p.val+=k}
+      else return;
+      p.paint();
+      if(p.val.length===N){p.busy=true;p.paint();const v=p.val;setTimeout(()=>{try{const r=p.o.onFull(v,p);if(r&&r.catch)r.catch(e=>p.fail(errMsg(e)))}catch(e){p.fail(errMsg(e))}},90)}
+    },
+    next(title,hint){p.val='';p.busy=false;if(title!==undefined)p.title=title;p.hint=hint||'';p.bad=false;p.paint()},   // siguiente paso: puntos vacíos
+    fail(msg,title){p.val='';p.busy=false;if(title!==undefined)p.title=title;p.hint=msg||'';p.bad=true;p.paint();const d=document.getElementById('cpdots');if(d){d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake')}},
+    setBusy(b){p.busy=!!b;p.paint()}
+  };
+  CPAD=p;return p;
+}
+// sesión de configuración guardada en el dispositivo (solo token + vencimiento, NUNCA los datos)
+const cfgTokKey=pin=>'adv_ops_cfgtok:'+strHash(String(pin||''));
+function cfgTokSave(){try{if(PIN&&S.cfg.tok)localStorage.setItem(cfgTokKey(PIN),JSON.stringify({tok:S.cfg.tok,exp:S.cfg.exp}))}catch(e){}}
+function cfgTokDrop(){try{if(PIN)localStorage.removeItem(cfgTokKey(PIN))}catch(e){}}
+function cfgTokLoad(pin){try{const o=JSON.parse(localStorage.getItem(cfgTokKey(pin))||'null');if(o&&o.tok&&o.exp>Date.now())return {tok:String(o.tok),exp:Number(o.exp)}}catch(e){}return null}
+function cfgLockClear(){S.cfg.tok='';S.cfg.exp=0;S.cfg.d=null;cfgTokDrop();CPAD=null}
 // qué cambió entre la fila original (o) y lo elegido (v) → [[campo,valor]] (una llamada al servidor por campo)
 function cfgChanges(sec,o,v){
   const t=x=>String(x==null?'':x);
@@ -2410,7 +2458,7 @@ cfgav(){
    +(d?`<div class="group"><div class="list">${CFG_SECS.map(row).join('')}</div></div>
    <div class="group"><div class="list">
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
-    <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a los 15 minutos</div></span></button></div>
+    <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
 },
 cfgsec(sec){
@@ -2549,7 +2597,7 @@ function sheet(title,body,{ok,okLabel='Guardar',disabled,back,input,closeLabel='
   if(ok)$('sheetOk').onclick=ok;
   if(back)$('sheetBack').onclick=back.fn;
 }
-function closeSheet(){bkCtx=null;if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
+function closeSheet(){bkCtx=null;if(CPAD&&CPAD.id==='cc')CPAD=null;if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
 const ctlItems=()=>S.items.filter(i=>i.controlStock&&i.active);
 const noteBox=(id,ph)=>`<textarea id="${id}" class="note" placeholder="${ph}" aria-label="Nota"></textarea>`;
 
@@ -3227,13 +3275,27 @@ function cfgVal(h,v){
 function cfgLock(title){
   const e=S.cfg.est,setd=e&&e.set,bar=topBar(title,{back:'Más',backTo:'mas'});
   if(!e)return bar+(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>');
-  return topBar(title,{back:'Más',backTo:'mas',lede:setd?'Escribe el código de configuración.':'Crea el código de configuración. Son 6 dígitos y solo tú lo sabes.'})+`
-  <div class="group"><div class="list">
-    <div class="field"><label for="cfgC1">${setd?'Código':'Código nuevo'}<div class="s">6 dígitos</div></label><input id="cfgC1" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••" aria-label="Código de configuración"></div>
-    ${setd?'':`<div class="field"><label for="cfgC2">Confirma el código</label><input id="cfgC2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"></div>`}
-  </div><div id="cfgErr" class="ferr" role="alert" hidden></div>
-  <div class="gfoot">${e.bloqueado?'Demasiados intentos. Espera 10 minutos.':setd?'5 intentos; después se bloquea 10 minutos.':'Se guarda cifrado en el servidor; la app nunca lo recibe de vuelta.'}</div></div>
-  <button class="btn" data-cfgunlock>${setd?'Entrar':'Crear código'}</button>`;
+  const st=S.cfg.pad||(S.cfg.pad={step:1,first:''});
+  const ttl=setd?'Código de configuración':(st.step===1?'Crea un código de 6 dígitos':'Repite el código');
+  const pad=codePad({id:'cfg',title:ttl,onFull:cfgPadFull});
+  return bar+pad.html();
+}
+// 6 dígitos completos en la pantalla de bloqueo: con código → entra; sin código → crea (código + repetición)
+async function cfgPadFull(code,pad){
+  const setd=!!(S.cfg.est&&S.cfg.est.set),st=S.cfg.pad||(S.cfg.pad={step:1,first:''});
+  if(!setd){
+    if(st.step===1){st.first=code;st.step=2;pad.next('Repite el código');return}
+    if(st.first!==code){st.step=1;st.first='';pad.fail('No coinciden','Crea un código de 6 dígitos');return}
+  }
+  try{
+    const r=await srv('cfgAvUnlock',setd?code:st.first,setd?'':code);
+    cfgSession(r);S.cfg.pad=null;CPAD=null;
+    if(r.d){cfgApplyData(r.d);render();cfgNext()}else await cfgFetch();
+    if(r.creado)toast('Código creado');
+  }catch(e){
+    const m=errMsg(e);
+    if(!setd){st.step=1;st.first='';pad.fail(m,'Crea un código de 6 dígitos')}else pad.fail(/incorrecto/i.test(m)?'Código incorrecto':m);
+  }
 }
 // al abrir cualquier pantalla de Configuración avanzada: pide el estado del código, o los datos si ya está abierta
 async function cfgEnter(){
@@ -3241,16 +3303,22 @@ async function cfgEnter(){
   S.cfg.err='';
   try{
     if(cfgOk(S.cfg,Date.now())){if(!S.cfg.d)await cfgFetch();else cfgRefreshBg();return}   // ronda 90: lo que ya hay en memoria se pinta al instante y se refresca aparte (NUNCA a localStorage: está detrás del código)
-    S.cfg.tok='';S.cfg.est=null;render();
-    S.cfg.est=await srv('cfgAvEstado');
+    S.cfg.tok='';S.cfg.pad=null;CPAD=null;
+    if(!S.cfg.est){render();S.cfg.est=await srv('cfgAvEstado')}   // ronda 94: normalmente ya llegó en segundo plano (cfgPrefetch)
   }catch(e){S.cfg.err=errMsg(e)}
   render();
 }
-function cfgSession(r){S.cfg.tok=r.token;S.cfg.exp=Date.now()+(r.segundos||900)*1000-5000;S.cfg.est={set:true,bloqueado:false}}
+// ronda 94: con tiempo libre se pide si ya existe el código, para que el teclado salga al instante
+function cfgPrefetch(){
+  if(!S.cfgAv||S.realRole!=='admin'||S.cfg.est||S.cfg.pf||cfgOk(S.cfg,Date.now()))return;S.cfg.pf=true;
+  const go=async()=>{try{if(!PIN||document.hidden||S.offline||S.cfg.est)return;const e=await srv('cfgAvEstado');if(!S.cfg.est)S.cfg.est=e}catch(e){}};
+  if(typeof requestIdleCallback==='function')requestIdleCallback(go,{timeout:8000});else setTimeout(go,3000);
+}
+function cfgSession(r){S.cfg.tok=r.token;S.cfg.exp=Date.now()+(r.segundos||21600)*1000-5000;S.cfg.est={set:true};cfgTokSave()}
 // una respuesta "vencida" cierra la sesión de configuración y vuelve a pedir el código
 function cfgFail(e){
   const m=errMsg(e);
-  if(/vencida/.test(m)){S.cfg.tok='';S.cfg.d=null;S.cfg.est={set:true};closeSheet();render();toast(m,'err');return}
+  if(/vencida/.test(m)){cfgLockClear();S.cfg.est={set:true};S.cfg.pad=null;closeSheet();render();toast(m,'err');return}
   toast(m,'err');
 }
 async function cfgRefreshBg(){
@@ -3259,25 +3327,20 @@ async function cfgRefreshBg(){
   catch(e){if(/vencida/.test(errMsg(e)))cfgFail(e)}
   finally{S.cfg.bg=false;S.rcN=Math.max(0,(S.rcN||1)-1);paintStatus()}
 }
+function cfgApplyData(d){
+  S.cfg.d=d;S.cfg.err='';S.rebuildPending=!!d.rebuildPending||S.rebuildPending;
+  const was=S.config.semana_pago;(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});
+  if(S.config.semana_pago!==was){remapPaid(S.config.semana_pago);S.wk=wkStart(TODAY,S.config.semana_pago);S.sr=null;}
+}
 async function cfgFetch(){
   setBusy(1);
   try{
-    const d=await srv('cfgAvGet',S.cfg.tok);S.cfg.d=d;S.cfg.err='';S.rebuildPending=!!d.rebuildPending||S.rebuildPending;
-    const was=S.config.semana_pago;(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});
-    if(S.config.semana_pago!==was){remapPaid(S.config.semana_pago);S.wk=wkStart(TODAY,S.config.semana_pago);S.sr=null;}
+    cfgApplyData(await srv('cfgAvGet',S.cfg.tok));
   }catch(e){if(/vencida/.test(errMsg(e)))cfgFail(e);else S.cfg.err=errMsg(e)}
   finally{setBusy(-1)}
   render();cfgNext();
 }
 function cfgNext(){const n=S.cfg.next;if(!n||!S.cfg.d)return;S.cfg.next=null;cfgEdit(n.sec,n.clave)}
-async function cfgUnlock(){
-  const c1=($('cfgC1')||{}).value||'',c2=$('cfgC2')?$('cfgC2').value:'',er=$('cfgErr'),creating=!(S.cfg.est&&S.cfg.est.set);
-  const bad=!cfgCode6(c1)?'El código debe tener exactamente 6 dígitos':(creating&&c1!==c2?'Los dos códigos no coinciden':'');
-  if(bad){er.textContent=bad;er.hidden=false;return}
-  setBusy(1);
-  try{const r=await srv('cfgAvUnlock',c1,creating?c2:'');cfgSession(r);setBusy(-1);await cfgFetch();if(r.creado)toast('Código creado');return}
-  catch(e){setBusy(-1);er.textContent=errMsg(e);er.hidden=false;if(/Demasiados/.test(errMsg(e)))S.cfg.est={set:true,bloqueado:true}}
-}
 let ce=null;
 function ceChips(g,opts,cur,cls){return `<div class="${cls}" role="group">${opts.map(([k,l])=>`<button type="button" class="${cls==='chips'?'chip':''}" data-ce="${g}:${esc(k)}" aria-pressed="${cur===k}">${esc(l)}</button>`).join('')}</div>`}
 const CE_ESTADOS=[['OK','Confirmado'],[ESTADO_NUEVO_C,'Por revisar']];
@@ -3358,19 +3421,16 @@ async function cfgSave(){
   }catch(e){setBusy(-1);if(/vencida/.test(errMsg(e))){cfgFail(e);return}er.textContent=errMsg(e);er.hidden=false;ok.disabled=false;ok.textContent=lbl;await cfgFetch().catch(()=>{})}
 }
 function cfgCodeSheet(){
-  sheet('Cambiar código',`<div class="group"><div class="list">
-    <div class="field"><label for="ccA">Código actual</label><input id="ccA" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"></div>
-    <div class="field"><label for="ccN">Código nuevo<div class="s">6 dígitos</div></label><input id="ccN" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"></div>
-    <div class="field"><label for="ccN2">Confirma el nuevo</label><input id="ccN2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••"></div></div>
-    <div id="ccErr" class="ferr" role="alert" hidden></div></div>`,{ok:cfgCodeSave,okLabel:'Cambiar',disabled:true,input:()=>{$('sheetOk').disabled=!($('ccA').value&&cfgCode6($('ccN').value)&&$('ccN2').value)}});
-}
-async function cfgCodeSave(){
-  const a=$('ccA').value,n=$('ccN').value,n2=$('ccN2').value,er=$('ccErr'),ok=$('sheetOk');
-  const bad=!cfgCode6(n)?'El código nuevo debe tener exactamente 6 dígitos':n!==n2?'Los dos códigos no coinciden':'';
-  if(bad){er.textContent=bad;er.hidden=false;return}
-  ok.disabled=true;setBusy(1);
-  try{const r=await srv('cfgAvChangeCode',S.cfg.tok,a,n,n2);cfgSession(r);setBusy(-1);closeSheet();toast('Código cambiado')}
-  catch(e){setBusy(-1);if(/vencida/.test(errMsg(e))){cfgFail(e);return}er.textContent=errMsg(e);er.hidden=false;ok.disabled=false}
+  CPAD=null;const st={a:'',n:'',step:1};
+  const T=['','Código actual','Código nuevo','Repite el código nuevo'];
+  const pad=codePad({id:'cc',title:T[1],onFull:async(code,pd)=>{
+    if(st.step===1){st.a=code;st.step=2;pd.next(T[2]);return}
+    if(st.step===2){st.n=code;st.step=3;pd.next(T[3]);return}
+    if(code!==st.n){st.step=2;st.n='';pd.fail('No coinciden',T[2]);return}
+    try{const r=await srv('cfgAvChangeCode',S.cfg.tok,st.a,st.n,code);cfgSession(r);CPAD=null;closeSheet();toast('Código cambiado')}
+    catch(e){const m=errMsg(e);if(/vencida/.test(m)){cfgFail(e);return}st.step=1;st.a='';st.n='';pd.fail(/incorrecto/i.test(m)?'Código incorrecto':m,T[1])}
+  }});
+  sheet('Cambiar código',pad.html());
 }
 function cfgRevSheet(id){
   const h=((S.cfg.d||{}).historial||[]).find(x=>String(x.id)===String(id));if(!h)return;
@@ -3904,7 +3964,7 @@ async function tryLogin(pin,remembered){
   try{
     const r=await API('login',pin);
     if(!r||!r.ok){setBusy(-1);if(remembered){try{localStorage.removeItem('adv_ops_pin')}catch(e){}}showPin(r&&r.error?r.error:'PIN incorrecto');return false}
-    PIN=pin;qLoad();S.perms=r.perms;S.realRole=r.rol;S.role=r.rol;S.user=r.nombre;S.cfgAv=!!r.cfgAv;S.cfg={tok:'',exp:0,est:null,d:null,next:null};
+    PIN=pin;qLoad();S.perms=r.perms;S.realRole=r.rol;S.role=r.rol;S.user=r.nombre;S.cfgAv=!!r.cfgAv;S.cfg=Object.assign({tok:'',exp:0,est:null,d:null,next:null},cfgTokLoad(pin)||{});
     try{localStorage.setItem('adv_ops_pin',pin)}catch(e){}
     $('pMsg').textContent='Cargando…';
     try{await load('','')}catch(e){setBusy(-1);bootError(errMsg(e));return false}
@@ -3919,6 +3979,7 @@ function bootError(m){
 function start(){
   let pin='';try{pin=localStorage.getItem('adv_ops_pin')||''}catch(e){}
   if(!pin){showPin();return}
+  Object.assign(S.cfg,cfgTokLoad(pin)||{});   // ronda 94: la sesión de configuración sobrevive a un reinicio de la app
   PIN=pin;qLoad();
   const c=cacheNewest(pin); // round 66: the most recent saved data, not the one from the last app start
   if(c){ // se pinta al instante con lo último que había; lo nuevo llega enseguida
@@ -4308,6 +4369,7 @@ document.addEventListener('keydown',e=>{
   if(bk&&(e.key==='Enter'||e.key===' ')&&e.target===bk){e.preventDefault();const a=bk.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const an=e.target&&e.target.closest&&e.target.closest('[data-ajnew]');
   if(an&&an.matches('.cell')&&(e.key==='Enter'||e.key===' ')&&e.target===an){e.preventDefault();const a=an.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
+  if(CPAD&&document.getElementById('cpad')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&e.target.matches&&e.target.matches('input,textarea,select'))){if(/^\d$/.test(e.key)){e.preventDefault();CPAD.key(e.key);return}if(e.key==='Backspace'){e.preventDefault();CPAD.key('del');return}}   // ronda 94
   if($('pin').hidden)return;
   if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('del');
 });
@@ -4327,6 +4389,7 @@ document.addEventListener('click',e=>{
   const swb=on('[data-sw]');if(swb){if(!swb.disabled)swipeGo(swb.dataset.sw);return} // ronda 39: ‹ n/N › del detalle y de la hoja de reserva
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
+  const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
@@ -4516,9 +4579,8 @@ document.addEventListener('click',e=>{
   const py=on('[data-pay]');if(py){doPaid(py.dataset.pay);return}
   const rt=on('[data-rate]');if(rt){openRate(rt.dataset.rate);return}
   const tr2=on('[data-tour]');if(tr2){openTour(tr2.dataset.tour);return}
-  if(on('[data-cfgunlock]')){cfgUnlock();return}
   if(on('[data-cfgretry]')){cfgEnter();return}
-  if(on('[data-cfglockn]')){S.cfg.tok='';S.cfg.d=null;S.cfg.est={set:true};render();toast('Bloqueado');return}
+  if(on('[data-cfglockn]')){cfgLockClear();S.cfg.est={set:true};S.cfg.pad=null;render();toast('Bloqueado');return}
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
   const csc=on('[data-cfgsec]');if(csc){stackView={name:'cfgsec',arg:csc.dataset.cfgsec};render();goTop();return}
   const ced=on('[data-cfgedit]');if(ced){const x=ced.dataset.cfgedit,i=x.indexOf('|');cfgEdit(x.slice(0,i),x.slice(i+1));return}

@@ -52,7 +52,7 @@ test('first time: Omri creates the code (6 digits + confirm); it is stored hashe
   assert.throws(() => G.cfgAvUnlock('0000', '123456', '654321'), /no coinciden/);
   assert.strictEqual(e.fe.props.CFG_CODE_HASH, undefined, 'nothing stored after a failed attempt');
   const r = unlock(e);
-  assert.ok(r.ok && r.creado && r.token && r.segundos === 900);
+  assert.ok(r.ok && r.creado && r.token && r.segundos === 21600);
   const salt = e.fe.props.CFG_CODE_SALT, hash = e.fe.props.CFG_CODE_HASH;
   assert.ok(salt && /^[0-9a-f]{64}$/.test(hash));
   assert.strictEqual(hash, crypto.createHash('sha256').update(salt + ':123456').digest('hex'));
@@ -63,19 +63,15 @@ test('first time: Omri creates the code (6 digits + confirm); it is stored hashe
   assert.ok(J(G.cfgAvUnlock('0000', '123456')).token);
 });
 
-test('wrong code: 5 tries then a 10-minute lockout (even the right code is refused); success resets the counter; token is bound to the user', () => {
+test('wrong code (round 94): no lockout at all, any number of tries; the right code always works; verification takes no script lock', () => {
   const e = env(), G = e.G; unlock(e);
-  for (let i = 1; i <= 3; i++) assert.throws(() => G.cfgAvUnlock('0000', '000000'), new RegExp('Te quedan ' + (5 - i) + ' intento'));
-  assert.ok(J(G.cfgAvUnlock('0000', '123456')).ok, 'success resets');
-  for (let i = 1; i <= 4; i++) assert.throws(() => G.cfgAvUnlock('0000', '000000'), /Te quedan/);
-  assert.throws(() => G.cfgAvUnlock('0000', '000000'), /Demasiados intentos\. Espera 10 minutos/);
-  assert.throws(() => G.cfgAvUnlock('0000', '123456'), /Demasiados intentos/, 'locked: the right code is refused too');
-  assert.strictEqual(J(G.cfgAvEstado('0000')).bloqueado, true);
-  delete e.store.cfglock; // the 10 minutes pass (cache TTL)
-  assert.ok(J(G.cfgAvUnlock('0000', '123456')).ok);
+  for (let i = 1; i <= 12; i++) assert.throws(() => G.cfgAvUnlock('0000', '000000'), /^Error: Código incorrecto$/);
+  assert.ok(J(G.cfgAvUnlock('0000', '123456')).ok, 'right code still works after many wrong ones');
+  assert.strictEqual(J(G.cfgAvEstado('0000')).bloqueado, false);
+  assert.strictEqual(e.store.cfglock, undefined); assert.strictEqual(e.store.cfgbad, undefined);
 });
 
-test('token: every config write needs pin + live token (15 min); an expired / wrong token is refused', () => {
+test('token: every config write needs pin + live token (6 h); an expired / wrong token is refused', () => {
   const e = env(), G = e.G, t = unlock(e).token;
   assert.ok(J(G.cfgAvGet('0000', t)).ok);
   assert.throws(() => G.cfgAvGet('0000', ''), /vencida/); assert.throws(() => G.cfgAvGet('0000', 'nope'), /vencida/);
@@ -241,7 +237,7 @@ test('client wiring: Más row only for cfgAv (not for other admins), lock screen
   assert.ok(/adm&&S\.cfgAv&&row\('cfgav','lock','Configuración avanzada'/.test(html), 'Más row');
   assert.ok(!/row\('conceptos','tag','Conceptos'/.test(html), 'Conceptos row moved');
   assert.ok(/S\.cfgAv=!!r\.cfgAv/.test(html) && /S\.cfgAv=!!d\.user\.cfgAv/.test(html), 'flag from login and getData');
-  ['Crea el código de configuración', 'Confirma el código', 'data-cfgunlock', 'data-cfgsec=', 'data-cfgq', 'data-cfgedit=', 'data-ce=', 'data-cfgrev=', 'Historial de cambios', 'Revertir', 'Cambiar código', 'Bloquear ahora', 'Reglas generales', 'Conceptos de ajuste', 'Roles → Rol tarifa', 'Custom fields', 'Customer types']
+  ['Crea un código de 6 dígitos', 'Repite el código', 'data-cpk', 'data-cfgsec=', 'data-cfgq', 'data-cfgedit=', 'data-ce=', 'data-cfgrev=', 'Historial de cambios', 'Revertir', 'Cambiar código', 'Bloquear ahora', 'Reglas generales', 'Conceptos de ajuste', 'Roles → Rol tarifa', 'Custom fields', 'Customer types']
     .forEach(k => assert.ok(html.indexOf(k) >= 0, k));
   ['cfgAvUnlock', 'cfgAvGet', 'cfgAvItemCampos', 'cfgAvChangeCode', 'cfgAvRevertir', 'setConfigAvanzada'].forEach(f => assert.ok(html.indexOf("srv('" + f + "'") >= 0, f));
   assert.ok(/srv\('setConfigAvanzada',S\.cfg\.tok,/.test(html) && /token:S\.cfg\.tok/.test(html), 'token on writes (incl. saveConcepto)');
@@ -249,5 +245,5 @@ test('client wiring: Más row only for cfgAv (not for other admins), lock screen
   assert.ok(/data-pcadv/.test(html) && /cfgSecOf\(x\.kind\)/.test(html), 'Por configurar rows link into the same edit sheets');
   assert.ok(/data-view="\$\{view\}"/.test(html) && /\/\^\(cfgav\|conceptos\)\$\/\.test\(vw\.dataset\.view\)\)cfgEnter\(\)/.test(html));
   assert.ok(/cfgAv:false,cfg:/.test(html) && /S\.cfgAv=false;S\.cfg=\{/.test(html), 'logout clears the session');
-  assert.ok(!/(S\.cfg\.code|localStorage\.setItem\([^)]*cfg)/.test(html), 'the code is never kept');
+  assert.ok(!/(S\.cfg\.code|localStorage\.setItem\((?!cfgTokKey\()[^)]*cfg)/.test(html), 'the code is never kept (round 94: only the token + expiry, key cfgTokKey)');
 });

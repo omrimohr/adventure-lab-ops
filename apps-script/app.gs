@@ -1962,7 +1962,7 @@ function mapeoDiff_(kind, a, b) {
 const CAMBIOS_TAB = 'Cambios config';
 const CAMBIOS_HEADERS = ['Fecha', 'Usuario', 'Sección', 'Clave', 'Nombre', 'Campo', 'Antes', 'Después'];
 const CFG_SECCIONES = ['items', 'campos', 'tipos', 'roles', 'conceptos', 'config', 'afiliados'];
-const CFG_TOKEN_SECS = 900, CFG_LOCK_SECS = 600, CFG_MAX_TRIES = 5;
+const CFG_TOKEN_SECS = 21600; // round 94: 6 h (CacheService maximum); no wrong-code lockout any more
 const CFG_REVERTIBLE = ['items', 'campos', 'tipos', 'roles', 'config', 'afiliados'];
 /** Only the user named Omri with the admin role may see or use this screen. */
 function isCfgOwner_(u) { return !!u && u.rol === 'admin' && (!u.puesto || u.puesto === 'director') && String(u.nombre || '').trim().toLowerCase() === 'omri'; } // round 88: Omri + director
@@ -1985,16 +1985,11 @@ function cfgStoreCode_(code) {
   const salt = Utilities.getUuid(), p = cfgProps_();
   p.setProperty('CFG_CODE_SALT', salt); p.setProperty('CFG_CODE_HASH', cfgHash_(salt, code));
 }
-/** Checks the code against the stored hash: 5 wrong tries → 10-minute lockout (CacheService). Throws a Spanish error; returns true when right. */
+/** Checks the code against the stored hash (round 94: no lockout, no script lock). Throws 'Código incorrecto' when wrong; returns true when right. */
 function cfgCheckCode_(code) {
-  const c = CacheService.getScriptCache();
-  if (c.get('cfglock')) throw new Error('Demasiados intentos. Espera 10 minutos.');
   const p = cfgProps_(), hash = p.getProperty('CFG_CODE_HASH');
-  if (hash && cfgHash_(p.getProperty('CFG_CODE_SALT'), String(code === undefined || code === null ? '' : code).trim()) === hash) { c.remove('cfgbad'); return true; }
-  const n = Number(c.get('cfgbad') || 0) + 1;
-  if (n >= CFG_MAX_TRIES) { c.put('cfglock', '1', CFG_LOCK_SECS); c.remove('cfgbad'); throw new Error('Demasiados intentos. Espera 10 minutos.'); }
-  c.put('cfgbad', String(n), CFG_LOCK_SECS);
-  throw new Error('Código incorrecto. Te quedan ' + (CFG_MAX_TRIES - n) + (CFG_MAX_TRIES - n === 1 ? ' intento.' : ' intentos.'));
+  if (hash && cfgHash_(p.getProperty('CFG_CODE_SALT'), String(code === undefined || code === null ? '' : code).trim()) === hash) return true;
+  throw new Error('Código incorrecto');
 }
 function cfgIssueToken_(u) {
   const tok = String(Utilities.getUuid()).replace(/-/g, '');
@@ -2015,32 +2010,33 @@ function cfgGate_(pin, token) {
 /** → {ok, set (a code exists), bloqueado}. Owner only. */
 function cfgAvEstado(pin) {
   cfgOwner_(pin);
-  return { ok: true, set: cfgCodeSet_(), bloqueado: !!CacheService.getScriptCache().get('cfglock') };
+  return { ok: true, set: cfgCodeSet_(), bloqueado: false };
 }
-/** First time (no code yet): creates it (code + confirm). Afterwards: checks it. Either way → {ok, token, segundos, creado?}. */
-function cfgAvUnlock(pin, code, code2) {
+/** First time (no code yet): creates it (code + confirm, under the script lock). Afterwards: checks it WITHOUT the lock. Either way → {ok, token, segundos, d (the same object cfgAvGet returns), creado?}. Round 94: one round trip. */
+function cfgAvUnlock(pin, code, code2, opts) {
   const u = cfgOwner_(pin);
-  return withLock_(() => {
-    if (!cfgCodeSet_()) {
+  let creado = false;
+  if (!cfgCodeSet_()) {
+    withLock_(() => {
+      if (cfgCodeSet_()) return;
       const c = cfgFormat_(code);
       if (String(code2 === undefined || code2 === null ? '' : code2) !== c) throw new Error('Los dos códigos no coinciden');
-      cfgStoreCode_(c);
-      return Object.assign({ ok: true, creado: true }, cfgIssueToken_(u));
-    }
-    cfgCheckCode_(code);
-    return Object.assign({ ok: true }, cfgIssueToken_(u));
-  });
+      cfgStoreCode_(c); creado = true;
+    });
+  }
+  if (!creado) cfgCheckCode_(code);
+  const r = Object.assign({ ok: true }, creado ? { creado: true } : {}, cfgIssueToken_(u));
+  r.d = cfgAvData_(opts);
+  return r;
 }
-/** Needs a live token AND the current code. → {ok, token, segundos} (a fresh token). */
+/** Needs a live token AND the current code. → {ok, token, segundos} (a fresh token). Only storing the new code takes the lock. */
 function cfgAvChangeCode(pin, token, actual, nuevo, nuevo2) {
   const u = cfgTokenOk_(pin, token);
-  return withLock_(() => {
-    cfgCheckCode_(actual);
-    const c = cfgFormat_(nuevo);
-    if (String(nuevo2 === undefined || nuevo2 === null ? '' : nuevo2) !== c) throw new Error('Los dos códigos no coinciden');
-    cfgStoreCode_(c);
-    return Object.assign({ ok: true }, cfgIssueToken_(u));
-  });
+  cfgCheckCode_(actual);
+  const c = cfgFormat_(nuevo);
+  if (String(nuevo2 === undefined || nuevo2 === null ? '' : nuevo2) !== c) throw new Error('Los dos códigos no coinciden');
+  withLock_(() => cfgStoreCode_(c));
+  return Object.assign({ ok: true }, cfgIssueToken_(u));
 }
 /** Appends one row to "Cambios config" (text cells, so "1,2" or "0012" are never reinterpreted). */
 function cfgLog_(ss, u, sec, clave, nombre, campo, antes, despues) {
@@ -2177,8 +2173,16 @@ function cfgAvItemCampos(pin, token, itemPk) {
   return { ok: true, campos: seen };
 }
 /** Everything the advanced screen shows (after unlocking). */
-function cfgAvGet(pin, token) {
+function cfgAvGet(pin, token, opts) {
   cfgTokenOk_(pin, token);
+  return cfgAvData_(opts);
+}
+/** Round 94: the body is cached (repCached_, DATA_VER); rebuildPending is per request (never from the cache). */
+function cfgAvData_(opts) {
+  const body = repCached_('cfg', [], opts, () => cfgAvBuild_());
+  return Object.assign({}, body, { rebuildPending: isRebuildPending_() });
+}
+function cfgAvBuild_() {
   const ss = ss_(), M = loadMapeos_(ss) || { ctype: {}, field: {}, role: {} };
   const toursRows = sheetByName_(ss, 'Tours') ? readTab_(ss, 'Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR])).filter(r => r[0] !== '') : [];
   const items = toursRows.map(r => ({ pk: String(r[0]), nombre: String(r[1] || ''), tipo: String(r[2] || '').toLowerCase().trim(), barco: norm_(r[6]), fields: String(r[3] || '').split(',').map(x => x.trim()).filter(String), estado: tourEstado_(r[7], r[5]) }));
@@ -2196,7 +2200,7 @@ function cfgAvGet(pin, token) {
     config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra, usuarios: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)).filter(x => x.activo).map(x => x.nombre),
     historial: cambiosFromRows_(sheetByName_(ss, CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
     opciones: { tiposAfil: AFIL_TIPOS, usosT: USOS_CT, usosC: USOS_CF, tarifas: tarifaRoles, barcos: Object.keys(BARCO_LABEL), tipos: ITEM_TIPOS_, prods: readProdRows_(ss).filter(r => r[0] !== '').map(r => ({ id: String(r[0]), name: String(r[1] || '') })) },
-    rebuildPending: isRebuildPending_() };
+  };
 }
 // ---------------- One-off migration (owner runs it once from the editor) ----------------
 function migrate20261124() {
