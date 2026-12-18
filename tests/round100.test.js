@@ -23,11 +23,11 @@ test('round 100: Config dia_pago (default martes, any weekday)', () => {
 test('round 100: migration sets semana_pago and semana_inicio to lunes once, unconditionally; API owner only', () => {
   assert.ok(/function migratePagoSemana20261218_\(ss\) \{ const a = r63Config_\(ss, MIG_R100_PAY, 'semana_pago', 'lunes', null\), b = r63Config_\(ss, MIG_R100_INI, 'semana_inicio', 'lunes', null\)/.test(code));
   assert.ok(/prepAgotado_\(\)\) migratePagoSemana20261218_\(ss\)/.test(code));
-  assert.ok(/function setPagoEventuales\(pin, semana, pago\) \{\n  const u = cfgOwner_\(pin\);/.test(app));
-  assert.ok(/setPagoEventuales: setPagoEventuales/.test(app));
+  assert.ok(!/setPagoEventuales/.test(app));
 });
-test('round 100: Eventuales shows the pay line; Cambiar only for the owner', () => {
+test('round 100: Eventuales shows the pay line (read only); dia_pago edited in Configuración avanzada', () => {
   assert.ok(/mode==='week'\?evPayRow\(\)/.test(html));
-  assert.ok(/const own=S\.cfgAv&&S\.role==='admin'/.test(html));
-  assert.ok(/srv\('setPagoEventuales',EVPC\.s,EVPC\.p\)/.test(html));
+  assert.ok(!/data-evpcfg|setPagoEventuales/.test(html));
+  assert.ok(/clave==='semana_pago'\|\|clave==='dia_pago'\?PAYD/.test(html));
+  assert.ok(/k === 'dia_pago' \? 1/.test(app));
 });

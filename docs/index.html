@@ -608,7 +608,7 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 .addp{background:none;border:0;font:inherit;font-weight:500;color:var(--acc);min-height:44px;padding:0;text-align:left;cursor:pointer;border-top:1px dashed var(--neutral);width:100%}
 .addp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Stock report */
-.evpay{margin:0 0 12px;min-height:20px}.evpcell{width:100%;margin:0 0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}.evpch{color:var(--acc);font-size:14px}.evpchips{padding:0 16px}.evgap{height:12px}
+.evpay{margin:0 0 12px;min-height:20px}.evpcell{width:100%;margin:0 0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}.evpchips{padding:0 16px}.evgap{height:12px}
 .evsum{background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:6px}
 .evsum .big{font-size:22px;font-weight:500;color:var(--ink)}
 .evsum .rest{font-size:12px;color:var(--ink3);flex:1 1 0;min-width:0}.evsum .evs{white-space:nowrap}.evsum .evw{color:var(--orange)}.evsum .evm{color:var(--ink3)}
@@ -708,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v93';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v94';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -3642,15 +3642,15 @@ function cfgEdit(sec,clave){
       body=`<div class="group"><div class="ghead">Avisar si falta el reporte de Comercial</div>${ceChips('valor',[['no','No'],['sí','Sí']],c.valor,'chips')}</div><div class="gfoot">Con «Sí», el admin recibe «Falta reporte de Comercial del …» cuando un día sigue con ingreso estimado. Mientras no tengamos el reporte de Comercial, déjalo en «No»: el ingreso sigue marcado «est.».</div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
-    const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
+    const opts=clave==='semana_pago'||clave==='dia_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
     if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)){
       const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
       body=`<div class="group"><div class="list">${dt?dateField('ceVal',{label:'Fecha',value:c.valor,title:'Fecha',quick:[{k:'hoy',l:'Hoy',v:TODAY},{k:'mes',l:'Inicio de mes',v:TODAY.slice(0,8)+'01'}]}):`<div class="field"><label for="ceVal">${clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':clave==='ramona_pax_base'?'Pax incluidos':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" type="text" inputmode="decimal" autocomplete="off" value="${esc(c.valor)}"></div>`}</div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga el mínimo (cubre hasta los pax incluidos) más el monto por persona por cada pax adicional, con un máximo por salida (hoy: hasta 6 pax $2,000 · 7 pax $2,300 · 8 o más $2,500). No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
-    body=`<div class="group"><div class="ghead">${clave==='semana_pago'?'La semana empieza el':'La semana del reporte empieza el'}</div>${ceChips('valor',opts,c.valor,clave==='semana_pago'?'chips':'chips')}</div>
-      <div class="gfoot">${clave==='semana_pago'?'Cambia cómo se agrupan Eventuales, Resumen semanal y Pagos. Recalcula el historial.':'Solo cambia «Esta semana» y «Semana pasada» del reporte de stock.'}</div>`;
+    body=`<div class="group"><div class="ghead">${clave==='semana_pago'?'La semana empieza el':clave==='dia_pago'?'Se paga el':'La semana del reporte empieza el'}</div>${ceChips('valor',opts,c.valor,'chips')}</div>
+      <div class="gfoot">${clave==='semana_pago'?'Cambia cómo se agrupan Eventuales, Resumen semanal y Pagos. Recalcula el historial.':clave==='dia_pago'?'Solo cambia el texto «Se paga el …» en Eventuales. No cambia montos.':'Solo cambia «Esta semana» y «Semana pasada» del reporte de stock.'}</div>`;
   }else{
     r=(list||[]).find(x=>(x.pk||x.clave)===clave);if(!r)return;title={items:'Item',campos:'Custom field',tipos:'Customer type',roles:'Crew role',afiliados:'Afiliado'}[sec];
     const nm=r.nombre||clave;
@@ -3802,27 +3802,8 @@ function printNomina(){
   window.addEventListener('afterprint',done);setTimeout(done,180000);window.print();
 }
 function evPayRow(){
-  const own=S.cfgAv&&S.role==='admin',a=evPayTxt(S.wk,S.config.dia_pago),b=evWeekTxt(S.config.semana_pago);
-  return `<${own?'button type="button" data-evpcfg':'div'} class="cell evpcell"><span class="main"><span class="t">${esc(a)}</span><div class="s">${esc(b)}</div></span>${own?'<span class="evpch">Cambiar</span>':''}</${own?'button':'div'}>`;
-}
-// ronda 100: hoja «Pago de eventuales» (solo el dueño, sin código): inicio de semana + día de pago
-let EVPC=null;
-function evpBody(){
-  const ch=(k,sel)=>`<div class="chips sm evpchips">${PAYD.map(x=>`<button type="button" class="chip" data-evp${k}="${x[0]}" aria-pressed="${x[0]===sel}">${x[1].slice(0,3)}</button>`).join('')}</div>`;
-  const ws=wkStart(TODAY,EVPC.s),we=addD(ws,6);
-  return `<div class="ghead">La semana empieza el</div>${ch('s',EVPC.s)}<div class="ghead">Se paga el</div>${ch('p',EVPC.p)}<div class="gfoot" id="evpFoot">${esc(evWeekTxt(EVPC.s))} · esta semana (${esc(dmon(ws))} – ${esc(dmon(we))}) se paga el ${esc(payDayName(EVPC.p))} ${esc(dmon(evPayDate(ws,EVPC.p)))}.</div>`;
-}
-function openPagoEv(){
-  EVPC={s:S.config.semana_pago||'lunes',p:S.config.dia_pago||'martes'};
-  sheet('Pago de eventuales',`<div id="evpBody">${evpBody()}</div>`,{ok:savePagoEv});
-}
-async function savePagoEv(){
-  const was=S.config.semana_pago;
-  try{setBusy(1);const r=await srv('setPagoEventuales',EVPC.s,EVPC.p);setBusy(-1);
-    if(r&&r.config){S.config=Object.assign(S.config,r.config)}
-    if(S.config.semana_pago!==was){remapPaid(S.config.semana_pago);S.wk=wkStart(TODAY,S.config.semana_pago);S.sr=null}
-    closeSheet();toast(r&&r.changed?'Guardado':'Sin cambios');render();if(r&&r.changed)refresh(true);
-  }catch(e){setBusy(-1);toast(errMsg(e))}
+  const a=evPayTxt(S.wk,S.config.dia_pago),b=evWeekTxt(S.config.semana_pago);
+  return `<div class="cell evpcell"><span class="main"><span class="t">${esc(a)}</span><div class="s">${esc(b)}</div></span></div>`;
 }
 function evHead(){
   const mode=evMode(S.evp),ok=evOk(),dia=S.config.semana_pago,ws=wkStart(TODAY,dia);let c;
@@ -4695,8 +4676,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)qKick();au
 document.addEventListener('click',e=>{
   const t=e.target,on=s=>t.closest(s);
   if(on('a[href]'))return; // enlaces a FareHarbor: los abre el navegador (pestaña nueva)
-  const epc=on('[data-evpcfg]');if(epc){openPagoEv();return}
-  const eps=on('[data-evps]'),epp=on('[data-evpp]');if((eps||epp)&&EVPC){if(eps)EVPC.s=eps.dataset.evps;else EVPC.p=epp.dataset.evpp;const b=$('evpBody');if(b)b.innerHTML=evpBody();return}
   const swb=on('[data-sw]');if(swb){if(!swb.disabled)swipeGo(swb.dataset.sw);return} // ronda 39: ‹ n/N › del detalle y de la hoja de reserva
   // Selector de fechas (ronda 94): barra, hoja y campo
   const dbs=on('[data-dbs]');if(dbs){dbStepGo(dbs.dataset.dbs,+dbs.dataset.dbn);return}

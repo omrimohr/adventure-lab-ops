@@ -231,7 +231,7 @@ function init(){
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));
   D.deps.forEach(d=>{const t=sumAj(d.aj);if(d.costs&&t){d.costs.tot=Math.round((d.costs.tot+t)*100)/100;d.costs.aj=t}else if(d.costs)d.costs.aj=0});
   D.deps.forEach(d=>{if(d.costs){d.costs.ext=d.crew.filter(c=>c.ext).map(c=>({barco:c.bc||'',empresa:c.emp||'',persona:c.who||'',monto:c.monto==null?null:c.monto,src:c.src||'',clave:'capitan externo',id:c.rid||'',cid:'',pend:c.monto==null}));d.costs.adic=Math.round((d.costs.ca-d.costs.ext.reduce((a,x)=>a+(x.monto||0),0))*100)/100}});
-  D.calls=0;D.staleOnce=true;D.config={semana_inicio:'jueves',semana_pago:'jueves'};
+  D.calls=0;D.staleOnce=true;D.config={semana_inicio:'lunes',semana_pago:'lunes',dia_pago:'martes'};
 }
 init();
 
@@ -410,7 +410,7 @@ const API={
    if(code!==CFG.code)throw new Error('Código incorrecto');
    const r=Object.assign({ok:true},cfgTok());r.d=API.cfgAvGet(pin,CFG.tok);return r},
  cfgAvChangeCode:(pin,tok,a,n,n2)=>{cfgChk(pin,tok);if(a!==CFG.code)throw new Error('Código incorrecto');if(!/^\d{6}$/.test(n||''))throw new Error('El código debe tener exactamente 6 dígitos');if(n!==n2)throw new Error('Los dos códigos no coinciden');CFG.code=n;return Object.assign({ok:true},cfgTok())},
- cfgAvGet:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,items:CFG.items,campos:CFG.campos,tipos:CFG.tipos,roles:CFG.roles,conceptos:D.conceptos,config:[{key:'semana_pago',label:'Semana de pago de eventuales',valor:D.config.semana_pago},{key:'semana_inicio',label:'Semana del reporte de stock',valor:D.config.semana_inicio}],configExtra:[],
+ cfgAvGet:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,items:CFG.items,campos:CFG.campos,tipos:CFG.tipos,roles:CFG.roles,conceptos:D.conceptos,config:[{key:'semana_pago',label:'Semana de pago de eventuales',valor:D.config.semana_pago},{key:'dia_pago',label:'Día de pago de eventuales',valor:D.config.dia_pago},{key:'semana_inicio',label:'Semana del reporte de stock',valor:D.config.semana_inicio}],configExtra:[],
    historial:CFG.hist.slice().reverse(),opciones:{tarifas:['capitan','marinero','guia','instructor lider','instructor asistente','externo','ignorar'],barcos:[],tipos:[],prods:[],usosT:[],usosC:[]},rebuildPending:CFG.pending}},
  cfgAvItemCampos:(pin,tok,pk)=>{cfgChk(pin,tok);return {ok:true,campos:[{pk:'1463805',name:'Sailboat (4 hours)',ejemplo:'0'},{pk:'1463814',name:'Sailboat (3 hours)',ejemplo:'2'},{pk:'1889802',name:'Number of people',ejemplo:'4'}]}},
  setConfigAvanzada:(pin,tok,sec,clave,campo,valor)=>{cfgChk(pin,tok);return cfgSet(sec,clave,campo,valor)},

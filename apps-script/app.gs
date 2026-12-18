@@ -66,7 +66,7 @@ function apiResponse_(p) {
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, verificarLecturaBatch: verificarLecturaBatch, activosReport: activosReport,
-    setPagoEventuales: setPagoEventuales, cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
+    cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
     vdAdmin: vdAdmin, vdAdminSync: vdAdminSync, vdAprobar: vdAprobar, vdSetEstado: vdSetEstado, vdEditarVendedor: vdEditarVendedor, vdAsignar: vdAsignar, vdSellos: vdSellos,
@@ -2069,14 +2069,6 @@ function isCfgOwner_(u) { return !!u && u.rol === 'admin' && (!u.puesto || u.pue
  * Round 100: owner only (Omri + admin, cfgOwner_), NO configuration code. Sets the eventuales pay week start (semana_pago) and the pay day label (dia_pago)
  * through the normal config path (validateConfig_, Cambios config). A changed week start sets REBUILD_PENDING (Eventuales / Resumen semanal regrouped).
  */
-function setPagoEventuales(pin, semana, pago) {
-  const u = cfgOwner_(pin);
-  return withLock_(() => {
-    const ss = SpreadsheetApp.getActive(), a = cfgApply_(ss, u, 'config', 'semana_pago', 'valor', semana), b = cfgApply_(ss, u, 'config', 'dia_pago', 'valor', pago);
-    if (a.changed) setRebuildPending_();
-    return { ok: true, config: readConfig_(ss), changed: !!(a.changed || b.changed) };
-  });
-}
 function cfgOwner_(pin) {
   const u = auth_(pin);
   if (!isCfgOwner_(u)) throw new Error('No disponible para tu usuario');
@@ -2308,7 +2300,7 @@ function cfgAvBuild_() {
   if (sheetByName_(ss, 'Config')) readTab_(ss, 'Config', CONFIG_HEADERS).forEach(r => { const k = String(r[0] || '').trim(); if (k && !Object.prototype.hasOwnProperty.call(CONFIG_DEFAULTS_, k)) extra.push({ key: k, valor: String(r[1] === undefined ? '' : r[1]), por: String(r[3] || '') }); });
   return { ok: true, items: items, campos: campos, tipos: tipos, roles: roles, afiliados: afiliados,
     conceptos: conceptosFromRows_(readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), true),
-    config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => (a === 'semana_pago' ? -1 : b === 'semana_pago' ? 1 : 0)).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra, usuarios: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)).filter(x => x.activo).map(x => x.nombre),
+    config: Object.keys(CONFIG_DEFAULTS_).filter(k => CONFIG_HIDDEN_.indexOf(k) < 0).sort((a, b) => { const o = k => (k === 'semana_pago' ? 0 : k === 'dia_pago' ? 1 : 2); return o(a) - o(b); }).map(k => ({ key: k, label: CFG_LABELS_[k] || k, valor: cfg[k] })), configExtra: extra, usuarios: usersFromRows_(readTab_(ss, 'Usuarios', USR_HEADERS)).filter(x => x.activo).map(x => x.nombre),
     historial: cambiosFromRows_(sheetByName_(ss, CAMBIOS_TAB) ? readTab_(ss, CAMBIOS_TAB, CAMBIOS_HEADERS) : [], 200),
     opciones: { tiposAfil: AFIL_TIPOS, usosT: USOS_CT, usosC: USOS_CF, tarifas: tarifaRoles, barcos: Object.keys(BARCO_LABEL), tipos: ITEM_TIPOS_, prods: readProdRows_(ss).filter(r => r[0] !== '').map(r => ({ id: String(r[0]), name: String(r[1] || '') })) },
   };
@@ -3560,7 +3552,7 @@ function equipoAvisos_(u, tareas, incs) {
 if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, crewAlert_, setPagoEventuales, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, crewAlert_, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   rentasDe_, rentasSugerencias_, addRentaExterna, anularRentaExterna,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,
