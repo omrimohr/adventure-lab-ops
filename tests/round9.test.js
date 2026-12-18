@@ -147,7 +147,7 @@ test('theme: <html data-theme> forces light/dark, auto = prefers-color-scheme; l
 test('spacing: 28px between sections (group / sec / summaries / stack); hour 16px 500 ink on tour rows', () => {
   const css = html.slice(html.indexOf('<style>\n/* Design system'), html.indexOf('</style>', html.indexOf('<style>\n/* Design system')));
   for (const sel of ['.group{margin:0 0 28px}', '.sec{margin:0 0 28px}', '.stack{display:grid;gap:8px;margin:0 0 28px}']) assert.ok(css.includes(sel), sel);
-  assert.ok(/\.dsum\{[^}]*28px/.test(css) && /\.today\{[^}]*28px/.test(css));
+  assert.ok(/\.dsum\{[^}]*12px/.test(css) && /\.today\{[^}]*28px/.test(css));
   assert.ok(/\.drow \.l1 \.hr\{font-size:16px;font-weight:500;color:var\(--ink\)/.test(css), 'hour 16/500 ink');
   assert.ok(/\.drow \.l1 \.st\.now|\.drow \.l1\{[^}]*font-size:12px/.test(css), 'status word stays 12');
 });

@@ -144,7 +144,7 @@ test('history: a date sheet opened over a form is its own history entry (back cl
   assert.ok(/let hd=0,hLoc='',shOpen=false,pkOpen=false,/.test(html) && /if\(pkOpen\)\{pkOpen=false;dsPopClose\(\)\}/.test(html));
   assert.ok(/function closeSheet\(\)\{bkCtx=null;DS=null;if\(pkOpen\)/.test(html));
 });
-test('version: APP_VER = sw CACHE = v86', () => {
+test('version: APP_VER = sw CACHE', () => {
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];
-  assert.strictEqual(v, 'v86'); assert.ok(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8').indexOf("const CACHE = 'al-ops-v86'") >= 0);
+  assert.ok(Number(v.slice(1)) >= 86); assert.ok(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8').indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });

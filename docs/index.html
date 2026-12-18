@@ -341,7 +341,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .m2.big .mn{font-size:11px}
 .kpi .m2{align-items:flex-start;text-align:left;margin-top:4px}
 /* Day summary: one flat group */
-.dsum{background:var(--paper);margin:0 calc(-1*var(--px)) 28px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.dsum{background:var(--paper);margin:0 calc(-1*var(--px)) 12px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums}
 .dsum .r{display:grid;grid-template-columns:1fr 1fr;padding:12px var(--px)}
 .dsum .r+.r{border-top:1px solid var(--sep2)}
 .dsum .r.f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:4px}
@@ -697,7 +697,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v86';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v87';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
