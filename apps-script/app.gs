@@ -2723,6 +2723,12 @@ function rptBitAlert_(d, nowKey) {
 const RPT_QUIET_RE = /^Bitácora de .+ en salida de |^¿De qué barco es esta bitácora/; // Round 42: quiet alerts never count (client QUIET_RE)
 function rptCancPend_(d) { return rptCanc_(d) && !rptPase_(d) && !!d.cn.need && !(d.aj || []).some(cancDecision_); }
 /** Pure: open warnings of one departure (strings). Length = the app's depAlertN. */
+/** Pure (round 98): crew alert without the rate alerts ("Sin tarifa…", "Tarifa pendiente", "Falta tarifa…") when the departure has an active pago adjustment for that person (paid by hand). Keep in step with client crewAlert. */
+function crewAlert_(c, d) {
+  const parts = String((c && c.alert) || '').split(' | ').filter(Boolean), nm = String((c && c.n) || '').trim().toLowerCase();
+  const paid = nm && ((d && d.aj) || []).some(a => a && a.tipo === 'pago' && String(a.persona || '').trim().toLowerCase() === nm);
+  return (paid ? parts.filter(x => !/pendiente|sin tarifa|falta tarifa/i.test(x)) : parts).join(' | ');
+}
 function depAvisos_(d, nowKey) {
   if (d && d.sg) return []; // round 69: Santiago-only departure: no alerts at all
   const st = String((d && d.alerts) || '').split(' | ').filter(x => x && !RPT_QUIET_RE.test(x));
@@ -2733,7 +2739,7 @@ function depAvisos_(d, nowKey) {
   a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero)/.test(x))); // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
   const nb = d && d.nb;
   if (nb && (nb.ida || nb.reg) && !d.rev && !(d.aj || []).some(x => x.tipo === 'costo')) a = a.concat(['Nota en bitácora: revisar costo']);
-  if (!rptPase_(d)) (d.crew || []).forEach(c => { if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (c.alert) a.push(String(c.alert)); });
+  if (!rptPase_(d)) (d.crew || []).forEach(c => { const ca = crewAlert_(c, d); if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (ca) a.push(ca); });
   return a;
 }
 /** Pure: close gate = open warnings across the week's departures (those the day summary counts: active bookings, or fully cancelled) → {n, deps [{av, date, time, item, n, avisos}]} */
@@ -3537,7 +3543,7 @@ function equipoAvisos_(u, tareas, incs) {
 if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, crewAlert_, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   rentasDe_, rentasSugerencias_, addRentaExterna, anularRentaExterna,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,

@@ -708,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v91';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v92';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1235,7 +1235,7 @@ const tablasDe=(name,units)=>{if(!TABLAS_RE.test(String(name||'')))return null;c
 const tablasTxt=b=>b+(b===1?' tabla':' tablas');
 // 5 clientes + 1 instructor (solo si hay más tablas que pax); '' en otro caso
 const tablasDesglose=(boards,pax)=>{boards=Number(boards)||0;pax=Number(pax)||0;if(!(boards>pax&&pax>0))return '';const i=boards-pax;return pax+(pax===1?' cliente':' clientes')+' + '+i+(i===1?' instructor':' instructores')};
-const depAlertN=(d,nowKey)=>depAlerts(d,nowKey).length+(isPase(d)||d.sg?[]:(d.crew||[]).filter(c=>(!c.r&&!c.ext)||c.alert)).length;
+const depAlertN=(d,nowKey)=>depAlerts(d,nowKey).length+(isPase(d)||d.sg?[]:(d.crew||[]).filter(c=>(!c.r&&!c.ext)||crewAlert(c,d))).length;
 // Costos adicionales (texto libre ya leído por el servidor: ca = {items:[{label,amount,ext}], total, unparsed, rest:[..], raw})
 // Alertas de un externo sin la de nota (esa se pinta aparte)
 const extAlerts=x=>String((x&&x.alert)||'').split(' | ').filter(a=>a&&!/^Falta nota/.test(a));
@@ -1556,7 +1556,10 @@ function userCheck(p,users,orig){
   return null;
 }
 // --- Ajustes de salida (ronda 20): pagos manuales a una persona (tipo pago) y costos extra de la salida (tipo costo). Sumas y restas se cuentan al instante. ---
-const rateAlert=x=>/pendiente|sin tarifa|falta tarifa/i.test(x.alert||'');
+// ronda 98: el aviso de tarifa de una persona se quita cuando la salida tiene un ajuste de pago activo para esa persona (pago puesto a mano). Igual en el servidor (crewAlert_ en app.gs).
+const RATE_RE=/pendiente|sin tarifa|falta tarifa/i;
+const crewAlert=(c,d)=>{const parts=String((c&&c.alert)||'').split(' | ').filter(Boolean);const nm=String((c&&c.n)||'').trim().toLowerCase();const paid=nm&&((d&&d.aj)||[]).some(a=>a&&a.tipo==='pago'&&String(a.persona||'').trim().toLowerCase()===nm);return (paid?parts.filter(x=>!RATE_RE.test(x)):parts).join(' | ')};
+const rateAlert=x=>RATE_RE.test(x.alert||'');
 // ronda 48 (PURE): costo provisional mientras el servidor no calculó la salida: pago de la tripulación (sin externos) + bebidas (salió − regresó; sin regreso = todo) + hielo, a precio de producto
 function provCost(d){
   const ev=r2c((d.crew||[]).filter(c=>!c.ext).reduce((a,c)=>a+(Number((c.pay||{}).tot)||0),0));
@@ -1590,7 +1593,7 @@ function weekPeopleOf(deps,ws,today){
       if(c.ext)return; // externos se pagan aparte
       const p=get(c.n),pl=payLine(d,c);
       if(c.r)p.roles.add(c.r);else p.miss=true;
-      if(rateAlert(c))p.rate=true;
+      if(RATE_RE.test(crewAlert(c,d)))p.rate=true;
       p.lines.push({d,c,pl});p.tot+=pl.tot;if(pl.hx)p.hx+=d.hx;
     });
     ajPago(d).forEach(a=>{const p=get(a.persona);p.adj.push({d,a});p.tot+=Number(a.monto)||0});
@@ -2178,7 +2181,7 @@ const PEND_TITLE={tipo:'Tipo de cliente nuevo',campo:'Campo nuevo',rol:'Rol nuev
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
 // Ronda 97: arriba de Stock, la lista de productos bajo el mínimo (mismos productos y misma visibilidad que el número rojo de la pestaña)
-function stockLowBox(){const a=stkA();if(!a.length)return '';return `<div class="group lowg"><div class="ghead">Bajo el mínimo · pedir</div><div class="list">${a.map(x=>{const i=S.items.find(y=>String(y.id)===x.id);if(!i)return '';const n=stock(i.id);return `<button class="cell" data-item="${esc(x.id)}"><span class="dot low"></span><span class="ic">${i.icon}</span><span class="main"><span class="t">Pedir ${esc(i.name)}</span><div class="s">Hay ${stockNum(n)} ${n===1?esc(i.unit):esc(i.units)} · mínimo ${stockNum(i.min)}</div></span>${chev}</button>`}).join('')}</div></div>`}
+function stockLowBox(){const a=stkA();if(!a.length)return '';return `<div class="group">${gh('alert','Avisos')}<div class="list">${a.map(x=>`<button class="cell w-orange" data-item="${esc(x.id)}"><span class="main"><span class="s" style="margin:0">${esc(x.text)}</span></span>${chev}</button>`).join('')}</div></div>`}
 const stkA=()=>S.moves&&S.items&&S.perms?stockAlerts(S.items,stock,S.role,can,TODAY):[];
 const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback,stkA());   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
 const ndKey=()=>'adv_ops_nd:'+strHash(String(S.user||''));
@@ -2282,7 +2285,7 @@ dep(id){
   if(!pase&&!d.sg)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
-    return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+esc(extLabel(x))+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${x.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(x.alert)}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
+    return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+esc(extLabel(x))+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${crewAlert(x,d)?`<div class="s" style="color:var(--orange)">${WI}${esc(crewAlert(x,d))}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
 <div class="crewhint">¿Cambiaste la tripulación en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
   const costoLink=ajOk?`<span class="tlinks"><button type="button" class="tlink" data-rbnew="${esc(d.id)}" aria-label="Agregar una renta de barco externo">+ Renta de barco</button><button type="button" class="tlink" data-ajnew="${esc(d.id)}|costo|" aria-label="Agregar un costo a la salida">+ Agregar</button></span>`:'',cAj=ajCosto(d).map(a=>ajRow(d,a,false)).join(''),pAj=ajSum(ajPago(d));
   if(c)h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list dlist">
@@ -2341,7 +2344,7 @@ person(name){
   const pg=S.paid[ws+'|'+name];
   const hrs=l=>{const x=durH(l.d);return x?num(x)+' h':''},ext=l=>[l.pl.hx?'Hora extra '+fmt(l.pl.hx):'',trTxt(l.pl.tr,l.d.barco)].filter(Boolean).join(' · ');
   let h=topBar(name,{back:'Eventuales',backTo:'ev',lede:wkLabel(ws)})+`<div class="hero"><div class="n">${fmt(p.tot)}</div><div class="u">${p.lines.length} ${p.lines.length===1?'salida':'salidas'}${p.adj.length?' · '+pl(p.adj.length,'ajuste','ajustes'):''}${p.hx?` · ${p.hx} h extra`:''}</div></div>
-  <div class="group"><div class="list evp">${p.lines.slice().sort(byDt).map(l=>`<button type="button" class="cell" data-evdep="${esc(l.d.date)}|${esc(l.d.id)}" aria-label="Abrir la salida del ${esc(sd(l.d.date))} a las ${esc(l.d.time)}"><span class="main"><span class="t">${wdd(l.d.date)} · ${l.d.time} ${esc(l.d.item)}</span><div class="s">#${esc(l.d.id)} · ${l.c.r?esc(l.c.r):WI+'Falta rol'}${hrs(l)?' · '+hrs(l):''}${ext(l)?' · '+ext(l):''}</div>${l.c.alert?`<div class="s" style="color:var(--orange)">${WI}${esc(l.c.alert)}</div>`:''}</span><span class="v">${fmt(l.pl.tot)}</span>${chev}</button>`).join('')}
+  <div class="group"><div class="list evp">${p.lines.slice().sort(byDt).map(l=>`<button type="button" class="cell" data-evdep="${esc(l.d.date)}|${esc(l.d.id)}" aria-label="Abrir la salida del ${esc(sd(l.d.date))} a las ${esc(l.d.time)}"><span class="main"><span class="t">${wdd(l.d.date)} · ${l.d.time} ${esc(l.d.item)}</span><div class="s">#${esc(l.d.id)} · ${l.c.r?esc(l.c.r):WI+'Falta rol'}${hrs(l)?' · '+hrs(l):''}${ext(l)?' · '+ext(l):''}</div>${crewAlert(l.c,l.d)?`<div class="s" style="color:var(--orange)">${WI}${esc(crewAlert(l.c,l.d))}</div>`:''}</span><span class="v">${fmt(l.pl.tot)}</span>${chev}</button>`).join('')}
     ${p.adj.slice().sort(byDt).map(x=>`<button type="button" class="cell" data-ajd="${esc(x.d.id)}|${esc(x.a.id)}"><span class="main"><span class="t">Ajuste · ${esc(x.a.concepto)}</span><div class="s">${wdd(x.d.date)} · ${esc(x.d.item)}</div><div class="s">${esc(x.a.por||'')}${x.a.motivo?' · '+esc(x.a.motivo):''}${x.a.pend?` · <span class="sv${x.a.pf?' bad':''}">${x.a.pend}</span>`:''}</div></span><span class="v" style="color:${ajClr(x.a.monto)}">${ajMoney(x.a.monto)}</span>${chev}</button>`).join('')}
     <div class="cell"><span class="main t"><b>Total</b></span><span class="big">${fmt(p.tot)}</span></div></div></div>`;
   if(pg){const pp=(S.paidPend||{})[ws+'|'+name];h+=`<div class="group"><div class="list"><div class="cell"><span class="main t"><span class="okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Pagado · ${short(pg)}${pp?` <span class="sv${pp.pf?' bad':''}">${pp.pend}</span>`:''}</span></span></div></div></div><div class="stack"><button class="btn" data-share="${esc(name)}">Compartir</button></div>`}
