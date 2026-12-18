@@ -79,7 +79,7 @@ test('wiring: server records timings, doPost timing is inside try/catch and afte
 });
 test('wiring: app shows tiempos in the Recálculo group; auto refresh uses autoRefreshDue and refresh(true)', () => {
   assert.ok(/tiemposRows\(S\.sistema\.tiempos\)/.test(html));
-  const ar = html.slice(html.indexOf('function autoRefresh()'), html.indexOf("document.addEventListener('visibilitychange'"));
+  const ar = html.slice(html.indexOf('function autoRefresh()'), html.indexOf("document.addEventListener('visibilitychange'", html.indexOf('function autoRefresh()')));
   assert.ok(/autoRefreshDue\(/.test(ar) && /refresh\(true\)/.test(ar) && /autoBusy/.test(ar));
   assert.ok(/visibilitychange',\(\)=>\{[^}]*autoRefresh\(\)/.test(html) && /setInterval\(autoRefresh,120000\)/.test(html));
   assert.ok(!/toast/.test(ar) && !/setBusy\(1\)/.test(ar));
