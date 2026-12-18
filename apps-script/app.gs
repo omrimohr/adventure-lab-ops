@@ -20,7 +20,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01', alerta_reporte_comercial: 'no' }; // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01', alerta_reporte_comercial: 'no', dia_pago: 'martes' }; // round 100: dia_pago = weekday the eventuales are paid (label only) // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
 // // round 49: ground transport MXN per hotel per day // round 40: weekly full stock count reminder (weekday, hour Cancún, who is reminded) // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
 const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED_BASE = [
@@ -66,7 +66,7 @@ function apiResponse_(p) {
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, verificarLecturaBatch: verificarLecturaBatch, activosReport: activosReport,
-    cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
+    setPagoEventuales: setPagoEventuales, cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
     vdAdmin: vdAdmin, vdAdminSync: vdAdminSync, vdAprobar: vdAprobar, vdSetEstado: vdSetEstado, vdEditarVendedor: vdEditarVendedor, vdAsignar: vdAsignar, vdSellos: vdSellos,
@@ -826,6 +826,10 @@ function validateConfig_(key, value) {
   }
   if (k === 'semana_pago') {
     if (!Object.prototype.hasOwnProperty.call(PAY_DOW_, v)) throw new Error('Día de semana de pago inválido (lunes … domingo)');
+    return { key: k, value: v };
+  }
+  if (k === 'dia_pago') { // round 100
+    if (!Object.prototype.hasOwnProperty.call(PAY_DOW_, v)) throw new Error('Día de pago inválido (lunes … domingo)');
     return { key: k, value: v };
   }
   if (k === 'gasolina_desde') {
@@ -2061,6 +2065,18 @@ const CFG_TOKEN_SECS = 21600; // round 94: 6 h (CacheService maximum); no wrong-
 const CFG_REVERTIBLE = ['items', 'campos', 'tipos', 'roles', 'config', 'afiliados'];
 /** Only the user named Omri with the admin role may see or use this screen. */
 function isCfgOwner_(u) { return !!u && u.rol === 'admin' && (!u.puesto || u.puesto === 'director') && String(u.nombre || '').trim().toLowerCase() === 'omri'; } // round 88: Omri + director
+/**
+ * Round 100: owner only (Omri + admin, cfgOwner_), NO configuration code. Sets the eventuales pay week start (semana_pago) and the pay day label (dia_pago)
+ * through the normal config path (validateConfig_, Cambios config). A changed week start sets REBUILD_PENDING (Eventuales / Resumen semanal regrouped).
+ */
+function setPagoEventuales(pin, semana, pago) {
+  const u = cfgOwner_(pin);
+  return withLock_(() => {
+    const ss = SpreadsheetApp.getActive(), a = cfgApply_(ss, u, 'config', 'semana_pago', 'valor', semana), b = cfgApply_(ss, u, 'config', 'dia_pago', 'valor', pago);
+    if (a.changed) setRebuildPending_();
+    return { ok: true, config: readConfig_(ss), changed: !!(a.changed || b.changed) };
+  });
+}
 function cfgOwner_(pin) {
   const u = auth_(pin);
   if (!isCfgOwner_(u)) throw new Error('No disponible para tu usuario');
@@ -2162,7 +2178,7 @@ function cfgWrite_(ss, u, x) {
   if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde', alerta_reporte_comercial: 'Avisar si falta el reporte de Comercial' };
+const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde', alerta_reporte_comercial: 'Avisar si falta el reporte de Comercial', dia_pago: 'Día de pago de eventuales' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.
@@ -3544,7 +3560,7 @@ function equipoAvisos_(u, tareas, incs) {
 if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, pairBits_, estimadosReport, cerrarSemana,
   pinStr_, findUser_, permsFromRows_, permOk_, guessIcon_, buildItems_, groupCompras_, lastCostFrom_, priceLogFrom_, buildMoves_, cafeKgMap_, cafeKgFor_, stockMap_, countDiffs_,
   cleanLines_, slugId_, rateLabel_, buildRates_, latestRevs_, roleLabel_, bitQty_, extrasText_, ciFrom_, buildDeps_, bitErrAlerts_, trFrom_, moneyFrom_, buildPend_, fieldsFromBookings_, saludAlerts_, setMapeo, planTarifasMigration_, pluralEs_, appendNote_,
-  gasolinaReport_, gasolinaReport, crewAlert_, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
+  gasolinaReport_, gasolinaReport, crewAlert_, setPagoEventuales, gasFrom_, login, getData, gdShared_, gdSteps_, gdStepAdd_, gdStepsJson_, gdDim_, gdKey_, gdChunks_, gdCachePut_, gdCacheGet_, gdConteoEv_, salMaxT_, GD_TTL, GD_CHUNK, refreshFin, recalcular, windowTest_, staleFin_, addCompra, anularCompra, editCompra, addAjuste, addConteo, conteoLista_, conteoAvisarCheck_, conteoDueMs_, conteoEstado_, conteoEventos_, conteoAvisos_, CONTEO_ATRASO_H, CONTEO_VENTANA_H, addComida, markPaid, markRev, saveProducto, saveTarifa, savePerm, saveTourBarco, setConfig, validateConfig_, configFromRows_, migrate20261124, stockReport_, stockReport, srKey_, loadMoves_, cidRow_, cidOf_, ensureCidCol_,
   rentasDe_, rentasSugerencias_, addRentaExterna, anularRentaExterna,
   eventualesReport_, eventualesReport, gdVentana_, gdWarmOk_, gdWarm_, rowsEnc_, rowsDec_, usersRows_, findUserCached_, mapVer_, MAP_WRITERS_, usersFromRows_, validateUser_, listUsers, saveUser, normFeedback_, feedbackFileName_, feedbackFromRows_, validEstado_, addFeedback, setFeedbackEstado, FEEDBACK_HEADERS,
   normAjusteSalida_, conceptosFromRows_, validateConcepto_, staffFromCrew_, addAjusteSalida, anularAjusteSalida, saveConcepto, cfgAvEstado, cfgAvUnlock, cfgAvChangeCode, cfgAvGet, cfgAvItemCampos, setConfigAvanzada, cfgAvRevertir, cfgHash_, cfgOwner_, isCfgOwner_, cambiosFromRows_, mapeoDiff_, CAMBIOS_HEADERS, cancelAntesTxt_, cancDecision_, cancelAlerts_,

@@ -608,7 +608,7 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 .addp{background:none;border:0;font:inherit;font-weight:500;color:var(--acc);min-height:44px;padding:0;text-align:left;cursor:pointer;border-top:1px dashed var(--neutral);width:100%}
 .addp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Stock report */
-.evpay{margin:0 0 12px;min-height:20px}.evgap{height:12px}
+.evpay{margin:0 0 12px;min-height:20px}.evpcell{width:100%;margin:0 0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}.evpch{color:var(--acc);font-size:14px}.evpchips{padding:0 16px}.evgap{height:12px}
 .evsum{background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:6px}
 .evsum .big{font-size:22px;font-weight:500;color:var(--ink)}
 .evsum .rest{font-size:12px;color:var(--ink3);flex:1 1 0;min-width:0}.evsum .evs{white-space:nowrap}.evsum .evw{color:var(--orange)}.evsum .evm{color:var(--ink3)}
@@ -706,9 +706,9 @@ const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'A
 const rb=r=>RB[r]||(r.length>5?r.slice(0,4)+'.':r);
 const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
-  win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
+  win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v92';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v93';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -741,7 +741,7 @@ let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
   S.rebuildPending=!!(d.rebuildPending||d.finEnCurso); // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild
-  S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
+  S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.equipo=d.equipo||[];S.tareas=d.tareas||[];S.incs=d.incidencias||[];S.puesto=(d.user&&d.user.puesto)||'';
   ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
@@ -1538,6 +1538,10 @@ const dmon=d=>{const x=pd(d);return x.getDate()+' '+MON[x.getMonth()]};
 const isMonthRange=(a,b)=>{const x=pd(a),y=pd(b);return x.getDate()===1&&x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()&&y.getDate()===new Date(y.getFullYear(),y.getMonth()+1,0).getDate()};
 const evMode=evp=>!evp?'week':isMonthRange(evp.desde,evp.hasta)?'month':'custom';
 const evPayLine=ws=>{const d=addD(ws,7);return 'Pago '+WD3[pd(d).getDay()].replace('.','')+' '+dmon(d)};
+// ronda 100: día de pago (ajuste «dia_pago», solo etiqueta) = primer día de la semana elegida DESPUÉS del último día de la semana de pago
+const evPayDate=(ws,dia)=>{const want=PAYDOW[dia]===undefined?2:PAYDOW[dia];let d=addD(ws,7);for(let i=0;i<7&&pd(d).getDay()!==want;i++)d=addD(d,1);return d};
+const evPayTxt=(ws,dia)=>'Se paga el '+payDayName(dia)+' '+dmon(evPayDate(ws,dia));
+const evWeekTxt=semana=>{const i=PAYD.findIndex(x=>x[0]===semana),fin=PAYD[(i+6)%7];return 'Semana de '+payDayName(semana)+' a '+fin[1].toLowerCase()};
 const pl=(n,a,b)=>n+' '+(n===1?a:b);
 // Resumen de una línea: {big, rest:[{t,c}]}  (c: ''|'warn'|'mut')
 function evSummary(mode,x){
@@ -2615,7 +2619,7 @@ mas(){
   +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`),TAREAS_ON&&hasTeam()&&`<button class="cell" data-teamgo><span class="ic acc">${svgI('check',20)}</span><span class="main"><span class="t">Tareas del equipo</span><div class="s">Qué tiene pendiente cada persona</div></span>${tn?`<span class="badge red">${tn}</span>`:''}${chev}</button>`])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
-  +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
+  +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
   +`
   <div class="group"><div class="list"><button class="cell" data-logout><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Cerrar sesión</span><div class="s">${esc(S.user)} · ${S.realRole==='admin'?'Admin':'Operación'}</div></span></button></div></div>`;
@@ -3797,6 +3801,29 @@ function printNomina(){
   const done=()=>{document.body.classList.remove('pr-nom');window.removeEventListener('afterprint',done)};
   window.addEventListener('afterprint',done);setTimeout(done,180000);window.print();
 }
+function evPayRow(){
+  const own=S.cfgAv&&S.role==='admin',a=evPayTxt(S.wk,S.config.dia_pago),b=evWeekTxt(S.config.semana_pago);
+  return `<${own?'button type="button" data-evpcfg':'div'} class="cell evpcell"><span class="main"><span class="t">${esc(a)}</span><div class="s">${esc(b)}</div></span>${own?'<span class="evpch">Cambiar</span>':''}</${own?'button':'div'}>`;
+}
+// ronda 100: hoja «Pago de eventuales» (solo el dueño, sin código): inicio de semana + día de pago
+let EVPC=null;
+function evpBody(){
+  const ch=(k,sel)=>`<div class="chips sm evpchips">${PAYD.map(x=>`<button type="button" class="chip" data-evp${k}="${x[0]}" aria-pressed="${x[0]===sel}">${x[1].slice(0,3)}</button>`).join('')}</div>`;
+  const ws=wkStart(TODAY,EVPC.s),we=addD(ws,6);
+  return `<div class="ghead">La semana empieza el</div>${ch('s',EVPC.s)}<div class="ghead">Se paga el</div>${ch('p',EVPC.p)}<div class="gfoot" id="evpFoot">${esc(evWeekTxt(EVPC.s))} · esta semana (${esc(dmon(ws))} – ${esc(dmon(we))}) se paga el ${esc(payDayName(EVPC.p))} ${esc(dmon(evPayDate(ws,EVPC.p)))}.</div>`;
+}
+function openPagoEv(){
+  EVPC={s:S.config.semana_pago||'lunes',p:S.config.dia_pago||'martes'};
+  sheet('Pago de eventuales',`<div id="evpBody">${evpBody()}</div>`,{ok:savePagoEv});
+}
+async function savePagoEv(){
+  const was=S.config.semana_pago;
+  try{setBusy(1);const r=await srv('setPagoEventuales',EVPC.s,EVPC.p);setBusy(-1);
+    if(r&&r.config){S.config=Object.assign(S.config,r.config)}
+    if(S.config.semana_pago!==was){remapPaid(S.config.semana_pago);S.wk=wkStart(TODAY,S.config.semana_pago);S.sr=null}
+    closeSheet();toast(r&&r.changed?'Guardado':'Sin cambios');render();if(r&&r.changed)refresh(true);
+  }catch(e){setBusy(-1);toast(errMsg(e))}
+}
 function evHead(){
   const mode=evMode(S.evp),ok=evOk(),dia=S.config.semana_pago,ws=wkStart(TODAY,dia);let c;
   if(mode==='week')c=ok?{unit:'week',value:S.wk,dia,stepLim:{},max:TODAY,sheetUnit:'range',sheetValue:{a:S.wk,b:addD(S.wk,6)},presetKeys:['sem','sempas','mes','mespas']}
@@ -3804,7 +3831,7 @@ function evHead(){
   else if(mode==='month')c={unit:'month',value:dbYm(S.evp.desde),dia,stepLim:{max:dbYm(TODAY)},max:TODAY,sheetUnit:'range',sheetValue:{a:S.evp.desde,b:S.evp.hasta},presetKeys:['sem','sempas','mes','mespas']};
   else c={unit:'range',value:{a:S.evp.desde,b:S.evp.hasta},dia,max:TODAY,presetKeys:['sem','sempas','mes','mespas']};
   c.onPick=evApply;c.title=mode==='week'&&!ok?'Semana de pago':'Periodo';
-  return topBar('Eventuales')+dbBar('ev',c)+(mode==='week'?`<div class="live evpay">${evPayLine(S.wk)}</div>`:'<div class="evgap"></div>');
+  return topBar('Eventuales')+dbBar('ev',c)+(mode==='week'?evPayRow():'<div class="evgap"></div>');
 }
 function evSumLine(s,info){
   return `<section class="evsum"><span class="big">${fmt(s.big)}</span><span class="rest">${s.rest.map(r=>`<span class="evs${r.c?' '+r.c:''}">${esc(r.t)}</span>`).join(' · ')}</span>${info?`<button type="button" class="evi" data-evinfo aria-label="Cómo se calcula lo pagado">${svgI('info',16)}</button>`:''}</section>`;
@@ -4668,6 +4695,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)qKick();au
 document.addEventListener('click',e=>{
   const t=e.target,on=s=>t.closest(s);
   if(on('a[href]'))return; // enlaces a FareHarbor: los abre el navegador (pestaña nueva)
+  const epc=on('[data-evpcfg]');if(epc){openPagoEv();return}
+  const eps=on('[data-evps]'),epp=on('[data-evpp]');if((eps||epp)&&EVPC){if(eps)EVPC.s=eps.dataset.evps;else EVPC.p=epp.dataset.evpp;const b=$('evpBody');if(b)b.innerHTML=evpBody();return}
   const swb=on('[data-sw]');if(swb){if(!swb.disabled)swipeGo(swb.dataset.sw);return} // ronda 39: ‹ n/N › del detalle y de la hoja de reserva
   // Selector de fechas (ronda 94): barra, hoja y campo
   const dbs=on('[data-dbs]');if(dbs){dbStepGo(dbs.dataset.dbs,+dbs.dataset.dbn);return}
