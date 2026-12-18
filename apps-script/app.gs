@@ -52,7 +52,8 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
 const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
-function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(String(txt || '')); }
+// Round 102: any Google transient message (e.g. a migration's "Service Spreadsheets timed out") is a wait, not an error
+function esperaErr_(txt) { const t = String(txt || ''); return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(t) || esErrorTemporal_(t); }
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */

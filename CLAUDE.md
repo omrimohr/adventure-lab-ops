@@ -760,3 +760,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **API** (perm activos, queued with cid, `ACT_WRITERS_`): `savePreventivo` (add / edit, p.id), `quitarPreventivo`, `hechoPreventivo`. Optimistic rows in `optApply`; `RC_WRITES` → RC_ACT.
 - **Seed** `migratePreventivoSeed20261218_` (guard `MIG_R101_PREV`, from `rebuildPrep_`): every active velero / catamarán / pontón / hobie gets "Servicio de motor" cada 100 h, 1 semana antes, Jesús, Último empty (to be typed per boat: until then "falta el último servicio", no alert).
 - `APP_VER` = 'v95', `docs/sw.js` CACHE = `al-ops-v95`. Tests: `tests/round101.test.js` (round 75 / 85 assertions adjusted).
+
+## Round 102 (18 Dec 2026): timeouts de Google como espera
+- 18 Dec 11:13 `migratePreventivoSeed20261218_` logged "Service Spreadsheets timed out…" (Google very slow that day: T_FULL max 497 s, T_GETDATA max 60 s); the next run finished the seed. Conexión FareHarbor counted it as a real error. `esperaErr_` now also returns true for any `esErrorTemporal_` text, so Google transient messages logged by any step are esperas. Server only. Tests: `tests/round102.test.js`.
