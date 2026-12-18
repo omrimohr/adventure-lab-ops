@@ -62,5 +62,5 @@ test('PWA: manifest, icons, service worker, head links', () => {
   ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png'].forEach(f => assert.ok(sw.indexOf("'./" + f + "'") >= 0, f + ' in the shell'));
   assert.ok(/rel="manifest" href="manifest.webmanifest"/.test(html) && /rel="apple-touch-icon" href="apple-touch-icon.png"/.test(html));
   assert.ok(/apple-mobile-web-app-capable/.test(html) && /apple-mobile-web-app-status-bar-style/.test(html) && /viewport-fit=cover/.test(html));
-  assert.ok(/serviceWorker.*register\('sw.js'\)/s.test(html) && /controllerchange/.test(html));
+  assert.ok(/serviceWorker.*register\('sw.js'[,)]/s.test(html) && /controllerchange/.test(html));
 });
