@@ -1247,29 +1247,140 @@ function upsertReserva_(ss, b, eventTime, rawRow, tours, ing, M) {
   }
 }
 
-// Drive payload text of a big Raw row, cached (gzip+base64, ≤ 95,000 chars, 6 h). Any cache problem → plain Drive read.
-function rawDriveText_(fileId) {
+// ---- Round 92: Drive payloads of big Raw rows in the script cache ----
+// Value format under 'rawd:<fileId>': a plain gzip+base64 text (≤ 95,000 chars, as before) OR a pointer 'C|<n>|<nonce>' to chunks 'rawd:<fileId>:<nonce>:<i>' (≤ 90 KB each,
+// pointer written LAST, at most RAWD_MAX_CHUNKS) so big payloads are cacheable too. TTL 6 h (the maximum). Any cache problem → plain Drive read.
+const RAWD_TTL = 21600, RAWD_CHUNK = 90000, RAWD_MAX_CHUNKS = 12, RAWD_BATCH = 100;
+function rawdDec_(enc) { return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(enc), 'application/x-gzip')).getDataAsString(); }
+function rawdPtr_(v) { const m = /^C\|(\d+)\|([a-z0-9]+)$/.exec(String(v)); return m ? { n: Number(m[1]), nonce: m[2] } : null; }
+/** → cached payload text or null (miss / evicted chunk). May throw (cache down): callers catch. */
+function rawdGet_(cache, id) {
+  const key = 'rawd:' + id, hit = cache.get(key);
+  if (!hit) return null;
+  const ptr = rawdPtr_(hit);
+  if (!ptr) return rawdDec_(hit);
+  const keys = []; for (let i = 0; i < ptr.n; i++) keys.push(key + ':' + ptr.nonce + ':' + i);
+  const got = cache.getAll(keys), parts = keys.map(k => got[k]);
+  if (parts.some(x => typeof x !== 'string')) return null;
+  return rawdDec_(parts.join(''));
+}
+/** → true when cached. May throw (cache down): callers catch. */
+function rawdPut_(cache, id, text) {
+  const key = 'rawd:' + id, enc = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(text)).getBytes());
+  if (enc.length <= 95000) { cache.put(key, enc, RAWD_TTL); return true; }
+  const parts = []; for (let i = 0; i < enc.length; i += RAWD_CHUNK) parts.push(enc.slice(i, i + RAWD_CHUNK));
+  if (parts.length > RAWD_MAX_CHUNKS) return false;
+  const nonce = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), all = {};
+  parts.forEach((x, i) => { all[key + ':' + nonce + ':' + i] = x; });
+  cache.putAll(all, RAWD_TTL);
+  cache.put(key, 'C|' + parts.length + '|' + nonce, RAWD_TTL);
+  return true;
+}
+/** Drive text of a Raw payload; `mem` (optional, from rawdPrefetch_) answers without touching the cache. */
+function rawDriveText_(fileId, mem) {
+  if (mem && Object.prototype.hasOwnProperty.call(mem, fileId)) return mem[fileId];
+  return rawDriveFetch_(fileId).text;
+}
+/** → {text, cached}: cache first, then Drive (and cache it). */
+function rawDriveFetch_(fileId) {
   let cache = null;
-  const key = 'rawd:' + fileId;
   try {
     cache = CacheService.getScriptCache();
-    const hit = cache.get(key);
-    if (hit) return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString();
+    const t = rawdGet_(cache, fileId);
+    if (t !== null) return { text: t, cached: true };
   } catch (e) { cache = null; }
   const text = DriveApp.getFileById(fileId).getBlob().getDataAsString();
+  let cached = false;
+  try { if (cache) cached = rawdPut_(cache, fileId, text); } catch (e) {}
+  return { text: text, cached: cached };
+}
+/** Bulk read of cached payloads (getAll in batches of 100 keys, then the chunks of big ones) → {fileId: text} for the hits only. Any cache problem → what was read so far. */
+function rawdPrefetch_(ids) {
+  const mem = {};
   try {
-    if (cache) {
-      const enc = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(text)).getBytes());
-      if (enc.length <= 95000) cache.put(key, enc, 21600);
+    const cache = CacheService.getScriptCache(), ptrs = [];
+    for (let i = 0; i < ids.length; i += RAWD_BATCH) {
+      const slice = ids.slice(i, i + RAWD_BATCH), got = cache.getAll(slice.map(x => 'rawd:' + x));
+      slice.forEach(id => {
+        const v = got['rawd:' + id]; if (!v) return;
+        const ptr = rawdPtr_(v);
+        if (ptr) ptrs.push({ id: id, ptr: ptr }); else { try { mem[id] = rawdDec_(v); } catch (e) {} }
+      });
     }
+    ptrs.forEach(x => {
+      try {
+        const keys = []; for (let i = 0; i < x.ptr.n; i++) keys.push('rawd:' + x.id + ':' + x.ptr.nonce + ':' + i);
+        const got = cache.getAll(keys), parts = keys.map(k => got[k]);
+        if (parts.every(y => typeof y === 'string')) mem[x.id] = rawdDec_(parts.join(''));
+      } catch (e) {}
+    });
   } catch (e) {}
-  return text;
+  return mem;
 }
-function rawCellText_(cell) {
+/** → ids (of `ids`) that are NOT in the cache (a pointer with an evicted chunk counts as missing), or null when the cache cannot be used. No decoding. */
+function rawdFaltan_(ids) {
+  try {
+    const cache = CacheService.getScriptCache(), miss = [], ptrs = [];
+    for (let i = 0; i < ids.length; i += RAWD_BATCH) {
+      const slice = ids.slice(i, i + RAWD_BATCH), got = cache.getAll(slice.map(x => 'rawd:' + x));
+      slice.forEach(id => { const v = got['rawd:' + id]; if (!v) miss.push(id); else { const ptr = rawdPtr_(v); if (ptr) ptrs.push({ id: id, ptr: ptr }); } });
+    }
+    ptrs.forEach(x => {
+      const keys = []; for (let i = 0; i < x.ptr.n; i++) keys.push('rawd:' + x.id + ':' + x.ptr.nonce + ':' + i);
+      const got = cache.getAll(keys);
+      if (keys.some(k => typeof got[k] !== 'string')) miss.push(x.id);
+    });
+    return miss;
+  } catch (e) { return null; }
+}
+function rawCellText_(cell, mem) {
   const json = String(cell || '');
-  return json.indexOf('DRIVE:') === 0 ? rawDriveText_(json.slice(6)) : json;
+  return json.indexOf('DRIVE:') === 0 ? rawDriveText_(json.slice(6), mem) : json;
 }
-
+/** Pure: Raw values → {order, by}: row indexes (0-based in `vals`) per booking pk, duplicates / pk-less rows left out, in first-seen order. */
+function rawGrupos_(vals) {
+  const order = [], by = {};
+  vals.forEach((v, i) => {
+    if (v[2] === 'sí' || !v[3]) return; // duplicate or empty
+    const k = String(v[3]);
+    if (!by[k]) { by[k] = []; order.push(k); }
+    by[k].push(i);
+  });
+  return { order: order, by: by };
+}
+/** Pure: Drive file ids that latestFromRaw_ may read = the last row of every booking, plus EVERY row of a booking with an empty Status in any row (old per-booking walk) or with a
+ *  'rebooked' row (rebooked_to carry-over parses earlier payloads). A superset of what pass 2 parses; unique, in order. */
+function rawDriveIds_(vals, g) {
+  g = g || rawGrupos_(vals);
+  const seen = {}, out = [];
+  const add = i => { const j = String(vals[i][11] || ''); if (j.indexOf('DRIVE:') !== 0) return; const id = j.slice(6); if (!seen[id]) { seen[id] = 1; out.push(id); } };
+  g.order.forEach(k => {
+    const rows = g.by[k], st = rows.map(i => String(vals[i][5] || ''));
+    if (st.some(x => !x) || st.indexOf('rebooked') >= 0) rows.forEach(add); else add(rows[rows.length - 1]);
+  });
+  return out;
+}
+/** Round 92 phase 0: puts the Drive payloads latestFromRaw_ will read into the cache, time-boxed. → {total, faltaban, leidos, fallidos, pendientes, sinCache, cacheOk}
+ *  `pendientes` = misses not attempted because the time box ended (0 = nothing left to warm). */
+function rawPrewarm_(ss, t0, stopMs) {
+  const raw = sheet_(ss, 'Raw', RAW_HEADERS), last = raw.getLastRow();
+  const out = { total: 0, faltaban: 0, leidos: 0, fallidos: 0, pendientes: 0, sinCache: 0, cacheOk: true };
+  if (last < 2) return out;
+  const vals = raw.getRange(2, 1, last - 1, RAW_HEADERS.length).getValues();
+  const ids = rawDriveIds_(vals);
+  out.total = ids.length;
+  const miss = rawdFaltan_(ids);
+  if (miss === null) { out.cacheOk = false; return out; } // no usable cache: nothing to warm (reads fall back to Drive as before)
+  out.faltaban = miss.length;
+  let k = 0;
+  for (; k < miss.length; k++) {
+    if (Date.now() - t0 >= stopMs) break;
+    try { const r = rawDriveFetch_(miss[k]); out.leidos++; if (!r.cached) out.sinCache++; } catch (e) { out.fallidos++; }
+    if (k % 20 === 19) bc_('prewarm ' + (k + 1) + '/' + miss.length);
+  }
+  out.pendientes = miss.length - k;
+  return out;
+}
 // Reads Raw → latest booking per pk: {pk: {b, t, row, tc}}
 // Two passes: pass 1 uses only cheap columns (Recibido, Duplicado, Booking pk, Status) to pick the last row of each booking and to work out the
 // rebooked carry-over and the first-cancel time; pass 2 parses ONLY the chosen rows (and, for rebooked bookings, the earlier payload that holds
@@ -1280,15 +1391,10 @@ function latestFromRaw_(ss) {
   const latest = {};
   if (last < 2) return latest;
   const vals = raw.getRange(2, 1, last - 1, RAW_HEADERS.length).getValues();
-  const order = [], by = {};
-  vals.forEach((v, i) => {
-    if (v[2] === 'sí' || !v[3]) return; // duplicate or empty
-    const k = String(v[3]);
-    if (!by[k]) { by[k] = []; order.push(k); }
-    by[k].push(i);
-  });
+  const g = rawGrupos_(vals), order = g.order, by = g.by;
+  const mem = rawdPrefetch_(rawDriveIds_(vals, g)); // round 92: one bulk cache read instead of one get per row
   const parseRow = i => { // → booking object of row i, or null (not parseable / no pk); throws on bad JSON
-    const b = (JSON.parse(rawCellText_(vals[i][11])) || {}).booking || {};
+    const b = (JSON.parse(rawCellText_(vals[i][11], mem)) || {}).booking || {};
     return b.pk ? b : null;
   };
   const slow = (k, rows) => { // exact old behaviour for one booking
@@ -1297,7 +1403,7 @@ function latestFromRaw_(ss) {
       const v = vals[i];
       let json = String(v[11] || '');
       try {
-        json = rawCellText_(json);
+        json = rawCellText_(json, mem);
         const b = (JSON.parse(json) || {}).booking || {};
         if (!b.pk) return;
         const prev = cur;
@@ -1373,7 +1479,7 @@ function rebuildReservas() {
 // Phase 1 = Reservas (from Raw) · phase 2 = Salidas / Bitácora / Tripulación · phase 3 = finanzas (Costos, Externos, Eventuales…, Control días).
 // Each phase writes its tabs in one go (clear + write), so stopping BETWEEN phases leaves consistent tabs.
 var REBUILD_BUDGET_MS = 240000;                 // a phase is only started while the run has used less than this (minus its reserve)
-const REBUILD_RESERVE_MS = { 2: 0, 3: 150000 };   // round 61: phase 3 (finanzas) only starts in the same run when < 90 s were used (it took up to 262 s on a slow Google day; was 30 s reserve)
+const REBUILD_RESERVE_MS = { 1: 90000, 2: 0, 3: 150000 };   // round 92: phase 1 only starts after a prewarm that used the run's time while < 150 s were used (a run that did no prewarm reads always starts it). Round 61: phase 3 (finanzas) only starts in the same run when < 90 s were used (it took up to 262 s on a slow Google day; was 30 s reserve)
 /** Pure: where does the next phased run start? props = Script Properties. Resume (fase 2 / 3) only when a rebuild is still pending and nothing asked for a new one since
  *  (PENDING_GEN unchanged = the generation seen when the run began); otherwise phase 1. → {fase, gen, reinicio} */
 function rebuildEstado_(props) {
@@ -1412,6 +1518,40 @@ function rebuildFase2_(ss, latest) {
   writeTab_(ss, 'Tripulación', CREW_HEADERS, crew);
   return sal.length;
 }
+// ---- Round 92: phase 0 "precalentar" of the phased rebuild. Phase 1 and 2 read every Drive payload of Raw (rawDriveText_); with a cold cache that was hundreds of serial Drive reads
+// (~1 s each on a slow Google day) inside ONE phase, which cannot stop midway → "Exceeded maximum execution time", and the retry died the same way. Phase 0 fills the cache first,
+// time-boxed, resumable across runs; it gives up after PREWARM_MAX_RUNS runs with misses left (never blocks the rebuild forever).
+var PREWARM_STOP_MS = 150000;   // no new Drive read once the run has used this much
+const PREWARM_MAX_RUNS = 4;
+/** → {listo, hizo (Drive reads happened in this run), rendido}. Properties: PREWARM_TRIES (runs that ended with misses left), PREWARM_MS (ms spent), PREWARM_PROG ("a/b" pending / total). Never blocks on non-transient errors. */
+function rebuildPrewarm_(ss, p, t0) {
+  const tries = Number(p.getProperty('PREWARM_TRIES') || 0);
+  if (tries >= PREWARM_MAX_RUNS) return { listo: true, hizo: false, rendido: true }; // gave up in an earlier run: phase 1 proceeds as before
+  const tw = Date.now();
+  let r;
+  try { r = rawPrewarm_(ss, t0, PREWARM_STOP_MS); }
+  catch (e) {
+    if (esErrorTemporal_(e)) throw e; // the run ends as a transient Google error and the next run retries
+    try { logError_(ss, 'precalentar Raw', e, ''); } catch (e2) {}
+    return { listo: true, hizo: false, rendido: true };
+  }
+  const ms = Number(p.getProperty('PREWARM_MS') || 0) + (Date.now() - tw);
+  if (r.pendientes === 0) {
+    p.setProperty('PREWARM_MS', String(ms));
+    p.setProperty('PREWARM_PROG', r.leidos + '/' + r.faltaban);
+    bc_('prewarm listo ' + r.leidos + '/' + r.faltaban);
+    return { listo: true, hizo: r.leidos > 0, rendido: false };
+  }
+  const n = tries + 1;
+  p.setProperties({ PREWARM_TRIES: String(n), PREWARM_MS: String(ms), PREWARM_PROG: (r.faltaban - r.pendientes) + '/' + r.faltaban });
+  bc_('prewarm pendiente ' + r.pendientes + ' (corrida ' + n + ')');
+  if (n >= PREWARM_MAX_RUNS) {
+    try { logError_(ss, 'precalentar Raw', 'Se continúa con ' + r.pendientes + ' archivos de Drive sin caché después de ' + n + ' corridas', ''); } catch (e3) {}
+    return { listo: true, hizo: true, rendido: true };
+  }
+  return { listo: false, hizo: true, rendido: false };
+}
+function rebuildPrewarmLimpiar_(p) { ['PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG'].forEach(k => { try { p.deleteProperty(k); } catch (e) {} }); }
 function rebuildCierre_(ss, latest, salN, ms) { // end of a complete rebuild: bookkeeping
   recProp_('LAST_FULL'); // round 43
   tiempoRec_('T_FULL', ms); // round 46
@@ -1449,6 +1589,14 @@ function rebuildAll(opts) {
   }
   const seen = est.gen;
   let fase = est.fase, latest = null, salN = null, primera = true;
+  if (fase === 1) { // round 92: phase 0 (prewarm the Drive payload cache) before phase 1
+    bc_('prewarm');
+    const pw = rebuildPrewarm_(ss, p, t0);
+    bc_('ok prewarm');
+    if (!pw.listo) return { completo: false, fase: 1, ms: Date.now() - tFull0, prewarm: true };
+    p.setProperty('REBUILD_ACC', String(Number(p.getProperty('PREWARM_MS') || 0)));
+    primera = !pw.hizo; // a run that spent time warming only starts phase 1 while it still has time (REBUILD_RESERVE_MS[1])
+  }
   while (fase <= 3) {
     if (!rebuildPuedeIniciar_(fase, Date.now() - t0, primera)) break;
     const phase3Primera = primera; // round 78: is this the first thing the run does? (then the first finanzas piece always starts)
@@ -1456,7 +1604,7 @@ function rebuildAll(opts) {
     const tF = Date.now();
     let faseHecha = true;
     bc_('rebuildAll fase ' + fase);
-    if (fase === 1) latest = rebuildReservas();
+    if (fase === 1) { latest = rebuildReservas(); rebuildPrewarmLimpiar_(p); }
     else if (fase === 2) { latest = latest || latestFromRaw_(ss); salN = rebuildFase2_(ss, latest); finLimpiarCiclo_(); } // round 78: phase 3 begins a fresh finanzas cycle with the rebuilt Salidas
     else { const rf = rebuildFinanzas_({ ciclo: true, t0: t0, primera: phase3Primera }); faseHecha = !!(rf && rf.completo); } // round 78: phase 3 is pieced and resumable (FIN_PHASE); REBUILD_PHASE stays 3 until the cycle is complete
     bc_('ok rebuildAll fase ' + fase);
@@ -1468,7 +1616,7 @@ function rebuildAll(opts) {
   }
   if (fase <= 3) return { completo: false, fase: fase, ms: Date.now() - tFull0 };
   const total = Number(p.getProperty('REBUILD_ACC') || 0);
-  p.deleteProperty('REBUILD_PHASE'); p.deleteProperty('REBUILD_ACC'); p.deleteProperty('REBUILD_GEN');
+  p.deleteProperty('REBUILD_PHASE'); p.deleteProperty('REBUILD_ACC'); p.deleteProperty('REBUILD_GEN'); rebuildPrewarmLimpiar_(p);
   if (String(p.getProperty('PENDING_GEN') || '') === seen) { clearRebuildPending_(); } // round 78: FIN_DIRTY is NOT cleared here any more: the finanzas cycle of phase 3 cleared it when it started, so a webhook during the cycle still triggers another one // nothing new asked for a rebuild while this one ran (phase 3 just ran the finance step too)
   if (!salN && salN !== 0) { try { const sh = sheetByName_(ss, 'Salidas'); salN = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e1) { salN = 0; } }
   rebuildCierre_(ss, latest, salN, total || Date.now() - tFull0);
@@ -3524,7 +3672,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -3584,6 +3732,10 @@ function bcStart_() {
       try { p.setProperty('RUN_KILLED', bcKilledList_(p.getProperty('RUN_KILLED'), k)); } catch (e1) {}
       try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', bcKilledTxt_(k), ''); } catch (e2) {}
     }
+    try { // round 92: a transient error of the previous run that could not be written to Errores then (service down)
+      const pend = p.getProperty('ERR_TEMP_PEND');
+      if (pend) { p.deleteProperty('ERR_TEMP_PEND'); logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', pend, ''); }
+    } catch (e3) {}
     bc_('start');
   } catch (e) { RUN_BC_ID_ = RUN_BC_ID_ || ''; }
 }
@@ -3602,6 +3754,16 @@ function bc_(step) {
     PropertiesService.getScriptProperties().setProperty('RUN_BC', JSON.stringify(o));
   } catch (e) {}
 }
+/** Round 92: logs a transient Google error in Errores WITHOUT leaving a queued write behind when the Spreadsheet service itself is the one failing. A queued appendRow is flushed by Apps Script after the
+ *  function returns; if the service is still down that implicit flush throws outside every try/catch (failure e-mail, and the row is never written). So: a cheap synchronous probe first; when it fails the
+ *  text goes to Script Property ERR_TEMP_PEND (immediate write) and bcStart_ writes the Errores row at the start of the next run. Never throws. */
+function errTempRegistrar_(txt) {
+  let vivo = false;
+  try { SpreadsheetApp.getActiveSpreadsheet().getSheets(); vivo = true; } catch (e) {}
+  if (vivo) { try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', txt, ''); return 'fila'; } catch (e2) {} }
+  try { PropertiesService.getScriptProperties().setProperty('ERR_TEMP_PEND', String(txt).slice(0, 300)); } catch (e3) {}
+  return 'propiedad';
+}
 /** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
 function rebuildFinanzas() {
   let r;
@@ -3610,7 +3772,7 @@ function rebuildFinanzas() {
   catch (err) {
     if (!esErrorTemporal_(err)) { bc_('err'); throw err; }
     bc_('temporal');
-    try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200), ''); } catch (e2) {}
+    errTempRegistrar_(ERROR_TEMPORAL_TXT + ': ' + String((err && err.message) || err).slice(0, 200)); // round 92: Errores row only when the Spreadsheet service answers (else Script Property, written next run)
     try { SpreadsheetApp.flush(); } catch (e3) {} // round 69: the Errores row is a queued write; flush it HERE (guarded) so Apps Script has nothing left to flush after the function returns
     return { temporal: true };
   }
@@ -4631,5 +4793,5 @@ function incidenciasFhSync_(ss, bit, M, now) {
 if (typeof module !== 'undefined') module.exports = { RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, MIG_R84C_RAM, migrateRamonaTramos20261217_, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rawdGet_, rawdPut_, rawdPrefetch_, rawdFaltan_, rawGrupos_, rawDriveIds_, rawPrewarm_, rawDriveFetch_, rebuildPrewarm_, errTempRegistrar_, bcStart_, PREWARM_MAX_RUNS, RAWD_MAX_CHUNKS, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, MIG_R84C_RAM, migrateRamonaTramos20261217_, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { INC_TAB, INC_HEADERS, INC_FOLDER, incidenciasFhItems_, incidenciasFhPlan_, incidenciasFhSync_, incTab_ });

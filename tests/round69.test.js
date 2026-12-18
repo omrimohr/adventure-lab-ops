@@ -66,7 +66,7 @@ test('payForSalida_ with sg: tarifa recorded, factor 0, total 0, no externals', 
 
 test('rebuildFinanzas: Errores row of a transient error is flushed inside the guarded path; final flush last and never throws', () => {
   const body = code.slice(code.indexOf('function rebuildFinanzas()'), code.indexOf('function rebuildFinanzasCuerpo_'));
-  assert.ok(/logError_\([^]*?\} catch \(e2\) \{\}\s*\n\s*try \{ SpreadsheetApp\.flush\(\); \} catch \(e3\) \{\}[^\n]*\n\s*return \{ temporal: true \};/.test(body), 'flush after the Errores row, before return');
+  assert.ok(/errTempRegistrar_\([^\n]*\n\s*try \{ SpreadsheetApp\.flush\(\); \} catch \(e3\) \{\}[^\n]*\n\s*return \{ temporal: true \};/.test(body), 'flush after the Errores row (round 92: errTempRegistrar_), before return');
   const last = body.lastIndexOf('SpreadsheetApp.flush()');
   assert.ok(body.slice(last).indexOf('return r;') > 0 && !/throw eF/.test(body), 'last flush guarded; return r is the only thing after');
   const m = code.match(/function esErrorTemporal_[^]*?\n\}/)[0];
