@@ -8,19 +8,19 @@ test('round 22: APP_VER = sw CACHE', () => {
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];
   assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });
-test('round 22: roleBar wraps top bar + optional extra in a sticky .stk; Operación passes the date row', () => {
-  const bar = /function roleBar\(extra\)\{[^\n]*/.exec(html)[0];
-  assert.ok(bar.indexOf('class="stk"') > 0 && bar.indexOf('${extra||\'\'}') > 0);
-  assert.ok(/roleBar\(!stackView&&tab==='op'\?opNav\(\):''\)/.test(html));
+test('round 22 (round 96): roleBar = sticky .stk with the top bar only; Operación uses the standard header + date bar', () => {
+  const bar = /function roleBar\(\)\{[^\n]*/.exec(html)[0];
+  assert.ok(bar.indexOf('class="stk"') > 0 && bar.indexOf('extra') < 0);
+  assert.ok(/roleBar\(\)\+\(stackView/.test(html) && !/function opNav/.test(html));
   const css = /\.stk\{[^\n]*/.exec(html)[0];
   assert.ok(/position:sticky/.test(css) && /top:0/.test(css) && /var\(--sand\)/.test(css) && /safe-area-inset-top/.test(css));
   assert.ok(/\.stk\.scrolled\{border-bottom-color:var\(--hair\)\}/.test(html), 'hairline only when scrolled');
 });
-test('round 22: "+ Gasto" lives in the date row (can compras), not next to the title', () => {
-  const nav = /function opNav\(\)\{[\s\S]*?\nfunction roleBar/.exec(html)[0];
-  assert.ok(nav.indexOf("can('compras')") > 0 && nav.indexOf('+ Gasto') > 0 && nav.indexOf('data-fopen') < 0);
+test('round 22 (round 96): "+ Gasto" is an action of the title row (can compras), not in the date bar', () => {
+  const nav = /function opDb\(\)\{[\s\S]*?\nfunction roleBar/.exec(html)[0];
+  assert.ok(nav.indexOf('+ Gasto') < 0 && nav.indexOf('data-fopen') < 0);
   const op = html.slice(html.indexOf('\nop(){'), html.indexOf('\ndep(id){'));
-  assert.ok(op.indexOf('+ Gasto') < 0 && op.indexOf('<h1>Operación</h1>') > 0);
+  assert.ok(/topBar\('Operación',\{acts:\[can\('compras'\)&&\{k:'compra'[^\n]*s:'\+ Gasto'/.test(op) && /opDb\(\)/.test(op));
 });
 test('round 22: filter row (icon + "Filtrar", "Filtro: … · quitar" at the left) comes after the day summary, chips under it', () => {
   const op = html.slice(html.indexOf('\nop(){'), html.indexOf('\ndep(id){'));

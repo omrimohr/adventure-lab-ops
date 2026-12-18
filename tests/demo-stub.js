@@ -14,10 +14,10 @@ const tstr=m=>p2(Math.floor(m/60))+':'+p2(m%60);
 
 // ---------- catalog ----------
 const ITEMS=[
- {id:'cer',name:'Cerveza',icon:'🍺',unitIcon:'🥫',controlStock:true,group:'Bebidas',unit:'lata',units:'latas',pack:24,packName:'caja',price:17.5,min:96,field:'Cerveza',active:true},
+ {id:'cer',name:'Cerveza',icon:'🍺',unitIcon:'🥫',controlStock:true,group:'Bebidas',unit:'lata',units:'latas',pack:24,packName:'caja',price:17.5,min:120,field:'Cerveza',active:true},
  {id:'agu',name:'Agua',icon:'💧',unitIcon:'',controlStock:true,group:'Bebidas',unit:'botella',units:'botellas',pack:12,packName:'paquete',price:9,min:48,field:'Agua',active:true},
  {id:'ref',name:'Refresco',icon:'🥤',unitIcon:'🥫',controlStock:true,group:'Bebidas',unit:'lata',units:'latas',pack:24,packName:'caja',price:14,min:48,field:'Coca-Cola',active:true},
- {id:'vin',name:'Vino',icon:'🍷',unitIcon:'🍶',controlStock:true,group:'Bebidas',unit:'botella',units:'botellas',pack:6,packName:'caja',price:185,min:6,field:'Vino',active:true},
+ {id:'vin',name:'Vino',icon:'🍷',unitIcon:'🍶',controlStock:true,group:'Bebidas',unit:'botella',units:'botellas',pack:6,packName:'caja',price:185,min:24,field:'Vino',active:true},
  {id:'gas',name:'Gasolina',icon:'⛽',unitIcon:'',controlStock:true,group:'Combustible',unit:'litro',units:'litros',pack:1,packName:'litro',price:24.8,min:80,field:'Gasolina',active:true},
  {id:'hie',name:'Hielo',icon:'🧊',unitIcon:'',controlStock:false,group:'Consumo directo',unit:'bolsa',units:'bolsas',pack:1,packName:'bolsa',price:45,min:0,field:'Hielo',active:true},
  {id:'fru',name:'Fruta',icon:'🍉',unitIcon:'',controlStock:false,group:'Consumo directo',unit:'persona',units:'personas',pack:1,packName:'persona',price:18,min:0,field:'Fruta',active:true},
@@ -186,7 +186,6 @@ function init(){
    {kind:'campo',clave:'8888',name:'Pet name',pk:'8888',en:'244132 · Private Boat Tour',ejemplo:'Rex',actual:{uso:'ignorar',prod:''},opciones:[],visto:addDays(-1)+' 09:05',ms:ms-86400000},
    {kind:'item',clave:'999001',name:'Sunset Cruise',pk:'999001',en:'',ejemplo:'',actual:{tipo:'compartido',barco:'',bitacora:'no',fields:[]},opciones:{tipos:[],barcos:[],campos:[]},visto:T+' 07:10',ms:ms-3600000}];
   D.salud=[{nivel:'warn',tipo:'bitacora',texto:'Falta bitácora: '+addDays(-1)+' 14:00 Private Boat Tour',rol:'todos',fecha:addDays(-1),av:(D.deps.find(x=>x.date===addDays(-1)&&x.time==='14:00')||D.deps[0]||{}).id},
-           {nivel:'warn',tipo:'reporte',texto:'Falta reporte de Comercial del '+addDays(-1),rol:'admin'},
            {nivel:'warn',tipo:'config',texto:'1 cosa por configurar desde hace más de 2 días',rol:'admin'}];
   // round 24: cancelled departures (all customer bookings cancelled). A) kept money + crew + Salida bitácora ("salió", crew paid in full);
   // B) crew and NO bitácora, cancelled 40 min before → pending decision "¿se paga?"; C) cancelled with nothing at all → hidden by default.

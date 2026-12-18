@@ -76,5 +76,27 @@ test('round 96: wiring — notifAll, Stock tab badge, notifGo, config sheet, ver
   assert.ok(/stkA\(\)\);/.test(html) && /data-tab="stock"/.test(html) && /g\.t==='stock'/.test(html));
   assert.ok(/clave==='alerta_reporte_comercial'/.test(html));
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];
-  assert.ok(sw.indexOf("'al-ops-" + v + "'") > 0); assert.strictEqual(v, 'v89');
+  assert.ok(sw.indexOf("'al-ops-" + v + "'") > 0); assert.ok(Number(v.slice(1)) >= 90);
+});
+
+// ---- unified header (Round 96b)
+test('round 96: topBar order — back row (nav2, only detail) · title row (hrow, acts right) · subtitle (hsub); dbBar is a sticky .dbs; roleBar takes no extra', () => {
+  const tb = /function topBar\([\s\S]*?\n}\n/.exec(html)[0];
+  assert.ok(tb.indexOf('class="nav2"') < tb.indexOf('class="hrow') && tb.indexOf('class="hrow') < tb.indexOf('class="hsub"'));
+  assert.ok(/\$\{snav\}<\/div>/.test(tb) && /<span class="tacts">/.test(tb) && /nav=\(back\|\|snav\)/.test(tb), 'back row only with back / stepper');
+  assert.ok(/return `<div class="dbs\$\{c\.pr\?' rpno':''\}">`\+dbHtml/.test(html));
+  assert.ok(/function roleBar\(\)/.test(html) && !/function opNav|roleBar\(!stackView/.test(html));
+  const css = n => new RegExp('\\n' + n.replace(/[.]/g, '\\.') + '\\{([^}]*)\\}').exec(html)[1];
+  assert.ok(/height:44px/.test(css('.nav2')) && /min-height:44px/.test(css('.hrow')));
+  assert.ok(/position:sticky/.test(css('.dbs')) && /top:var\(--stkt/.test(css('.dbs')) && /padding:8px var\(--px\) 12px/.test(css('.dbs')));
+  assert.ok(/--stkt/.test(html) && /function stkScroll\(\)/.test(html) && /\.rpno\{?|rpno,\.nav2,\.hrow \.tacts/.test(html), 'print hides chrome');
+});
+test('round 96: every titled view goes through topBar; dated views put dbBar right after it; Operación / Stock / product actions in the title row', () => {
+  assert.ok(!/<div class="ttl">/.test(html));
+  for (const t of ["topBar('Eventuales')+dbBar('ev'", "topBar('Gasolina',{back:'Más',backTo:'mas'})+dbBar('gas'", "topBar('Incidencias',{back:'Más',backTo:'mas'})+dbBar('inc'"]) assert.ok(html.indexOf(t) > 0, t);
+  assert.ok(/topBar\('Reporte mensual',\{back:'Más',backTo:'mas'\}\);\n[^\n]*\n\s*h\+=dbBar\('rm'/.test(html));
+  assert.ok(/topBar\('Operación',\{acts:\[can\('compras'\)&&\{k:'compra'[^\n]*\+opDb\(\)/.test(html));
+  assert.ok(/topBar\('Stock actual',\{acts:\[[^\n]*sreport[^\n]*PLUS\(\),DOTS\(\)\]/.test(html));
+  assert.ok(/Reporte semanal',\{back:[^\n]*acts:\[\{k:'rpprint'/.test(html) && /dbBar\('rp',\{pr:true/.test(html), 'print: Compartir + date bar hidden by .rpno / .tacts');
+  assert.ok(/scroll-margin-top:calc\(var\(--stk,100px\) \+ 12px\)/.test(html) && /--stk',\(t\+\(d\?d\.offsetHeight:0\)\)/.test(html), 'scroll targets land below top bar + pinned date bar');
 });

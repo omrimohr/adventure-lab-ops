@@ -136,7 +136,7 @@ test('app wiring: nav "‹ i/n ›" in the departure header and the booking shee
   assert.ok(/snav:snavHtml\(seqInfo\(depSeqIds\(/.test(html) && /const snavHtml=\(q,w\)=>!q\|\|q\.n<2\?''/.test(html));
   assert.ok(/\$\{q\.i\}\/\$\{q\.n\}/.test(html) && /data-sw="prev"[^`]*q\.prev\?'':' disabled'/.test(html) && /data-sw="next"[^`]*q\.next\?'':' disabled'/.test(html));
   assert.ok(/seqInfo\(d\.bookings\.map\(x=>x\.pk\),pk\)/.test(html) && /right:snavHtml\(q,'Reserva'\)/.test(html), 'bookings: same order as the Bookings list (d.bookings)');
-  assert.ok(/<span class="acts">\$\{snav\}\$\{a\}<\/span>/.test(html));
+  assert.ok(/<div class="nav2">[^\n]*\$\{snav\}<\/div>/.test(html));
   assert.ok(/const swb=on\('\[data-sw\]'\)/.test(html));
 });
 test('app wiring: gesture listeners are passive; ignored in inputs and horizontally scrollable elements; no touchmove', () => {

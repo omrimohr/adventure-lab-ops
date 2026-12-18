@@ -44,7 +44,7 @@ test('end to end: webhook with availability.headline → Salidas Titular → get
   assert.strictEqual(by('9001').hl, 'Morning Splash · 2 h'); assert.strictEqual(by('9002').hl, '');
 });
 test('app: headline under the serif name (detail), after the name on the card (ellipsis, same height), quiet rows, hidden when empty', () => {
-  assert.ok(/sub:d\.hl\|\|''/.test(html) && /\$\{sub\?`<div class="hlt">/.test(html), 'detail: topBar sub');
+  assert.ok(/sub:d\.hl\|\|''/.test(html) && /\(sub\?`<div class="hlt">/.test(html), 'detail: topBar sub');
   assert.ok(/\$\{d\.hl\?`<span class="hl2">\$\{esc\(d\.hl\)\}<\/span>`:''\}/.test(html), 'headline on its own line under the name');
   assert.ok(/\$\{d\.hl\?`<span class="hl2 hlq">\$\{esc\(d\.hl\)\}<\/span>`:''\}<\/button>/.test(html), 'rentals / day pass: headline on its own line');
   assert.ok(/\.hlt\{font-size:12px;color:var\(--ink3\)/.test(html) && /\.drow \.hl2\{[^}]*color:var\(--ink3\)/.test(html));

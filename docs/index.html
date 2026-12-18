@@ -88,15 +88,27 @@ b,strong{font-weight:500}
 .drow.hl{animation:hl 2s ease-out}
 @keyframes hl{0%,60%{box-shadow:inset 0 0 0 2px var(--acc)}100%{box-shadow:inset 0 0 0 2px transparent}}
 @media (prefers-reduced-motion:reduce){.drow.hl{animation:none;box-shadow:inset 0 0 0 2px var(--acc)}}
-.nav{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.nav .back{display:inline-flex;align-items:center;gap:4px;color:var(--acc);background:none;border:0;font:inherit;font-weight:500;padding:0 8px 0 0;min-height:44px;cursor:pointer}
-.nav .back svg{width:18px;height:18px}
-.nav .acts{display:flex;margin-right:-10px}
-.nav .act{display:grid;place-items:center;color:var(--acc);background:none;border:0;font:inherit;font-weight:500;min-width:44px;height:44px;padding:0 10px;cursor:pointer}
-.nav .act svg{width:20px;height:20px}
+.nav2{display:flex;align-items:center;justify-content:space-between;height:44px}
+.nav2 .back{display:inline-flex;align-items:center;gap:4px;color:var(--acc);background:none;border:0;font:inherit;font-weight:500;padding:0 8px 0 0;height:44px;cursor:pointer}
+.nav2 .back svg{width:18px;height:18px}
+.nav2 .snav{margin-right:-10px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0}
+.hrow h1{margin:0;min-width:0;flex:1}
+.hrow.has h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .tacts{display:flex;align-items:center;margin-right:-10px;flex:none}
+.hrow .tacts .act{display:grid;place-items:center;color:var(--acc);background:none;border:0;font:inherit;font-weight:500;min-width:44px;height:44px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.hrow .tacts .act svg{width:20px;height:20px}
+.hsub{margin:0 0 12px}
+.hsub .hlt{margin:0;font-size:12px;line-height:16px;color:var(--ink3)}
+.hsub .lede{margin:0;font-size:14px;line-height:20px;color:var(--ink2)}
+.hsub .hlt+.lede{margin-top:4px}
+.hrow+.group,.hsub+.group,.dbs+.group{margin-top:20px}
+.dbs{position:sticky;top:var(--stkt,44px);z-index:3;background:var(--sand);margin:0 calc(-1*var(--px));padding:8px var(--px) 12px;border-bottom:1px solid transparent;transition:border-color .15s}
+.dbs.scrolled{border-bottom-color:var(--hair)}
+.dbs .db{margin:0}
+.dbs .lgd{margin-bottom:0}
 h1{font-family:var(--serif);font-size:26px;font-weight:500;line-height:32px;margin:0 0 4px}
 .lede{color:var(--ink2);font-size:14px;margin:0 0 24px}
-.stk+h1{margin-top:4px}
 .ttl{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin:0 0 12px}
 .ttl h1{margin:0}
 .tlink{background:none;border:0;font:inherit;font-weight:500;color:var(--acc);min-height:44px;padding:0 0 0 12px;cursor:pointer;white-space:nowrap}
@@ -258,7 +270,6 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 /* Date nav, filter */
 /* Selector de fechas unificado (ronda 94): barra segmentada, hoja y campo */
 .db{display:flex;align-items:center;gap:8px;margin:8px 0 12px}
-.stk .db{margin:4px 0 8px}
 .db .bar{flex:1;min-width:0;height:44px;display:flex;align-items:stretch;border:1px solid var(--rule);border-radius:10px;background:var(--paper);overflow:hidden}
 .db .arr{flex:none;width:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--ink2);cursor:pointer}
 .db .arr:disabled{opacity:.3;cursor:default}
@@ -560,7 +571,7 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 @media print{
   :root{--sand:#fff;--paper:#fff;--paper2:#fff;--hair:#ddd;--ink:#111;--ink2:#444;--ink3:#666;--orange:#8a5a10;--green:#1d5a2a;--ground:#fff;--row:#fff;color-scheme:light}
   html,body{background:#fff!important;color:#111!important}
-  .stk,.tabbar,.rpno,.nav,.toast,.scrim,.sheet,#sheetRoot,button.back{display:none!important}
+  .stk,.tabbar,.rpno,.nav2,.hrow .tacts,.toast,.scrim,.sheet,#sheetRoot,button.back{display:none!important}
   tr.rpp[hidden]{display:table-row!important}.rpch{display:none}
   .group,.list,.cell,table.rt{break-inside:avoid}#app,body{max-width:none!important;padding:0!important;margin:0 auto!important}
 }
@@ -697,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v89';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v90';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2097,21 +2108,23 @@ $('tabs').style.setProperty('--ntabs',TABS.length);$('tabs').innerHTML=TABS.map(
 const PLUS=pre=>can('compras')&&{k:'compra',l:'Gasto / Compra',s:'+',pre};
 const DOTS=pre=>menuOk()&&{k:'menu',l:'Más acciones',s:'⋯',pre};
 function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav='',sub=''}={}){
+  // Ronda 96: cabecera unificada. 1) barra superior (roleBar) · 2) fila de regreso 44 px (solo detalle; stepper a la derecha) · 3) fila de título 44 px (acciones a la derecha) · 4) subtítulo · 5) barra de fechas (dbBar, fija)
   const AI={'+':'plus','⋯':'dots'};
   const a=acts.filter(Boolean).map(x=>`<button class="act${x.s.length>2?' txt':''}" data-act="${x.k}" data-pre="${x.pre||''}" aria-label="${x.l}">${AI[x.s]?svgI(AI[x.s],20):x.s}</button>`).join('');
-  const nav=(back||a)?`<div class="nav">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}<span class="acts">${snav}${a}</span></div>`:'';
-  return nav+`<h1>${esc(title)}</h1>${sub?`<div class="hlt">${esc(sub)}</div>`:''}${lede?`<p class="lede">${lede}</p>`:''}`;
+  const nav=(back||snav)?`<div class="nav2">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}${snav}</div>`:'';
+  const sb=(sub?`<div class="hlt">${esc(sub)}</div>`:'')+(lede?`<p class="lede">${lede}</p>`:'');
+  return nav+`<div class="hrow${a?' has':''}"><h1>${esc(title)}</h1>${a?`<span class="tacts">${a}</span>`:''}</div>${sb?`<div class="hsub">${sb}</div>`:''}`;
 }
-function opNav(){
-  const ex=can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':'',mrange=(y,m)=>{const a=y+'-'+p2(m+1)+'-01';return [a,a.slice(0,8)+p2(new Date(y,m+1,0).getDate())]};
-  return dbBar('op',{unit:'day',value:S.date,dia:'lunes',extra:ex,
+function opDb(){
+  const mrange=(y,m)=>{const a=y+'-'+p2(m+1)+'-01';return [a,a.slice(0,8)+p2(new Date(y,m+1,0).getDate())]};
+  return dbBar('op',{unit:'day',value:S.date,dia:'lunes',
     onPick:(v,k)=>{setDate(v);if(k!=='step'&&k!=='hoy')goTop()},
     dots:ds=>({g:'g',y:'y',r:'r',prog:'p',none:''}[dayState(ds)]||''),
     legend:'<div class="lgd"><span><i class="g"></i>Todo revisado</span><span><i class="y"></i>Por revisar</span><span><i class="r"></i>Falta bitácora</span><span><i class="p"></i>Programada</span></div>',
     onMonth:(y,m)=>{const r=mrange(y,m);return r[0]<S.win.from||r[1]>S.win.to?ensureRange(r[0],r[1]):null},
     after:()=>{const fl=faltan();return `<div class="group" style="margin-top:22px"><div class="ghead">Faltan (${fl.length})</div><div class="list">${fl.map(f=>`<button type="button" class="cell" data-dsday="${f.d.date}"><span class="main"><span class="t">${sd(f.d.date)} · ${f.d.time}</span><div class="s">${esc(f.d.item)}</div></span><span class="v" style="white-space:normal;text-align:right">${f.t}</span>${chev}</button>`).join('')||'<div class="empty">No falta nada.</div>'}</div></div>`}});
 }
-function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
+function roleBar(){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div></div>`}
 // Control de estado (arriba a la derecha): punto de conexión con FareHarbor, botón de actualizar y hora de los datos mostrados
 function statusHtml(){
   const ok=S.fhOk!==false&&!S.offline,ago=agoLabel(!!S.updating||(S.rcN||0)>0,!!S.offline,S.dataAt?relAgo(S.dataAt,Date.now()):'');
@@ -2207,7 +2220,7 @@ function pendRow(p,i){
 const V={
 op(){
   const date=S.date,ds0=depsOn(date),os=opSections(ds0,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),ds=os.ds,fut=date>TODAY,fOn=S.filter!=='todas';   // ronda 24: canceladas visibles según Ajustes (o el filtro Canceladas)
-  let h=`<div class="ttl"><h1>Operación</h1></div>`;
+  let h=topBar('Operación',{acts:[can('compras')&&{k:'compra',l:'Agregar gasto o compra',s:'+ Gasto',pre:''}]})+opDb();
   const fr=`<div class="frow"><span class="fl">${fOn?`Filtro: <b>${esc(depFilter(S.filter).label)}</b> · <button type="button" class="link" data-filter="todas">quitar</button>`:''}</span><button type="button" class="fbtn${fOn?' on':''}" data-fopen aria-label="Filtrar salidas" aria-expanded="${S.fopen}">${svgI('filter',20)}Filtrar${fOn?'<i class="fdot"></i>':''}</button></div>`+(S.fopen?`<div class="chips fchips" role="group" aria-label="Filtro de salidas">${DEP_FILTERS.map(f=>`<button type="button" class="chip" data-filter="${f.key}" aria-pressed="${S.filter===f.key}">${f.label}</button>`).join('')}</div>`:'');
   if(!ds.length&&!ds0.some(d=>isCanc(d)&&cancMoney(d)))return h+fr+`<div class="group"><div class="list"><div class="empty">${S.loadingRange?'Cargando…':'Sin salidas este día.'}${!S.loadingRange&&pd(date).getDay()===3?' Los miércoles no hay tours.':''}</div></div></div>`;
   // Resumen del día: un grupo plano. Todo se cuenta SOLO sobre salidas con reservas activas.
@@ -2371,9 +2384,9 @@ reporte(){
   const g=S.rep;let h=topBar('Reporte semanal',{back:S.repFrom==='mes'?'Reporte mensual':'Más',backTo:'mas',backView:S.repFrom==='mes'?'repmes':undefined,acts:[{k:'rpprint',s:'Compartir',l:'Compartir o guardar PDF'}]});
   const wks=(g.data&&g.data.semanas)||g.weeks||[],cur=wkStart(TODAY,'lunes');if(g.data)g.weeks=wks;
   const cerr=new Set(wks.filter(x=>x.estado==='cerrada').map(x=>x.lunes)),wv=(g.data&&g.data.lunes)||g.sem||cur;
-  h+=`<div class="rpno">${dbBar('rp',{unit:'week',value:wv,dia:'lunes',min:wks.length?wks[wks.length-1].lunes:null,max:wks.length?wks[0].lunes:cur,presetKeys:['sem','sempas','sem2'],
+  h+=`${dbBar('rp',{pr:true,unit:'week',value:wv,dia:'lunes',min:wks.length?wks[wks.length-1].lunes:null,max:wks.length?wks[0].lunes:cur,presetKeys:['sem','sempas','sem2'],
     dots:ds=>cerr.has(wkStart(ds,'lunes'))?'g':'',legend:cerr.size?'<div class="lgd"><span><i class="g"></i>Semana cerrada</span></div>':'',
-    sumNote:v=>cerr.has(v)?'cerrada ✓':'',onPick:v=>rpFetch(v)})}</div>`;
+    sumNote:v=>cerr.has(v)?'cerrada ✓':'',onPick:v=>rpFetch(v)})}`;
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-rpgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,T=d.tours,um=d.umbral,adm=!!d.admin,closed=d.estado==='cerrada',gt=d.gate||{n:0,deps:[]},K=Object.fromEntries(T.kpis.map(k=>[k.k,k])),CK=Object.fromEntries(T.costosK.map(k=>[k.k,k]));
@@ -3278,7 +3291,7 @@ function openBooking(depId,pk){
 const DB={};let DS=null;
 function dbBar(key,c){
   c.key=key;DB[key]=c;const u=c.unit,v=c.value;
-  return dbHtml({key:key,unit:u,label:c.label||dbLabel(u,v,TODAY),prev:dbCan(u,v,-1,c.stepLim||c),next:dbCan(u,v,1,c.stepLim||c),hoy:!c.noHoy&&!dbIsCurrent(u,v,TODAY,c.dia),extra:c.extra||'',cls:c.cls||''});
+  return `<div class="dbs${c.pr?' rpno':''}">`+dbHtml({key:key,unit:u,label:c.label||dbLabel(u,v,TODAY),prev:dbCan(u,v,-1,c.stepLim||c),next:dbCan(u,v,1,c.stepLim||c),hoy:!c.noHoy&&!dbIsCurrent(u,v,TODAY,c.dia),extra:c.extra||'',cls:c.cls||''})+'</div>';
 }
 function dbStepGo(key,n){const c=DB[key];if(!c)return;const u=c.unit;if(!dbCan(u,c.value,n,c.stepLim||c))return;c.onPick(dbStep(u,c.value,n),'step')}
 function dbHoyGo(key){const c=DB[key];if(!c)return;c.onPick(dbToday(c.unit,TODAY,c.dia),'hoy')}
@@ -4255,9 +4268,11 @@ function start(){
 }
 
 // ===== Render + events =====
-function stkSync(){const el=document.querySelector('.stk');if(!el)return;document.documentElement.style.setProperty('--stk',el.offsetHeight+'px');el.classList.toggle('scrolled',window.scrollY>0)}
+function stkSync(){const el=document.querySelector('.stk');if(!el)return;const t=el.offsetHeight,d=document.querySelector('.dbs'),r=document.documentElement.style;r.setProperty('--stkt',t+'px');r.setProperty('--stk',(t+(d?d.offsetHeight:0))+'px');stkScroll()}
+// Ronda 96: raya fina bajo lo que está fijo: bajo la barra de fechas cuando está pegada, si no bajo la barra superior
+function stkScroll(){const el=document.querySelector('.stk');if(!el)return;const d=document.querySelector('.dbs'),y=window.scrollY>0,stuck=!!d&&y&&d.getBoundingClientRect().top<=el.offsetHeight+1;if(d)d.classList.toggle('scrolled',stuck);el.classList.toggle('scrolled',y&&!stuck)}
 let curKey='';const scrollMem={};
-window.addEventListener('scroll',()=>{const el=document.querySelector('.stk');if(el)el.classList.toggle('scrolled',window.scrollY>0);if(curKey)scrollMem[curKey]=window.scrollY},{passive:true});
+window.addEventListener('scroll',()=>{stkScroll();if(curKey)scrollMem[curKey]=window.scrollY},{passive:true});
 // Al volver (‹) a una lista se restaura su scroll (sin animación); abrir una vista nueva sigue empezando arriba (goTop)
 const restoreScroll=()=>{const y=scrollFor(scrollMem,curKey),go=()=>window.scrollTo({top:y,left:0,behavior:'instant'});go();requestAnimationFrame(()=>{stkSync();go()})};
 window.addEventListener('resize',stkSync);
@@ -4476,8 +4491,8 @@ function incEditQuiet(id,patch){const x=(S.incs||[]).find(z=>z.id===id);if(!x)re
 function render(){
   const app=$('app'),nk=scrollKey(tab,stackView,S),keepY=nk===curKey?window.scrollY:0; // misma vista (datos nuevos, cola optimista): el scroll nunca salta
   curKey=nk;
-  try{app.innerHTML=roleBar(!stackView&&tab==='op'?opNav():'')+(stackView?V[stackView.name](stackView.arg):V[tab]())}
-  catch(err){app.innerHTML=roleBar(!stackView&&tab==='op'?opNav():'')+`<div class="warn">No pude mostrar esta pantalla: ${esc(err.message)}</div>`;console.warn(err)}
+  try{app.innerHTML=roleBar()+(stackView?V[stackView.name](stackView.arg):V[tab]())}
+  catch(err){app.innerHTML=roleBar()+`<div class="warn">No pude mostrar esta pantalla: ${esc(err.message)}</div>`;console.warn(err)}
   document.querySelectorAll('.tab').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const mb=document.querySelector('.tab[data-tab="mas"]');
   if(mb){let bd=mb.querySelector('.bdg');const n=pendN();
