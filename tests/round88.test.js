@@ -19,7 +19,7 @@ test('round 88: correctivo requires a cost (except the one auto-created by an in
   const sin = E.normCorrectivo_({ activoId: 'A1', texto: 'Falla', desde: '2026-12-10' }, '2026-12-17', { sinCosto: true });
   assert.ok(sin.costo === '' || sin.costo === null || sin.costo === undefined || sin.costo === 0);
 });
-test('round 88: boat net income = last 12 months, split equally among distinct boats of the departure', () => {
+test('round 88: boat net income = last 12 months, split among distinct boats of the departure (equal when no pax counts; by people since round 89)', () => {
   const assets = [{ id: 'H', nombre: 'Huracán', tipo: 'catamaran', barco: 'Huracán' }, { id: 'B', nombre: 'Barracuda', tipo: 'catamaran', barco: 'Barracuda' }, { id: 'M', nombre: 'Moto', tipo: 'moto' }];
   const deps = [{ fecha: '2026-12-01', neto: 1000, names: ['Catamarán _ Huracán'] }, { fecha: '2026-12-02', neto: 1000, names: ['Huracán', 'Barracuda'] }, { fecha: '2025-12-10', neto: 500, names: ['Huracán'] }, { fecha: '2026-12-03', neto: 700, names: ['Otro'] }];
   const r = J(E.boatIngreso_(assets, deps, '2026-12-17'));

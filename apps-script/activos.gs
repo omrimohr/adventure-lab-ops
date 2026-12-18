@@ -625,7 +625,7 @@ function mantCoincide_(a, text) {
 }
 /**
  * Round 88 (pure): net income of the last 12 months per boat. deps = [{fecha 'yyyy-MM-dd', neto (number), names: [boat / resource names of the departure]}].
- * A departure counts for the boats (assets of boat type, matched with mantCoincide_) among its names; with N different boats its neto is split equally. No boat = not counted.
+ * A departure counts for the boats (assets of boat type, matched with mantCoincide_) among its names; with N boats its neto is split BY PEOPLE (Round 89: `res` [{name, n}] = FareHarbor resource units = guests on that boat; no counts at all = equal split). No boat = not counted.
  * → {assetId: MXN}
  */
 function boatIngreso_(assets, deps, today) {
@@ -635,9 +635,16 @@ function boatIngreso_(assets, deps, today) {
     if (!f || f <= d12 || f > today || !neto) return;
     const hit = []; boats.forEach(a => { if ((s.names || []).some(n => mantCoincide_(a, n))) hit.push(a.id); });
     if (!hit.length) return;
-    hit.forEach(id => { out[id] = (out[id] || 0) + neto / hit.length; });
+    const pax = hit.map(id => { const a = boats.find(x => x.id === id); return (s.res || []).reduce((t, r) => t + (r && mantCoincide_(a, r.name) ? Number(r.n) || 0 : 0), 0); });
+    const sh = boatShares_(pax);
+    hit.forEach((id, i) => { out[id] = (out[id] || 0) + neto * sh[i]; });
   });
   return out;
+}
+/** Round 89 (pure): shares (sum 1) from pax per boat; all 0 / unknown = equal split; a boat with 0 pax gets 0 when another has pax. */
+function boatShares_(pax) {
+  const p = (pax || []).map(x => Math.max(0, Number(x) || 0)), t = p.reduce((a, b) => a + b, 0);
+  return t > 0 ? p.map(x => x / t) : p.map(() => 1 / (p.length || 1));
 }
 /**
  * Pure: everything of the Mantenimiento screens.
@@ -695,7 +702,7 @@ function getMantenimiento(pin) {
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
   let M = null; try { M = loadMapeos_(ss); } catch (e) { M = null; }
   const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
-    neto: Number(x[17]) || 0, names: salBoatNames_(x[20], x[SAL_BOATS], M) }));
+    neto: Number(x[17]) || 0, names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(r => ({ name: r.name, n: r.n })) }));
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: compras, items: items, salidas: sal, today: today });
   return { ok: true, today: today, anio: today.slice(0, 4), boats: res.boats, otros: res.otros, proximos: [], tiposBarco: MANT_BOAT_TIPOS };
 }
@@ -890,4 +897,4 @@ function importarArchivosMonday(pin) {
 }
 function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSpreadsheet(); const r = migrateActivosArchivos20261211_(ss); try { SpreadsheetApp.getUi().alert(JSON.stringify(r)); } catch (e) {} return r; }
 
-if (typeof module !== 'undefined') module.exports = { CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+if (typeof module !== 'undefined') module.exports = { boatShares_, CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
