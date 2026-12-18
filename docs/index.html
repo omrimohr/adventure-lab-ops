@@ -662,8 +662,12 @@ window.addEventListener('unhandledrejection',function(e){try{var b=document.getE
 (()=>{
 // ===== Estado. Todo viene de la hoja de Google (getData). Aquí no hay datos de ejemplo. =====
 let TODAY='',NOW='',bkCtx=null; // bkCtx = reserva abierta en la hoja {dep, pk} (swipe entre reservas)
-const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['config','Configuración (productos, tarifas y permisos)']];
-const ROLES=[['admin','Dirección'],['op','Operación']],ROLES_SUB={admin:'Director · Administración · Comercial',op:'Coordinador · Asistente'};
+const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['comida','Registrar comida de empleado'],['ajustes','Ajustes de pago y costos de salida'],['activos','Activos y documentos'],['config','Configuración (productos, tarifas y permisos)']];
+const ROLES=[['director','Director'],['administracion','Administración'],['comercial','Comercial'],['coordinador','Coordinador'],['asistente','Asistente']]; // ronda 94: permisos propios por puesto
+// PURE: «N de M» cuenta solo los permisos de la lista mostrada (no claves viejas); personas = equipo activo con ese puesto
+const permCount=(perms,k)=>PERMS.filter(([p])=>!!(perms&&perms[k]&&perms[k][p])).length;
+const permGente=(eq,k)=>{const n=(eq||[]).filter(u=>u.puesto===k).map(u=>u.nombre);return n.length?n.join(' · '):'Nadie todavía'};
+const permKey=(perms,puesto,rol)=>puesto&&perms&&perms[puesto]?puesto:rol; // un usuario con puesto usa su columna; sin puesto, la de su rol (admin / op)
 const REASONS=['Merma','Pérdida','Rotura','Error de conteo','Otro'];
 const TYPES=[['ponton','Pontón'],['catamaran','Catamarán'],['monocasco','Monocasco'],['hobie','Hobie'],['sup','Paddle (SUP)'],['kayak','Kayak'],['otro','Otro']];
 const RB={'Capitán':'Cap.','Marinero':'Mar.','Instructor':'Inst.','Auxiliar':'Aux.','Guía':'Guía'};
@@ -672,7 +676,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v84';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v85';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -884,7 +888,7 @@ function openQueue(){
 // ===== Helpers =====
 function item(id){return S.items.find(x=>x.id===id)||{id,name:String(id),icon:'📦',unitIcon:'',controlStock:false,group:'',unit:'unidad',units:'unidades',pack:1,packName:'caja',price:0,min:0,field:'',active:false}}
 const $=id=>document.getElementById(id);
-const can=k=>!!S.perms[S.role][k];
+const can=k=>{const pk=permKey(S.perms,S.puesto,S.role);return (k==='config'&&(pk==='director'||pk==='admin'))||!!S.perms[pk][k]};
 const menuOk=()=>can('inventario')||can('ajuste');
 const stock=id=>S.moves.filter(m=>m.i===id&&!m.noStock).reduce((a,m)=>a+m.q,0);
 const sg=n=>(n>0?'+':n<0?'−':'')+num(Math.abs(n));
@@ -2577,15 +2581,15 @@ productos(){
 permisos(){
   return topBar('Permisos',{back:'Más',backTo:'mas'})+`
   <div class="group"><div class="list">
-    ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main"><span class="t">${l}</span><div class="s">${ROLES_SUB[k]}</div></span><span class="v">${Object.values(S.perms[k]).filter(Boolean).length} de ${PERMS.length}</span>${chev}</button>`).join('')}
+    ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main"><span class="t">${l}</span><div class="s">${esc(permGente(S.equipo,k))}</div></span><span class="v">${permCount(S.perms,k)} de ${PERMS.length}</span>${chev}</button>`).join('')}
     ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o PIN</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
   </div></div>`;
 },
 role(k){
   const nm=ROLES.find(r=>r[0]===k)[1],edit=can('config');
   return topBar(nm,{back:'Permisos',backTo:'mas',backView:'permisos',lede:'Lo que puede hacer este rol.'})+`
-  <div class="group"><div class="list">${PERMS.map(([p,l])=>{const lock=!edit||(k==='admin'&&p==='config');return `<div class="cell"><span class="main t">${l}</span><button class="sw" role="switch" aria-checked="${!!S.perms[k][p]}" aria-label="${l}" data-perm="${k}:${p}" ${lock?'disabled':''}><i></i></button></div>`}).join('')}</div>
-  <div class="gfoot">${edit?'Admin siempre conserva Configuración. Los cambios aplican a todos los usuarios de ese rol.':'Tu rol no puede cambiar permisos.'}</div></div>`;
+  <div class="group"><div class="list">${PERMS.map(([p,l])=>{const lock=!edit||(k==='director'&&p==='config');return `<div class="cell"><span class="main t">${l}</span><button class="sw" role="switch" aria-checked="${!!S.perms[k][p]}" aria-label="${l}" data-perm="${k}:${p}" ${lock?'disabled':''}><i></i></button></div>`}).join('')}</div>
+  <div class="gfoot">${edit?'Director siempre conserva Configuración. Los cambios aplican a todas las personas con este rol.':'Tu rol no puede cambiar permisos.'}</div></div>`;
 }};
 
 // ===== Sheets =====
@@ -3964,7 +3968,7 @@ async function tryLogin(pin,remembered){
   try{
     const r=await API('login',pin);
     if(!r||!r.ok){setBusy(-1);if(remembered){try{localStorage.removeItem('adv_ops_pin')}catch(e){}}showPin(r&&r.error?r.error:'PIN incorrecto');return false}
-    PIN=pin;qLoad();S.perms=r.perms;S.realRole=r.rol;S.role=r.rol;S.user=r.nombre;S.cfgAv=!!r.cfgAv;S.cfg=Object.assign({tok:'',exp:0,est:null,d:null,next:null},cfgTokLoad(pin)||{});
+    PIN=pin;qLoad();S.perms=r.perms;S.puesto=r.puesto||'';S.realRole=r.rol;S.role=r.rol;S.user=r.nombre;S.cfgAv=!!r.cfgAv;S.cfg=Object.assign({tok:'',exp:0,est:null,d:null,next:null},cfgTokLoad(pin)||{});
     try{localStorage.setItem('adv_ops_pin',pin)}catch(e){}
     $('pMsg').textContent='Cargando…';
     try{await load('','')}catch(e){setBusy(-1);bootError(errMsg(e));return false}
@@ -4545,7 +4549,7 @@ document.addEventListener('click',e=>{
   const pu=on('[data-purchase]');if(pu){stackView={name:'purchase',arg:pu.dataset.purchase};render();goTop();return}
   const rv=on('[data-roleview]');if(rv){stackView={name:'role',arg:rv.dataset.roleview};render();goTop();return}
   const pm=on('[data-perm]');if(pm){const[r,p]=pm.dataset.perm.split(':');
-    if(can('config')&&!(r==='admin'&&p==='config')){const cur=!!S.perms[r][p];S.perms[r][p]=!cur;render();
+    if(can('config')&&!(r==='director'&&p==='config')){const cur=!!S.perms[r][p];S.perms[r][p]=!cur;render();
       srv('savePerm',r,p,!cur).catch(er=>{S.perms[r][p]=cur;render();toast(errMsg(er),'err')})}return}
   const cdb=on('[data-cdec]');if(cdb){const a=cdb.dataset.cdec.split('|');cancDecide(a[0],Number(a[1]));return}
   const czb=on('[data-czero]');if(czb){S.czero=S.czero===czb.dataset.czero?'':czb.dataset.czero;render();return}

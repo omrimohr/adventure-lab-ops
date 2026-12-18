@@ -213,6 +213,9 @@ function init(){
   }
   D.perms={admin:{compras:true,revisar:true,pagar:true,inventario:true,ajuste:true,editar:true,comida:true,ajustes:true,activos:true,config:true},
            op:{compras:true,revisar:true,pagar:false,inventario:false,ajuste:false,editar:false,comida:true,ajustes:true,activos:true,config:false}};
+  // round 94: permisos por puesto (copiados de admin / op; una clave vieja 'obsoleta' para comprobar que no se cuenta)
+  ['director','administracion','comercial'].forEach(k=>{D.perms[k]=Object.assign({},D.perms.admin)});['coordinador','asistente'].forEach(k=>{D.perms[k]=Object.assign({},D.perms.op)});
+  D.perms.director.obsoleta=true;D.perms.coordinador.obsoleta=true;D.perms.asistente.pagar=false;D.perms.asistente.activos=false;
   D.feedback=[
    {id:'F1',cid:'d1',fecha:addDays(-1)+' 18:42',usuario:'Jesús',tipo:'Error',texto:'Al abrir la bitácora de la salida de las 14:00 la lista de tripulación aparece vacía hasta que actualizo la pantalla dos veces.',pantalla:'Detalle de salida',fechaApp:addDays(-1),version:'v12',url:'https://drive.google.com/demo-captura',estado:'Nuevo',notas:''},
    {id:'F2',cid:'d2',fecha:addDays(-2)+' 09:15',usuario:'Jesús',tipo:'Sugerencia',texto:'Sería útil poder filtrar las salidas por barco.',pantalla:'Operación',fechaApp:addDays(-2),version:'v12',url:'',estado:'En curso',notas:'Lo vemos en la próxima ronda'}];
@@ -317,7 +320,7 @@ const RPT={closed:{},meet:{'2026-11-30':{notas:'Revisar gasolina del pontón.\nB
 }
 // ---------- API ----------
 const API={
- login:(pin)=>{const u=D.users.find(x=>x.activo&&String(x.pin)===String(pin));return u?{ok:true,nombre:u.nombre,rol:u.rol,perms:D.perms,cfgAv:u.rol==='admin'&&u.nombre==='Omri'}:{ok:false}},
+ login:(pin)=>{const u=D.users.find(x=>x.activo&&String(x.pin)===String(pin));return u?{ok:true,nombre:u.nombre,rol:u.rol,puesto:u.puesto||'',perms:D.perms,cfgAv:u.rol==='admin'&&u.nombre==='Omri'}:{ok:false}},
  getData:(pin,from,to)=>{const me=who(pin);
    const today=addDays(0);D.calls++;
    const stale=D.staleOnce;D.staleOnce=false;

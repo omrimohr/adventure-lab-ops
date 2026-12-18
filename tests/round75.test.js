@@ -355,5 +355,5 @@ test('server wiring: perm seed, API map, getData summary after the role filter, 
   ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'getArchivoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
   assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ (?:addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, )?(?:pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, (?:costoCorrectivo: 1, )?anularCorrectivo: 1, )?saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
   ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
-  assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u\.rol, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
+  assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
 });

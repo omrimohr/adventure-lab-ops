@@ -13,7 +13,9 @@
 
 const USR_HEADERS = ['Nombre', 'PIN', 'Rol (admin/op)', 'Activo', 'Puesto', 'Reporta a']; // round 88: the ONE visible role is the 'Puesto' column (Director…Asistente); 'Rol (admin/op)' is derived from it (rolDePuesto_) and 'Reporta a' is no longer used (fixed hierarchy)
 // // round 86: Puesto (job title) + Reporta a (hierarchy) are END columns; Rol stays the permission level
-const PERM_HEADERS = ['Permiso', 'Descripción', 'admin', 'op'];
+const PERM_HEADERS = ['Permiso', 'Descripción', 'admin', 'op', 'Director', 'Administración', 'Comercial', 'Coordinador', 'Asistente']; // round 94: one column per Puesto at the END; admin / op stay for users without a puesto (and rollback)
+const PERM_PUESTOS = ['director', 'administracion', 'comercial', 'coordinador', 'asistente']; // column i of PERM_HEADERS = 4 + i
+const MIG_R94_PERM = 'MIG_R94_PERM';
 const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
@@ -21,7 +23,7 @@ const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01' }; // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
 // // round 49: ground transport MXN per hotel per day // round 40: weekly full stock count reminder (weekday, hour Cancún, who is reminded) // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
 const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
-const PERM_SEED = [
+const PERM_SEED_BASE = [
   ['compras', 'Agregar compras', 'sí', 'sí'],
   ['revisar', 'Marcar revisado', 'sí', 'sí'],
   ['pagar', 'Pagar eventuales', 'sí', 'no'],
@@ -33,6 +35,9 @@ const PERM_SEED = [
   ['activos', 'Activos y documentos', 'sí', 'sí'],
   ['config', 'Configuración (productos, tarifas, tours y permisos)', 'sí', 'no']
 ];
+/** Round 94 (pure): a Permisos row with the 5 puesto cells copied from the group column (director / administración / comercial ← admin, coordinador / asistente ← op) */
+function permRow_(r) { return [r[0], r[1], r[2], r[3], r[2], r[2], r[2], r[3], r[3]]; }
+const PERM_SEED = PERM_SEED_BASE.map(permRow_);
 const BARCO_LABEL = { ponton: 'Pontón', catamaran: 'Catamarán', monocasco: 'Monocasco', hobie: 'Hobie', sup: 'Tablas SUP', kayak: 'Kayaks', otro: 'Otro' };
 const ROL_LABEL = { 'capitan': 'Capitán', 'marinero': 'Marinero', 'guia': 'Guía', 'instructor lider': 'Instructor líder', 'instructor asistente': 'Instructor asistente', 'instructor': 'Instructor', 'auxiliar': 'Auxiliar' };
 const TICKETS_FOLDER = 'Adventure Lab Ops – Tickets';
@@ -99,14 +104,22 @@ function findUser_(rows, pin) {
   }
   return null;
 }
-/** Permisos rows → {admin:{perm:bool}, op:{…}}. Admin always keeps 'config'. */
+/** Permisos rows → {admin, op, director, administracion, comercial, coordinador, asistente: {perm:bool}}. A puesto cell left EMPTY (sheet not migrated yet) follows its old group column. Admin and Director always keep 'config'. */
 function permsFromRows_(rows) {
   const out = { admin: {}, op: {} };
-  rows.forEach(r => { if (r[0] === '') return; out.admin[r[0]] = yes_(r[2]); out.op[r[0]] = yes_(r[3]); });
-  out.admin.config = true;
+  PERM_PUESTOS.forEach(p => { out[p] = {}; });
+  rows.forEach(r => {
+    if (r[0] === '') return;
+    out.admin[r[0]] = yes_(r[2]); out.op[r[0]] = yes_(r[3]);
+    PERM_PUESTOS.forEach((p, i) => { const c = r[4 + i]; out[p][r[0]] = (c === '' || c === undefined || c === null) ? (ROL_DE_PUESTO_[p] === 'admin' ? out.admin[r[0]] : out.op[r[0]]) : yes_(c); });
+  });
+  out.admin.config = true; out.director.config = true;
   return out;
 }
-function permOk_(perms, rol, perm) {
+/** `who` = a user {rol, puesto} (a user WITH a puesto uses that puesto's column, else the rol admin/op column) or a plain rol string (old callers). */
+function permOk_(perms, who, perm) {
+  const rol = who && typeof who === 'object' ? who.rol : who, puesto = who && typeof who === 'object' ? who.puesto : '';
+  if (puesto && perms[puesto]) return perm === 'config' && puesto === 'director' ? true : !!perms[puesto][perm];
   if (rol === 'admin' && perm === 'config') return true;
   return !!(perms[rol] && perms[rol][perm]);
 }
@@ -693,14 +706,44 @@ function ensureUsuarios_(ss) {
   }
   return sh;
 }
+/** Round 94: header cells of the 5 puesto columns on older sheets (columns are added when the tab is narrower). Never touches data cells. */
+function permEnsureCols_(sh) {
+  if (sh.getRange(1, 5).getValue() === PERM_HEADERS[4]) return false;
+  if (sh.getMaxColumns() < PERM_HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), PERM_HEADERS.length - sh.getMaxColumns());
+  sh.getRange(1, 5, 1, PERM_PUESTOS.length).setValues([PERM_HEADERS.slice(4)]).setFontWeight('bold');
+  return true;
+}
 function loadPerms_(ss) {
   let sh = sheetByName_(ss, 'Permisos');
   if (!sh) sh = seedTab_(ss, 'Permisos', PERM_HEADERS, PERM_SEED);
+  permEnsureCols_(sh);
   let rows = readTab_(ss, 'Permisos', PERM_HEADERS);
   const have = {}; rows.forEach(r => { have[r[0]] = true; });
   const add = PERM_SEED.filter(p => !have[p[0]]);
-  if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setValues(add); rows = rows.concat(add); }
+  if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, PERM_HEADERS.length).setValues(add); rows = rows.concat(add); }
   return permsFromRows_(rows);
+}
+/** Round 94 (pure): the cells to fill = EMPTY puesto cells, from the old group column. [{i (row index), c (0-based column), v}] */
+function planPermisosR94_(rows) {
+  const out = [];
+  rows.forEach((r, i) => {
+    if (r[0] === '') return;
+    PERM_PUESTOS.forEach((p, k) => { const c = r[4 + k]; if (c === '' || c === undefined || c === null) out.push({ i: i, c: 4 + k, v: ROL_DE_PUESTO_[p] === 'admin' ? r[2] : r[3] }); });
+  });
+  return out;
+}
+/** One time (guard MIG_R94_PERM, from rebuildPrep_): headers + empty puesto cells from admin / op. Idempotent, never overwrites a filled cell, never touches admin / op. */
+function migratePermisosR94_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R94_PERM) === '1') return { skipped: true };
+  let sh = sheetByName_(ss, 'Permisos');
+  if (!sh) { loadPerms_(ss); sh = sheetByName_(ss, 'Permisos'); } // fresh sheet: seeded with the puesto columns already
+  permEnsureCols_(sh);
+  const rows = readTab_(ss, 'Permisos', PERM_HEADERS), plan = planPermisosR94_(rows);
+  plan.forEach(x => { sh.getRange(x.i + 2, x.c + 1).setValue(x.v === '' || x.v === undefined ? 'no' : x.v); });
+  if (plan.length) bumpDataVer_(); // perms ride in getData (DATA_VER)
+  props.setProperty(MIG_R94_PERM, '1');
+  return { set: plan.length };
 }
 function guard_() {
   if (Number(CacheService.getScriptCache().get('badpin') || 0) >= 10) throw new Error('Demasiados intentos. Espera 10 minutos.');
@@ -743,7 +786,7 @@ function auth_(pin, perm) {
   const ss = ss_();
   const u = findUserCached_(ss, pin);
   if (!u) { bad_(); throw new Error('PIN incorrecto'); }
-  if (perm && !permOk_(loadPerms_(ss), u.rol, perm)) throw new Error('Tu rol no puede hacer esto');
+  if (perm && !permOk_(loadPerms_(ss), u, perm)) throw new Error('Tu rol no puede hacer esto');
   return u;
 }
 function readProdRows_(ss) {
@@ -759,7 +802,7 @@ function login(pin) {
     const ss = ss_();
     const u = findUserCached_(ss, pin);
     if (!u) { bad_(); return { ok: false }; }
-    return { ok: true, nombre: u.nombre, rol: u.rol, perms: loadPerms_(ss), cfgAv: isCfgOwner_(u) };
+    return { ok: true, nombre: u.nombre, rol: u.rol, puesto: u.puesto || '', perms: loadPerms_(ss), cfgAv: isCfgOwner_(u) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 
@@ -1159,7 +1202,7 @@ function getData(pin, desde, hasta, opts) {
   const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).concat(sh.estAv).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const conteo = conteoEstado_(sh.cfg, sh.conteoEv, new Date());
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
-  const actOk = u.rol === 'admin' || permOk_(sh.perms, u.rol, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
+  const actOk = u.rol === 'admin' || permOk_(sh.perms, u, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
   if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
   if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg, aj: a })); // round 85: only the owner is asked to authorize
   // round 86: equipo (puestos), tareas (own + subordinados), incidencias; per request (never cached: they depend on the user), each guarded so a problem here never breaks the app
@@ -1668,7 +1711,7 @@ function eventualesReport_(evRows, pagoRows, desde, hasta) {
 /** Admin or anyone with the "pagar" permission. Reads the Eventuales (pay lines per departure) and Pagos tabs: history is not limited to getData's window. */
 function eventualesReport(pin, desde, hasta) {
   const u = auth_(pin), ss = ss_();
-  if (u.rol !== 'admin' && !permOk_(loadPerms_(ss), u.rol, 'pagar')) throw new Error('Tu rol no puede ver este reporte');
+  if (u.rol !== 'admin' && !permOk_(loadPerms_(ss), u, 'pagar')) throw new Error('Tu rol no puede ver este reporte');
   const d = validYmd_(desde), h = validYmd_(hasta) || d;
   if (!d) throw new Error('Elige las fechas del reporte');
   const rep = eventualesReport_(readTab_(ss, 'Eventuales', EV_HEADERS), readTab_(ss, 'Pagos', PAGO_HEADERS).filter(r => r[1] !== ''), d, h);
@@ -1859,12 +1902,13 @@ function savePerm(pin, rol, permiso, valor) {
   auth_(pin, 'config');
   return withLock_(() => {
     const ss = ss_();
-    if (rol !== 'admin' && rol !== 'op') throw new Error('Rol inválido');
-    if (rol === 'admin' && permiso === 'config') throw new Error('Admin siempre conserva Configuración');
+    const col = rol === 'admin' ? 2 : rol === 'op' ? 3 : (PERM_PUESTOS.indexOf(rol) >= 0 ? 4 + PERM_PUESTOS.indexOf(rol) : -1); // round 94: also the 5 puestos
+    if (col < 0) throw new Error('Rol inválido');
+    if ((rol === 'admin' || rol === 'director') && permiso === 'config') throw new Error(rol === 'director' ? 'Director siempre conserva Configuración' : 'Admin siempre conserva Configuración');
     loadPerms_(ss);
     const sh = sheetByName_(ss, 'Permisos'), rows = readTab_(ss, 'Permisos', PERM_HEADERS), k = rows.findIndex(x => x[0] === permiso);
     if (k < 0) throw new Error('Permiso desconocido');
-    sh.getRange(k + 2, rol === 'admin' ? 3 : 4).setValue(valor ? 'sí' : 'no');
+    sh.getRange(k + 2, col + 1).setValue(valor ? 'sí' : 'no');
     return { ok: true };
   });
 }
@@ -3451,4 +3495,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
   rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
-if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });
+if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_, PERM_HEADERS, PERM_PUESTOS, PERM_SEED, permRow_, planPermisosR94_, migratePermisosR94_, MIG_R94_PERM, loadPerms_, savePerm });

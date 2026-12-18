@@ -155,6 +155,6 @@ test('pad wiring: lock screen, create (2 steps), change code (3 steps), keyboard
   assert.ok(/Se bloquea sola a las 6 horas/.test(html) && !/a los 15 minutos/.test(html));
 });
 
-test('APP_VER = CACHE = v84', () => {
-  assert.strictEqual(/const APP_VER='(v\d+)'/.exec(html)[1], 'v84'); assert.ok(sw.indexOf("const CACHE = 'al-ops-v84'") >= 0);
+test('APP_VER = CACHE suffix', () => {
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });

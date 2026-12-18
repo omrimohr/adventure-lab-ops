@@ -3662,6 +3662,7 @@ function rebuildPrep_(ss) {
   bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
   bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users
+  bc_('prep migratePermisosR94_'); try { if (!prepAgotado_()) migratePermisosR94_(ss); } catch (e) { logError_(ss, 'migratePermisosR94_', e, ''); } // round 94: Permisos per puesto
   bc_('prep migrateRolesR88_'); try { if (!prepAgotado_()) migrateRolesR88_(ss); } catch (e) { logError_(ss, 'migrateRolesR88_', e, ''); } // round 88: ONE role per user (Puesto) + derived Rol cell
   bc_('prep migrateTareasSeedR86_'); try { if (!prepAgotado_()) migrateTareasSeedR86_(ss); } catch (e) { logError_(ss, 'migrateTareasSeedR86_', e, ''); } // round 86: seed responsabilidades (Jesús)
   bc_('prep migrateHoraExtra20261126_'); try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
