@@ -261,7 +261,7 @@ test('client: Más group, views, sheets, queue labels, optimistic rows, ajuste s
   assert.ok(/Tablas, kayaks y vehículos/.test(html) && /Lecturas de horómetro/.test(html) && /Plan preventivo/.test(html) && /Horas de motor/.test(html));
   ['addCorrectivo', 'cerrarCorrectivo', 'anularCorrectivo'].forEach(f => { assert.ok(new RegExp(f + ":'").test(html), 'Q_LABEL ' + f); assert.ok(html.indexOf("q.fn==='" + f + "'") >= 0, 'optApply ' + f); assert.ok(new RegExp("enqueue\\('" + f + "'").test(html), 'enqueue ' + f); });
   assert.ok(/data-ncsw/.test(html) && /No cuenta como costo/.test(html) && /nc:true/.test(html));
-  assert.ok(/openAjnc/.test(html) && /tipo==='ajnc'/.test(html) && /srv\('getMantenimiento'\)/.test(html) && /act\('pedirAjusteNC'/.test(html) && /act\('autorizarAjusteNC'/.test(html));
+  assert.ok(/openAjnc/.test(html) && /tipo==='ajnc'/.test(html) && /srvC\('getMantenimiento',\[\]\)/.test(html) && /act\('pedirAjusteNC'/.test(html) && /act\('autorizarAjusteNC'/.test(html));
   assert.ok(/'mnt\|'|mnt\|/.test(html) && /mntOpenDep/.test(html));
 });
 test('client pure helpers: hmTxt / hmWarn / ncLabel / ncCanAsk / mntOpen', () => {

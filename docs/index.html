@@ -205,7 +205,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .okc{color:var(--green)}.wc{color:var(--orange)}
 /* Tab bar: flat */
 .tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--paper2);border-top:1px solid var(--hair);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:5}
-.tabbar .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar .in{max-width:560px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}   /* ronda 90: tantas columnas como tabs (4 con Tareas oculta, 5 con Tareas) */
 .tab{border:0;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--ink3);padding:8px 0 4px;display:grid;justify-items:center;gap:4px;cursor:pointer;min-height:52px;position:relative}
 .tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current="page"]{color:var(--acc)}
@@ -648,7 +648,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v80';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v81';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -658,7 +658,7 @@ const API=(fn,...args)=>fetch(EXEC,{method:'POST',body:JSON.stringify({type:'api
   .then(j=>{if(!j||!j.ok)throw new Error((j&&j.error)||'Error del servidor');return j.result});
 const errMsg=e=>{const m=String((e&&e.message)||e||'Error').replace(/^(Error:\s*)+/,'');
   return /Failed to fetch|NetworkError|Load failed/i.test(m)?'Sin conexión. Intenta de nuevo.':m||'Error'};
-const srv=(fn,...args)=>API(fn,PIN,...args).catch(e=>{if(/^PIN incorrecto|Demasiados intentos/.test(errMsg(e))&&PIN)logout(errMsg(e));throw e});
+const srv=(fn,...args)=>API(fn,PIN,...args).then(r=>{rcInvalidate(fn);return r}).catch(e=>{if(/^PIN incorrecto|Demasiados intentos/.test(errMsg(e))&&PIN)logout(errMsg(e));throw e});
 let busyN=0,bgN=0,pendingRender=false;
 // setBusy(n): barra de carga solo para trabajo que bloquea (guardar). setBusy(n,true): segundo plano → solo gira el ícono de actualizar.
 function setBusy(n,bg){if(bg)bgN=Math.max(0,bgN+n);else busyN=Math.max(0,busyN+n);$('busy').hidden=!busyN;paintStatus()}
@@ -712,13 +712,55 @@ function cacheNewest(pin){
   return best;
 }
 function cacheClear(){try{Object.keys(localStorage).filter(k=>k.indexOf('adv_ops_c')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+
+// ----- Ronda 90: caché de lecturas con llamada propia (usa los helpers PURE de arriba) -----
+const RC_INV={};   // fn -> ms de la última escritura relacionada (en memoria)
+const rcIdxKey=()=>'adv_ops_crc:'+strHash(String(PIN))+':idx';
+function rcGet(fn,args){
+  try{const c=JSON.parse(localStorage.getItem(rcKey(PIN,fn,args))||'null');return rcUsable(c,Date.now(),APP_VER,PIN)?c:null}catch(e){return null}
+}
+function rcPut(fn,args,d,startedMs){
+  if(!rcShouldSave(startedMs,RC_INV,fn))return;
+  try{
+    const key=rcKey(PIN,fn,args),txt=rcEnvelope(d,PIN,APP_VER,Date.now(),RC_MAX_ENTRY);
+    if(!txt){localStorage.removeItem(key);return}
+    try{localStorage.setItem(key,txt)}catch(e){rcPurge(true);localStorage.setItem(key,txt)}
+    let idx=[];try{idx=JSON.parse(localStorage.getItem(rcIdxKey())||'[]')}catch(e){}
+    const t=rcTrim(idx,key,Date.now());t.drop.forEach(k=>localStorage.removeItem(k));
+    localStorage.setItem(rcIdxKey(),JSON.stringify(t.keep));
+  }catch(e){}
+}
+function rcPurge(all){try{Object.keys(localStorage).filter(k=>k.indexOf('adv_ops_crc:')===0&&(all||k.indexOf(strHash(String(PIN))+':')===12)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+// una escritura relacionada: las entradas guardadas se marcan viejas (se siguen mostrando, pero se vuelven a pedir) y lo que venga en vuelo no se guarda
+function rcInvalidate(fn){
+  const rel=rcRelated(fn);if(!rel.length||!PIN)return;
+  const now=Date.now();rel.forEach(f=>{RC_INV[f]=now});
+  try{JSON.parse(localStorage.getItem(rcIdxKey())||'[]').forEach(x=>{
+    if(rel.indexOf(rcFnOf(x.k))<0)return;
+    const c=JSON.parse(localStorage.getItem(x.k)||'null');if(c&&!c.stale){c.stale=true;localStorage.setItem(x.k,JSON.stringify(c))}})}catch(e){}
+}
+// Lee con caché: pinta lo guardado al instante (onCache) y devuelve lo nuevo; el aviso «Actualizando…» sale en la barra de estado mientras llega
+async function srvC(fn,args,onCache,nocache){
+  const t0=Date.now();
+  if(!nocache&&onCache){const c=rcGet(fn,args);if(c)onCache(c.d,c)}
+  S.rcN=(S.rcN||0)+1;paintStatus();
+  try{const d=await srv(fn,...args);rcPut(fn,args,d,t0);return d}
+  finally{S.rcN=Math.max(0,(S.rcN||1)-1);paintStatus()}
+}
 async function load(from,to){
   const d=await srv('getData',from||'',to||'');
   cacheSave(from||'',to||'',d);applyData(d);S.offline=false;S.winDef=!from&&!to;   // round 66: default window → refreshes keep updating the start cache (''|'')   // la caché se guarda ANTES de mezclar los cambios por guardar
   if(d.stale)bgFin();
+  rcPrefetch();
   if(S.realRole==='admin'&&healDue(S.sistema,Date.now(),healTried)){healTried=true;recalcNow(true)}
 }
 let healTried=false;
+// Ronda 90: con tiempo libre (una vez por sesión) se piden Activos y Mantenimiento para que la primera apertura ya tenga datos guardados; baja prioridad, sin pintar nada
+function rcPrefetch(){
+  if(S.pref||!PIN||!S.perms||!can('activos'))return;S.pref=true;
+  const go=async()=>{try{if(!PIN||document.hidden||S.offline)return;await srvC('getActivos',[],null);await srvC('getMantenimiento',[],null)}catch(e){}};
+  if(typeof requestIdleCallback==='function')requestIdleCallback(go,{timeout:8000});else setTimeout(go,4000);
+}
 // Recalcular ahora (admin): corre el recálculo en el servidor aunque el disparador de 15 min esté detenido. bg = automático, sin avisos
 async function recalcNow(bg){
   if(S.recalcBusy)return;S.recalcBusy=true;if(!bg){setBusy(1);}else setBusy(1,true);if(stackView&&stackView.name==='fh')render();
@@ -777,7 +819,7 @@ function enqueue(fn,args,quiet){
   const p=args[0],cid=(p&&typeof p==='object'&&p.cid)||uuid();
   if(!(p&&typeof p==='object'&&p.cid))args=args.concat([cid]);
   const q={id:cid,fn,args,at:Date.now(),tries:0,fail:'',err:''};
-  Q.push(q);qSave();
+  Q.push(q);qSave();rcInvalidate(fn);
   optApply(S,q,qCtx());indexMoves();
   paintStatus();if(!quiet)render();
   pump();
@@ -804,7 +846,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -991,6 +1033,29 @@ const CACHE_MAX_AGE=3*86400000;
 const cacheUsable=(c,nowMs,ver,pin)=>!!(c&&c.d&&c.d.user&&c.v===ver&&c.k===strHash(String(pin))&&nowMs-c.at<=CACHE_MAX_AGE&&nowMs>=c.at-60000);
 const cacheEnvelope=(d,pin,ver,nowMs,max)=>{const txt=JSON.stringify({at:nowMs,v:ver,k:strHash(String(pin)),d});return txt.length>(max||CACHE_MAX)?null:txt};
 const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actualizando…':(ago||'');
+
+// ===== Ronda 90 (PURE): pantallas con su propia llamada (no getData) abren al instante =====
+// Caché local (stale-while-revalidate) de la ÚLTIMA respuesta de cada lectura: por usuario (hash del PIN), por versión de la app, máx. 3 días, tope de tamaño por entrada y de entradas,
+// todo en try/catch y se borra al cerrar sesión (clave 'adv_ops_crc:' empieza con 'adv_ops_c'). NUNCA va aquí cfgAvGet (detrás del código de configuración: solo memoria).
+const RC_READS={getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
+const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
+// Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
+const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
+const RC_WRITES={addCorrectivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
+ cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
+ cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers'],
+ addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
+ addTarea:[],completarTarea:['reporteMensual'],anularTarea:['reporteMensual'],addFeedback:[],setFeedbackEstado:[],importarArchivosMonday:RC_ACT,
+ login:[],getData:[],refreshFin:[],cfgAvEstado:[],cfgAvUnlock:[],cfgAvGet:[],cfgAvItemCampos:[],getArchivoActivo:[],activosReport:[],pedirAjusteNC:[]};
+const rcRelated=fn=>RC_READS[fn]?[]:(RC_WRITES[fn]||Object.keys(RC_READS));
+const rcKey=(pin,fn,args)=>'adv_ops_crc:'+strHash(String(pin))+':'+fn+':'+strHash(JSON.stringify(args||[]));
+const rcFnOf=key=>String(key).split(':')[2]||'';
+const rcEnvelope=(d,pin,ver,nowMs,max,stale)=>{if(d===null||d===undefined)return null;const o={at:nowMs,v:ver,k:strHash(String(pin)),d};if(stale)o.stale=true;const txt=JSON.stringify(o);return txt.length>(max||RC_MAX_ENTRY)?null:txt};
+const rcUsable=(c,nowMs,ver,pin)=>!!(c&&c.d!==undefined&&c.d!==null&&c.v===ver&&c.k===strHash(String(pin))&&nowMs-c.at<=CACHE_MAX_AGE&&nowMs>=c.at-60000);
+// una respuesta pedida ANTES de la última escritura relacionada ya viene vieja: no se guarda
+const rcShouldSave=(startedMs,inv,fn)=>!(inv&&inv[fn]&&inv[fn]>startedMs);
+// índice por usuario (más reciente primero): [{k,at}] → lista de claves a conservar y a borrar
+const rcTrim=(idx,key,at,max)=>{const l=[{k:key,at}].concat((idx||[]).filter(x=>x&&x.k!==key));return {keep:l.slice(0,max||RC_MAX_ENTRIES),drop:l.slice(max||RC_MAX_ENTRIES).map(x=>x.k)}};
 // Enlaces a FareHarbor. UN solo lugar para el formato de la URL de una disponibilidad (availability): si FareHarbor usa otro formato, se cambia aquí.
 // (Formato por verificar: https://fareharbor.com/thegaiaexperience/dashboard/?overlay=/items/<item pk>/availability/<availability pk>/ )
 const FH_DASH='https://fareharbor.com/thegaiaexperience/dashboard/';
@@ -1820,7 +1885,7 @@ const TABS=[
  ['mas','Más','<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>']];
 if(!TAREAS_ON)TABS.splice(TABS.findIndex(t=>t[0]==='tareas'),1);
 let tab='op',stackView=null; // stackView = {name, arg}
-$('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab" data-tab="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
+$('tabs').style.setProperty('--ntabs',TABS.length);$('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab" data-tab="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
 
 const PLUS=pre=>can('compras')&&{k:'compra',l:'Gasto / Compra',s:'+',pre};
 const DOTS=pre=>menuOk()&&{k:'menu',l:'Más acciones',s:'⋯',pre};
@@ -1831,10 +1896,10 @@ function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav='',sub=''}
   return nav+`<h1>${esc(title)}</h1>${sub?`<div class="hlt">${esc(sub)}</div>`:''}${lede?`<p class="lede">${lede}</p>`:''}`;
 }
 function opNav(){const date=S.date;return `<div class="dnav"><button class="nx" data-day="-1" aria-label="Día anterior">${svgI('left',18)}</button><button class="dt" data-cal aria-label="Abrir calendario">${fd(date)}${svgI('cal',18)}</button><button class="nx" data-day="1" aria-label="Día siguiente">${svgI('right',18)}</button><span class="sp"></span>${date!==TODAY?'<button class="hoy" data-today>Hoy</button>':''}${can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':''}</div>`}
-function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}${incPuede()?`<button type="button" class="bell rpt" data-incgen aria-label="Registrar incidencia">${svgI('alert',20)}</button>`:''}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
+function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
 // Control de estado (arriba a la derecha): punto de conexión con FareHarbor, botón de actualizar y hora de los datos mostrados
 function statusHtml(){
-  const ok=S.fhOk!==false&&!S.offline,ago=agoLabel(!!S.updating,!!S.offline,S.dataAt?relAgo(S.dataAt,Date.now()):'');
+  const ok=S.fhOk!==false&&!S.offline,ago=agoLabel(!!S.updating||(S.rcN||0)>0,!!S.offline,S.dataAt?relAgo(S.dataAt,Date.now()):'');
   const qn=Q.length,qf=Q.some(x=>x.fail);
   return `<span class="stat${busyN>0||bgN>0||finBusy||(qn&&!qf)?' spin':''}"><i class="dot${ok?'':' mid'}" role="img" aria-label="${ok?'FareHarbor conectado':S.offline?'Sin conexión con el servidor':'Revisa la conexión con FareHarbor'}"></i><span class="rfw"><button type="button" class="rfb" data-refresh aria-label="Actualizar datos">${svgI('refresh',18)}</button>${qn?`<button type="button" class="qb${qf?' bad':''}" data-qopen aria-label="${qn} ${qn===1?'cambio':'cambios'} por guardar">${qn}</button>`:''}</span><span class="ago">${esc(ago)}</span></span>`;
 }
@@ -2310,6 +2375,7 @@ mas(){
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`),TAREAS_ON&&hasTeam()&&`<button class="cell" data-teamgo><span class="ic acc">${svgI('check',20)}</span><span class="main"><span class="t">Tareas del equipo</span><div class="s">Qué tiene pendiente cada persona</div></span>${tn?`<span class="badge red">${tn}</span>`:''}${chev}</button>`])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes',`Apariencia · semana de pago: ${payDayName(S.config.semana_pago)}`),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
+  +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
   +`
   <div class="group"><div class="list"><button class="cell" data-logout><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Cerrar sesión</span><div class="s">${esc(S.user)} · ${S.realRole==='admin'?'Admin':'Operación'}</div></span></button></div></div>`;
 },
@@ -3161,7 +3227,7 @@ async function cfgEnter(){
   if(!S.cfgAv)return;
   S.cfg.err='';
   try{
-    if(cfgOk(S.cfg,Date.now())){if(!S.cfg.d)await cfgFetch();return}
+    if(cfgOk(S.cfg,Date.now())){if(!S.cfg.d)await cfgFetch();else cfgRefreshBg();return}   // ronda 90: lo que ya hay en memoria se pinta al instante y se refresca aparte (NUNCA a localStorage: está detrás del código)
     S.cfg.tok='';S.cfg.est=null;render();
     S.cfg.est=await srv('cfgAvEstado');
   }catch(e){S.cfg.err=errMsg(e)}
@@ -3173,6 +3239,12 @@ function cfgFail(e){
   const m=errMsg(e);
   if(/vencida/.test(m)){S.cfg.tok='';S.cfg.d=null;S.cfg.est={set:true};closeSheet();render();toast(m,'err');return}
   toast(m,'err');
+}
+async function cfgRefreshBg(){
+  if(S.cfg.bg||!cfgOk(S.cfg,Date.now()))return;S.cfg.bg=true;S.rcN=(S.rcN||0)+1;paintStatus();
+  try{const d=await srv('cfgAvGet',S.cfg.tok);if(cfgOk(S.cfg,Date.now())){S.cfg.d=d;S.cfg.err='';(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});softRender()}}
+  catch(e){if(/vencida/.test(errMsg(e)))cfgFail(e)}
+  finally{S.cfg.bg=false;S.rcN=Math.max(0,(S.rcN||1)-1);paintStatus()}
 }
 async function cfgFetch(){
   setBusy(1);
@@ -3362,10 +3434,12 @@ function openReport(){
   stackView={name:'sreport'};render();goTop();srFetch();
 }
 async function srFetch(){
-  const r=S.sr,tk=++r.tk;r.err='';r.data=null;render();
-  try{const d=await srv('stockReport',r.desde,r.hasta);if(tk!==r.tk)return;r.data=d}
-  catch(e){if(tk!==r.tk)return;r.err=errMsg(e)}
-  if(stackView&&stackView.name==='sreport'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const r=S.sr,tk=++r.tk;r.err='';r.data=null;let hadC=false;
+  const ra=[r.desde,r.hasta],c0=rcGet('stockReport',ra);if(c0){r.data=c0.d;hadC=true}   // ronda 90: lo último guardado al instante
+  render();
+  try{const d=await srvC('stockReport',ra);if(tk!==r.tk)return;r.data=d}
+  catch(e){if(tk!==r.tk)return;if(!hadC)r.err=errMsg(e)}
+  if(stackView&&stackView.name==='sreport')softRender()
 }
 // Calendario propio del reporte (sin <input type=date>): sc = {y,m,a,b,phase}; primer toque = inicio, segundo = final
 let sc=null;
@@ -3422,18 +3496,21 @@ function evPick(k){
   S.evp={desde:a,hasta:b,data:null,err:'',tk:0};evFetch();
 }
 async function evFetch(){
-  const r=S.evp;if(!r)return;const tk=++r.tk;r.err='';r.data=null;render();
-  try{const d=await srv('eventualesReport',r.desde,r.hasta);if(tk!==r.tk)return;r.data=d}
-  catch(e){if(tk!==r.tk)return;r.err=errMsg(e)}
-  if(S.evp===r&&tab==='ev'&&!stackView){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const r=S.evp;if(!r)return;const tk=++r.tk;r.err='';r.data=null;let hadC=false;
+  const ra=[r.desde,r.hasta],c0=rcGet('eventualesReport',ra);if(c0){r.data=c0.d;hadC=true}
+  render();
+  try{const d=await srvC('eventualesReport',ra);if(tk!==r.tk)return;r.data=d}
+  catch(e){if(tk!==r.tk)return;if(!hadC)r.err=errMsg(e)}
+  if(S.evp===r&&tab==='ev'&&!stackView)softRender()
 }
 // ===== Mantenimiento (ronda 85) =====
 function mntEnter(){S.mnt=S.mnt||{data:null,err:'',tk:0,open:false};mntFetch()}
 async function mntFetch(bg){
-  const g=S.mnt=S.mnt||{data:null,err:'',tk:0,open:false},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
-  try{const d=await srv('getMantenimiento');if(tk!==g.tk)return;g.data=d;qOverlay()}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&/^(mant|boat)/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.mnt=S.mnt||{data:null,err:'',tk:0,open:false},tk=++g.tk;g.err='';
+  if(!bg){g.data=null;const c0=rcGet('getMantenimiento',[]);if(c0)g.data=c0.d;render()}   // ronda 90: lo último guardado al instante, lo nuevo llega en segundo plano
+  try{const d=await srvC('getMantenimiento',[]);if(tk!==g.tk)return;g.data=d;qOverlay()}
+  catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(stackView&&/^(mant|boat)/.test(stackView.name))softRender()
 }
 const mntDia=d=>{const x=pd(d);return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]};
 const ACT_BOATS=['velero','catamaran','ponton','hobie','otro'];
@@ -3532,10 +3609,11 @@ async function ncAsk(n){
 // ===== Activos (ronda 75) =====
 function actEnter(){S.act=S.act||{data:null,err:'',tk:0};actFetch()}
 async function actFetch(bg){
-  const g=S.act=S.act||{data:null,err:'',tk:0},tk=++g.tk;g.err='';if(!bg)g.data=null;if(!bg)render();
-  try{const d=await srv('getActivos');if(tk!==g.tk)return;g.data=d;qOverlay()}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&/^(activos?|boat|boatdocs|boatdet|mantboat)$/.test(stackView.name)){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.act=S.act||{data:null,err:'',tk:0},tk=++g.tk;g.err='';
+  if(!bg){g.data=null;const c0=rcGet('getActivos',[]);if(c0)g.data=c0.d;render()}
+  try{const d=await srvC('getActivos',[]);if(tk!==g.tk)return;g.data=d;qOverlay()}
+  catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(stackView&&/^(activos?|boat|boatdocs|boatdet|mantboat)$/.test(stackView.name))softRender()
 }
 const actFind=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id);
 const ACT_TIPO_KEYS=['velero','catamaran','ponton','hobie','moto','auto','otro'];
@@ -3696,51 +3774,61 @@ function saveActEdit(){
 }
 // ===== Estimados (solo admin, ronda 37) =====
 async function estFetch(){
-  const g=S.est,tk=++g.tk;g.err='';g.data=null;render();
-  try{const d=await srv('estimadosReport');if(tk!==g.tk)return;g.data=d;if(!g.sem)g.sem=d.actual}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&stackView.name==='estimados'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.est,tk=++g.tk;g.err='';g.data=null;let hadC=false;
+  const c0=rcGet('estimadosReport',[]);if(c0){g.data=c0.d;hadC=true;if(!g.sem)g.sem=c0.d.actual}
+  render();
+  try{const d=await srvC('estimadosReport',[]);if(tk!==g.tk)return;g.data=d;if(!g.sem)g.sem=d.actual}
+  catch(e){if(tk!==g.tk)return;if(!hadC)g.err=errMsg(e)}
+  if(stackView&&stackView.name==='estimados')softRender()
 }
 async function estClose(lunes){
   const g=S.est;if(!g||g.busy)return;g.busy=true;toast('Cerrando semana…');
   try{const d=await srv('cerrarSemana',lunes);g.data=d;g.sem=lunes;toast('Semana cerrada')}
   catch(e){toast(errMsg(e))}
-  g.busy=false;if(stackView&&stackView.name==='estimados'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  g.busy=false;if(stackView&&stackView.name==='estimados')softRender()
 }
 async function rpFetch(lunes){
-  const g=S.rep,tk=++g.tk;g.err='';if(lunes)g.sem=lunes;g.data=null;render();
-  try{const d=await srv('reporteSemanal',g.sem||'');if(tk!==g.tk)return;g.data=d;g.sem=d.lunes;g.ver=false;g.edit=false}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&stackView.name==='reporte'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.rep,tk=++g.tk;g.err='';if(lunes)g.sem=lunes;g.data=null;let hadC=false;
+  const ra=[g.sem||''],c0=rcGet('reporteSemanal',ra);if(c0){g.data=c0.d;hadC=true}
+  render();
+  try{const d=await srvC('reporteSemanal',ra);if(tk!==g.tk)return;g.data=d;g.sem=d.lunes;if(!hadC){g.ver=false;g.edit=false}   // con lo guardado ya pintado no se pisa lo que la persona esté haciendo
+    if(g.sem!==ra[0])rcPut('reporteSemanal',[g.sem],d,Date.now())}
+  catch(e){if(tk!==g.tk)return;if(!hadC)g.err=errMsg(e)}
+  if(stackView&&stackView.name==='reporte')softRender()
 }
 async function rpAct(fn,args,msg){
   const g=S.rep;if(!g||g.busy)return;g.busy=true;toast(msg);render();
-  try{const d=await srv(fn,...args);if(d&&d.tours){g.data=d;g.sem=d.lunes;g.ver=false;g.edit=false}else if(g.data&&d&&d.ok){g.data.notas=d.notas;g.data.acuerdos=d.acuerdos;g.edit=false}toast('Listo')}
+  try{const d=await srv(fn,...args);if(d&&d.tours){g.data=d;g.sem=d.lunes;g.ver=false;g.edit=false;rcPut('reporteSemanal',[d.lunes],d,Date.now())}else if(g.data&&d&&d.ok){g.data.notas=d.notas;g.data.acuerdos=d.acuerdos;g.edit=false}toast('Listo')}
   catch(e){toast(errMsg(e))}
-  g.busy=false;if(stackView&&stackView.name==='reporte'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  g.busy=false;if(stackView&&stackView.name==='reporte')softRender()
 }
 function rpEnter(lunes){S.rep=S.rep||{sem:'',data:null,err:'',tk:0,busy:false,ver:false,edit:false,open:{}};rpFetch(lunes)}
 async function rmFetch(mes){
-  const g=S.rm,tk=++g.tk;g.err='';if(mes)g.mes=mes;g.data=null;render();
-  try{const d=await srv('reporteMensual',g.mes||'');if(tk!==g.tk)return;g.data=d;g.mes=d.mes}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&stackView.name==='repmes'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.rm,tk=++g.tk;g.err='';if(mes)g.mes=mes;g.data=null;let hadC=false;
+  const ra=[g.mes||''],c0=rcGet('reporteMensual',ra);if(c0){g.data=c0.d;hadC=true}
+  render();
+  try{const d=await srvC('reporteMensual',ra);if(tk!==g.tk)return;g.data=d;g.mes=d.mes}
+  catch(e){if(tk!==g.tk)return;if(!hadC)g.err=errMsg(e)}
+  if(stackView&&stackView.name==='repmes')softRender()
 }
 function rmEnter(){S.rm=S.rm||{mes:'',data:null,err:'',tk:0};rmFetch()}
 // ===== Gasolina (solo admin) =====
 
 async function gasFetch(){
-  const g=S.gas,tk=++g.tk,m=gasMonths(TODAY,6).find(x=>x.k===g.mes)||gasMonths(TODAY,6)[0];g.err='';g.data=null;render();
-  try{const d=await srv('gasolinaReport',m.desde,m.hasta);if(tk!==g.tk)return;g.data=d}
-  catch(e){if(tk!==g.tk)return;g.err=errMsg(e)}
-  if(stackView&&stackView.name==='gasolina'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  const g=S.gas,tk=++g.tk,m=gasMonths(TODAY,6).find(x=>x.k===g.mes)||gasMonths(TODAY,6)[0];g.err='';g.data=null;let hadC=false;
+  const ra=[m.desde,m.hasta],c0=rcGet('gasolinaReport',ra);if(c0){g.data=c0.d;hadC=true}
+  render();
+  try{const d=await srvC('gasolinaReport',ra);if(tk!==g.tk)return;g.data=d}
+  catch(e){if(tk!==g.tk)return;if(!hadC)g.err=errMsg(e)}
+  if(stackView&&stackView.name==='gasolina')softRender()
 }
 // ===== Usuarios (solo admin) =====
 let uu=null;
 async function usersFetch(){
-  S.usersErr='';if(!S.users)render();
-  try{const r=await srv('listUsers');S.users=r.users||[]}catch(e){S.usersErr=errMsg(e)}
-  if(stackView&&stackView.name==='usuarios'){const y=window.scrollY;render();window.scrollTo(0,y)}
+  S.usersErr='';
+  if(!S.users){const c0=rcGet('listUsers',[]);if(c0)S.users=c0.d.users||[];render()}   // ronda 90: lo guardado al instante
+  try{const r=await srvC('listUsers',[]);S.users=r.users||[]}catch(e){if(!S.users)S.usersErr=errMsg(e)}
+  if(stackView&&stackView.name==='usuarios')softRender()
 }
 function userSheet(u){
   const me=!!u&&u.nombre===S.user;
@@ -3789,7 +3877,7 @@ function showPin(msg){
 }
 function logout(msg){
   PIN='';Q=[];clearTimeout(qTimer);try{localStorage.removeItem('adv_ops_pin')}catch(e){}
-  cacheClear();S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
+  cacheClear();S.pref=false;S.act=null;S.mnt=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
 }
 async function pinKey(k){
   if($('pin').hidden||saving)return;

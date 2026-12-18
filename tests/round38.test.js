@@ -227,7 +227,7 @@ test('cerrarReporte refuses weeks that have not reached Sunday and weeks with op
 // ---------- app wiring ----------
 test('app: Más › Reporte semanal for everybody, chips, banner, print stylesheet, ONE filled button "Cerrar semana", maintenance fields in "+ Gasto"', () => {
   assert.ok(/row\('reporte','costos','Reporte semanal'/.test(html) && !/adm\?row\('reporte'/.test(html), 'visible to all users');
-  assert.ok(/srv\('reporteSemanal'/.test(html) && /data-rpcerrar/.test(html) && /data-rpreabrir/.test(html) && /data-rpprint/.test(html) && /window\.print\(\)/.test(html));
+  assert.ok(/srvC\('reporteSemanal'/.test(html) && /data-rpcerrar/.test(html) && /data-rpreabrir/.test(html) && /data-rpprint/.test(html) && /window\.print\(\)/.test(html));
   const v = /reporte\(\)\{[\s\S]*?\n\},\nestimados\(\)/.exec(html)[0];
   assert.strictEqual((v.match(/class="btn"/g) || []).length, 1, 'one filled button');
   assert.ok(/adm&&!closed\?`<button class="btn" data-rpcerrar/.test(v) && /adm&&closed/.test(v) && /rpedit/.test(v), 'close / reopen / notes only for admin');

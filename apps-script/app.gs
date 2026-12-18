@@ -1555,11 +1555,14 @@ function gasolinaReport_(inp) {
     totals: { litros: R(gr.reduce((a, x) => a + x.litros, 0)), mxn: R(gr.reduce((a, x) => a + x.mxn, 0)) } };
 }
 /** Admin only: fuel report for [desde, hasta] (Gasolina cargas + Costos salida + Salidas). */
-function gasolinaReport(pin, desde, hasta) {
+function gasolinaReport(pin, desde, hasta, opts) {
   const u = auth_(pin);
   if (u.rol !== 'admin') throw new Error('Solo admin puede ver el reporte');
   const d = validYmd_(desde), h = validYmd_(hasta) || d;
   if (!d) throw new Error('Elige el mes del reporte');
+  return repCached_('gas', [d, h], opts, () => gasolinaBuild_(d, h)); // round 90: DATA_VER cache (Gasolina cargas / Bitácora / Costos salida writers all bump it)
+}
+function gasolinaBuild_(d, h) {
   const ss = ss_(), M = loadMapeos_(ss), cfg = readConfig_(ss), barcos = ensureBarco_(ss);
   const externos = {}; readTab_(ss, 'Externos', EXT_HEADERS).forEach(r => { externos[String(r[3])] = true; });
   const deps = readTab_(ss, 'Salidas', SAL_HEADERS).filter(r => r[0] !== '').map(s => ({ pk: String(s[0]), fecha: fmtDate_(s[6], 'yyyy-MM-dd'), grupo: barcos[String(s[1])] || '', activas: Number(s[8]) || 0, item: String(s[1]), ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null,
@@ -1580,11 +1583,13 @@ function gasolinaReport(pin, desde, hasta) {
   return rep;
 }
 /** Admin only (round 37): weekly estimates of the last 8 weeks (Estimado, Real, Δ%, next estimate) */
-function estimadosReport(pin) {
+function estimadosReport(pin, opts) {
   const u = auth_(pin);
   if (u.rol !== 'admin') throw new Error('Solo admin puede ver los estimados');
-  const ss = ss_(), cfg = readConfig_(ss), rep = estimadosReport_({ rows: loadEstimados_(ss), seed: estSeed_(cfg), today: today_(), umbral: cfg.estimado_umbral, n: 8 });
-  rep.ok = true; return rep;
+  return repCached_('est', [], opts, () => {
+    const ss = ss_(), cfg = readConfig_(ss), rep = estimadosReport_({ rows: loadEstimados_(ss), seed: estSeed_(cfg), today: today_(), umbral: cfg.estimado_umbral, n: 8 });
+    rep.ok = true; return rep;
+  });
 }
 /** Admin only (round 37): closes the week starting `lunes` now (current or past week; recalculates Real, next week's Estimado and the costs). Safe to repeat. */
 function cerrarSemana(pin, lunes) {
@@ -1596,8 +1601,20 @@ function cerrarSemana(pin, lunes) {
   if (l < EST_PRIMERA || l > estLunes_(today)) throw new Error('Semana fuera de rango');
   return withLock_(() => {
     rebuildFinanzas_({ forzar: l });
-    return estimadosReport(pin);
+    return estimadosReport(pin, { nocache: true });
   });
+}
+/** Pure (round 90): CacheService key of a report served per DATA_VER: name + DATA_VER + Cancún day + dimensions (dates, role flag…). Never put a PIN or token in dims. */
+function repKey_(name, ver, today, dims) { return 'rc:' + name + ':' + String(ver || '0') + ':' + today + ':' + (dims || []).join(':'); }
+/** Round 90: read-through cache for report functions whose inputs are fully covered by DATA_VER bumps (see CLAUDE.md Round 90). The caller has ALREADY authorized the user; a cache error = normal path; opts.nocache (tests) forces the computation. `ttl` seconds (default GD_TTL). */
+function repCached_(name, dims, opts, build, ttl) {
+  const useCache = !(opts && opts.nocache);
+  let ver = ''; try { ver = PropertiesService.getScriptProperties().getProperty('DATA_VER') || ''; } catch (e) {}
+  const key = repKey_(name, ver, today_(), dims);
+  if (useCache) { const hit = gdCacheGet_(key); if (hit && hit.ok) return hit; }
+  const rep = build();
+  if (useCache && rep && rep.ok) gdCachePut_(key, rep, ttl);
+  return rep;
 }
 /** Pure (round 52): cache key of the stock report */
 function srKey_(ver, desde, hasta, today) { return 'sr:' + String(ver || '0') + ':' + desde + ':' + hasta + ':' + today; }
@@ -2756,9 +2773,10 @@ function rptWeek_(lunes) {
   return l;
 }
 /** Any user (read): the weekly report of the week starting `lunes` (default: the current one). Closed weeks return their frozen snapshot. */
-function reporteSemanal(pin, lunes) {
-  const u = auth_(pin), ss = ss_();
-  return rptView_(ss, u, rptWeek_(lunes));
+function reporteSemanal(pin, lunes, opts) {
+  const u = auth_(pin), l = rptWeek_(lunes);
+  // round 90: DATA_VER cache (cierre / reapertura / reunión / any write bump it); the view depends on the role only through `admin`; short TTL because the live gate depends on the clock (conteo due time)
+  return repCached_('rpt', [l, u.rol === 'admin' ? 1 : 0], opts, () => rptView_(ss_(), u, l), 300);
 }
 /** Admin: freezes the week. Only with 0 open warnings; the week must have reached its Sunday. Runs the Round 37 estimates close for the week first, then stores the snapshot. */
 function cerrarReporte(pin, lunes) {
@@ -3429,4 +3447,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
   rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
-if (typeof module !== 'undefined') Object.assign(module.exports, { activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });
+if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_ });

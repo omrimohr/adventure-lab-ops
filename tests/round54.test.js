@@ -179,7 +179,7 @@ test('client wiring: instant open from cache with "Actualizando…", queue overl
   const lo = html.slice(html.indexOf('function logout('), html.indexOf('async function pinKey'));
   assert.ok(/cacheClear\(\)/.test(lo) && /PIN=''/.test(lo));
   assert.ok(/function cacheSave[\s\S]*?catch\(e\)\{\}/.test(html) && /function cacheRead[\s\S]*?catch\(e\)\{return null\}/.test(html));
-  assert.ok(/agoLabel\(!!S\.updating,!!S\.offline/.test(html));
+  assert.ok(/agoLabel\(!!S\.updating\|\|\(S\.rcN\|\|0\)>0,!!S\.offline/.test(html));
 });
 
 // ---------- 4. phased rebuild ----------

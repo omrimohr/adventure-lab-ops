@@ -74,7 +74,7 @@ test('round 17: UI wiring — week view stays the default; Pagar only in week mo
   assert.ok(evFn.indexOf('evHead()') > 0 && evFn.indexOf('data-person') > 0 && /data-wk="-1"/.test(html), 'week view still lists people (header moved to evHead in round 18)');
   const rng = /\nevrange\(\)\{[\s\S]*?\n\},\nperson/.exec(html)[0];
   assert.ok(rng.indexOf('data-pay') < 0 && rng.indexOf('data-person') < 0, 'no pay buttons in a period view');
-  assert.ok(/openSrCal\('ev'\)/.test(html) && /srv\('eventualesReport'/.test(html) && /srPick\(sc/.test(html));
+  assert.ok(/openSrCal\('ev'\)/.test(html) && /srvC\('eventualesReport'/.test(html) && /srPick\(sc/.test(html));
   assert.ok(/S\.sr=null;/.test(html), 'stock report state untouched');
 });
 
@@ -154,7 +154,7 @@ test('round 17: UI — userCheck rules; Más › Usuarios admin only; PINs never
   assert.ok(/adm&&row\('usuarios','users','Usuarios'/.test(html), 'Más row only for admin');
   const usr = /\nusuarios\(\)\{[\s\S]*?\n\},\npend/.exec(html)[0];
   assert.ok(usr.indexOf('PIN ••••') > 0 && usr.indexOf('.pin') < 0 && usr.indexOf('u.pin') < 0 && usr.indexOf('class="btn') < 0);
-  assert.ok(/srv\('listUsers'\)/.test(html) && /srv\('saveUser',p\)/.test(html));
+  assert.ok(/srvC\('listUsers',\[\]\)/.test(html) && /srv\('saveUser',p\)/.test(html));
   const sheetSrc = /function userSheet\(u\)\{[\s\S]*?\nasync function saveUserSheet/.exec(html)[0];
   assert.ok(sheetSrc.indexOf('class="btn') < 0, 'the sheet uses the bar OK button, no extra filled .btn');
 });

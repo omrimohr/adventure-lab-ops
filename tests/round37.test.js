@@ -232,7 +232,7 @@ test('cerrarSemana / estimadosReport: admin only; Monday only; range; manual clo
 // ---------- app ----------
 test('app wiring: Más › Estimados (admin), view with chips / table / Cerrar semana, notification go, "est." on gasolina / fruta / café, config input, Gasolina link', () => {
   assert.ok(/row\('estimados','sliders','Estimados'/.test(html) && /estimados\(\)\{/.test(html) && /data-estsem/.test(html) && /data-estcerrar/.test(html));
-  assert.ok(/srv\('estimadosReport'\)/.test(html) && /srv\('cerrarSemana',lunes\)/.test(html) && /a\.tipo==='estimado'\?\{t:'est'\}/.test(html) && /g\.t==='est'/.test(html));
+  assert.ok(/srvC\('estimadosReport',\[\]\)/.test(html) && /srv\('cerrarSemana',lunes\)/.test(html) && /a\.tipo==='estimado'\?\{t:'est'\}/.test(html) && /g\.t==='est'/.test(html));
   assert.ok(/Café\$\{c\.cafeG\?[^`]*<span class="est">est\.<\/span>/.test(html) && /g\.src==='estimado'/.test(html));
   assert.ok(/estimado_umbral/.test(html) && /data-view="estimados"/.test(html));
   assert.ok(/estimadosReport: estimadosReport, cerrarSemana: cerrarSemana/.test(read('apps-script/app.gs')));

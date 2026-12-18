@@ -475,8 +475,11 @@ function actPerfil_(a, docs, log, today, corr) {
   };
 }
 /** Perm "activos". The whole module for the screen: every active asset, current documents, version history, status and this month's KPI. */
-function getActivos(pin) {
+function getActivos(pin, opts) {
   auth_(pin, 'activos');
+  return repCached_('act', [], opts, getActivosBuild_); // round 90: DATA_VER cache (every Activos writer bumps it; same payload for every user with the perm)
+}
+function getActivosBuild_() {
   const ss = ss_(), today = today_(), r = actRead_(ss), docs = actDocsPorActivo_(r.vers);
   const nombres = {}; r.vers.forEach(v => { if (!v.anulado && v.documento) nombres[gasNorm_(v.documento)] = v.documento; });
   const lista = r.assets.filter(a => a.activo).map(a => actPerfil_(a, docs[a.id] || [], r.log, today, corrDe_(r.corr, a.id)));
@@ -695,8 +698,11 @@ function salBoatNames_(recursosPk, bitBarcos, M) {
   return out;
 }
 /** Perm "activos": data of Mantenimiento (all active assets at once; the screens only filter). `proximos` is empty until the preventive plan exists (owner will send the task list). */
-function getMantenimiento(pin) {
+function getMantenimiento(pin, opts) {
   auth_(pin, 'activos');
+  return repCached_('mant', [], opts, getMantenimientoBuild_); // round 90: DATA_VER cache (Activos / Correctivos writers, Compras, Productos, Salidas all bump it)
+}
+function getMantenimientoBuild_() {
   const ss = ss_(), today = today_(), r = actRead_(ss);
   const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(readProdRows_(ss), lastCostFrom_(compras));
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
