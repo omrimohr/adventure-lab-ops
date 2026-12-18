@@ -627,7 +627,10 @@ button.cell>.chk{margin-right:2px}
 try{if('serviceWorker' in navigator&&location.protocol!=='file:'){
   var hadSW=!!navigator.serviceWorker.controller,reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW){hadSW=true;return}if(reloaded)return;reloaded=true;location.reload()});
-  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(reg){
+    // round 92: also look for a new version when the app comes back to the screen (a resumed PWA never re-navigates), at most every 60 s
+    var last=Date.now();document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||Date.now()-last<60000)return;last=Date.now();try{reg.update()}catch(e){}});
+  }).catch(function(){})});
 }}catch(e){}
 </script>
 <script>
@@ -648,7 +651,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v81';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v82';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.

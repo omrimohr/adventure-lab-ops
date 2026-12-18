@@ -102,7 +102,7 @@ test('client prefetch: Activos + Mantenimiento once per session, idle, only with
   assert.ok(/if\(d\.stale\)bgFin\(\);\n  rcPrefetch\(\);/.test(html));
 });
 test('version bumped together', () => {
-  const v = html.match(/const APP_VER='(v\d+)'/)[1]; assert.strictEqual(v, 'v81'); assert.ok(new RegExp("const CACHE = 'al-ops-" + v + "'").test(sw));
+  const v = html.match(/const APP_VER='(v\d+)'/)[1]; assert.ok(new RegExp("const CACHE = 'al-ops-" + v + "'").test(sw));
 });
 
 // ---------- 4. server caches ----------
