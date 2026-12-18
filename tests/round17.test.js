@@ -3,7 +3,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), vm
 const { loadNew, J, test, fakeSpreadsheet, fakeEnv } = require('./lib');
 const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
 const m = /\/\/ ==PURE-BEGIN==[^\n]*\n([\s\S]*?)\/\/ ==PURE-END==/.exec(html);
-const U = vm.runInNewContext(m[1] + '\n({evPreset,evChip,evLabel,evCount,userCheck,EVP,wkStart,screenName,SCREENS})', {});
+const U = vm.runInNewContext(m[1] + '\n({evPreset,evChip,evCount,userCheck,EVP,wkStart,screenName,SCREENS})', {});
 const E = loadNew().ex;
 
 function env() {
@@ -65,16 +65,15 @@ test('round 17: client pay-period helpers — week chips follow semana_pago, mon
   assert.strictEqual(U.evChip({ desde: '2026-11-01', hasta: '2026-11-30' }, '2026-11-26', today, 'jueves'), 'mes');
   assert.strictEqual(U.evChip({ desde: '2026-10-01', hasta: '2026-10-31' }, '2026-11-26', today, 'jueves'), 'mespas');
   assert.strictEqual(U.evChip({ desde: '2026-11-03', hasta: '2026-11-09' }, '2026-11-26', today, 'jueves'), '', 'custom range: no chip pressed');
-  assert.strictEqual(U.evLabel('2026-11-03', '2026-11-03'), 'mar. 3/nov 2026'); assert.ok(/ – /.test(U.evLabel('2026-11-03', '2026-11-09')));
   assert.strictEqual(U.evCount(1, 1), '1 día · 1 salida'); assert.strictEqual(U.evCount(4, 6), '4 días · 6 salidas');
 });
-test('round 17: UI wiring — week view stays the default; Pagar only in week mode; calendar sheet shared; server call', () => {
+test('round 17: UI wiring — week view stays the default; Pagar only in week mode; unified date sheet shared; server call', () => {
   const evFn = /\nev\(\)\{[\s\S]*?\n\},\nevrange/.exec(html)[0];
   assert.ok(/if\(S\.evp\)return V\.evrange\(\)/.test(evFn), 'range mode only when a period is picked');
-  assert.ok(evFn.indexOf('evHead()') > 0 && evFn.indexOf('data-person') > 0 && /data-wk="-1"/.test(html), 'week view still lists people (header moved to evHead in round 18)');
+  assert.ok(evFn.indexOf('evHead()') > 0 && evFn.indexOf('data-person') > 0 && /dbBar\('ev'/.test(html), 'week view still lists people (header moved to evHead in round 18)');
   const rng = /\nevrange\(\)\{[\s\S]*?\n\},\nperson/.exec(html)[0];
   assert.ok(rng.indexOf('data-pay') < 0 && rng.indexOf('data-person') < 0, 'no pay buttons in a period view');
-  assert.ok(/openSrCal\('ev'\)/.test(html) && /srvC\('eventualesReport'/.test(html) && /srPick\(sc/.test(html));
+  assert.ok(/dsOpen\(/.test(html) && /srvC\('eventualesReport'/.test(html) && /dbPick\(/.test(html) && /function evApply/.test(html));
   assert.ok(/S\.sr=null;/.test(html), 'stock report state untouched');
 });
 

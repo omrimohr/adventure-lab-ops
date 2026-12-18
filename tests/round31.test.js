@@ -180,17 +180,14 @@ test('gasolinaReport_: per boat (refuels, departures, hours, L/h), per group (L,
 
 // ---------- app (client) ----------
 const pm = html.match(/\/\/ ==PURE-BEGIN==[\s\S]*?\/\/ ==PURE-END==/)[0];
-const U = vm.runInNewContext(pm + '\n({gasEst,gasMonths,gasNote,gasDay})', { document: {}, window: {} });
-test('client helpers: est. when monday-est or price estimated; month chips (this month first); source note', () => {
+const U = vm.runInNewContext(pm + '\n({gasEst,gasNote,gasDay})', { document: {}, window: {} });
+test('client helpers: est. when monday-est or price estimated; source note (month picking: round94dates.test.js)', () => {
   assert.deepStrictEqual([U.gasEst({ src: 'monday-est', pe: false }), U.gasEst({ src: 'bitacora', pe: true }), U.gasEst({ src: 'bitacora', pe: false }), U.gasEst(null)], [true, true, false, false]);
-  const m = J(U.gasMonths('2026-11-27', 6)); assert.deepStrictEqual(m.map(x => x.k), ['2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06']);
-  assert.deepStrictEqual([m[0].l, m[1].l, m[0].desde, m[0].hasta, m[1].hasta], ['Este mes', 'oct', '2026-11-01', '2026-11-30', '2026-10-31']);
-  assert.strictEqual(J(U.gasMonths('2026-02-10', 3)).map(x => x.l).join(','), 'Este mes,ene,dic 2025');
   assert.strictEqual(U.gasNote('2026-11-28'), 'Monday (estimado) hasta 27 nov · Bitácora desde 28 nov'); assert.strictEqual(U.gasNote('2026-12-01'), 'Monday (estimado) hasta 30 nov · Bitácora desde 1 dic');
 });
 test('app wiring: Costos line "Gasolina · N L" + est., Más › Gasolina (admin), view, fetch, config input sheet', () => {
   assert.ok(/Gasolina\$\{c\.gas&&c\.gas\.l\?' · '\+num\(c\.gas\.l\)\+' L':''\}/.test(html) && /gasEst\(c\.gas\)\?' <span class="est">est\.<\/span>'/.test(html));
   assert.ok(/adm&&row\('gasolina','fuel','Gasolina'/.test(html) && /\ngasolina\(\)\{/.test(html) && /srvC\('gasolinaReport',ra\)/.test(html) && /gasolina:'Gasolina'/.test(html));
-  assert.ok(/data-gasmes/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)\/.test\(clave\)/.test(html));
+  assert.ok(/dbBar\('gas'/.test(html) && /General \(camioneta\)/.test(html) && /\/\^\(gasolina_\|cafe_\|fruta_persona\|estimado_umbral\|transporte_hotel\|desayuno_\|ramona_\)\/.test\(clave\)/.test(html));
   assert.ok(/gasolinaReport: gasolinaReport/.test(read('apps-script/app.gs')));
 });

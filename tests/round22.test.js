@@ -17,7 +17,7 @@ test('round 22: roleBar wraps top bar + optional extra in a sticky .stk; Operaci
   assert.ok(/\.stk\.scrolled\{border-bottom-color:var\(--hair\)\}/.test(html), 'hairline only when scrolled');
 });
 test('round 22: "+ Gasto" lives in the date row (can compras), not next to the title', () => {
-  const nav = /function opNav\(\)\{[^\n]*/.exec(html)[0];
+  const nav = /function opNav\(\)\{[\s\S]*?\nfunction roleBar/.exec(html)[0];
   assert.ok(nav.indexOf("can('compras')") > 0 && nav.indexOf('+ Gasto') > 0 && nav.indexOf('data-fopen') < 0);
   const op = html.slice(html.indexOf('\nop(){'), html.indexOf('\ndep(id){'));
   assert.ok(op.indexOf('+ Gasto') < 0 && op.indexOf('<h1>Operación</h1>') > 0);

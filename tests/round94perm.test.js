@@ -105,7 +105,7 @@ test('round 94 client: people line, permKey (puesto column else rol), wiring', (
   assert.strictEqual(C.permKey({ director: {}, admin: {} }, 'director', 'admin'), 'director'); assert.strictEqual(C.permKey({ admin: {} }, '', 'admin'), 'admin'); assert.strictEqual(C.permKey({ admin: {} }, 'comercial', 'admin'), 'admin');
   assert.ok(/data-roleview/.test(html) && /ROLES=\[\['director','Director'\],\['administracion','Administración'\],\['comercial','Comercial'\],\['coordinador','Coordinador'\],\['asistente','Asistente'\]\]/.test(html));
   assert.ok(/const can=k=>\{const pk=permKey\(S\.perms,S\.puesto,S\.role\)/.test(html) && !/ROLES_SUB/.test(html) && /data-view="usuarios"/.test(html));
-  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.strictEqual(v, 'v85'); assert.ok(sw.indexOf("const CACHE = 'al-ops-v85'") >= 0);
+  const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });
 test('round 94: wiring — migration from rebuildPrep_, callers pass the user, getData perms stay in the shared (DATA_VER) part', () => {
   const code = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'Code.gs'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'app.gs'), 'utf8');

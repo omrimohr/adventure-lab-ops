@@ -256,13 +256,64 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .icons button[aria-pressed="true"]{border-color:var(--acc);background:var(--acc-soft)}
 .icons button:disabled{cursor:default}
 /* Date nav, filter */
-.dnav{display:flex;align-items:center;min-height:44px;margin:0 -8px 0 -12px}
-.dnav button{background:none;border:0;font:inherit;color:var(--acc);cursor:pointer;min-height:44px}
-.dnav .nx{width:44px;display:grid;place-items:center;flex:none}.dnav .nx svg{width:18px;height:18px}
-.dnav .dt{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;padding:0 4px}
-.dnav .dt svg{color:var(--acc);width:18px;height:18px}
-.dnav .sp{flex:1}
-.dnav .hoy{font-weight:500;color:var(--acc);padding:0 12px}
+/* Selector de fechas unificado (ronda 94): barra segmentada, hoja y campo */
+.db{display:flex;align-items:center;gap:8px;margin:8px 0 12px}
+.stk .db{margin:4px 0 8px}
+.db .bar{flex:1;min-width:0;height:44px;display:flex;align-items:stretch;border:1px solid var(--rule);border-radius:10px;background:var(--paper);overflow:hidden}
+.db .arr{flex:none;width:44px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--ink2);cursor:pointer}
+.db .arr:disabled{opacity:.3;cursor:default}
+.db .arr+.mid,.db .mid+.arr{border-left:1px solid var(--hair)}
+.db .mid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;padding:0 8px;font:inherit;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer}
+.db .mid svg{flex:none;color:var(--acc)}.db .mid svg:last-child:not(:first-child){color:var(--ink3)}
+.db .mid .lbl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db .hoy{flex:none;height:44px;display:flex;align-items:center;padding:0 4px;background:none;border:0;font:inherit;font-weight:500;color:var(--acc);cursor:pointer}
+.db .tlink{flex:none;padding:0 0 0 4px}
+.sheet.dsh{padding-top:0}
+.dsh .grab{width:36px;height:4px;border-radius:2px;background:var(--rule);margin:8px auto 4px}
+.dsh .sh-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.dsh .sh-top h3{font-family:var(--serif);font-size:16px;font-weight:500;margin:0}
+.dsh .sh-top button{background:none;border:0;font:inherit;color:var(--ink2);min-height:44px;padding:0 0 0 12px;cursor:pointer}
+.dsh .sh-sum{font-size:14px;font-weight:500;margin:0 0 12px}.dsh .sh-sum span{color:var(--ink2);font-weight:400}
+.dsh .pre{display:flex;gap:6px;margin:0 0 12px}
+.dsh .pre button{flex:auto;min-height:32px;border-radius:16px;border:0;background:var(--fill);color:var(--ink);font:inherit;font-size:12px;padding:0 6px;white-space:nowrap;cursor:pointer}
+.dsh .pre button[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc);font-weight:500;box-shadow:inset 0 0 0 1px var(--acc)}
+.dsn{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px}
+.dsn .arr{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:var(--ink2);cursor:pointer}
+.dsn .arr:disabled{opacity:.3;cursor:default}
+.dsn .m{font-family:var(--serif);font-size:16px;font-weight:500}
+.dsw,.dsg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dsw span{height:24px;line-height:24px;text-align:center;font-size:12px;color:var(--ink3)}
+.dsg .c{height:40px;position:relative;display:grid;place-items:center;border:0;background:none;padding:0;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.dsg.dots .c{height:46px;align-content:start;padding-top:2px}
+.dsg .c i{position:relative;z-index:1;width:36px;height:36px;border-radius:18px;display:grid;place-items:center;font-style:normal}
+.dsg.dots .c i{width:34px;height:34px;border-radius:17px}
+.dsg .c .dd{position:absolute;left:50%;bottom:3px;margin-left:-3px;width:6px;height:6px;border-radius:50%;z-index:1}
+.dsg .c .dd.g{background:var(--dotg)}.dsg .c .dd.y{background:var(--orange)}.dsg .c .dd.r{background:var(--red)}.dsg .c .dd.p{border:1.5px solid var(--ink3);width:6px;height:6px;box-sizing:border-box}
+.dsg .c.dis{color:var(--ink3);opacity:.45;cursor:default}
+.dsg .c.tdy i{box-shadow:inset 0 0 0 1px var(--acc)}
+.dsg .c.band::before{content:"";position:absolute;left:0;right:0;top:2px;bottom:2px;background:var(--acc-soft)}
+.dsg.dots .c.band::before{bottom:auto;height:36px}
+.dsg .c.band.s::before{left:2px;border-radius:18px 0 0 18px}
+.dsg .c.band.e::before{right:2px;border-radius:0 18px 18px 0}
+.dsg .c.band.s.e::before{border-radius:18px}
+.dsg .c.band.rs::before{border-radius:18px 0 0 18px}
+.dsg .c.band.re::before{border-radius:0 18px 18px 0}
+.dsg .c.sel i{background:var(--acc);color:var(--acc-ink);font-weight:500}
+.dsg .c.sel.tdy i{box-shadow:none}
+.dsh .foot{margin-top:12px}
+.dsh .hint{font-size:12px;color:var(--ink3);text-align:center;margin:12px 0 0}
+.dsh .lgd{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--ink2);margin:8px 0 0}
+.dsh .lgd span{display:inline-flex;align-items:center;gap:4px}
+.dsh .lgd i{display:inline-block;width:6px;height:6px;border-radius:50%;flex:none}
+.dsh .lgd i.g{background:var(--dotg)}.dsh .lgd i.y{background:var(--orange)}.dsh .lgd i.r{background:var(--red)}.dsh .lgd i.p{border:1.5px solid var(--ink3);box-sizing:border-box}
+.dsm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 0}
+.dsm button{height:52px;border-radius:10px;border:0;background:var(--fill);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.dsm button.dis{opacity:.35;cursor:default}
+.dsm button.sel{background:var(--acc);color:var(--acc-ink);font-weight:500}
+.dsm button.cur:not(.sel){box-shadow:inset 0 0 0 1px var(--acc)}
+.field.dfld .dfb{flex:none;max-width:62%;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:44px;background:none;border:0;padding:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:right}
+.field.dfld .dfb svg{color:var(--acc);flex:none}.field.dfld .dfb.ph{color:var(--ink3);font-weight:400}.field.dfld .dfb:disabled{opacity:.45;cursor:default}
+.field.dfld.act{background:var(--acc-soft)}
 .fbtn{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 0 0 12px;background:none;border:0;font:inherit;font-weight:500;color:var(--acc);cursor:pointer}
 .fbtn svg{width:20px;height:20px}
 .fbtn .fdot{position:absolute;top:10px;left:22px;width:8px;height:8px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 2px var(--sand)}
@@ -437,20 +488,6 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .sheet .tk{margin-bottom:8px}
 .stl{font-size:12px;color:var(--ink3);margin:0 0 8px}
 /* Calendar */
-.calhead{display:flex;align-items:center;justify-content:space-between;margin:0 -8px 4px}
-.calhead b{font-family:var(--serif);font-size:16px;font-weight:500}
-.calhead button{display:grid;place-items:center;background:none;border:0;color:var(--acc);width:44px;height:44px;cursor:pointer}
-.calhead button svg{width:18px;height:18px}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;background:var(--paper);margin:0 calc(-1*var(--px));border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:8px var(--px)}
-.cal .wd{font-size:12px;color:var(--ink3);padding:4px 0}
-.cal button{min-height:48px;border:0;background:none;border-radius:10px;font:inherit;color:var(--ink);cursor:pointer;display:grid;justify-items:center;align-content:center;gap:4px;padding:0;font-variant-numeric:tabular-nums}
-.cal button[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc);font-weight:500}
-.cal button.tdy .n{font-weight:500;color:var(--acc)}
-.cal i,.lg i{display:inline-block;width:8px;height:8px;border-radius:50%;background:transparent;flex:none}
-.cal i.g,.lg i.g{background:var(--dotg)}.cal i.y,.lg i.y{background:var(--orange)}.cal i.r,.lg i.r{background:var(--red)}
-.cal i.p,.lg i.p{border:1.5px solid var(--ink3)}
-.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--ink2);margin:8px 0 0}
-.lg span{display:inline-flex;align-items:center;gap:4px}
 .chipsel{display:grid;margin:0 calc(-1*var(--px));background:var(--paper);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .chipsel button{min-height:48px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;cursor:pointer;text-align:left;padding:0 var(--px)}
 .chipsel button+button{border-top:1px solid var(--sep2)}
@@ -499,7 +536,6 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .rmk{align-items:flex-start}.rmk .s.q{color:var(--ink3);opacity:.8}.rmsc{flex:0 0 auto;font-family:var(--serif);font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.rmsc.rmok{color:var(--green)}.rmsc.rmwarn{color:var(--orange)}.rmsc.rmbad{color:var(--red)}.rmw{white-space:nowrap}.cp-n{color:var(--ink)}
 .rtiles+table.rt{margin-top:12px}
 .rpst{font-size:12px;color:var(--ink3);margin:0 0 20px}.rpst.rtotal{text-align:center;margin:8px 0 0}.rpban{margin:0 0 20px}
-.chips.rpchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*var(--px));padding-right:var(--px);margin-bottom:8px}.chips.rpchips::-webkit-scrollbar{display:none}.chips.rpchips .chip{flex:none;white-space:nowrap}
 .warnc{color:var(--orange)}.mut{color:var(--ink3)}
 .rtiles{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--hair);margin:0 calc(-1*var(--px));background:var(--paper)}
 .rtile{display:flex;flex-direction:column;gap:2px;padding:12px var(--px);min-width:0;border-bottom:1px solid var(--hair)}.rtile:nth-child(odd){border-right:1px solid var(--hair)}
@@ -561,18 +597,11 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 .addp{background:none;border:0;font:inherit;font-weight:500;color:var(--acc);min-height:44px;padding:0;text-align:left;cursor:pointer;border-top:1px dashed var(--neutral);width:100%}
 .addp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Stock report */
-.evnav{display:flex;align-items:center;justify-content:center;gap:4px;margin:4px 0 0}
-.evnav .nx{width:44px;height:44px;background:none;border:0;font:inherit;font-size:22px;line-height:1;color:var(--acc);cursor:pointer;flex:none}
-.evnav .nx:disabled{color:var(--ink3);opacity:.5;cursor:default}
-.evpill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;border:0;background:var(--fill);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
-.evpill svg{color:var(--acc);flex:none}
 .evpay{margin:0 0 12px;min-height:20px}.evgap{height:12px}
 .evsum{background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:6px}
 .evsum .big{font-size:22px;font-weight:500;color:var(--ink)}
 .evsum .rest{font-size:12px;color:var(--ink3);flex:1 1 0;min-width:0}.evsum .evs{white-space:nowrap}.evsum .evw{color:var(--orange)}.evsum .evm{color:var(--ink3)}
 .evi{background:none;border:0;padding:0;margin:-12px -10px -12px -4px;width:32px;height:44px;align-self:center;flex:none;color:var(--ink3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.srdate{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;background:none;border:0;padding:0;font:inherit;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
-.srdate svg{color:var(--acc);flex:none}
 .srnote{font-size:12px;color:var(--ink3);margin:0 0 12px}
 .chips.sm{gap:8px;margin:0 0 20px}.chips.sm .chip{height:40px;padding:0 14px;font-size:14px}
 .srwrap{margin:0 calc(-1*var(--px));background:var(--paper);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);overflow-x:auto}
@@ -588,14 +617,6 @@ table.rt .cp-ok{color:var(--green)}table.rt .cp-warn{color:var(--orange)}table.r
 .srt .z{color:var(--ink3)}.srt .pos{color:var(--green)}.srt .neg,.srt td.neg{color:var(--red)}
 .srt tfoot tr.tot th,.srt tfoot tr.tot td{border-top:1px solid var(--rule);font-size:13px;font-weight:500;color:var(--ink)}
 .srt tfoot tr.sub td{border-top:0;text-align:right;color:var(--ink3);padding:0 10px 10px;white-space:normal}
-.cal.rng{column-gap:0}
-.cal.rng button{border-radius:0}
-.cal.rng button.cm{background:var(--acc-soft);color:var(--acc)}
-.cal.rng button.cs,.cal.rng button.ce{background:var(--acc);color:var(--acc-ink);font-weight:500}
-.cal.rng button.cs{border-radius:10px 0 0 10px}.cal.rng button.ce{border-radius:0 10px 10px 0}.cal.rng button.cs.ce{border-radius:10px}
-.cal.rng button.tdy:not(.cs):not(.ce) .n{font-weight:500;color:var(--acc);text-decoration:underline;text-underline-offset:4px}
-.cal.rng button:disabled{color:var(--ink3);opacity:.45;cursor:default}
-.calhead button:disabled{color:var(--ink3);opacity:.45;cursor:default}
 /* Ajustes */
 .setrow{display:grid;gap:8px;padding:12px var(--px)}
 .setrow .t{font-size:16px}
@@ -676,7 +697,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v85';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v86';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1264,13 +1285,6 @@ const supFor=(map,ids)=>{for(const i of ids){if(map&&map[i])return map[i]}return
 const supRemember=(map,ids,name)=>{const m=Object.assign({},map);const n=String(name||'').trim();if(n&&n!=='Sin proveedor')ids.forEach(i=>{m[i]=n});return m};
 // --- Reporte de stock: etiqueta de fechas, selección en el calendario, texto para compartir y CSV (rep = respuesta de stockReport) ---
 const srLabel=(a,b)=>{if(!b||a===b)return 'Balance al '+fdate(a);const sameY=pd(a).getFullYear()===pd(b).getFullYear();return fdate(a,sameY)+' – '+fdate(b)};
-// Dos toques: el primero fija el inicio, el segundo el final (si es anterior al inicio se intercambian; el mismo día dos veces = un solo día)
-function srPick(st,d){
-  if(st.phase===1&&st.a){const x=d<st.a?[d,st.a]:[st.a,d];return {a:x[0],b:x[1],phase:0}}
-  return {a:d,b:null,phase:1};
-}
-// Celdas del mes (lunes primero): pad = huecos antes del día 1, dim = días del mes
-const calCells=(y,m)=>({pad:(new Date(y,m,1).getDay()+6)%7,dim:new Date(y,m+1,0).getDate()});
 const repNum=n=>String(Math.round(Number(n)*100)/100);
 function reportCsv(rep){
   const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
@@ -1458,27 +1472,11 @@ function evChip(evp,ws,today,dia){
   if(!evp)return ws===wkStart(today,dia)?'sem':ws===addD(wkStart(today,dia),-7)?'sempas':'';
   const f=EVP.slice(2).find(([k])=>{const r=evPreset(k,today,dia);return r[0]===evp.desde&&r[1]===evp.hasta});return f?f[0]:'';
 }
-const evLabel=(a,b)=>(!b||a===b)?fdate(a):srLabel(a,b);
 // Ronda 18: encabezado compacto de Eventuales — etiqueta del periodo, opciones de la hoja «Periodo», resumen de una línea
 const dmon=d=>{const x=pd(d);return x.getDate()+' '+MON[x.getMonth()]};
 const isMonthRange=(a,b)=>{const x=pd(a),y=pd(b);return x.getDate()===1&&x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()&&y.getDate()===new Date(y.getFullYear(),y.getMonth()+1,0).getDate()};
-function evPill(evp,ws){
-  if(!evp)return 'Semana '+dmon(ws)+' – '+dmon(addD(ws,6));
-  const a=evp.desde,b=evp.hasta,x=pd(a),y=pd(b);
-  if(isMonthRange(a,b)){const mn=MONTHS[x.getMonth()];return mn.charAt(0).toUpperCase()+mn.slice(1)+' '+x.getFullYear()};
-  if(a===b)return dmon(a);
-  if(x.getFullYear()!==y.getFullYear())return dmon(a)+' '+x.getFullYear()+' – '+dmon(b)+' '+y.getFullYear();
-  return (x.getMonth()===y.getMonth()?String(x.getDate()):dmon(a))+' – '+dmon(b);
-}
 const evMode=evp=>!evp?'week':isMonthRange(evp.desde,evp.hasta)?'month':'custom';
-function evMonthShift(evp,n){const x=pd(evp.desde),f=new Date(x.getFullYear(),x.getMonth()+n,1),ymd=(yy,mm,dd)=>yy+'-'+p2(mm+1)+'-'+p2(dd);return [ymd(f.getFullYear(),f.getMonth(),1),ymd(f.getFullYear(),f.getMonth(),new Date(f.getFullYear(),f.getMonth()+1,0).getDate())]}
 const evPayLine=ws=>{const d=addD(ws,7);return 'Pago '+WD3[pd(d).getDay()].replace('.','')+' '+dmon(d)};
-// Opciones de la hoja «Periodo»: [{k,l,on}]. Sin permiso (all=false) solo las semanas.
-function evOptions(evp,ws,today,dia,all){
-  const on=evChip(evp,ws,today,dia),o=EVP.filter((x,i)=>all||i<2).map(([k,l])=>({k,l,on:on===k}));
-  if(all)o.push({k:'fechas',l:'Elegir fechas…',on:!!evp&&!on});
-  return o;
-}
 const pl=(n,a,b)=>n+' '+(n===1?a:b);
 // Resumen de una línea: {big, rest:[{t,c}]}  (c: ''|'warn'|'mut')
 function evSummary(mode,x){
@@ -1683,16 +1681,8 @@ const gasEst=g=>!!(g&&(g.src==='estimado'||g.src==='monday-est'||g.pe));   // es
 // --- Estimados semanales (ronda 37) ---
 const estNum=(v,u)=>v===null||v===undefined?'—':(u==='L/h'?num(v):u==='g'?num(v)+' g':'$'+num(v));
 const estPct=v=>v===null||v===undefined?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v))+'%';
-const estChip=(w,actual)=>w.lunes===actual?'Esta semana':w.label.replace('sem ','');
 const estFecha=t=>{const x=String(t||'');return x.length>=10?Number(x.slice(8,10))+' '+GAS_MES[Number(x.slice(5,7))-1]+(x.length>=16?' '+x.slice(11,16):''):''};
 const GAS_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-// meses para los chips del reporte: el actual primero (default) y los n-1 anteriores → [{k:'2026-11', l, desde, hasta}]
-function gasMonths(today,n){
-  const y0=Number(today.slice(0,4)),m0=Number(today.slice(5,7))-1,out=[];
-  for(let i=0;i<n;i++){const t=y0*12+m0-i,y=Math.floor(t/12),m=t%12,k=y+'-'+String(m+1).padStart(2,'0'),last=new Date(y,m+1,0).getDate();
-    out.push({k:k,l:i===0?'Este mes':GAS_MES[m]+(y!==y0?' '+y:''),desde:k+'-01',hasta:k+'-'+String(last).padStart(2,'0')})}
-  return out;
-}
 const gasDay=ymd=>{const d=String(ymd||'');return d.length>=10?Number(d.slice(8,10))+' '+GAS_MES[Number(d.slice(5,7))-1]:d};
 // nota de fuentes: «Monday (estimado) hasta 27 nov · Bitácora desde 28 nov»
 function gasNote(desde){
@@ -1780,7 +1770,6 @@ const rpVal=(kind,v)=>v===null||v===undefined||!isFinite(Number(v))?'—':kind==
 // UNA sola comparación por dato: contra el promedio de las 4 semanas anteriores con tours («+8% vs prom.»); sin promedio → «sin promedio»
 const rpVs=k=>!k||k.dAvg===null||k.dAvg===undefined?'sin promedio':rpPct(k.dAvg)+' vs prom.';
 const rpWarn=(k,um)=>!!k&&k.dAvg!==null&&k.dAvg!==undefined&&Math.abs(k.dAvg)>Number(um)&&Number(um)>=0;
-const rpWeekChip=(w,cur)=>w.lunes===cur?'Esta semana':w.label.replace(/^sem /,'');
 // Puerta de cierre → texto del banner: avisos abiertos y/o falta el conteo de stock del domingo
 // round 63: lista del «Ver» = salidas con avisos + salidas sin revisar (mismas filas, una por salida)
 const rpGateList=g=>{const m={},o=[];((g&&g.deps)||[]).forEach(x=>{const e=Object.assign({},x,{avisos:(x.avisos||[]).slice()});m[x.av]=e;o.push(e)});((g&&g.rev&&g.rev.deps)||[]).forEach(x=>{const e=m[x.av];if(e){e.avisos.push('Sin revisar');e.n+=1}else{const f=Object.assign({},x,{n:1,avisos:['Sin revisar']});m[x.av]=f;o.push(f)}});return o.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))};
@@ -1890,6 +1879,105 @@ function tareaCuando(k,today,fecha){ // PURA: «Hoy» · «Mañana» · «Esta s
   if(k==='semana'){const dw=(pd(today).getDay()+6)%7;return addD(today,6-dw)}
   return fecha||'';
 }
+// ===== Ronda 94 (PURE): selector de fechas unificado — barra (dateBar), hoja (dateSheet) y campo (dateField) =====
+// Valores por unidad: day 'yyyy-mm-dd' · week 'yyyy-mm-dd' (primer día de la semana; dia = 'lunes' | 'jueves'… como wkStart) · month 'yyyy-mm' · range {a,b}.
+// min / max van en el mismo dominio que el valor (una semana = su primer día, un mes = 'yyyy-mm', un día = 'yyyy-mm-dd'); null = sin límite.
+const DB_DOW=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const dbDay=d=>{const x=pd(d);return DB_DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]};            // «Mié 16 dic»
+const dbCap=x=>x.charAt(0).toUpperCase()+x.slice(1);
+const dbMonthName=k=>dbCap(MONTHS[Number(String(k).slice(5,7))-1])+' '+String(k).slice(0,4);                 // 'yyyy-mm' → «Diciembre 2026»
+const dbYm=d=>String(d).slice(0,7);
+function dbRange(a,b){                                                                                       // «1 – 17 dic» · «28 nov – 4 dic» · «28 dic 2026 – 3 ene 2027»
+  if(!b||a===b)return dbDay(a);
+  const x=pd(a),y=pd(b);
+  if(x.getFullYear()!==y.getFullYear())return x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear()+' – '+y.getDate()+' '+MON[y.getMonth()]+' '+y.getFullYear();
+  if(x.getMonth()!==y.getMonth())return x.getDate()+' '+MON[x.getMonth()]+' – '+y.getDate()+' '+MON[y.getMonth()];
+  return x.getDate()+' – '+y.getDate()+' '+MON[y.getMonth()];
+}
+function dbLabel(unit,v,today){
+  if(unit==='day')return dbDay(v)+(today&&pd(v).getFullYear()!==pd(today).getFullYear()?' '+pd(v).getFullYear():'');
+  if(unit==='week')return 'Semana '+dbRange(v,addD(v,6));
+  if(unit==='month')return dbMonthName(v);
+  return v&&v.a?dbRange(v.a,v.b):'';
+}
+const dbMonthShift=(k,n)=>{const t=Number(String(k).slice(0,4))*12+Number(String(k).slice(5,7))-1+n;return Math.floor(t/12)+'-'+p2(t%12+1)};
+const dbMonthRange=k=>[k+'-01',k+'-'+p2(new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0).getDate())];
+const dbStep=(unit,v,n)=>unit==='day'?addD(v,n):unit==='week'?addD(v,7*n):unit==='month'?dbMonthShift(v,n):v;
+const dbCan=(unit,v,n,o)=>{if(unit==='range')return false;const x=dbStep(unit,v,n);return !((o&&o.min&&x<o.min)||(o&&o.max&&x>o.max))};
+const dbPeriod=(unit,v)=>unit==='day'?{a:v,b:v}:unit==='week'?{a:v,b:addD(v,6)}:unit==='month'?{a:dbMonthRange(v)[0],b:dbMonthRange(v)[1]}:{a:v.a,b:v.b||v.a};
+const dbToday=(unit,today,dia)=>unit==='day'?today:unit==='week'?wkStart(today,dia):unit==='month'?dbYm(today):null;
+const dbIsCurrent=(unit,v,today,dia)=>unit==='range'||String(v)===dbToday(unit,today,dia);                  // «Hoy» solo cuando NO estás en el día / semana / mes actual
+const dbDays=(a,b)=>Math.round((pd(b)-pd(a))/86400000)+1;
+function dbSum(unit,v,o){                                                                                    // línea de resumen de la hoja
+  o=o||{};const t=o.today,p=dbPeriod(unit,v);
+  if(unit==='day'){const x=pd(v),rel=t?(v===t?'hoy':v===addD(t,-1)?'ayer':v===addD(t,1)?'mañana':''):'';return [DB_DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear(),rel].filter(Boolean)}
+  if(unit==='week')return [dbLabel('week',v),o.note||''].filter(Boolean);
+  if(unit==='month')return [dbMonthName(v),o.note||''].filter(Boolean);
+  return [dbRange(p.a,p.b),dbDays(p.a,p.b)+(dbDays(p.a,p.b)===1?' día':' días')];
+}
+// Presets (valor = dominio de la unidad). dia = día en que empieza la semana ('lunes' | 'jueves' …)
+function dbPresets(unit,today,dia,keys){
+  const ws=wkStart(today,dia),m=dbYm(today);
+  const all={
+    hoy:{k:'hoy',l:'Hoy',v:unit==='range'?{a:today,b:today}:today},ayer:{k:'ayer',l:'Ayer',v:addD(today,-1)},antier:{k:'antier',l:'Antier',v:addD(today,-2)},manana:{k:'manana',l:'Mañana',v:addD(today,1)},
+    sem:{k:'sem',l:unit==='week'?'Esta semana':'Esta sem.',v:unit==='range'?{a:ws,b:addD(ws,6)}:ws},
+    sempas:{k:'sempas',l:unit==='week'?'Semana pasada':'Sem. pasada',v:unit==='range'?{a:addD(ws,-7),b:addD(ws,-1)}:addD(ws,-7)},
+    sem2:{k:'sem2',l:'Hace 2 semanas',v:addD(ws,-14)},
+    mes:{k:'mes',l:'Este mes',v:unit==='range'?{a:dbMonthRange(m)[0],b:dbMonthRange(m)[1]}:m},
+    mespas:{k:'mespas',l:'Mes pasado',v:unit==='range'?{a:dbMonthRange(dbMonthShift(m,-1))[0],b:dbMonthRange(dbMonthShift(m,-1))[1]}:dbMonthShift(m,-1)}};
+  return (keys||{day:['hoy','ayer','manana'],week:['sem','sempas','sem2'],month:['mes','mespas'],range:['hoy','sem','sempas','mes','mespas']}[unit]).map(k=>all[k]);
+}
+const dbPresetOn=(unit,p,st)=>p.v!==undefined&&(unit==='range'?!!st.a&&p.v.a===st.a&&p.v.b===(st.b||st.a):unit==='month'?p.v===st.k:p.v===st.a);
+// Un toque en el calendario → nuevo estado. day: {a, done} · week: la semana del día tocado {a, b} · range: 1.er toque = inicio, 2.º = final (si es anterior se intercambian; el mismo día dos veces = un solo día)
+function dbPick(unit,st,ds,dia){
+  if(unit==='day')return {a:ds,b:ds,phase:0};
+  if(unit==='week'){const ws=wkStart(ds,dia);return {a:ws,b:addD(ws,6),phase:0}}
+  if(st.phase===1&&st.a){const x=ds<st.a?[ds,st.a]:[st.a,ds];return {a:x[0],b:x[1],phase:0}}
+  return {a:ds,b:null,phase:1};
+}
+// ¿Se puede tocar ese día? (week: por su semana; day / range: por el día)
+function dbDayOk(unit,ds,o){
+  if(!o)return true;
+  if(unit==='week'){const ws=wkStart(ds,o.dia);return !((o.min&&ws<o.min)||(o.max&&ws>o.max))}
+  return !((o.min&&ds<o.min)||(o.max&&ds>o.max));
+}
+// Límites de meses navegables del calendario de la hoja: {lo:'yyyy-mm'|null, hi}
+function dbNavLimits(unit,o){
+  const f=(v,end)=>!v?null:unit==='week'?dbYm(end?addD(v,6):v):dbYm(v);
+  return {lo:f(o&&o.min,false),hi:f(o&&o.max,true)};
+}
+// Celdas de un mes (lunes primero): {lead, cells:[{ds,n,cls:[…],dis}]}. st = {unit,a,b,today,min,max,dia}
+function dbCells(y,m,st){
+  const first=new Date(y,m,1,12),lead=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),cells=[],a=st.a||'',b=st.b||st.a||'';
+  for(let d=1;d<=n;d++){
+    const ds=y+'-'+p2(m+1)+'-'+p2(d),col=(lead+d-1)%7,cl=[],ok=dbDayOk(st.unit,ds,st),inb=!!a&&ds>=a&&ds<=b&&st.unit!=='day';
+    if(ds===st.today)cl.push('tdy');
+    if(inb){cl.push('band');if(ds===a)cl.push('s');if(ds===b)cl.push('e');if(col===0&&ds!==a)cl.push('rs');if(col===6&&ds!==b)cl.push('re');if(ds===a||ds===b)cl.push('sel');if(st.unit==='week')cl.push('w')}
+    if(st.unit==='day'&&ds===a)cl.push('sel');
+    if(!ok&&!inb)cl.push('dis');
+    cells.push({ds,n:d,cls:cl,dis:!ok&&!inb});
+  }
+  return {lead,cells};
+}
+// Cuadrícula de 12 meses de un año: [{k,l,dis,sel,cur}]
+function dbMonths(year,o){
+  const out=[];
+  for(let i=0;i<12;i++){const k=year+'-'+p2(i+1);out.push({k,l:dbCap(MON[i]),dis:!!((o.min&&k<o.min)||(o.max&&k>o.max)),sel:k===o.sel,cur:k===dbYm(o.today)})}
+  return out;
+}
+// Campo de formulario: texto que se muestra («Hoy · Jue 17 dic», «Ayer · …», «Vie 20 ago 2027», vacío → «Elegir fecha»)
+function dbFieldText(v,today){
+  if(!v)return 'Elegir fecha';
+  const rel=v===today?'Hoy · ':v===addD(today,-1)?'Ayer · ':v===addD(today,1)?'Mañana · ':'';
+  return rel+dbLabel('day',v,today);
+}
+const dbAddYear=d=>{const x=pd(d);return (x.getFullYear()+1)+'-'+p2(x.getMonth()+1)+'-'+p2(Math.min(x.getDate(),new Date(x.getFullYear()+1,x.getMonth()+1,0).getDate()))};
+// HTML de la barra: línea segmentada ‹ [calendario  etiqueta] ›  (+ «Hoy» fuera de la barra). Rango libre: sin flechas y con chevron hacia abajo tras la etiqueta.
+function dbHtml(o){
+  const arr=o.unit!=='range',k=esc(o.key),nm={day:'día',week:'semana',month:'mes',range:'fechas'}[o.unit]||'fechas';
+  const ab=(n,on,ic)=>`<button type="button" class="arr" data-dbs="${k}" data-dbn="${n}" ${on?'':'disabled'} aria-label="${n<0?'Anterior':'Siguiente'} ${nm}">${svgI(ic,18)}</button>`;
+  return `<div class="db${o.cls?' '+o.cls:''}"><div class="bar">${arr?ab(-1,o.prev,'left'):''}<button type="button" class="mid" data-dbo="${k}" aria-haspopup="dialog" aria-label="Cambiar ${nm}: ${esc(o.label)}">${svgI('cal',18)}<span class="lbl">${esc(o.label)}</span>${arr?'':svgI('down',16)}</button>${arr?ab(1,o.next,'right'):''}</div>${o.hoy?`<button type="button" class="hoy" data-dbh="${k}">Hoy</button>`:''}${o.extra||''}</div>`;
+}
 // ==PURE-END==
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
@@ -1960,7 +2048,15 @@ function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav='',sub=''}
   const nav=(back||a)?`<div class="nav">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}<span class="acts">${snav}${a}</span></div>`:'';
   return nav+`<h1>${esc(title)}</h1>${sub?`<div class="hlt">${esc(sub)}</div>`:''}${lede?`<p class="lede">${lede}</p>`:''}`;
 }
-function opNav(){const date=S.date;return `<div class="dnav"><button class="nx" data-day="-1" aria-label="Día anterior">${svgI('left',18)}</button><button class="dt" data-cal aria-label="Abrir calendario">${fd(date)}${svgI('cal',18)}</button><button class="nx" data-day="1" aria-label="Día siguiente">${svgI('right',18)}</button><span class="sp"></span>${date!==TODAY?'<button class="hoy" data-today>Hoy</button>':''}${can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':''}</div>`}
+function opNav(){
+  const ex=can('compras')?'<button type="button" class="tlink gasto" data-act="compra" data-pre="" aria-label="Agregar gasto o compra">+ Gasto</button>':'',mrange=(y,m)=>{const a=y+'-'+p2(m+1)+'-01';return [a,a.slice(0,8)+p2(new Date(y,m+1,0).getDate())]};
+  return dbBar('op',{unit:'day',value:S.date,dia:'lunes',extra:ex,
+    onPick:(v,k)=>{setDate(v);if(k!=='step'&&k!=='hoy')goTop()},
+    dots:ds=>({g:'g',y:'y',r:'r',prog:'p',none:''}[dayState(ds)]||''),
+    legend:'<div class="lgd"><span><i class="g"></i>Todo revisado</span><span><i class="y"></i>Por revisar</span><span><i class="r"></i>Falta bitácora</span><span><i class="p"></i>Programada</span></div>',
+    onMonth:(y,m)=>{const r=mrange(y,m);return r[0]<S.win.from||r[1]>S.win.to?ensureRange(r[0],r[1]):null},
+    after:()=>{const fl=faltan();return `<div class="group" style="margin-top:22px"><div class="ghead">Faltan (${fl.length})</div><div class="list">${fl.map(f=>`<button type="button" class="cell" data-dsday="${f.d.date}"><span class="main"><span class="t">${sd(f.d.date)} · ${f.d.time}</span><div class="s">${esc(f.d.item)}</div></span><span class="v" style="white-space:normal;text-align:right">${f.t}</span>${chev}</button>`).join('')||'<div class="empty">No falta nada.</div>'}</div></div>`}});
+}
 function roleBar(extra){const n=notifList().length;return `<div class="stk"><div class="rolebar"><span>Hola, ${esc(S.user)}</span><span class="rbr">${statusHtml()}<button type="button" class="bell rpt" data-report aria-label="Reportar error o sugerencia">${svgI('report',20)}</button><button type="button" class="bell" data-bell aria-label="${n?'Notificaciones, '+n:'Notificaciones'}">${svgI('bell',20)}${n?`<i class="nb">${n>9?'9+':n}</i>`:''}</button></span></div>${extra||''}</div>`}
 // Control de estado (arriba a la derecha): punto de conexión con FareHarbor, botón de actualizar y hora de los datos mostrados
 function statusHtml(){
@@ -2203,8 +2299,8 @@ movs(){
   return topBar('Movimientos',{back:'Stock',backTo:'stock'})+(days.map(d=>`<div class="group"><div class="ghead">${esc(dayName(d))}</div><div class="list">${all.filter(m=>m.d===d).map(mvRow2).join('')}</div></div>`).join('')||'<div class="empty">Sin movimientos.</div>');
 },
 gasolina(){
-  const g=S.gas,ms=gasMonths(TODAY,6),cur=ms.find(m=>m.k===g.mes)||ms[0];
-  let h=topBar('Gasolina',{back:'Más',backTo:'mas'})+`<div class="chips sm" role="group" aria-label="Mes">${ms.map(m=>`<button type="button" class="chip" data-gasmes="${m.k}" aria-pressed="${m.k===cur.k}">${m.l}</button>`).join('')}</div>`;
+  const g=S.gas,cur=g.mes&&g.mes>=dbMonthShift(dbYm(TODAY),-11)&&g.mes<=dbYm(TODAY)?g.mes:dbYm(TODAY);
+  let h=topBar('Gasolina',{back:'Más',backTo:'mas'})+dbBar('gas',{unit:'month',value:cur,min:dbMonthShift(dbYm(TODAY),-11),max:dbYm(TODAY),onPick:v=>{S.gas.mes=v;gasFetch()}});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-gasgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,tl=Object.fromEntries(TYPES),z=g.data.boats.length||d.grupos.length||d.general.cargas;
@@ -2218,13 +2314,17 @@ gasolina(){
 },
 reporte(){
   const g=S.rep;let h=topBar('Reporte semanal',{back:S.repFrom==='mes'?'Reporte mensual':'Más',backTo:'mas',backView:S.repFrom==='mes'?'repmes':undefined,acts:[{k:'rpprint',s:'Compartir',l:'Compartir o guardar PDF'}]});
+  const wks=(g.data&&g.data.semanas)||g.weeks||[],cur=wkStart(TODAY,'lunes');if(g.data)g.weeks=wks;
+  const cerr=new Set(wks.filter(x=>x.estado==='cerrada').map(x=>x.lunes)),wv=(g.data&&g.data.lunes)||g.sem||cur;
+  h+=`<div class="rpno">${dbBar('rp',{unit:'week',value:wv,dia:'lunes',min:wks.length?wks[wks.length-1].lunes:null,max:wks.length?wks[0].lunes:cur,presetKeys:['sem','sempas','sem2'],
+    dots:ds=>cerr.has(wkStart(ds,'lunes'))?'g':'',legend:cerr.size?'<div class="lgd"><span><i class="g"></i>Semana cerrada</span></div>':'',
+    sumNote:v=>cerr.has(v)?'cerrada ✓':'',onPick:v=>rpFetch(v)})}</div>`;
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-rpgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,T=d.tours,um=d.umbral,adm=!!d.admin,closed=d.estado==='cerrada',gt=d.gate||{n:0,deps:[]},K=Object.fromEntries(T.kpis.map(k=>[k.k,k])),CK=Object.fromEntries(T.costosK.map(k=>[k.k,k]));
   const cp=v=>`<span class="cp-${costCls(v)||'n'}">${rpVal('pct',v)}</span>`,dl=k=>k&&k.dAvg!==null&&k.dAvg!==undefined?`<span class="${rpWarn(k,um)?'warnc':'mut'}">${rpPct(k.dAvg)}</span>`:'<span class="mut">—</span>';
   // 1. semanas + estado
-  h+=`<div class="chips sm rpchips rpno" role="group" aria-label="Semana">${d.semanas.map(x=>`<button type="button" class="chip" data-rpsem="${x.lunes}" aria-pressed="${x.lunes===d.lunes}">${esc(rpWeekChip(x,d.semanas[0].lunes))}${x.estado==='cerrada'?' ✓':''}</button>`).join('')}</div>`;
-  h+=`<p class="rpst">${esc(d.label)} · ${closed?'Cerrada'+(d.cerradoPor?' por '+esc(d.cerradoPor):'')+(d.cerrado?' el '+esc(d.cerrado):''):'Abierta · cálculo en vivo'}</p>`;
+  h+=`<p class="rpst">${esc(d.label)} · ${closed?'✓ Cerrada'+(d.cerradoPor?' por '+esc(d.cerradoPor):'')+(d.cerrado?' el '+esc(d.cerrado):''):'Abierta · cálculo en vivo'}</p>`;
   // 2. puerta de cierre
   const ban=rpBanner(gt),gtL=rpGateList(gt);
   if(!closed&&ban)h+=`<div class="warn rpban rpno"><b>${esc(ban)}</b>${gtL.length?` · <button class="link" data-rpver>${g.ver?'Ocultar':'Ver'}</button>`:''}</div>${g.ver&&gtL.length?`<div class="group"><div class="list dlist">${gtL.map(x=>`<button type="button" class="cell" data-rpdep="${esc(x.av)}"><span class="main"><span class="t">${esc(fdate(x.date,true))} · ${esc(x.time)} ${esc(x.item)}</span><span class="sn" style="margin:0">${x.avisos.map(esc).join(' · ')}</span></span><span class="rv warnc">${x.n}</span></button>`).join('')}</div></div>`:''}`;
@@ -2267,7 +2367,7 @@ reporte(){
 repmes(){
   const g=S.rm||{},ms=rmMesesC(TODAY);let h=topBar('Reporte mensual',{back:'Más',backTo:'mas'});
   const mes=g.mes&&ms.indexOf(g.mes)>=0?g.mes:ms[0];
-  h+=`<div class="chips sm rpchips" role="group" aria-label="Mes">${ms.map(m=>`<button type="button" class="chip" data-rmmes="${m}" aria-pressed="${m===mes}">${mesLabel(m)}</button>`).join('')}</div>`;
+  h+=dbBar('rm',{unit:'month',value:mes,min:ms[ms.length-1],max:dbYm(TODAY),hint:'Hay datos desde '+dbMonthName(RM_MIN).toLowerCase()+'.',onPick:v=>rmFetch(v)});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-rmgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,K=d.kpis,R=d.resumen;
@@ -2286,7 +2386,10 @@ estimados(){
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-estgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Calculando…</div>';
   const d=g.data,w=d.semanas.find(x=>x.lunes===g.sem)||d.semanas[d.semanas.length-1];
-  h+=`<div class="chips sm" role="group" aria-label="Semana">${d.semanas.slice().reverse().map(x=>`<button type="button" class="chip" data-estsem="${x.lunes}" aria-pressed="${x.lunes===w.lunes}">${esc(estChip(x,d.actual))}</button>`).join('')}</div>`;
+  const cerE=new Set(d.semanas.filter(x=>x.cerrada).map(x=>x.lunes));
+  h+=dbBar('est',{unit:'week',value:w.lunes,dia:'lunes',min:d.semanas[0].lunes,max:d.actual,presetKeys:['sem','sempas','sem2'],
+    dots:ds=>cerE.has(wkStart(ds,'lunes'))?'g':'',legend:cerE.size?'<div class="lgd"><span><i class="g"></i>Semana cerrada</span></div>':'',
+    sumNote:v=>cerE.has(v)?'cerrada ✓':'',onPick:v=>{S.est.sem=v;render()}});
   h+=`<div class="group"><div class="list dlist"><div class="cell"><span class="main estc mut" style="text-align:left;flex:1 1 auto">Concepto</span><span class="estc mut">Estimado</span><span class="estc mut">Real</span><span class="estc mut">Δ%</span><span class="estc mut">Próx.</span></div>${w.filas.map(f=>`<div class="cell"><span class="main t">${esc(f.label)}</span><span class="estc">${estNum(f.est,f.unidad)}</span><span class="estc">${f.real===null?'—':estNum(f.real,f.unidad)}</span><span class="estc${f.alerta?' warnc':''}">${estPct(f.varp)}</span><span class="estc">${estNum(f.prox,f.unidad)}</span></div>`).join('')}</div></div>`;
   h+=`<div class="gfoot">${w.cerrada?'Semana cerrada · '+esc(estFecha(w.calculado)):'Semana abierta: el Real se calcula al cerrarla.'} Cada salida usa el estimado de su semana (lunes a domingo). Δ% compara el Real con el promedio de las 4 semanas anteriores; se marca en naranja si pasa de ${num(d.umbral)}%.</div>`;
   h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
@@ -2385,11 +2488,10 @@ activos(){
 },
 activo(id){return V.boat(id)},
 sreport(){
-  const r=S.sr,one=r.desde===r.hasta,pre=[['hoy','Hoy'],['sem','Esta semana'],['sempas','Semana pasada'],['mes','Este mes'],['mespas','Mes pasado']];
-  let h=topBar('Reporte de stock',{back:'Stock',backTo:'stock'})+`
-  <button type="button" class="srdate" data-srcal aria-label="Cambiar fechas del reporte">${svgI('cal',18)}<span>${srLabel(r.desde,r.hasta)}</span></button>
-  <p class="srnote">${one?'Incluye el día completo, hasta el cierre de operaciones.':'Incluye los dos días completos, hasta el cierre de operaciones.'}</p>
-  <div class="chips sm" role="group" aria-label="Periodos rápidos">${pre.map(([k,l])=>{const [a,b]=srPreset(k);return `<button type="button" class="chip" data-srp="${k}" aria-pressed="${a===r.desde&&b===r.hasta}">${l}</button>`}).join('')}</div>`;
+  const r=S.sr,one=r.desde===r.hasta;
+  let h=topBar('Reporte de stock',{back:'Stock',backTo:'stock'})+dbBar('sr',{unit:'range',value:{a:r.desde,b:r.hasta},label:one?'Balance al '+dbDay(r.desde):'',dia:S.config&&S.config.semana_inicio||'jueves',max:TODAY,presetKeys:['hoy','sem','sempas','mes','mespas'],title:'Fechas del reporte',
+    onPick:v=>{r.desde=v.a;r.hasta=v.b;srFetch()}})+`
+  <p class="srnote">${one?'Incluye el día completo, hasta el cierre de operaciones.':'Incluye los dos días completos, hasta el cierre de operaciones.'}</p>`;
   if(r.err)return h+`<div class="warn">${esc(r.err)} <button class="link" data-srgo>Reintentar</button></div>`;
   if(!r.data)return h+'<div class="empty">Calculando…</div>';
   const d=r.data,gs=[...new Set(d.rows.map(x=>x.group))];
@@ -2595,13 +2697,14 @@ role(k){
 // ===== Sheets =====
 
 let inFn=null;
-function sheet(title,body,{ok,okLabel='Guardar',disabled,back,input,closeLabel='Cancelar',right=''}={}){
-  $('sheetRoot').innerHTML=`<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="bar">${back?`<button id="sheetBack">‹ ${back.label}</button>`:`<button data-close>${closeLabel}</button>`}<b>${title}</b>${ok?`<button class="ok" id="sheetOk" ${disabled?'disabled':''}>${okLabel}</button>`:`<span class="bnav">${right}</span>`}</div>${body}</div></div>`;
+function sheet(title,body,{ok,okLabel='Guardar',disabled,back,input,closeLabel='Cancelar',right='',plain=false}={}){
+  if(plain)$('sheetRoot').innerHTML=`<div class="scrim" data-scrim><div class="sheet dsh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>${body}</div></div>`;
+  else $('sheetRoot').innerHTML=`<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="bar">${back?`<button id="sheetBack">‹ ${back.label}</button>`:`<button data-close>${closeLabel}</button>`}<b>${title}</b>${ok?`<button class="ok" id="sheetOk" ${disabled?'disabled':''}>${okLabel}</button>`:`<span class="bnav">${right}</span>`}</div>${body}</div></div>`;
   inFn=input||null;hSheet(true);
   if(ok)$('sheetOk').onclick=ok;
   if(back)$('sheetBack').onclick=back.fn;
 }
-function closeSheet(){bkCtx=null;if(CPAD&&CPAD.id==='cc')CPAD=null;if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
+function closeSheet(){bkCtx=null;DS=null;if(pkOpen){pkOpen=false;if(!inPop)hBack(1)}if(CPAD&&CPAD.id==='cc')CPAD=null;if(cart&&cart.ticketUrl){try{URL.revokeObjectURL(cart.ticketUrl)}catch(e){}cart.ticketUrl=''}$('sheetRoot').innerHTML='';$('pickRoot').innerHTML='';inFn=null;hSheet(false);flushRender()}
 const ctlItems=()=>S.items.filter(i=>i.controlStock&&i.active);
 const noteBox=(id,ph)=>`<textarea id="${id}" class="note" placeholder="${ph}" aria-label="Nota"></textarea>`;
 
@@ -2713,7 +2816,7 @@ function openCompra(pre){
       <button class="addp" type="button" data-addp>+ Agregar producto</button>
       <div class="rsum"><span>TOTAL</span><span id="sTot">$0</span></div></div>
     <div class="group"><div class="list">
-      <div class="field"><label for="sDate">Fecha</label><input id="sDate" type="date" value="${TODAY}"></div>
+      ${dateField('sDate',{label:'Fecha',value:TODAY,title:'Fecha del gasto',quick:['hoy','ayer','antier']})}
       <div class="field"><label for="sSup">Proveedor</label><input id="sSup" placeholder="Opcional" autocomplete="off"></div>
       <div class="field" id="mantF" hidden><label for="sBarco">Barco<div class="s">Mantenimiento</div></label><select id="sBarco">${(S.boats&&S.boats.length?S.boats:['General']).map(b=>`<option${b==='General'?' selected':''}>${esc(b)}</option>`).join('')}</select></div>
       <div class="field" id="mantT" hidden><label for="sMant">Tipo<div class="s">Mantenimiento</div></label><select id="sMant"><option value="">Elegir…</option><option>Preventivo</option><option>Correctivo</option></select></div>
@@ -3115,20 +3218,106 @@ function openBooking(depId,pk){
   bkCtx={dep:depId,pk:pk};
 }
 
-// --- Calendario ---
-let cal={y:0,m:0};
-function openCal(){
-  const pad=(new Date(cal.y,cal.m,1).getDay()+6)%7,dim=new Date(cal.y,cal.m+1,0).getDate();
-  let cells=['L','M','M','J','V','S','D'].map(x=>`<span class="wd">${x}</span>`).join('');
-  for(let i=0;i<pad;i++)cells+='<span></span>';
-  for(let k=1;k<=dim;k++){const ds=cal.y+'-'+String(cal.m+1).padStart(2,'0')+'-'+String(k).padStart(2,'0'),st=dayState(ds);
-    cells+=`<button type="button" data-calday="${ds}" aria-pressed="${ds===S.date}" class="${ds===TODAY?'tdy':''}" aria-label="${fd(ds)}"><span class="n">${k}</span><i class="${{g:'g',y:'y',r:'r',prog:'p',none:''}[st]}"></i></button>`}
-  const fl=faltan();
-  sheet('Calendario',`<div class="calhead"><button type="button" data-calnav="-1" aria-label="Mes anterior">‹</button><b>${cap(MONTHS[cal.m])} ${cal.y}</b><button type="button" data-calnav="1" aria-label="Mes siguiente">›</button></div>
-    <div class="cal">${cells}</div>
-    <div class="lg"><span><i class="g"></i>Todo revisado</span><span><i class="y"></i>Por revisar</span><span><i class="r"></i>Falta bitácora</span><span><i class="p"></i>Programada</span><span><i></i>Sin salidas</span></div>
-    <div class="group" style="margin-top:22px"><div class="ghead">Faltan (${fl.length})</div><div class="list">${fl.map(f=>`<button class="cell" data-calday="${f.d.date}"><span class="main"><span class="t">${sd(f.d.date)} · ${f.d.time}</span><div class="s">${esc(f.d.item)}</div></span><span class="v" style="white-space:normal;text-align:right">${f.t}</span>${chev}</button>`).join('')||'<div class="empty">No falta nada.</div>'}</div></div>`,{closeLabel:'Cerrar'});
+// ===== Ronda 94: selector de fechas unificado (runtime) =====
+// Cada pantalla registra su barra con dbBar(key, cfg) en cada render (cfg: unit, value, min, max, dia, presets, onPick(v,k), …); los toques llegan por data-dbs / data-dbo / data-dbh.
+const DB={};let DS=null;
+function dbBar(key,c){
+  c.key=key;DB[key]=c;const u=c.unit,v=c.value;
+  return dbHtml({key:key,unit:u,label:c.label||dbLabel(u,v,TODAY),prev:dbCan(u,v,-1,c.stepLim||c),next:dbCan(u,v,1,c.stepLim||c),hoy:!c.noHoy&&!dbIsCurrent(u,v,TODAY,c.dia),extra:c.extra||'',cls:c.cls||''});
 }
+function dbStepGo(key,n){const c=DB[key];if(!c)return;const u=c.unit;if(!dbCan(u,c.value,n,c.stepLim||c))return;c.onPick(dbStep(u,c.value,n),'step')}
+function dbHoyGo(key){const c=DB[key];if(!c)return;c.onPick(dbToday(c.unit,TODAY,c.dia),'hoy')}
+// ---- hoja ----
+function dsVal(){const d=DS;return d.unit==='range'?{a:d.a,b:d.b||d.a}:d.unit==='month'?d.k:d.a}
+function dsOpen(src){
+  const c=typeof src==='string'?DB[src]:src;if(!c)return;
+  const unit=c.sheetUnit||c.unit,v=c.sheetValue!==undefined?c.sheetValue:c.value,today=TODAY,dia=c.dia;
+  const pick=!!c.pick||!!$('sheetRoot').innerHTML;
+  DS={c:c,unit:unit,pick:pick,phase:0,a:'',b:'',k:'',y:0,m:0,yy:0};
+  if(unit==='month'){DS.k=v||dbYm(today);DS.yy=Number(DS.k.slice(0,4))}
+  else{
+    const p=v?(unit==='range'?{a:v.a,b:v.b||v.a}:unit==='week'?dbPeriod('week',v):{a:v,b:v}):null;
+    if(p){DS.a=p.a;DS.b=unit==='day'?p.a:p.b}
+    const ref=DS.a||(c.max&&c.max<today&&unit!=='week'?c.max:today);DS.y=Number(ref.slice(0,4));DS.m=Number(ref.slice(5,7))-1;
+  }
+  DS.presets=c.presets||dbPresets(unit,today,dia,c.presetKeys);
+  const title=c.title||{day:'Fecha',week:'Semana',month:'Mes',range:'Fechas'}[unit];
+  const shell=`<div class="sh-top"><h3>${esc(title)}</h3><button type="button" data-dsx>Cancelar</button></div><div id="dsB"></div>`;
+  if(pick){$('pickRoot').innerHTML=`<div class="scrim" data-dsscrim><div class="sheet dsh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>${shell}</div></div>`;if(!pkOpen){pkOpen=true;hPush()}}
+  else sheet(title,shell,{plain:true});
+  if(c.field){const f=document.querySelector('[data-dfield="'+c.field+'"]');if(f&&f.closest('.field'))f.closest('.field').classList.add('act')}
+  dsPaint();dsMonthHook();
+}
+function dsPaint(){
+  const d=DS,el=$('dsB');if(!el||!d)return;const c=d.c,u=d.unit,v=dsVal(),dia=c.dia;
+  const note=c.sumNote?c.sumNote(v):'',sm=dbSum(u,v,{today:TODAY,note:note}),ok=u==='month'?!!d.k:!!d.a;
+  const pre=d.presets&&d.presets.length?`<div class="pre" role="group" aria-label="Atajos">${d.presets.map((p,i)=>`<button type="button" data-dsp="${i}" aria-pressed="${p.v!==undefined&&dbPresetOn(u,p,{a:d.a,b:d.b,k:d.k})}">${esc(p.l)}</button>`).join('')}</div>`:'';
+  const lim=dbNavLimits(u,c),ym=d.y+'-'+p2(d.m+1);
+  let body;
+  if(u==='month'){
+    const g=dbMonths(d.yy,{min:c.min,max:c.max,sel:d.k,today:TODAY}),y0=c.min?Number(c.min.slice(0,4)):null,y1=c.max?Number(c.max.slice(0,4)):null;
+    body=`<div class="dsn"><button type="button" class="arr" data-dsy="-1" ${y0!==null&&d.yy<=y0?'disabled':''} aria-label="Año anterior">${svgI('left',20)}</button><span class="m">${d.yy}</span><button type="button" class="arr" data-dsy="1" ${y1!==null&&d.yy>=y1?'disabled':''} aria-label="Año siguiente">${svgI('right',20)}</button></div>
+      <div class="dsm">${g.map(x=>`<button type="button" data-dsmo="${x.k}" class="${[x.dis?'dis':'',x.sel?'sel':'',x.cur?'cur':''].join(' ')}" ${x.dis?'disabled':''} aria-pressed="${x.sel}">${x.l}</button>`).join('')}</div>`;
+  }else{
+    const st={unit:u,a:d.a,b:d.b,today:TODAY,min:c.min,max:c.max,dia:dia},g=dbCells(d.y,d.m,st),dots=c.dots;
+    body=`<div class="dsn"><button type="button" class="arr" data-dsm="-1" ${lim.lo&&ym<=lim.lo?'disabled':''} aria-label="Mes anterior">${svgI('left',20)}</button><span class="m">${cap(MONTHS[d.m])} ${d.y}</span><button type="button" class="arr" data-dsm="1" ${lim.hi&&ym>=lim.hi?'disabled':''} aria-label="Mes siguiente">${svgI('right',20)}</button></div>
+      <div class="dsw">${['L','M','X','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div>
+      <div class="dsg${dots?' dots':''}">${'<span></span>'.repeat(g.lead)}${g.cells.map(x=>`<button type="button" class="c ${x.cls.join(' ')}" data-dsd="${x.ds}" ${x.dis?'disabled':''} aria-label="${esc(fdate(x.ds))}${x.ds===TODAY?', hoy':''}"><i>${x.n}</i>${dots&&dots(x.ds)?`<b class="dd ${dots(x.ds)}"></b>`:''}</button>`).join('')}</div>`;
+  }
+  const hint=c.hint!==undefined?c.hint:u==='day'?'Toca un día: se elige y se cierra solo.':u==='week'?'Toca cualquier día: se elige su semana, de '+payDayName(dia||'lunes')+' a '+payDayName(PAYD[(PAYD.findIndex(x=>x[0]===(dia||'lunes'))+6)%7][0])+'.':u==='range'?(d.phase===1?'Toca el día final, o el mismo día para un solo día.':'Toca el día inicial y luego el final.'):'';
+  el.innerHTML=`<p class="sh-sum">${esc(sm[0])}${sm[1]?` <span>· ${esc(sm[1])}</span>`:''}</p>${pre}${body}${c.legend||''}${u!=='day'?`<div class="foot"><button type="button" class="btn" data-dsok ${ok?'':'disabled'}>Listo</button></div>`:''}${hint?`<p class="hint">${esc(hint)}</p>`:''}${c.after?c.after():''}`;
+}
+function dsMonthHook(){const d=DS;if(!d||!d.c.onMonth||d.unit==='month')return;const y=d.y,m=d.m,p=d.c.onMonth(y,m);if(p&&p.then)p.then(()=>{if(DS===d&&d.y===y&&d.m===m)dsPaint()})}
+function dsClose(){
+  const d=DS;DS=null;
+  if(d&&d.c&&d.c.field){const f=document.querySelector('[data-dfield="'+d.c.field+'"]');if(f&&f.closest('.field'))f.closest('.field').classList.remove('act')}
+  if(d&&d.pick){$('pickRoot').innerHTML='';if(pkOpen){pkOpen=false;if(!inPop)hBack(1)}}
+  else closeSheet();
+}
+function dsPopClose(){if(DS)dsClose();else $('pickRoot').innerHTML=''}   // el teléfono cierra solo el selector (pkOpen ya se apagó)
+function dsDone(v,k){const c=DS.c;dsClose();if(c.onPick)c.onPick(v,k)}
+function dsGoMonth(ymd){const d=DS;d.y=Number(ymd.slice(0,4));d.m=Number(ymd.slice(5,7))-1}
+function dsClick(on,t){
+  if(!DS&&!on('[data-dsx]'))return false;
+  if(t.matches('[data-dsscrim]')||on('[data-dsx]')){dsClose();return true}
+  if(!DS)return false;const d=DS,u=d.unit;
+  const fl=on('[data-dsday]');if(fl){dsDone(fl.dataset.dsday,'faltan');return true}
+  const dd=on('[data-dsd]');
+  if(dd){const ds=dd.dataset.dsd;
+    if(u==='month'||!dbDayOk(u,ds,{min:d.c.min,max:d.c.max,dia:d.c.dia}))return true;
+    const s=dbPick(u,{a:d.a,b:d.b,phase:d.phase},ds,d.c.dia);
+    if(u==='day'){dsDone(ds,'dia');return true}
+    d.a=s.a;d.b=s.b;d.phase=s.phase;d.pk='';dsPaint();return true}
+  const mv=on('[data-dsm]');if(mv){d.m+=+mv.dataset.dsm;if(d.m<0){d.m=11;d.y--}if(d.m>11){d.m=0;d.y++}dsPaint();dsMonthHook();return true}
+  const yv=on('[data-dsy]');if(yv){d.yy+=+yv.dataset.dsy;dsPaint();return true}
+  const mo=on('[data-dsmo]');if(mo){d.k=mo.dataset.dsmo;dsPaint();return true}
+  const pr=on('[data-dsp]');
+  if(pr){const p=d.presets[+pr.dataset.dsp];if(!p)return true;
+    if(p.fn){dsClose();p.fn();return true}
+    if(u==='day'){dsDone(p.v,p.k);return true}
+    if(u==='month'){d.k=p.v;d.yy=Number(p.v.slice(0,4))}
+    else{const q=dbPeriod(u,p.v);d.a=q.a;d.b=q.b;d.phase=0;dsGoMonth(q.a)}
+    d.pk=p.k;dsPaint();dsMonthHook();return true}
+  if(on('[data-dsok]')){dsDone(dsVal(),d.pk||'');return true}
+  return false;
+}
+// ---- campo de formulario (reemplaza <input type=date>): el valor sigue en un <input type=hidden id=…>, así el resto del código lee $('id').value como siempre ----
+const DFR={};
+function dateField(id,o){
+  o=o||{};const v=o.value||'';DFR[id]=o;
+  return `<div class="field dfld"><span class="lab">${esc(o.label||'Fecha')}</span><button type="button" class="dfb${v?'':' ph'}" data-dfield="${esc(id)}" ${o.disabled?'disabled':''} aria-haspopup="dialog">${svgI('cal',18)}<span id="${esc(id)}T">${esc(dbFieldText(v,TODAY))}</span></button><input type="hidden" id="${esc(id)}" value="${esc(v)}" ${o.disabled?'disabled':''}></div>`;
+}
+function dfOpen(id){
+  const o=DFR[id],inp=$(id);if(!o||!inp||inp.disabled)return;
+  const keys=o.quick||['hoy','ayer'],pre=keys.map(k=>typeof k==='string'?dbPresets('day',TODAY,'lunes',[k])[0]:k);
+  dsOpen({unit:'day',value:inp.value||'',min:o.min||null,max:o.max||null,presets:pre,pick:true,field:id,title:o.title||o.label||'Fecha',hint:o.hint,onPick:v=>dfSet(id,v)});
+}
+function dfSet(id,v){
+  const inp=$(id),t=$(id+'T');if(!inp)return;inp.value=v;if(t)t.textContent=dbFieldText(v,TODAY);
+  const b=document.querySelector('[data-dfield="'+id+'"]');if(b)b.classList.toggle('ph',!v);
+  inp.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function dfDisable(id,on){const inp=$(id),b=document.querySelector('[data-dfield="'+id+'"]');if(inp)inp.disabled=!!on;if(b)b.disabled=!!on}
 
 
 function doRev(id){
@@ -3371,7 +3560,7 @@ function cfgEdit(sec,clave){
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
     if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)){
       const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
-      body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">${dt?'Fecha':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':clave==='ramona_pax_base'?'Pax incluidos':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" ${dt?'type="date"':'type="text" inputmode="decimal" autocomplete="off"'} value="${esc(c.valor)}"></div></div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga el mínimo (cubre hasta los pax incluidos) más el monto por persona por cada pax adicional, con un máximo por salida (hoy: hasta 6 pax $2,000 · 7 pax $2,300 · 8 o más $2,500). No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
+      body=`<div class="group"><div class="list">${dt?dateField('ceVal',{label:'Fecha',value:c.valor,title:'Fecha',quick:[{k:'hoy',l:'Hoy',v:TODAY},{k:'mes',l:'Inicio de mes',v:TODAY.slice(0,8)+'01'}]}):`<div class="field"><label for="ceVal">${clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':clave==='ramona_pax_base'?'Pax incluidos':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" type="text" inputmode="decimal" autocomplete="off" value="${esc(c.valor)}"></div>`}</div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga el mínimo (cubre hasta los pax incluidos) más el monto por persona por cada pax adicional, con un máximo por salida (hoy: hasta 6 pax $2,000 · 7 pax $2,300 · 8 o más $2,500). No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
@@ -3518,31 +3707,6 @@ async function srFetch(){
   catch(e){if(tk!==r.tk)return;if(!hadC)r.err=errMsg(e)}
   if(stackView&&stackView.name==='sreport')softRender()
 }
-// Calendario propio del reporte (sin <input type=date>): sc = {y,m,a,b,phase}; primer toque = inicio, segundo = final
-let sc=null;
-function openSrCal(which){
-  const ev=which==='ev',r=ev?(S.evp||{desde:S.wk,hasta:addD(S.wk,6)}):S.sr,d=pd(r.hasta>TODAY&&r.desde<=TODAY?TODAY:r.hasta);
-  sc={y:d.getFullYear(),m:d.getMonth(),a:r.desde,b:r.hasta,phase:0,ev:ev};
-  sheet(ev?'Fechas del periodo':'Fechas del reporte','<div id="scBody"></div>',{closeLabel:'Cancelar'});paintSrCal();
-}
-function paintSrCal(){
-  const el=$('scBody');if(!el||!sc)return;
-  const {pad,dim}=calCells(sc.y,sc.m),ty=pd(TODAY),atMax=sc.y>ty.getFullYear()||(sc.y===ty.getFullYear()&&sc.m>=ty.getMonth());
-  const lo=sc.b?sc.a:sc.a,hi=sc.b||sc.a;
-  let cells=['L','M','M','J','V','S','D'].map(x=>`<span class="wd">${x}</span>`).join('')+'<span></span>'.repeat(pad);
-  for(let k=1;k<=dim;k++){const ds=sc.y+'-'+p2(sc.m+1)+'-'+p2(k),fut=ds>TODAY,st=sc.a&&ds===lo,en=sc.a&&ds===hi,mid=sc.a&&ds>lo&&ds<hi;
-    cells+=`<button type="button" data-scd="${ds}" ${fut?'disabled':''} class="${[st?'cs':'',en?'ce':'',mid?'cm':'',ds===TODAY?'tdy':''].join(' ')}" aria-pressed="${!!(st||en||mid)}" aria-label="${fdate(ds)}${ds===TODAY?', hoy':''}"><span class="n">${k}</span></button>`}
-  const hint=sc.phase===1?'Toca el día final, o el mismo día para un solo día.':(sc.a?'Listo. Toca otro día para empezar de nuevo.':'Toca el día inicial.');
-  el.innerHTML=`<div class="calhead"><button type="button" data-scnav="-1" aria-label="Mes anterior">${svgI('left',18)}</button><b>${cap(MONTHS[sc.m])} ${sc.y}</b><button type="button" data-scnav="1" aria-label="Mes siguiente" ${atMax?'disabled':''}>${svgI('right',18)}</button></div>
-    <div class="cal rng">${cells}</div>
-    <p class="srnote" style="margin:12px 0 4px">${sc.a?esc(sc.b||sc.phase===0?srLabel(sc.a,sc.b||sc.a):'Desde '+fdate(sc.a)):'Elige las fechas'}</p><p class="srnote" style="margin:0 0 20px">${hint}</p>
-    <div class="stack" style="margin:0"><button class="btn" data-scok ${sc.a?'':'disabled'}>Aplicar</button></div>`;
-}
-function srApply(){
-  if(!sc||!sc.a)return;
-  if(sc.ev){S.evp={desde:sc.a,hasta:sc.b||sc.a,data:null,err:'',tk:0};sc=null;closeSheet();evFetch();return}
-  const r=S.sr;r.desde=sc.a;r.hasta=sc.b||sc.a;sc=null;closeSheet();srFetch();
-}
 // ===== Eventuales por periodo =====
 const evOk=()=>S.realRole==='admin'||can('pagar');
 function printNomina(){
@@ -3553,24 +3717,24 @@ function printNomina(){
   window.addEventListener('afterprint',done);setTimeout(done,180000);window.print();
 }
 function evHead(){
-  const mode=evMode(S.evp),nb=(attr,l,ch,dis)=>`<button type="button" class="nx" ${attr} aria-label="${l}" ${dis?'disabled':''}>${ch}</button>`;
-  let a='',z='';
-  if(mode==='week'){a=nb('data-wk="-1"','Semana anterior','‹');z=nb('data-wk="1"','Semana siguiente','›')}
-  else if(mode==='month'){a=nb('data-evm="-1"','Mes anterior','‹');z=nb('data-evm="1"','Mes siguiente','›',evMonthShift(S.evp,1)[0]>TODAY)}
-  return topBar('Eventuales')+`<div class="evnav">${a}<button type="button" class="evpill" data-evpill aria-haspopup="dialog" aria-label="Cambiar periodo">${svgI('cal',18)}<span>${esc(evPill(S.evp,S.wk))}</span>${svgI('down',16)}</button>${z}</div>`+(mode==='week'?`<div class="live evpay">${evPayLine(S.wk)}</div>`:'<div class="evgap"></div>');
+  const mode=evMode(S.evp),ok=evOk(),dia=S.config.semana_pago,ws=wkStart(TODAY,dia);let c;
+  if(mode==='week')c=ok?{unit:'week',value:S.wk,dia,stepLim:{},max:TODAY,sheetUnit:'range',sheetValue:{a:S.wk,b:addD(S.wk,6)},presetKeys:['sem','sempas','mes','mespas']}
+    :{unit:'week',value:S.wk,dia,stepLim:{},max:ws,presetKeys:['sem','sempas']};
+  else if(mode==='month')c={unit:'month',value:dbYm(S.evp.desde),dia,stepLim:{max:dbYm(TODAY)},max:TODAY,sheetUnit:'range',sheetValue:{a:S.evp.desde,b:S.evp.hasta},presetKeys:['sem','sempas','mes','mespas']};
+  else c={unit:'range',value:{a:S.evp.desde,b:S.evp.hasta},dia,max:TODAY,presetKeys:['sem','sempas','mes','mespas']};
+  c.onPick=evApply;c.title=mode==='week'&&!ok?'Semana de pago':'Periodo';
+  return topBar('Eventuales')+dbBar('ev',c)+(mode==='week'?`<div class="live evpay">${evPayLine(S.wk)}</div>`:'<div class="evgap"></div>');
 }
 function evSumLine(s,info){
   return `<section class="evsum"><span class="big">${fmt(s.big)}</span><span class="rest">${s.rest.map(r=>`<span class="evs${r.c?' '+r.c:''}">${esc(r.t)}</span>`).join(' · ')}</span>${info?`<button type="button" class="evi" data-evinfo aria-label="Cómo se calcula lo pagado">${svgI('info',16)}</button>`:''}</section>`;
 }
-function openEvPeriod(){
-  const o=evOptions(S.evp,S.wk,TODAY,S.config.semana_pago,evOk());
-  sheet('Periodo',`<div class="group"><div class="list">${o.map(x=>`<button type="button" class="cell" data-evpick="${x.k}" aria-pressed="${x.on}"><span class="main t">${x.l}</span>${x.on?svgI('check',18):''}</button>`).join('')}</div></div>`,{closeLabel:'Cerrar'});
-}
-function evMonth(n){const [a,b]=evMonthShift(S.evp,n);if(a>TODAY)return;S.evp={desde:a,hasta:b,data:null,err:'',tk:0};evFetch()}
-function evPick(k){
-  const [a,b]=evPreset(k,TODAY,S.config.semana_pago);
-  if(k==='sem'||k==='sempas'){S.evp=null;setWk(a);return}
-  S.evp={desde:a,hasta:b,data:null,err:'',tk:0};evFetch();
+// Un periodo elegido en la barra / hoja: 'yyyy-mm' = mes · 'yyyy-mm-dd' = semana de pago · {a,b} = rango (si es exactamente una semana de pago o un mes, vuelve a ese modo)
+function evApply(v){
+  const dia=S.config.semana_pago,set=(a,b)=>{S.evp={desde:a,hasta:b,data:null,err:'',tk:0};evFetch()};
+  if(typeof v==='string'&&v.length===7){const r=dbMonthRange(v);if(r[0]>TODAY)return;set(r[0],r[1]);return}
+  if(typeof v==='string'){S.evp=null;setWk(v);return}
+  if(v.a===wkStart(v.a,dia)&&v.b===addD(v.a,6)){S.evp=null;setWk(v.a);return}
+  set(v.a,v.b);
 }
 async function evFetch(){
   const r=S.evp;if(!r)return;const tk=++r.tk;r.err='';r.data=null;let hadC=false;
@@ -3619,7 +3783,7 @@ function openCorr(pre){
     <div class="group"><div class="ghead">Qué pasó (obligatorio)</div>${noteBox('crT','Ej. Falla de la bomba de agua')}</div>
     <div class="group"><div class="list"><div class="field"><label for="crC">Costo</label><input id="crC" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN"></div>
     <div class="cell"><span class="main t">¿Fuera de servicio?</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="Fuera de servicio" data-crfs id="crF"><i></i></button></div>
-    <div class="field"><label for="crD">Desde</label><input id="crD" type="date" value="${TODAY}" max="${TODAY}"></div></div>
+    ${dateField('crD',{label:'Desde',value:TODAY,max:TODAY,title:'Fuera de servicio desde',quick:['hoy','ayer']})}</div>
     <div class="gfoot warnc">Bloquéalo también en FareHarbor para que no se pueda reservar.</div></div>
     <div id="crErr" class="ferr" role="alert" hidden></div>`,
     {ok:saveCorr,disabled:true,input:()=>{$('sheetOk').disabled=!$('crT').value.trim();$('crErr').hidden=true}});
@@ -3648,7 +3812,7 @@ function openCorrDet(aid,cid){
 function openCorrClose(aid,cid){
   const a=mntFind(aid),c=a&&a.correctivos.find(x=>x.id===cid);if(!c)return;
   sheet('Marcar como arreglado',`<div class="group"><div class="ghead">Qué se hizo</div>${noteBox('ccR','Ej. Cambio de bomba')}</div>
-    <div class="group"><div class="list"><div class="field"><label for="ccH">Arreglado el</label><input id="ccH" type="date" value="${TODAY}" min="${esc(c.desde)}" max="${TODAY}"></div>
+    <div class="group"><div class="list">${dateField('ccH',{label:'Arreglado el',value:TODAY,min:c.desde,max:TODAY,title:'Arreglado el',quick:['hoy','ayer']})}
     <div class="field"><label for="ccK">Costo final</label><input id="ccK" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN" value="${c.costo>0?c.costo:''}"></div></div><div id="ccE" class="ferr" role="alert" hidden>Falta el costo</div></div>`,
     {ok:()=>{const k=$('ccK').value.trim();if(!costoOk(k)){$('ccE').hidden=false;$('ccK').focus();return}const p={hasta:$('ccH').value||TODAY,costo:k,resolucion:$('ccR').value.trim()};closeSheet();enqueue('cerrarCorrectivo',[cid,p]);toast('Mantenimiento correctivo cerrado')},okLabel:'Cerrar'});
 }
@@ -3751,7 +3915,7 @@ function openActUp(aid,i){
   const names=((S.act.data||{}).docNombres||[]);
   sheet(dc?'Nueva versión':'Nuevo documento',`<div class="group"><div class="ghead">${esc(a.nombre)}</div><div class="list">
     <div class="field"><label for="auD">Documento</label><input id="auD" list="auDL" maxlength="80" autocomplete="off" ${dc?'readonly':''} value="${esc(au.documento)}" placeholder="Ej. Seguro de Responsabilidad Civil"></div><datalist id="auDL">${names.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
-    <div class="field"><label for="auV">Vence</label><input id="auV" type="date" ${au.noVence?'disabled':''}></div>
+    ${dateField('auV',{label:'Vence',value:'',disabled:au.noVence,title:'Vence',hint:'Toca un día: se elige y se cierra solo.',quick:[{k:'1y',l:'+1 año',v:dbAddYear(TODAY)},{k:'nv',l:'Sin vencimiento',fn:()=>auSetNv(true)}]})}
     <div class="field"><span class="lab">No vence</span><button type="button" class="sw" role="switch" aria-checked="${au.noVence}" aria-label="No vence" data-auswitch="nv"><i></i></button></div>
     </div>
     <div class="tkrow"><label>${svgI('camera',20)}<span id="auFName">Foto o PDF del documento</span><input id="auFile" type="file" accept="image/*,application/pdf" hidden></label></div><div id="auBox"></div>
@@ -3760,6 +3924,7 @@ function openActUp(aid,i){
     {ok:saveActUp,okLabel:'Guardar',disabled:true,input:actUpInput});
   actUpRead();
 }
+function auSetNv(on){if(!au)return;au.noVence=!!on;const sw=document.querySelector('[data-auswitch="nv"]');if(sw)sw.setAttribute('aria-checked',au.noVence);dfDisable('auV',au.noVence);actUpRead()}
 function actUpRead(){
   if(!au)return;const d=$('auD'),v=$('auV');if(!d)return;
   au.documento=d.value;au.vence=v&&!v.disabled?v.value:'';
@@ -3892,7 +4057,7 @@ function rmEnter(){S.rm=S.rm||{mes:'',data:null,err:'',tk:0};rmFetch()}
 // ===== Gasolina (solo admin) =====
 
 async function gasFetch(){
-  const g=S.gas,tk=++g.tk,m=gasMonths(TODAY,6).find(x=>x.k===g.mes)||gasMonths(TODAY,6)[0];g.err='';g.data=null;let hadC=false;
+  const g=S.gas,tk=++g.tk,mk=g.mes&&g.mes>=dbMonthShift(dbYm(TODAY),-11)&&g.mes<=dbYm(TODAY)?g.mes:dbYm(TODAY),mr=dbMonthRange(mk),m={desde:mr[0],hasta:mr[1]};g.err='';g.data=null;let hadC=false;
   const ra=[m.desde,m.hasta],c0=rcGet('gasolinaReport',ra);if(c0){g.data=c0.d;hadC=true}
   render();
   try{const d=await srvC('gasolinaReport',ra);if(tk!==g.tk)return;g.data=d}
@@ -4048,7 +4213,7 @@ tperson(name){
 },
 incs(){
   const l=S.incs||[],ms=incMeses(l,TODAY),mes=S.incMes&&ms.indexOf(S.incMes)>=0?S.incMes:ms[0],g=incGrupos(l,mes);
-  let h=topBar('Incidencias',{back:'Más',backTo:'mas'})+`<div class="chips sm" role="group" aria-label="Mes">${ms.map(m=>`<button type="button" class="chip" data-incmes="${m}" aria-pressed="${m===mes}">${mesLabel(m)}</button>`).join('')}</div>`;
+  let h=topBar('Incidencias',{back:'Más',backTo:'mas'})+dbBar('inc',{unit:'month',value:mes,min:ms[ms.length-1],max:dbYm(TODAY),onPick:v=>{S.incMes=v;render()}});
   if(!g.length)return h+'<div class="empty">Sin incidencias este mes.</div>';
   return h+`<div class="group"><div class="ghead">Por persona</div><div class="list">${g.map(x=>`<button type="button" class="cell" data-incp="${esc(x.persona||'~')}"><span class="main"><span class="t">${esc(x.persona||'Sin asignar')}</span><div class="s">${x.items.length} ${x.items.length===1?'incidencia':'incidencias'}${x.persona?'':' · sin persona'}</div></span>${x.cobrar>0?`<span class="v">${fmt0(x.cobrar)} por cobrar</span>`:''}${chev}</button>`).join('')}</div></div>`;
 },
@@ -4120,7 +4285,7 @@ function openTarea(persona){
   sheet('Nueva tarea',`<div class="group"><div class="list"><div class="field"><label for="tnN">¿Qué hay que hacer?</label><input id="tnN" maxlength="120" autocomplete="off" placeholder="Ej. Pedir cotización"></div></div></div>
   ${pp.length>1?`<div class="group"><div class="ghead" id="tnPL">Para</div><div class="chips nip" role="group" aria-labelledby="tnPL" id="tnPC">${pp.map(n=>chip('data-tnp',n,n===S.user?n+' (yo)':n,lowC(n)===lowC(tn.persona))).join('')}</div></div>`:''}
   <div class="group" id="tnCw"><div class="ghead" id="tnWL">Cuándo</div><div class="chips nip" role="group" aria-labelledby="tnWL" id="tnWC">${[['hoy','Hoy'],['manana','Mañana'],['semana','Esta semana'],['fecha','Fecha…']].map(([k,l])=>chip('data-tnw',k,l,tn.cuando===k)).join('')}</div>
-    <div class="list" id="tnVr" hidden style="margin-top:8px"><div class="field"><label for="tnV">Fecha</label><input id="tnV" type="date" min="${TODAY}"></div></div></div>
+    <div class="list" id="tnVr" hidden style="margin-top:8px">${dateField('tnV',{label:'Fecha',value:'',min:TODAY,title:'Fecha de la tarea',quick:['hoy','manana']})}</div></div>
   ${tn.puede?`<div class="group" id="tnRl"><button type="button" class="link tnlnk" data-tnresp>Es una responsabilidad que se repite</button></div>
   <div class="group" id="tnRb" hidden><div class="ghead">Repetir</div><div class="list"><div class="field"><label for="tnR">Cada</label><select id="tnR">${[['diario','Día'],['semanal','Semana'],['mensual','Mes']].map(([k,l])=>opt(k,l,k===tn.rep)).join('')}</select></div>
     <div class="field" id="tnDr" hidden><label for="tnD">Día</label><select id="tnD">${['lunes','martes','miercoles','jueves','viernes','sabado','domingo'].map((k,i)=>opt(k,DOW_PL[i],k==='domingo')).join('')}</select></div>
@@ -4239,7 +4404,7 @@ function render(){
 // ==HIST-BEGIN== Round 26: botón atrás del teléfono = botón ‹ (History API). Sin hash ni URL nueva: no toca el Apps Script ni el service worker.
 // Cada vista de detalle y cada hoja empujan UNA entrada (pushState); cambiar de pestaña NO apila (se vuelve a la base con history.go).
 // Las operaciones sobre el historial van en cola: un back() espera su popstate antes de la siguiente (closeSheet + render seguidos no se pisan).
-let hd=0,hLoc='',shOpen=false,hQ=[],hBusy=false,hTimer=0,inPop=false,hSwp=false;
+let hd=0,hLoc='',shOpen=false,pkOpen=false,hQ=[],hBusy=false,hTimer=0,inPop=false,hSwp=false;
 const histLoc=()=>stackView?stackView.name+':'+(stackView.arg===undefined||stackView.arg===null?'':stackView.arg):'';
 function hRun(){
   while(!hBusy&&hQ.length){
@@ -4271,7 +4436,8 @@ function histPop(){
   hd=n;
   inPop=true;
   try{
-    if(shOpen){shOpen=false;closeSheet()}                          // 1) cierra la hoja abierta
+    if(pkOpen){pkOpen=false;dsPopClose()}      // 0) ronda 94: selector de fecha abierto sobre un formulario: cierra solo ese
+    else if(shOpen){shOpen=false;closeSheet()}                      // 1) cierra la hoja abierta
     else{const bk=document.querySelector('#app .back');if(bk)goBack(bk)} // 2) si no, sube un nivel como ‹ (con restore de scroll)
   }finally{inPop=false}
 }
@@ -4358,10 +4524,6 @@ async function notifGo(id){
 // Cambiar de día o semana nunca espera al servidor: se pinta ya y, si falta rango, llega en segundo plano
 function setDate(d){S.date=d;const p=(d<S.win.from||d>S.win.to)?ensureRange(d,d):null;render();if(p)p.then(softRender)}
 function setWk(ws){S.wk=ws;const p=(ws<S.win.from||addD(ws,6)>S.win.to)?ensureRange(ws,addD(ws,6)):null;render();if(p)p.then(softRender)}
-async function calMonth(){
-  const a=cal.y+'-'+String(cal.m+1).padStart(2,'0')+'-01',b=cal.y+'-'+String(cal.m+1).padStart(2,'0')+'-'+String(new Date(cal.y,cal.m+1,0).getDate()).padStart(2,'0');
-  openCal();if(a<S.win.from||b>S.win.to)ensureRange(a,b).then(()=>{if($('sheetRoot').querySelector('.cal'))openCal();else softRender()});
-}
 document.addEventListener('focusout',()=>setTimeout(flushRender,0));
 document.addEventListener('input',e=>{
   if(e.target.matches&&e.target.matches('[data-cfgq]')){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#cfgList [data-q]').forEach(b=>{b.hidden=!!q&&b.dataset.q.indexOf(q)<0});return}
@@ -4391,6 +4553,12 @@ document.addEventListener('click',e=>{
   const t=e.target,on=s=>t.closest(s);
   if(on('a[href]'))return; // enlaces a FareHarbor: los abre el navegador (pestaña nueva)
   const swb=on('[data-sw]');if(swb){if(!swb.disabled)swipeGo(swb.dataset.sw);return} // ronda 39: ‹ n/N › del detalle y de la hoja de reserva
+  // Selector de fechas (ronda 94): barra, hoja y campo
+  const dbs=on('[data-dbs]');if(dbs){dbStepGo(dbs.dataset.dbs,+dbs.dataset.dbn);return}
+  const dbo=on('[data-dbo]');if(dbo){dsOpen(dbo.dataset.dbo);return}
+  const dbh=on('[data-dbh]');if(dbh){dbHoyGo(dbh.dataset.dbh);return}
+  const dfl=on('[data-dfield]');if(dfl){dfOpen(dfl.dataset.dfield);return}
+  if(dsClick(on,t))return;
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
@@ -4404,7 +4572,7 @@ document.addEventListener('click',e=>{
     const ajd=on('[data-ajncd]');if(ajd){ajncDecide(ajd.dataset.ajncd);return}
     const ccl=on('[data-corrclose]');if(ccl){const x=ccl.dataset.corrclose.split('|');closeSheet();openCorrClose(x[0],x[1]);return}
     const cna=on('[data-corranul]');if(cna){const x=cna.dataset.corranul.split('|');closeSheet();openCorrAnul(x[0],x[1]);return}
-    const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv'){au.noVence=!au.noVence;asw2.setAttribute('aria-checked',au.noVence);const v=$('auV');if(v)v.disabled=au.noVence}else{}actUpRead();return}
+    const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv')auSetNv(!au.noVence);actUpRead();return}
     if(on('[data-auxrm]')&&au){au.file='';au.fname='';const f=$('auFile');if(f)f.value='';$('auBox').innerHTML='';$('auFName').textContent='Foto o PDF del documento';return}
     const ama=on('[data-aemadd]');if(ama&&ae){aeMotRead();if(ae.motores.length<4){ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw()}return}
     const amr=on('[data-aemrm]');if(amr&&ae){aeMotRead();ae.motores.splice(+amr.dataset.aemrm,1);if(!ae.motores.length)ae.motores.push({modelo:'',serie:'',tipo:''});aeMotDraw();return}
@@ -4438,10 +4606,6 @@ document.addEventListener('click',e=>{
     const ct=on('[data-ctl]');if(ct&&!pe.ro){pe.ctl=!pe.ctl;ct.setAttribute('aria-checked',pe.ctl);
       document.querySelectorAll('[data-only="stock"]').forEach(x=>x.hidden=!pe.ctl);
       $('ctlHint').textContent=(pe.ctl?'Se guarda en bodega y se descuenta con la bitácora.':'Se paga al usarlo y no se guarda en bodega. Solo se registra el costo.')+(pe.id?' Los productos inactivos no aparecen en el stock ni en las compras.':'');return}
-    const sd2=on('[data-scd]');if(sd2&&sc){Object.assign(sc,srPick(sc,sd2.dataset.scd));paintSrCal();return}
-    const sn=on('[data-scnav]');if(sn&&sc){sc.m+=+sn.dataset.scnav;if(sc.m<0){sc.m=11;sc.y--}if(sc.m>11){sc.m=0;sc.y++}paintSrCal();return}
-    if(on('[data-scok]')){srApply();return}
-    const ep=on('[data-evpick]');if(ep){closeSheet();if(ep.dataset.evpick==='fechas')openSrCal('ev');else evPick(ep.dataset.evpick);return}
     const asg=on('[data-ajsg]');if(asg&&aj){aj.sign=+asg.dataset.ajsg;document.querySelectorAll('[data-ajsg]').forEach(b=>b.setAttribute('aria-pressed',b===asg));return}
     const ban=on('[data-ajan]');if(ban){const a=ban.dataset.ajan.split('|');closeSheet();ajAnular(a[0],a[1]);return}
     const rba=on('[data-rban]');if(rba){const a=rba.dataset.rban.split('|');closeSheet();rbAnular(a[0],a[1]);return}
@@ -4450,14 +4614,12 @@ document.addEventListener('click',e=>{
     const cca=on('[data-ccact]');if(cca&&cc){cc.activo=!cc.activo;cca.setAttribute('aria-checked',cc.activo);return}
     const upu=on('[data-upue]');if(upu&&uu&&!upu.disabled){uu.puesto=upu.dataset.upue;document.querySelectorAll('[data-upue]').forEach(b=>b.setAttribute('aria-pressed',b===upu));return}
     const tnp=on('[data-tnp]');if(tnp&&tn){tn.persona=tnp.dataset.tnp;document.querySelectorAll('[data-tnp]').forEach(b=>b.setAttribute('aria-pressed',b===tnp));return}
-    const tnw=on('[data-tnw]');if(tnw&&tn){tn.cuando=tnw.dataset.tnw;document.querySelectorAll('[data-tnw]').forEach(b=>b.setAttribute('aria-pressed',b===tnw));tareaInput({target:tnw});if(tn.cuando==='fecha'&&$('tnV'))$('tnV').focus();return}
+    const tnw=on('[data-tnw]');if(tnw&&tn){tn.cuando=tnw.dataset.tnw;document.querySelectorAll('[data-tnw]').forEach(b=>b.setAttribute('aria-pressed',b===tnw));tareaInput({target:tnw});if(tn.cuando==='fecha'&&$('tnV')&&!$('tnV').value)dfOpen('tnV');return}
     const tnr=on('[data-tnresp]');if(tnr&&tn){tn.resp=true;$('tnRl').hidden=true;$('tnRb').hidden=false;$('tnCw').hidden=true;tareaInput({target:tnr});return}
     const nip1=on('[data-nip]');if(nip1&&(ni||nip)){const L=ni?ni.personas:nip.sel,n=nip1.dataset.nip,i=L.indexOf(n);if(i>=0)L.splice(i,1);else L.push(n);nip1.setAttribute('aria-pressed',i<0);return}
     if(on('[data-nirm]')&&ni){ni.img='';ni.imgName='';const f=$('niFile');if(f)f.value='';incImgDraw();return}
     const ua=on('[data-uact]');if(ua&&uu&&!ua.disabled){uu.activo=!uu.activo;ua.setAttribute('aria-checked',uu.activo);return}
     if(on('[data-upin]')&&uu){$('uPinBox').hidden=false;$('uPinRow').hidden=true;$('uPin').focus();return}
-    const cn=on('[data-calnav]');if(cn){cal.m+=+cn.dataset.calnav;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}calMonth();return}
-    const cd=on('[data-calday]');if(cd){S.date=cd.dataset.calday;stackView=null;tab='op';closeSheet();render();goTop();return}
     const ceb=on('[data-ce]');if(ceb&&ce){const x=ceb.dataset.ce,i=x.indexOf(':'),g=x.slice(0,i),val=x.slice(i+1);
       if(g==='fld'){const k=ce.v.fld.indexOf(val);if(k>=0)ce.v.fld.splice(k,1);else ce.v.fld.push(val)}else if(g==='av'){const k=ce.av.findIndex(n=>cfgNorm(n)===cfgNorm(val));if(k>=0)ce.av.splice(k,1);else ce.av.push(val);ce.v.valor=ce.av.join(', ')}else ce.v[g]=val;
       ceDirty();return}
@@ -4468,19 +4630,13 @@ document.addEventListener('click',e=>{
     const tt=on('[data-tt]');if(tt){if(can('config')){(async()=>{const r=await act('saveTourBarco',[tt.dataset.ttn,tt.dataset.tt]);if(r){closeSheet();render();toast('Tipo de barco guardado')}})()}return}
     return;
   }
-  if(on('[data-srcal]')&&S.sr){openSrCal();return}
-  if(on('[data-evpill]')){openEvPeriod();return}
-  const em=on('[data-evm]');if(em){evMonth(+em.dataset.evm);return}
   if(on('[data-evinfo]')){toast(EV_INFO,'',8000);return}
-  const evb=on('[data-evp]');if(evb){evPick(evb.dataset.evp);return}
   if(on('[data-evgo]')){evFetch();return}
   if(on('[data-usersgo]')){usersFetch();return}
   if(on('[data-useradd]')){userSheet(null);return}
   const usr=on('[data-user]');if(usr){userSheet((S.users||[]).find(x=>x.nombre===usr.dataset.user)||null);return}
-  const rms=on('[data-rmmes]');if(rms&&S.rm){rmFetch(rms.dataset.rmmes);return}
   if(on('[data-rmgo]')&&S.rm){rmFetch();return}
   const rmw=on('[data-rmsem]');if(rmw){S.repFrom='mes';stackView={name:'reporte'};render();goTop();rpEnter(rmw.dataset.rmsem);return}
-  const rs=on('[data-rpsem]');if(rs&&S.rep){rpFetch(rs.dataset.rpsem);return}
   if(on('[data-rpgo]')&&S.rep){rpFetch();return}
   if(on('[data-rpver]')&&S.rep){S.rep.ver=!S.rep.ver;render();return}
   const ro=on('[data-rpopen]');if(ro&&S.rep){S.rep.open=S.rep.open||{};S.rep.open[ro.dataset.rpopen]=!S.rep.open[ro.dataset.rpopen];const y=window.scrollY;render();window.scrollTo(0,y);return}
@@ -4491,12 +4647,9 @@ document.addEventListener('click',e=>{
   const rr=on('[data-rpreabrir]');if(rr&&S.rep){const m=prompt('Motivo para reabrir la semana');if(m&&m.trim())rpAct('reabrirReporte',[rr.dataset.rpreabrir,m.trim()],'Reabriendo…');return}
   if(on('[data-rpprint]')){window.print();return}
   if(on('[data-nomina]')){printNomina();return}
-  const es=on('[data-estsem]');if(es&&S.est){S.est.sem=es.dataset.estsem;render();return}
   if(on('[data-estgo]')&&S.est){estFetch();return}
   const ec=on('[data-estcerrar]');if(ec&&S.est){estClose(ec.dataset.estcerrar);return}
-  const gm=on('[data-gasmes]');if(gm&&S.gas){S.gas.mes=gm.dataset.gasmes;gasFetch();return}
   if(on('[data-gasgo]')&&S.gas){gasFetch();return}
-  const sp=on('[data-srp]');if(sp&&S.sr){const [a,b]=srPreset(sp.dataset.srp);S.sr.desde=a;S.sr.hasta=b;srFetch();return}
   if(on('[data-srgo]')){srFetch();return}
   if(on('[data-srshare]')){srShare();return}
   if(on('[data-srcsv]')){srCsv();return}
@@ -4512,7 +4665,6 @@ document.addEventListener('click',e=>{
   if(on('[data-incgen]')){openInc('');return}
   const inw=on('[data-incnew]');if(inw){openInc(inw.dataset.incnew);return}
   const inc1=on('[data-inc]');if(inc1){incOpen(inc1.dataset.inc,stackView&&stackView.name==='incp'?'incp|'+stackView.arg:stackView&&stackView.name==='dep'?'dep|'+stackView.arg:'incs');return}
-  const imes=on('[data-incmes]');if(imes){S.incMes=imes.dataset.incmes;render();return}
   const ip1=on('[data-incp]');if(ip1){stackView={name:'incp',arg:ip1.dataset.incp};render();goTop();return}
   const idp=on('[data-incdep]');if(idp){const a=idp.dataset.incdep.split('|');openDepFrom(a[0],a[1]);return}
   const ipe=on('[data-incpers]');if(ipe){openIncPers(ipe.dataset.incpers);return}
@@ -4562,10 +4714,7 @@ document.addEventListener('click',e=>{
   if(on('[data-bell]')){openNotifs();return}
   if(on('[data-fopen]')){S.fopen=!S.fopen;render();return}
   const fl=on('[data-filter]');if(fl){S.filter=depFilter(fl.dataset.filter).key;S.fopen=false;try{localStorage.setItem('adv_ops_depfilter',S.filter)}catch(e){}render();goList();return}
-  if(on('[data-today]')){setDate(TODAY);return}
   const bx=on('[data-bitx]');if(bx){bitOpen=bitOpen===bx.dataset.bitx?null:bx.dataset.bitx;render();return}
-  const dy=on('[data-day]');if(dy){setDate(addD(S.date,+dy.dataset.day));return}
-  if(on('[data-cal]')){cal={y:pd(S.date).getFullYear(),m:pd(S.date).getMonth()};calMonth();return}
   const rv2=on('[data-rev]');if(rv2){doRev(rv2.dataset.rev);return}
   const bkr=on('[data-bk]');if(bkr){const a=bkr.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const ajd=on('[data-ajd]');if(ajd){const a=ajd.dataset.ajd.split('|');openAjS(a[0],a[1]);return}
@@ -4578,7 +4727,6 @@ document.addEventListener('click',e=>{
   const shr=on('[data-share]');if(shr){shareSlip(shr.dataset.share);return}
   const cis=on('[data-cisheet]');if(cis){openCiSheet(cis.dataset.cisheet);return}
   const dp=on('[data-dep]');if(dp){S.depFrom='';stackView={name:'dep',arg:dp.dataset.dep};render();goTop();return}
-  const wk=on('[data-wk]');if(wk){setWk(addD(S.wk,7*(+wk.dataset.wk)));return}
   const pe2=on('[data-person]');if(pe2){stackView={name:'person',arg:pe2.dataset.person};render();goTop();return}
   const py=on('[data-pay]');if(py){doPaid(py.dataset.pay);return}
   const rt=on('[data-rate]');if(rt){openRate(rt.dataset.rate);return}

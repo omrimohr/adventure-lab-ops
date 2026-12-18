@@ -139,7 +139,7 @@ test('addCompra stores Barco + Tipo mantenimiento in the END columns (and groupC
 
 // ---------- close gate: same warnings as the ⚠ count ----------
 const pm = html.match(/\/\/ ==PURE-BEGIN==[\s\S]*?\/\/ ==PURE-END==/)[0];
-const U = vm.runInNewContext(pm + '\n({depAlertN,depAlerts,rpPct,rpVal,rpVs,rpBanner,rpWhyNot,rpMantTxt,rpVarTxt,rpWeekChip,rpWarn})', { document: {}, window: {} });
+const U = vm.runInNewContext(pm + '\n({depAlertN,depAlerts,rpPct,rpVal,rpVs,rpBanner,rpWhyNot,rpMantTxt,rpVarTxt,rpWarn})', { document: {}, window: {} });
 test('depAvisos_ (server) = depAlertN (client) on the same departures', () => {
   const base = RF.week(L, 1);
   const variants = [{}, { alerts: 'No show: 1' }, { alerts: 'No show: 1', rev: null }, { res: [] }, { res: [], resKnown: false }, { bit: 'Falta salida', date: '2026-12-01', time: '09:00', end: '2026-12-01 12:00' },
@@ -244,7 +244,6 @@ test('client helpers: rpPct / rpVal / rpVs / rpBanner / rpWhyNot / rpVarTxt', ()
   assert.strictEqual(U.rpBanner({ n: 0, conteo: { falta: true, texto: 'Falta el conteo de stock del domingo' } }), 'No se puede cerrar: Falta el conteo de stock del domingo');
   assert.ok(/domingo/.test(U.rpWhyNot({ terminada: false })) && U.rpWhyNot({ terminada: true, gate: { n: 0, conteo: { falta: false } } }) === '');
   assert.strictEqual(U.rpVarTxt([{ label: 'Costo %', d: 8.3 }, { label: 'Gasolina', d: -12 }]), 'Costo % +8.3% · Gasolina −12%');
-  assert.strictEqual(U.rpWeekChip({ lunes: 'a', label: 'sem 30 nov' }, 'a'), 'Esta semana'); assert.strictEqual(U.rpWeekChip({ lunes: 'b', label: 'sem 23 nov' }, 'a'), '23 nov');
   assert.ok(U.rpWarn({ dAvg: 7 }, 5) && !U.rpWarn({ dAvg: 4 }, 5) && !U.rpWarn({ dAvg: null }, 5));
 });
 test('rptConteo_: the count of the week\'s Sunday is required once it is due; next week\'s count does not satisfy it; not required before', () => {
@@ -265,7 +264,7 @@ test('layout v2: one screen, tiles, tables, banner, Cerrar semana (one filled bu
   assert.ok(/class="cp-\$\{costCls\(v\)/.test(v), 'cost % coloured with costCls');
   ['Flota propia', 'Barco externo', 'Por producto', 'Compartidos', 'Privados', 'Costos de tours', 'Estimado vs real', 'Rentas y day pass', 'Variaciones &gt;', 'Reunión', 'Cerrar semana', 'Reabrir', 'Total empresa:'].forEach(t => assert.ok(v.indexOf(t) >= 0, t));
   assert.ok(/'c_tripulacion','c_bebidas','c_gasolina','c_renta','c_transporte','c_fcd','c_ajo'/.test(v) && /!c\|\|!c\.v\?''/.test(v), 'cost rows hidden when 0');
-  assert.ok(/table\.rt\{width:100%;table-layout:fixed/.test(html) && /\.chips\.rpchips\{flex-wrap:nowrap;overflow-x:auto/.test(html));
+  assert.ok(/table\.rt\{width:100%;table-layout:fixed/.test(html) && /\.db \.bar\{flex:1;min-width:0;height:44px;display:flex/.test(html) && /dbBar\('rp'/.test(html), 'week bar (round 94) replaces the scrolling chip row');
   assert.ok(!/rpCmp|vs ant\./.test(v), 'only one comparison (vs 4-week average)');
   assert.ok(/rpbody|hidden/.test(v) && /data-rpopen="\$\{k\}"/.test(v), 'Privados collapsible, collapsed by default');
 });
