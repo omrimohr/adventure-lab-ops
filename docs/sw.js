@@ -2,8 +2,8 @@
 // IMPORTANT: bump CACHE on EVERY change under docs/ (index.html, manifest, icons). A new CACHE string makes sw.js differ → the phone installs it,
 // downloads the fresh shell, deletes old caches, and the page reloads once.
 // Round 93: the shell is fetched with a ?v=<CACHE> query (past the browser AND GitHub's CDN cache) and stored under its plain URL;
-// activate only deletes OUR old caches (al-ops-*), never the sellers' app cache (al-vend-*).
-const CACHE = 'al-ops-v87';
+// activate only deletes OUR old SHELL caches (al-ops-v<N>), never the sellers' app cache (al-vend-*) nor the document files cache (al-ops-docs, round 95: opened Activos documents, kept across version bumps).
+const CACHE = 'al-ops-v88';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -14,7 +14,7 @@ self.addEventListener('install', e => {
     })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('al-ops-') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^al-ops-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);

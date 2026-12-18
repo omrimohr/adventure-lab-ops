@@ -297,9 +297,9 @@ function actEnsureTabs_(ss) {
 }
 /** Reads the three tabs if they exist (never creates them). */
 function actRead_(ss) {
-  const has = sheetByName_(ss, ACT_TAB);
+  const has = tabHas_(ss, ACT_TAB);
   if (!has) return { assets: [], vers: [], log: [], corr: [], existe: false };
-  const rd = (n, h) => sheetByName_(ss, n) ? readTab_(ss, n, h) : [];
+  const rd = (n, h) => tabHas_(ss, n) ? readTab_(ss, n, h) : [];
   return { assets: actFromRows_(rd(ACT_TAB, ACT_HEADERS)), vers: actVersFromRows_(rd(DOCA_TAB, DOCA_HEADERS)), log: [], corr: corrFromRows_(rd(CORR_TAB, CORR_HEADERS)), existe: true };
 }
 /** Round 75 migration (guard MIG_R75_ACT, from rebuildPrep_): imports the Monday board. Idempotent by Monday ID (a rerun after a crash adds only what is missing). */

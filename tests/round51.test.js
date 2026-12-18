@@ -153,7 +153,7 @@ test('round 51: wiring — DATA_VER is bumped at every write site', () => {
   const fin = body(code, 'finCierre_'); assert.ok(fin.indexOf("setProperty('FIN_AT'") < fin.indexOf('bumpDataVer_()')); // round 78: bookkeeping moved to the end of the cycle
   // getData: cached part is keyed by DATA_VER + window + Cancún day; nocache flag; per-user and clock parts are outside the cache
   const gd = body(app, 'getData'); assert.ok(/gdKey_\(sist\.DATA_VER, desde, hasta, today\)/.test(gd) && /opts\.nocache/.test(gd));
-  const shared = body(app, 'gdShared_'); ['saludAlerts_(', 'conteoEstado_(', 'conteoAvisos_(', 'feedbackFromRows_(', 'conceptosFromRows_(', 'sistemaInfo_(', 'Date.now()', 'new Date()'].forEach(x => assert.ok(shared.indexOf(x) < 0, 'not in the shared part: ' + x));
+  const shared = body(app, 'gdSharedBody_'); ['saludAlerts_(', 'conteoEstado_(', 'conteoAvisos_(', 'feedbackFromRows_(', 'conceptosFromRows_(', 'sistemaInfo_(', 'Date.now()', 'new Date()'].forEach(x => assert.ok(shared.indexOf(x) < 0, 'not in the shared part: ' + x));
   ['saludAlerts_(', 'conteoEstado_(', 'conteoAvisos_(', 'feedbackFromRows_(', 'conceptosFromRows_('].forEach(x => assert.ok(gd.indexOf(x) >= 0, 'per request: ' + x));
 });
 

@@ -9,6 +9,6 @@ test('version check fetches sw.js past every cache and compares with APP_VER', (
 });
 test('sw install busts the CDN, activate keeps the sellers cache, fetch skips vendedores and sw.js', () => {
   assert.ok(/'v=' \+ CACHE/.test(sw) && /c\.put\(new Request\(u\), r\)/.test(sw));
-  assert.ok(/k\.indexOf\('al-ops-'\) === 0 && k !== CACHE/.test(sw));
+  assert.ok(/\/\^al-ops-v\\d\+\$\/\.test\(k\) && k !== CACHE/.test(sw)); // round 95: only shell caches (al-ops-v<N>); al-ops-docs and al-vend-* survive
   assert.ok(/vendedores/.test(sw) && /sw\\\\\.js/.test(sw) || /sw\\\.js/.test(sw));
 });

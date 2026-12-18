@@ -360,9 +360,17 @@ function onOpen() {
     .addItem('Actualizar Control días', 'rebuildControl')
     .addItem('Actualizar stock, eventuales y costos', 'rebuildFinanzas')
     .addItem('Importar archivos de Activos desde Monday', 'importarArchivosMondayMenu')
+    .addItem('Verificar lectura por lotes (Sheets)', 'verificarLecturaBatchMenu')
     .addToUi();
 }
 
+/** Round 95: menu / editor. Running it once from the editor is also what asks for the new Sheets permission. */
+function verificarLecturaBatchMenu() {
+  const r = gdbVerify_(SpreadsheetApp.getActiveSpreadsheet());
+  const txt = r.err ? 'No se pudo leer por lotes: ' + r.err : r.ok.length + ' hojas por lotes' + (Object.keys(r.bad).length ? '. Con diferencias (se leen como antes): ' + Object.keys(r.bad).join(', ') : '. Todo coincide.');
+  try { SpreadsheetApp.getUi().alert(txt); } catch (e) { Logger.log(txt); }
+  return r;
+}
 /** Run once after deploying (menu or editor): creates + seeds the mapping tabs from Raw, then rebuilds. Idempotent. */
 function prepararMapeos() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -2441,8 +2449,8 @@ function migrateMantProducto20261201_(ss) {
   props.setProperty('MIG_R38_MNT', '1');
 }
 function loadEstimados_(ss) {
-  const sh = sheetByName_(ss, EST_TAB); if (!sh || sh.getLastRow() < 2) return [];
-  return estRowsFrom_(readTab_(ss, EST_TAB, EST_HEADERS));
+  if (!tabHas_(ss, EST_TAB)) return [];
+  return estRowsFrom_(readTab_(ss, EST_TAB, EST_HEADERS)); // readTab_ answers [] for a tab with no data rows
 }
 /** Sheets: rewrites the Estimados tab (only Round 37 code touches it; rebuilds never clear it). Text format keeps the Monday dates as text. */
 function saveEstimados_(ss, list) {
@@ -3574,6 +3582,8 @@ function seedTab_(ss, name, headers, seed) {
   return sh;
 }
 function readTab_(ss, name, headers) {
+  const pre = GD_PRE_; // round 95: getData's shared part reads its tabs in ONE batchGet (verified tabs only); same rows, copied so callers can mutate them
+  if (pre && pre.rows[name] && pre.w[name] === headers.length) return pre.rows[name].map(r => r.slice());
   const sh = sheet_(ss, name, headers);
   if (sh.getLastRow() < 2) return [];
   // a calculated tab written before a column was appended is narrower than `headers` until the next rebuild: read what exists and pad
@@ -3581,6 +3591,126 @@ function readTab_(ss, name, headers) {
   const v = sh.getRange(2, 1, sh.getLastRow() - 1, w).getValues();
   if (w < headers.length) v.forEach(r => { while (r.length < headers.length) r.push(''); });
   return v;
+}
+// ---------------- Round 95: getData reads its tabs in ONE batchGet (Advanced Sheets service), verified against getValues ----------------
+/** While getData's shared part runs: {rows: {tab: rows}, w: {tab: width}, exists: {tab: true}}. null otherwise (writers and rebuilds never see it). */
+var GD_PRE_ = null;
+const GDB_VER_ = 'r95';
+const GDB_DATE_RE_ = /^(fecha|hora|inicio|fin|creada|creado|registrado|actualizado|calculado|visto|visto primero|vence|subido|cerrado|último evento|semana|semana \(inicio\)|configurado|autorizado|desde|hasta|resuelta|hecha|periodo)$|^fecha[ \/]|\(hora\)$|\(fecha\)$/i;
+/** Pure: indexes of the columns that may hold dates / times (getValues returns Date there; the API returns serial numbers) */
+function gdbDateCols_(headers) { const o = {}; (headers || []).forEach((h, i) => { if (GDB_DATE_RE_.test(String(h || '').trim())) o[i] = true; }); return o; }
+/** Pure: Sheets serial number (days since 1899-12-30, spreadsheet time zone wall clock) → the Date getValues returns (same instant: wall clock in the script time zone, also for time-only 1899 cells) */
+function gdbSerialToDate_(n) {
+  const days = Math.floor(n), ms = Math.round((n - days) * 86400000);
+  const w = new Date(Date.UTC(1899, 11, 30) + days * 86400000 + ms);
+  return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds(), w.getUTCMilliseconds());
+}
+/** Pure: 1-based column number → letters */
+function gdbColLetter_(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+/** Pure: API rows (UNFORMATTED_VALUE + SERIAL_NUMBER) → rows exactly as readTab_ returns them (padded to `w`, serial numbers of date columns → Date) */
+function gdbRows_(values, w, dateCols) {
+  return (values || []).map(r => { const o = new Array(w); for (let j = 0; j < w; j++) { const v = r && r[j]; o[j] = v === undefined || v === null ? '' : (dateCols[j] && typeof v === 'number' ? gdbSerialToDate_(v) : v); } return o; });
+}
+/** Pure: the tabs getData's shared part reads, with the width each readTab_ call uses → [{name, w, h}] (h = a headers array of that width) */
+function gdbSpecs_() {
+  const pad = (h, n) => { const a = h.slice(); while (a.length < n) a.push(''); return a; };
+  return [
+    ['Salidas', SAL_HEADERS], ['Config', CONFIG_HEADERS], ['Productos', pad(PROD_HEADERS, 13)], ['Compras', COMPRA_HEADERS], ['Ajustes', AJUSTE_HEADERS], ['Bitácora', BIT_HEADERS],
+    ['Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR])], ['Estimados', EST_HEADERS], ['Reservas', RES_HEADERS], ['Externos', EXT_HEADERS], [AJS_TAB, AJS_HEADERS],
+    ['Tripulación', CREW_HEADERS], ['Eventuales', EV_HEADERS], ['Costos salida', COSTO_HEADERS], ['Revisiones', REV_HEADERS], [RENTAS_TAB, RENTAS_HEADERS], ['Pagos', PAGO_HEADERS],
+    ['Resumen semanal', RESUMEN_HEADERS], ['Control días', CTRL_HEADERS], ['Comida empleado', COMIDA_HEADERS], [CONC_TAB, CONC_HEADERS], ['Feedback', FEEDBACK_HEADERS], [CONTEOS_TAB, CONTEOS_HEADERS],
+    ['Tarifas', TAR_HEADERS], ['Permisos', PERM_HEADERS], [CT_TAB, CT_HEADERS], [CF_TAB, CF_HEADERS], [ROL_TAB, ROL_HEADERS], [RECURSOS_TAB, RECURSOS_HEADERS], [AFIL_TAB, AFIL_HEADERS],
+    [ACT_TAB, ACT_HEADERS], [DOCA_TAB, DOCA_HEADERS], [CORR_TAB, CORR_HEADERS]
+  ].map(x => ({ name: x[0], w: x[1].length, h: x[1] }));
+}
+/** Sheets: one batchGet for the given specs (tabs that exist). → {name: rows}; throws when the service is missing / fails (the caller falls back to per-tab reads). */
+function gdbFetch_(ss, specs) {
+  if (typeof Sheets === 'undefined' || !Sheets || !Sheets.Spreadsheets) throw new Error('Servicio Sheets no disponible');
+  if (!specs.length) return {};
+  const res = Sheets.Spreadsheets.Values.batchGet(ss.getId(), {
+    ranges: specs.map(s => "'" + s.name.replace(/'/g, "''") + "'!A2:" + gdbColLetter_(s.w)), valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
+  const vr = (res && res.valueRanges) || [], out = {};
+  if (vr.length !== specs.length) throw new Error('batchGet: respuesta incompleta');
+  specs.forEach((s, i) => { out[s.name] = gdbRows_(vr[i].values, s.w, gdbDateCols_(s.h)); });
+  return out;
+}
+/** Pure: first difference between two row sets as text, or '' when equal (Dates compare to the millisecond) */
+function gdbDiff_(a, b, h) {
+  if (a.length !== b.length) return 'filas ' + a.length + ' vs ' + b.length;
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < Math.max(a[i].length, b[i].length); j++) {
+    const x = a[i][j], y = b[i][j], dx = x instanceof Date, dy = y instanceof Date;
+    if (dx || dy) { if (!(dx && dy && Math.abs(x.getTime() - y.getTime()) <= 1)) return 'fila ' + (i + 2) + ' col ' + (j + 1) + ' (' + ((h || [])[j] || '') + '): ' + (dx ? 'fecha' : typeof x) + ' vs ' + (dy ? 'fecha' : typeof y); continue; }
+    if (x !== y) return 'fila ' + (i + 2) + ' col ' + (j + 1) + ' (' + ((h || [])[j] || '') + '): ' + JSON.stringify(x) + ' vs ' + JSON.stringify(y);
+  }
+  return '';
+}
+/** Pure: Script Property GD_BATCH (JSON) → {ok: {tab: true}} when this version verified some tabs and the kill switch is off, else null */
+function gdbOk_(raw, off) {
+  if (off === '1') return null;
+  let o; try { o = JSON.parse(raw || ''); } catch (e) { return null; }
+  if (!o || o.ver !== GDB_VER_ || !Array.isArray(o.ok) || !o.ok.length) return null;
+  const ok = {}; o.ok.forEach(n => { ok[String(n)] = true; });
+  return { ok: ok };
+}
+/** Pure: must the verification run now? (never verified / other version / another Cancún day; a global failure retries after 60 min) */
+function gdbDebeVerificar_(raw, today, nowMs) {
+  let o; try { o = JSON.parse(raw || ''); } catch (e) { o = null; }
+  if (!o || o.ver !== GDB_VER_) return true;
+  if (o.err) return !(nowMs - Number(o.atMs || 0) < 3600000);
+  return o.day !== today;
+}
+/** Sheets: the preload for getData's shared part. {rows, w, exists} (rows only for verified tabs); exists = tab names from ONE getSheets() call. null when even that fails. */
+function gdbPreload_(ss, nobatch) {
+  try {
+    const exists = {}; ss.getSheets().forEach(s => { exists[s.getName()] = true; });
+    const pre = { rows: {}, w: {}, exists: exists };
+    let ok = null;
+    if (!nobatch) { try { const p = PropertiesService.getScriptProperties(); ok = gdbOk_(p.getProperty('GD_BATCH'), p.getProperty('GD_BATCH_OFF')); } catch (e) { ok = null; } }
+    if (ok) {
+      try {
+        const specs = gdbSpecs_().filter(s => ok.ok[s.name] && exists[s.name]), got = gdbFetch_(ss, specs);
+        specs.forEach(s => { pre.rows[s.name] = got[s.name]; pre.w[s.name] = s.w; });
+      } catch (e) { pre.rows = {}; pre.w = {}; } // any problem → the normal per-tab reads
+    }
+    return pre;
+  } catch (e) { return null; }
+}
+/** Sheets: compares the batch read with getValues for every tab and stores the verified list in GD_BATCH. Tabs that differ stay on the old read. → {ok: [..], bad: {tab: text}} */
+function gdbVerify_(ss) {
+  const p = PropertiesService.getScriptProperties(), t0 = Date.now(), today = today_();
+  const save = o => { try { p.setProperty('GD_BATCH', JSON.stringify(o)); } catch (e) {} }; // speed only: no DATA_VER bump (the data is identical either way)
+  let specs, got;
+  try {
+    const exists = {}; ss.getSheets().forEach(s => { exists[s.getName()] = true; });
+    specs = gdbSpecs_().filter(s => exists[s.name]); got = gdbFetch_(ss, specs);
+  } catch (e) { const o = { ver: GDB_VER_, ok: [], bad: {}, err: String((e && e.message) || e).slice(0, 200), day: today, atMs: Date.now() }; save(o); return o; }
+  const direct = s => { const keep = GD_PRE_; GD_PRE_ = null; try { return readTab_(ss, s.name, s.h); } finally { GD_PRE_ = keep; } };
+  const ok = [], bad = {};
+  specs.forEach(s => {
+    let d = gdbDiff_(got[s.name], direct(s), s.h);
+    if (d) { try { const again = gdbFetch_(ss, [s]); d = gdbDiff_(again[s.name], direct(s), s.h); } catch (e) { d = 'error: ' + String((e && e.message) || e).slice(0, 80); } } // data may have changed between the two reads: look again once
+    if (d) bad[s.name] = d.slice(0, 160); else ok.push(s.name);
+  });
+  const o = { ver: GDB_VER_, ok: ok, bad: bad, day: today, atMs: Date.now(), ms: Date.now() - t0 };
+  save(o); return o;
+}
+/** Trigger helper: verifies at most once per Cancún day, only when the run still has time. Never throws. */
+function gdbVerificarSiToca_(ss, t0) {
+  try {
+    const p = PropertiesService.getScriptProperties();
+    if (p.getProperty('GD_BATCH_OFF') === '1' || (typeof Sheets === 'undefined')) return { omitido: true };
+    if (!gdbDebeVerificar_(p.getProperty('GD_BATCH'), today_(), Date.now())) return { omitido: 'igual' };
+    if (t0 && Date.now() - t0 > 100000) return { omitido: 'tiempo' };
+    const r = gdbVerify_(ss); return { ok: r.ok.length, bad: Object.keys(r.bad).length };
+  } catch (e) { return { omitido: 'error' }; }
+}
+/** getData: tab exists? (from the single getSheets() of the preload when running inside getData, else a normal lookup) */
+function tabHas_(ss, name) { return GD_PRE_ && GD_PRE_.exists ? !!GD_PRE_.exists[name] : !!sheetByName_(ss, name); }
+/** Pure: Tours rows → the same map ensureBarco_ returns (BARCO_SEED fills an empty Barco in memory) + whether ensureBarco_ would WRITE (a seeded cell) */
+function barcosFromToursRows_(rows) {
+  const map = {}; let seed = false;
+  rows.forEach(r => { let b = r[6]; if (!b && BARCO_SEED[r[0]]) { b = BARCO_SEED[r[0]]; seed = true; } map[String(r[0])] = norm_(b) || (r[2] === 'renta' ? 'otro' : ''); });
+  return { map: map, seed: seed };
 }
 // Adds column G "Barco" to Tours (once) and fills it from BARCO_SEED where empty
 function ensureBarco_(ss) {
@@ -3673,7 +3803,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES', 'GD_BATCH', 'GD_BATCH_OFF', 'WARM_AT'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -3778,7 +3908,10 @@ function rebuildFinanzas() {
     return { temporal: true };
   }
   bc_('ok flush');
-  if (!(r && (r.aplazado || r.temporal || r.parcial))) { bc_('gdWarm'); try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} bc_('ok gdWarm'); }
+  if (!(r && (r.aplazado || r.temporal || r.parcial))) {
+    bc_('gdbVerify'); try { gdbVerificarSiToca_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eV) {} bc_('ok gdbVerify'); // round 95: once per Cancún day (batch read vs getValues), BEFORE the warm-up so it already uses the verified tabs
+    bc_('gdWarm'); try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} bc_('ok gdWarm');
+  }
   bc_('flush final');
   try { SpreadsheetApp.flush(); } catch (eF) { try { logError_(SpreadsheetApp.getActiveSpreadsheet(), 'rebuildFinanzas', ERROR_TEMPORAL_TXT + ' (flush final): ' + String((eF && eF.message) || eF).slice(0, 200), ''); SpreadsheetApp.flush(); } catch (eG) {} if (!esErrorTemporal_(eF)) { /* nothing is written after this point */ } } // round 69: last action; never throws // round 65 // round 54: leave a warm getData cache for the first open
   bc_('fin'); // round 79: only a Script Property write (immediate, nothing queued)
@@ -4168,7 +4301,10 @@ function finRapido() {
     props.setProperty('FIN_AV_Q', JSON.stringify(finAvCola_(props.getProperty('FIN_AV_Q')).filter(k => !done[k]))); // re-read: pks added meanwhile stay
     bumpDataVer_();
     tiempoRec_('T_RAPIDO', Date.now() - t0);
-    return { rapido: true, avs: q.length, eventuales: r.eventuales, costos: r.costos };
+    const res = { rapido: true, avs: q.length, eventuales: r.eventuales, costos: r.costos };
+    try { lock.releaseLock(); } catch (e5) {} // round 95: the warm-up only reads: do it outside the lock so webhooks / writes are not held
+    if (Date.now() - t0 < 60000) { try { res.warm = gdWarm_(ss, t0); } catch (e6) {} } // the next open of the app hits the cache
+    return res;
   } finally { try { lock.releaseLock(); } catch (e) {} rapidoSumar_(Date.now() - t0); }
 }
 var RAPIDO_BUDGET_MS = 1200000;      // 20 min of finRapido per Cancún day; afterwards it returns at once (the 15-min cycle covers it)
@@ -4335,7 +4471,7 @@ function loadMapeos_(ss, opts) {
     if (hit && hit.ct && hit.cf && hit.rol) return mapeosFromRows_(hit.ct, hit.cf, hit.rol, hit.res || [], hit.afil || []);
     const rows = loadMapeosRows_(ss);
     if (!rows) return null;
-    mapCachePut_(key, rows);
+    mapCachePut_(key, rows, MAP_TTL); // round 95: 6 h (MAP_VER guards correctness)
     return mapeosFromRows_(rows.ct, rows.cf, rows.rol, rows.res, rows.afil);
   }
   const rows0 = loadMapeosRows_(ss);
@@ -4343,10 +4479,10 @@ function loadMapeos_(ss, opts) {
 }
 /** Sheets: the rows of the 5 mapping tabs, or null if the first three do not exist yet */
 function loadMapeosRows_(ss) {
-  if (!sheetByName_(ss, CT_TAB) || !sheetByName_(ss, CF_TAB) || !sheetByName_(ss, ROL_TAB)) return null;
+  if (!tabHas_(ss, CT_TAB) || !tabHas_(ss, CF_TAB) || !tabHas_(ss, ROL_TAB)) return null;
   return { ct: readTab_(ss, CT_TAB, CT_HEADERS), cf: readTab_(ss, CF_TAB, CF_HEADERS), rol: readTab_(ss, ROL_TAB, ROL_HEADERS),
-    res: sheetByName_(ss, RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
-    afil: sheetByName_(ss, AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : [] };
+    res: tabHas_(ss, RECURSOS_TAB) ? readTab_(ss, RECURSOS_TAB, RECURSOS_HEADERS) : [],
+    afil: tabHas_(ss, AFIL_TAB) ? readTab_(ss, AFIL_TAB, AFIL_HEADERS) : [] };
 }
 // ---- round 25: always show the CURRENT FareHarbor name (display only; everything still matches by pk) ----
 /** Pure: clean resource name from a resource_uses[].resource ('' when none) */

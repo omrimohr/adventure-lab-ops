@@ -63,7 +63,7 @@ test('client cache: stale-on-write mapping', () => {
   ['addCorrectivo', 'cerrarCorrectivo', 'anularCorrectivo', 'costoCorrectivo', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'eliminarActivo'].forEach(f => act.forEach(r => assert.ok(U.rcRelated(f).includes(r), f + ' -> ' + r)));
   ['cerrarReporte', 'reabrirReporte', 'guardarReunion'].forEach(f => assert.ok(U.rcRelated(f).includes('reporteSemanal'), f));
   assert.ok(U.rcRelated('cerrarReporte').includes('estimadosReport'));
-  assert.deepStrictEqual(Array.from(U.rcRelated('saveUser')), ['listUsers']);
+  assert.deepStrictEqual(Array.from(U.rcRelated('saveUser')), ['listUsers', 'cfgAvGet']);
   // reads never invalidate; unknown writers invalidate EVERYTHING (safe default)
   Object.keys(U.RC_READS).forEach(f => assert.strictEqual(U.rcRelated(f).length, 0, f));
   assert.deepStrictEqual(Array.from(U.rcRelated('addCompra')).sort(), Object.keys(U.RC_READS).sort());
@@ -86,19 +86,21 @@ test('client wiring: every report screen paints the saved copy, refreshes in the
     assert.ok(new RegExp("rcGet\\('" + fn + "'").test(b) && new RegExp("srvC\\('" + fn + "'").test(b), f + ' reads cache then refreshes');
     assert.ok(/softRender\(\)/.test(b) && !/window\.scrollTo\(0,y\)/.test(b), f + ' repaints softly');
   });
-  assert.ok(!/rcGet\('cfgAvGet'|srvC\('cfgAvGet'|localStorage[^;]*cfgAv/.test(html), 'cfgAvGet is never stored');
-  assert.ok(/async function cfgRefreshBg\(\)/.test(html) && /else cfgRefreshBg\(\);return\}/.test(html), 'config: memory only, refreshed in the background');
+  // round 95: Configuración avanzada IS stored on the device, but only while the code session is alive (see round95.test.js); never through srvC
+  assert.ok(!/srvC\('cfgAvGet'/.test(html) && !/localStorage\.setItem[^;]*cfgAvGet/.test(html) && /function cfgCacheSave\(d\)\{if\(cfgOk\(S\.cfg,Date\.now\(\)\)\)rcPut\('cfgAvGet'/.test(html), 'cfgAvGet only through the guarded cfgCache helpers');
+  assert.ok(/async function cfgRefreshBg\(\)/.test(html) && /else cfgRefreshBg\(\);\s*return\}/.test(html), 'config: painted at once, refreshed in the background');
   assert.ok(/agoLabel\(!!S\.updating\|\|\(S\.rcN\|\|0\)>0/.test(html), 'Actualizando… while a cached screen refreshes');
   assert.ok(/const srv=\(fn,\.\.\.args\)=>API\(fn,PIN,\.\.\.args\)\.then\(r=>\{rcInvalidate\(fn\);return r\}\)/.test(html), 'direct writes mark related caches stale');
   assert.ok(/Q\.push\(q\);qSave\(\);rcInvalidate\(fn\);/.test(html), 'queued writes mark them stale at once');
-  assert.ok(/function logout\(msg\)\{[\s\S]*?cacheClear\(\);S\.pref=false;S\.act=null;/.test(html), 'logout clears');
+  assert.ok(/function logout\(msg\)\{[\s\S]*?cacheClear\(\);docCacheClear\(\);S\.pref=false;S\.act=null;/.test(html), 'logout clears');
   assert.ok(/rcPut\('reporteSemanal',\[d\.lunes\],d,Date\.now\(\)\)/.test(html), 'close / reopen result is stored fresh');
   assert.ok(/if\(S\.mnt&&S\.mnt\.data\)\{try\{await mntFetch\(true\)\}/.test(html), 'after the queue empties Mantenimiento is refreshed too');
   const b = body(html, 'rcPut'); assert.ok(/try\{/.test(b) && /catch\(e\)\{\}/.test(b));
 });
-test('client prefetch: Activos + Mantenimiento once per session, idle, only with perm activos', () => {
-  const b = body(html, 'rcPrefetch');
-  assert.ok(/!can\('activos'\)/.test(b) && /S\.pref/.test(b) && /requestIdleCallback/.test(b) && /srvC\('getActivos',\[\],null\)/.test(b) && /srvC\('getMantenimiento',\[\],null\)/.test(b));
+test('client prefetch: Activos + Mantenimiento once per session, idle, only with perm activos (round 95: via pfPlan / rcRun)', () => {
+  const b = body(html, 'rcPrefetch') + body(html, 'rcRun'), pl = body(html, 'pfPlan');
+  assert.ok(/S\.pref/.test(b) && /requestIdleCallback/.test(b) && /srvC\(it\.fn,it\.args,null\)/.test(b) && /activos:can\('activos'\)/.test(b));
+  assert.ok(/if\(o\.activos\)\{l\.push\(\{fn:'getActivos',args:\[\]\}\);l\.push\(\{fn:'getMantenimiento',args:\[\]\}\)\}/.test(pl));
   assert.ok(/if\(d\.stale\)bgFin\(\);\n  rcPrefetch\(\);/.test(html));
 });
 test('version bumped together', () => {

@@ -146,7 +146,7 @@ test('MAP_VER: wiring — every writer of the mapping tabs / Usuarios bumps it (
   ['migrateHoraExtra20261126_', 'migratePersonasPrivado20261127_', 'migrateTransporteCampo20261204_', 'migrateTrasladoCampos20261126_'].forEach(fn => assert.ok(/setRebuildPending_\(\)/.test(body(code, fn)), fn));
   const api = body(app, 'apiResponse_'); assert.ok(/MAP_WRITERS_\[String\(p\.fn\)\]\) bumpMapVer_\(\)/.test(api) && (api.match(/bumpMapVer_\(\)/g) || []).length >= 2, 'also when the call throws');
   ['setMapeo', 'setConfigAvanzada', 'cfgAvRevertir', 'saveUser'].forEach(fn => assert.ok(new RegExp(fn + ': true').test(app), fn));
-  assert.ok(/loadMapeos_\(ss, \{ cache: true \}\)/.test(body(app, 'gdShared_')), 'only getData reads through the cache');
+  assert.ok(/loadMapeos_\(ss, \{ cache: true \}\)/.test(body(app, 'gdSharedBody_')), 'only getData reads through the cache');
   assert.ok(!/cache: true/.test(body(code, 'rebuildFinanzas_')) && !/cache: true/.test(body(code, 'doPost')), 'rebuilds and webhook read the tabs');
 });
 

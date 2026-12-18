@@ -50,7 +50,7 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(String(txt || '')); }
 
@@ -65,7 +65,7 @@ function apiResponse_(p) {
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
-    getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, activosReport: activosReport,
+    getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, verificarLecturaBatch: verificarLecturaBatch, activosReport: activosReport,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
@@ -79,6 +79,7 @@ function apiResponse_(p) {
     if (ACT_WRITERS_[String(p.fn)]) bumpDataVer_();
     else if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) { setFinDirty_(); bumpDataVer_(); } // round 43: any write may change what finanzas reads; round 51: and what getData caches
     if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); // round 54: belt and braces: the writers themselves bump too
+    if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) gdWarmTrasEscritura_(ss_()); // round 95: the next open after a write is a hit (only while the warm-up is cheap)
   } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); } // a write that failed half-way may still have changed a tab
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -714,6 +715,10 @@ function permEnsureCols_(sh) {
   return true;
 }
 function loadPerms_(ss) {
+  if (GD_PRE_ && GD_PRE_.rows['Permisos'] && GD_PRE_.w['Permisos'] === PERM_HEADERS.length) { // round 95: rows already read in the getData batch; when every seed row is there nothing is written
+    const prows = readTab_(ss, 'Permisos', PERM_HEADERS), have0 = {}; prows.forEach(r => { have0[r[0]] = true; });
+    if (!PERM_SEED.some(p => !have0[p[0]])) return permsFromRows_(prows);
+  }
   let sh = sheetByName_(ss, 'Permisos');
   if (!sh) sh = seedTab_(ss, 'Permisos', PERM_HEADERS, PERM_SEED);
   permEnsureCols_(sh);
@@ -766,14 +771,15 @@ function mapVer_() { try { return PropertiesService.getScriptProperties().getPro
 function mapCacheGet_(key) {
   try { const c = gdCacheGet_(key); return c && typeof c.enc === 'string' ? rowsDec_(c.enc) : null; } catch (e) { return null; }
 }
-function mapCachePut_(key, v) { try { return gdCachePut_(key, { enc: rowsEnc_(v) }); } catch (e) { return false; } }
+function mapCachePut_(key, v, ttl) { try { return gdCachePut_(key, { enc: rowsEnc_(v) }, ttl); } catch (e) { return false; } }
+const MAP_TTL = 21600, USR_TTL = 1800; // round 95: was 600 s = a miss on most opens; MAP_VER (bumped by every writer) is the real guard
 /** Usuarios rows: from the cache when present (unless fresh), else read the tab (creating it on first run) and cache. */
 function usersRows_(ss, fresh) {
   const key = 'usr:' + mapVer_();
   if (!fresh) { const c = mapCacheGet_(key); if (c) return c; }
   ensureUsuarios_(ss);
   const rows = readTab_(ss, 'Usuarios', USR_HEADERS);
-  mapCachePut_(key, rows);
+  mapCachePut_(key, rows, USR_TTL);
   return rows;
 }
 /** Exact same PIN check as before (findUser_) over the cached rows; a miss is re-checked against a fresh read, so a user added by hand in the sheet works at once. */
@@ -790,6 +796,7 @@ function auth_(pin, perm) {
   return u;
 }
 function readProdRows_(ss) {
+  if (GD_PRE_ && GD_PRE_.rows['Productos'] && GD_PRE_.w['Productos'] === 13) return GD_PRE_.rows['Productos'].map(r => r.slice()); // round 95: batch read (13 columns, same as below)
   const sh = seedTab_(ss, 'Productos', PROD_HEADERS, PROD_SEED);
   const n = sh.getLastRow() - 1;
   return n >= 1 ? sh.getRange(2, 1, n, 13).getValues() : [];
@@ -920,7 +927,7 @@ function trFromCosto_(k, tarifa) {
   return { mxn: r2_(mxn), n: Math.max(1, Math.round(mxn / t)) };
 }
 function readConfig_(ss) {
-  return sheetByName_(ss, 'Config') ? configFromRows_(readTab_(ss, 'Config', CONFIG_HEADERS)) : Object.assign({}, CONFIG_DEFAULTS_);
+  return tabHas_(ss, 'Config') ? configFromRows_(readTab_(ss, 'Config', CONFIG_HEADERS)) : Object.assign({}, CONFIG_DEFAULTS_);
 }
 // ---------------- Round 40: weekly full stock count (Inventario completo) reminder ----------------
 const CONTEO_OFFSET_MS_ = 5 * 3600000; // Cancún is UTC−5 all year (no daylight saving since 2015)
@@ -1008,7 +1015,7 @@ function setConfig(pin, key, value, token) {
 }
 
 // ---------------- Round 51: getData in two parts (shared data cached by DATA_VER + per-request part) ----------------
-const GD_WARM_TTL = 1200, GD_TTL = 600, GD_CHUNK = 90000, GD_MAX_CHUNKS = 40; // CacheService: ≤ 100 KB per value; 10 min safety TTL (DATA_VER is bumped by every write)
+const GD_WARM_TTL = 3600, GD_WARM_REFRESH_MS = 40 * 60000, GD_TTL = 600, GD_CHUNK = 90000, GD_MAX_CHUNKS = 40; // CacheService: ≤ 100 KB per value; 10 min safety TTL (DATA_VER is bumped by every write)
 /** Pure: adds a step to the list [name, ms, info] */
 function gdStepAdd_(list, name, ms, info) { list.push([String(name), Math.max(0, Math.round(Number(ms) || 0)), info === undefined || info === null ? '' : String(info)]); return list; }
 /** Pure: step recorder {list, time(name, fn, infoFn)}; time() runs fn, records its duration (also when it throws) and returns its value. infoFn(result) → text (e.g. rows×cols). */
@@ -1048,16 +1055,31 @@ function gdWarmOk_(t0, now, limitMs) { return !!t0 && now - t0 <= (limitMs || 12
 function gdWarm_(ss, t0) {
   try {
     const p = PropertiesService.getScriptProperties(), ver = p.getProperty('DATA_VER') || '', today = today_(), tag = ver + '|' + today;
-    if (p.getProperty('WARM_VER') === tag) return { omitido: 'igual' };
+    if (!gdWarmDebe_(p.getProperty('WARM_VER') === tag, Number(p.getProperty('WARM_AT')), Date.now())) return { omitido: 'igual' };
     if (!gdWarmOk_(t0, Date.now())) return { omitido: 'tiempo' };
-    const tw = Date.now(), w = gdVentana_('', '', today);
-    const sh = gdShared_(ss, w[0], w[1], today, gdSteps_());
-    const cached = gdCachePut_(gdKey_(ver, w[0], w[1], today), sh, GD_WARM_TTL); // lives until the next 15-min run (DATA_VER already guards correctness)
-    p.setProperty('WARM_VER', tag);
+    const tw = Date.now(), w = gdVentana_('', '', today), st = gdSteps_();
+    const sh = gdShared_(ss, w[0], w[1], today, st);
+    const cached = gdCachePut_(gdKey_(ver, w[0], w[1], today), sh, GD_WARM_TTL); // round 95: 1 h, refreshed every 40 min while nothing changes (DATA_VER guards correctness)
+    try { usersRows_(ss, true); } catch (eU) {} // round 95: the PIN check of the next open is a cache hit too
+    p.setProperties({ WARM_VER: tag, WARM_AT: String(Date.now()) });
     tiempoRec_('T_WARM', Date.now() - tw);
     return { ok: true, ms: Date.now() - tw, cached: cached };
   } catch (e) { return { omitido: 'error' }; }
 }
+/** Pure (round 95): warm when DATA_VER / day changed, never warmed, or the last warm is older than 40 min (so the 1 h entry never lapses while idle) */
+function gdWarmDebe_(sameTag, warmAtMs, nowMs) { return !sameTag || !(warmAtMs > 0) || nowMs - warmAtMs > GD_WARM_REFRESH_MS; }
+/** Round 95: right after an app write: warm only while that is cheap (the last warm took <= 5 s and the 24 h max <= 8 s) and no cycle is half done. Never throws. */
+function gdWarmTrasEscritura_(ss) {
+  try {
+    const o = PropertiesService.getScriptProperties().getProperties();
+    if (finEnCurso_(o) || o.REBUILD_PENDING === '1') return { omitido: 'ocupado' };
+    let t = null; try { t = JSON.parse(o.T_WARM || ''); } catch (e) { t = null; }
+    if (!gdWarmBarato_(t)) return { omitido: 'caro' };
+    return gdWarm_(ss, Date.now());
+  } catch (e) { return { omitido: 'error' }; }
+}
+/** Pure: a recorded timing {last, max24} says the warm-up is cheap enough to run inside a write */
+function gdWarmBarato_(t) { return !!t && Number(t.last) > 0 && Number(t.last) <= 5000 && Number(t.max24) <= 8000; }
 /** Pure: cache key of the shared part */
 function gdKey_(ver, desde, hasta, today) { return 'gd:' + String(ver || '0') + ':' + desde + ':' + hasta + ':' + today; }
 /** Pure: text → chunks of at most n chars */
@@ -1103,10 +1125,15 @@ function salMaxT_(salidas) {
  * parts that are decided per request (health warnings by the clock, the weekly count, feedback and concepts by user). JSON-safe: it is what the cache holds.
  */
 function gdShared_(ss, desde, hasta, today, st) {
+  // round 95: the tabs are read in ONE batchGet (verified tabs only; any problem → the old per-tab reads) and kept in GD_PRE_ while this runs
+  GD_PRE_ = st.time('batchGet (+ getSheets)', () => gdbPreload_(ss, st.nobatch), pre => pre ? Object.keys(pre.rows).length + ' tabs batched, ' + Object.keys(pre.exists || {}).length + ' tabs' : 'off');
+  try { return gdSharedBody_(ss, desde, hasta, today, st); } finally { GD_PRE_ = null; }
+}
+function gdSharedBody_(ss, desde, hasta, today, st) {
   const T = (name, fn, info) => st.time(name, fn, info);
   const rd = (name, headers) => T('read ' + name, () => readTab_(ss, name, headers), v => gdDim_(v) + ' (cols ' + headers.length + ')');
-  if (!sheetByName_(ss, 'Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
-  seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED);
+  if (!tabHas_(ss, 'Tours')) loadTours_(ss); // creates + seeds Tours on first run (the rows are read once, below)
+  if (!tabHas_(ss, 'Tarifas')) seedTab_(ss, 'Tarifas', TAR_HEADERS, TAR_SEED);
   const salidas = rd('Salidas', SAL_HEADERS).filter(r => r[0] !== '');
   const perms = T('perms', () => loadPerms_(ss));
   const cfg = T('read Config', () => readConfig_(ss)); // once (it used to be read ~7 times)
@@ -1114,13 +1141,20 @@ function gdShared_(ss, desde, hasta, today, st) {
   const compras = groupCompras_(rd('Compras', COMPRA_HEADERS));
   const ajustes = rd('Ajustes', AJUSTE_HEADERS).map((r, i) => { r._row = i + 2; return r; }).filter(r => r[1] !== ''); // round 85: _row = sheet row (identifies an adjustment without a cid)
   const bit = rd('Bitácora', BIT_HEADERS);
-  const barcos = T('ensureBarco_ (Tours)', () => ensureBarco_(ss));
+  const toursHdr = TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR]);
+  const readTours = () => rd('Tours', toursHdr);
+  let toursRows0 = readTours();
+  let barcos;
+  { // round 95: the Barco map comes from the Tours rows already read (ensureBarco_ read the tab a second time); only a seeded Barco cell still goes through it (it writes the cell)
+    const bf = barcosFromToursRows_(toursRows0);
+    if (bf.seed || !GD_PRE_ || !GD_PRE_.exists || !GD_PRE_.exists.Tours) { barcos = T('ensureBarco_ (Tours)', () => ensureBarco_(ss)); if (GD_PRE_) delete GD_PRE_.rows['Tours']; toursRows0 = readTours(); }
+    else barcos = bf.map;
+  }
 
   const items = buildItems_(prodRows, lastCostFrom_(compras));
   const productos = prodRows.filter(r => r[0] !== '' && notNo_(r[9])).map(r => ({ id: String(r[0]), campo: r[7] }));
   const M = T('loadMapeos_', () => loadMapeos_(ss, { cache: true })); // null until the 15-min rebuild creates the mapping tabs (defaults apply meanwhile)
   const bitBy = {}; bit.forEach(r => { const k = String(r[0]); (bitBy[k] = bitBy[k] || []).push(r); });
-  const toursRows0 = rd('Tours', TOURS_HEADERS.concat(['Barco', TOURS_ESTADO_HDR, TOURS_VISTO_HDR]));
   const estRows = T('loadEstimados_', () => loadEstimados_(ss)); // once (cafeKgMap_ and the warnings both used to read it)
   const moves = T('buildMoves_ (+ cafeKgMap_)', () => buildMoves_({ items: items, purchases: compras, ajustes: ajustes, salidas: salidas, bitBy: bitBy, productos: productos, today: today, M: M,
     cafeKg: cafeKgMap_(ss, salidas, bitBy, productos, M, cfg, barcos, estRows, toursFromRows_(toursRows0)) }));
@@ -1149,18 +1183,18 @@ function gdShared_(ss, desde, hasta, today, st) {
   const tours = toursRows.map(r => ({ pk: String(r[0]), name: String(r[1]), tipo: String(r[2]), barco: norm_(r[6]) || barcos[String(r[0])] || '' }));
   const pend = T('buildPend_ (+ seenFieldsFor_)', () => buildPend_({ M: M, toursRows: toursRows, barcos: barcos,
     seen: seenFieldsFor_(ss, toursRows.filter(r => tourEstado_(r[7], r[5]) === ESTADO_NUEVO).map(r => String(r[0])), reservas) }));
-  const fh = T('fhInfo_ (Raw tail, Errores)', () => fhInfo_(ss, today));
+  const fi = T('fhInfo_ (Raw tail, Errores)', () => fhInfo2_(ss, today)), fh = fi.fh;
   const inRecent = windowTest_(addDays_(today, -8), '9999-12-30');
   const salSlim = salidas.filter(r => inRecent(r[6])).map(r => ({ av: String(r[0]), fecha: fmtDate_(r[6], 'yyyy-MM-dd'), hora: fmtDate_(r[6], 'HH:mm'), item: String(r[2]),
     activas: Number(r[8]) || 0, bitacora: String(r[11] || ''), tipo: String(r[3] || ''), hasOps: !!(r[12] || r[13]), sg: String(r[SAL_SG] || '') === 'sí' }));
-  const lastRawMs = T('lastRawMs_', () => lastRawMs_(ss));
+  const lastRawMs = fi.lastMs !== undefined ? fi.lastMs : T('lastRawMs_', () => lastRawMs_(ss)); // round 95: the last Raw row is already in the tail fhInfo_ read
   const cancelAl = cancelAlerts_(deps, today), bitErrAl = bitErrAlerts_(deps, today), estAv = estAvisos_(estRows, cfg.estimado_umbral, today);
-  const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, sheetByName_(ss, CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
+  const conteoEv = T('conteo events', () => gdConteoEv_(ajustes, tabHas_(ss, CONTEOS_TAB) ? readTab_(ss, CONTEOS_TAB, CONTEOS_HEADERS) : []));
   const comidas = rd('Comida empleado', COMIDA_HEADERS).filter(r => r[1] !== '').slice(-15).reverse()
     .map(r => ({ d: ymd_(r[0]), n: String(r[1]), tipo: String(r[2]), q: Number(r[3]) || 0, nota: String(r[4] || ''), por: String(r[5] || '') }));
-  const concRows = T('read Conceptos', () => readTab_(seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED).getParent(), CONC_TAB, CONC_HEADERS), gdDim_);
+  const concRows = T('read Conceptos', () => { if (!tabHas_(ss, CONC_TAB)) seedTab_(ss, CONC_TAB, CONC_HEADERS, CONC_SEED); return readTab_(ss, CONC_TAB, CONC_HEADERS); }, gdDim_);
   let fbRows = null;
-  T('read Feedback', () => { try { if (sheetByName_(ss, 'Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
+  T('read Feedback', () => { try { if (tabHas_(ss, 'Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
 
   return {
     perms: perms, cfg: cfg, items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
@@ -1177,7 +1211,7 @@ function gdShared_(ss, desde, hasta, today, st) {
  *  Round 51: the role/clock-independent part is cached (CacheService, key = DATA_VER + window + Cancún day); opts.nocache forces the full computation. Output is identical either way. */
 function getData(pin, desde, hasta, opts) {
   const tGet0 = Date.now(); // round 46
-  const st = gdSteps_();
+  const st = gdSteps_(); if (opts && opts.nobatch) st.nobatch = true; // round 95: tests / diagnosis: per-tab reads
   const u = st.time('auth_ (Usuarios)', () => auth_(pin));
   const ss = ss_();
   const today = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
@@ -1239,6 +1273,12 @@ function gdStepsRec_(list, totalMs, mode) {
   } catch (e) {}
 }
 
+/** Round 95: admin ROLE. Compares the batch read with getValues for every tab now (takes ~10 s) and stores which tabs may be batched. → {ok: [tabs], bad: {tab: first difference}, err?} */
+function verificarLecturaBatch(pin) {
+  const u = auth_(pin);
+  if (u.rol !== 'admin') throw new Error('Solo admin');
+  return gdbVerify_(ss_());
+}
 /** Script properties of the rebuild bookkeeping (round 43). A pending rebuild with no PENDING_SINCE (set before this version) starts counting now. */
 function sistemaProps_() {
   try {
@@ -1248,8 +1288,11 @@ function sistemaProps_() {
   } catch (e) { return {}; }
 }
 /** Webhook activity for the "Conexión FareHarbor" screen (reads only the last 300 Raw rows, never the JSON column) */
-function fhInfo_(ss, today) {
+function fhInfo_(ss, today) { return fhInfo2_(ss, today).fh; }
+/** Round 95: fhInfo_ + the 'Recibido' (ms) of the last Raw row, which this read already has (lastMs undefined = unknown → lastRawMs_) */
+function fhInfo2_(ss, today) {
   const out = { ultimo: '', hoy: 0, dups: 0, errores: 0, esperas: 0, eventos: [] };
+  let lastMs;
   try {
     const raw = sheet_(ss, 'Raw', RAW_HEADERS), last = raw.getLastRow();
     if (last >= 2) {
@@ -1261,15 +1304,16 @@ function fhInfo_(ss, today) {
         out.hoy++; if (r[2] === 'sí') out.dups++;
       });
       out.ultimo = fmtDate_(v[v.length - 1][0], 'yyyy-MM-dd HH:mm');
+      { const lv = v[v.length - 1][0], t = lv instanceof Date ? lv.getTime() : Date.parse(lv); lastMs = isNaN(t) ? null : t; }
       v.slice(-6).reverse().forEach(r => out.eventos.push({ at: fmtDate_(r[0], 'yyyy-MM-dd HH:mm'), t: lab[String(r[5])] || String(r[5] || 'Evento'), s: String(r[8] || '') + (r[9] ? ' · ' + fmtDate_(r[9], 'yyyy-MM-dd HH:mm') : '') }));
     }
-    const er = sheetByName_(ss, 'Errores');
+    const er = tabHas_(ss, 'Errores') ? sheetByName_(ss, 'Errores') : null;
     if (er && er.getLastRow() >= 2) {
       const f = Math.max(2, er.getLastRow() - 99);
       er.getRange(f, 1, er.getLastRow() - f + 1, 3).getValues().forEach(r => { if (r[0] && fmtDate_(r[0], 'yyyy-MM-dd') === today) { if (esperaErr_(r[2])) out.esperas++; else out.errores++; } }); // round 46c: 'Sin candado' = saved in Raw, applied later → not an error
     }
   } catch (e) {}
-  return out;
+  return { fh: out, lastMs: lastMs };
 }
 
 /** 'Recibido' of the last Raw row (ms) or null */

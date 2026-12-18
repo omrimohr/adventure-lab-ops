@@ -668,7 +668,7 @@ try{if('serviceWorker' in navigator&&location.protocol!=='file:'){
       try{if(sessionStorage.getItem(gk))return;sessionStorage.setItem(gk,'1')}catch(e){}
       try{if(swReg)swReg.update()}catch(e){}
       setTimeout(function(){if(reloaded)return;reloaded=true;
-        Promise.resolve().then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('al-ops-')===0}).map(function(k){return caches.delete(k)}))})
+        Promise.resolve().then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return /^al-ops-v\d+$/.test(k)}).map(function(k){return caches.delete(k)}))})
           .then(function(){return swReg?swReg.unregister():null}).catch(function(){}).then(function(){location.reload()})},15000);
     }).catch(function(){})}
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){swReg=reg;verCheck()}).catch(function(){verCheck()})});
@@ -697,7 +697,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v87';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v88';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -804,10 +804,26 @@ async function load(from,to){
   if(S.realRole==='admin'&&healDue(S.sistema,Date.now(),healTried)){healTried=true;recalcNow(true)}
 }
 let healTried=false;
-// Ronda 90: con tiempo libre (una vez por sesión) se piden Activos y Mantenimiento para que la primera apertura ya tenga datos guardados; baja prioridad, sin pintar nada
+// Ronda 90 / 95: con tiempo libre se piden, UNA tras otra, las pantallas de reportes para que la primera apertura ya tenga datos guardados (nada se pinta, errores en silencio).
+// Una vez por sesión y otra vez (rcRefill) cuando una escritura dejó viejas las guardadas. Solo con conexión y sin ahorro de datos / red 2g.
 function rcPrefetch(){
-  if(S.pref||!PIN||!S.perms||!can('activos'))return;S.pref=true;
-  const go=async()=>{try{if(!PIN||document.hidden||S.offline)return;await srvC('getActivos',[],null);await srvC('getMantenimiento',[],null)}catch(e){}};
+  if(S.pref||!PIN||!S.perms)return;S.pref=true;
+  rcRun();
+}
+function rcRefill(){if(!S.pref||!PIN)return;clearTimeout(S.pfT);S.pfT=setTimeout(rcRun,20000)}   // tras una escritura: se vuelven a pedir solo las que quedaron viejas
+function rcRun(){
+  if(S.pfBusy)return;
+  const go=async()=>{
+    if(S.pfBusy)return;S.pfBusy=true;
+    try{
+      const plan=pfPlan({activos:can('activos'),stock:S.role==='admin'||S.role==='op',admin:S.realRole==='admin',sr:srPreset('sem')},Date.now(),k=>rcGet(k.fn,k.args));
+      for(const it of plan){
+        if(!PIN||document.hidden||S.offline||!pfConnOk(navigator.connection))break;
+        try{const d=await srvC(it.fn,it.args,null);if(it.alt&&d&&d[it.alt]&&d[it.alt]!==it.args[0])rcPut(it.fn,[d[it.alt]],d,Date.now())}catch(e){}   // errores en silencio
+      }
+    }catch(e){}
+    finally{S.pfBusy=false}
+  };
   if(typeof requestIdleCallback==='function')requestIdleCallback(go,{timeout:8000});else setTimeout(go,4000);
 }
 // Recalcular ahora (admin): corre el recálculo en el servidor aunque el disparador de 15 min esté detenido. bg = automático, sin avisos
@@ -895,7 +911,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -1086,16 +1102,16 @@ const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actuali
 // ===== Ronda 90 (PURE): pantallas con su propia llamada (no getData) abren al instante =====
 // Caché local (stale-while-revalidate) de la ÚLTIMA respuesta de cada lectura: por usuario (hash del PIN), por versión de la app, máx. 3 días, tope de tamaño por entrada y de entradas,
 // todo en try/catch y se borra al cerrar sesión (clave 'adv_ops_crc:' empieza con 'adv_ops_c'). NUNCA va aquí cfgAvGet (detrás del código de configuración: solo memoria).
-const RC_READS={getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
+const RC_READS={cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
 const RC_WRITES={addCorrectivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
- cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers'],
+ cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
  addTarea:[],completarTarea:['reporteMensual'],anularTarea:['reporteMensual'],addFeedback:[],setFeedbackEstado:[],importarArchivosMonday:RC_ACT,
- login:[],getData:[],refreshFin:[],cfgAvEstado:[],cfgAvUnlock:[],cfgAvGet:[],cfgAvItemCampos:[],getArchivoActivo:[],activosReport:[],pedirAjusteNC:[]};
+ login:[],getData:[],refreshFin:[],cfgAvEstado:[],cfgAvUnlock:[],cfgAvItemCampos:[],getArchivoActivo:[],activosReport:[],pedirAjusteNC:[]};
 const rcRelated=fn=>RC_READS[fn]?[]:(RC_WRITES[fn]||Object.keys(RC_READS));
 const rcKey=(pin,fn,args)=>'adv_ops_crc:'+strHash(String(pin))+':'+fn+':'+strHash(JSON.stringify(args||[]));
 const rcFnOf=key=>String(key).split(':')[2]||'';
@@ -1103,6 +1119,31 @@ const rcEnvelope=(d,pin,ver,nowMs,max,stale)=>{if(d===null||d===undefined)return
 const rcUsable=(c,nowMs,ver,pin)=>!!(c&&c.d!==undefined&&c.d!==null&&c.v===ver&&c.k===strHash(String(pin))&&nowMs-c.at<=CACHE_MAX_AGE&&nowMs>=c.at-60000);
 // una respuesta pedida ANTES de la última escritura relacionada ya viene vieja: no se guarda
 const rcShouldSave=(startedMs,inv,fn)=>!(inv&&inv[fn]&&inv[fn]>startedMs);
+// Ronda 95 (PURE): qué se pide en segundo plano. Orden: Activos, Mantenimiento (con permiso activos), reporte semanal (semana actual), mensual (mes actual), reporte de stock (el rango con el que abre),
+// Estimados (admin). Una entrada con copia guardada reciente (< 10 min y no vieja por una escritura) se salta. alt = campo de la respuesta que trae la clave real (lunes / mes).
+// Sin conexión rápida: ahorro de datos o red 2g → nada.
+const PF_FRESH_MS=600000;
+const pfConnOk=c=>!(c&&(c.saveData===true||/(^|-)2g$/.test(String(c.effectiveType||''))));
+function pfPlan(o,nowMs,peek){
+  const l=[];
+  if(o.activos){l.push({fn:'getActivos',args:[]});l.push({fn:'getMantenimiento',args:[]})}
+  l.push({fn:'reporteSemanal',args:[''],alt:'lunes'});l.push({fn:'reporteMensual',args:[''],alt:'mes'});
+  if(o.stock&&o.sr)l.push({fn:'stockReport',args:[o.sr[0],o.sr[1]]});
+  if(o.admin)l.push({fn:'estimadosReport',args:[]});
+  return l.filter(it=>{const c=peek?peek(it):null;return !(c&&!c.stale&&nowMs-c.at<PF_FRESH_MS)});
+}
+// Ronda 95 (PURE): archivos de documentos de Activos guardados en el teléfono (Cache Storage 'al-ops-docs'; cada versión es inmutable, así que nunca se invalida).
+// Tope ~50 MB en total: al guardar uno nuevo se borran los más viejos (por último uso). Índice [{id,size,at}] en localStorage ('adv_ops_cdocs', se borra al cerrar sesión junto con el caché).
+const DOC_CACHE='al-ops-docs', DOC_MAX_BYTES=50*1024*1024;
+const docUrl=vid=>new URL('__al_doc/'+encodeURIComponent(String(vid)),location.href).href;
+function docTrim(idx,add,max){
+  max=max||DOC_MAX_BYTES;
+  if(add&&add.size>max)return {keep:(idx||[]).slice(),drop:[],skip:true};   // un solo archivo más grande que el tope: no se guarda
+  const l=(add?[add]:[]).concat((idx||[]).filter(x=>x&&(!add||x.id!==add.id))).sort((a,b)=>b.at-a.at);
+  const keep=[],drop=[];let sum=0;
+  l.forEach(x=>{if(sum+x.size<=max){keep.push(x);sum+=x.size}else drop.push(x.id)});
+  return {keep,drop,skip:false};
+}
 // índice por usuario (más reciente primero): [{k,at}] → lista de claves a conservar y a borrar
 const rcTrim=(idx,key,at,max)=>{const l=[{k:key,at}].concat((idx||[]).filter(x=>x&&x.k!==key));return {keep:l.slice(0,max||RC_MAX_ENTRIES),drop:l.slice(max||RC_MAX_ENTRIES).map(x=>x.k)}};
 // Enlaces a FareHarbor. UN solo lugar para el formato de la URL de una disponibilidad (availability): si FareHarbor usa otro formato, se cambia aquí.
@@ -1662,8 +1703,13 @@ function codePad(o){
 const cfgTokKey=pin=>'adv_ops_cfgtok:'+strHash(String(pin||''));
 function cfgTokSave(){try{if(PIN&&S.cfg.tok)localStorage.setItem(cfgTokKey(PIN),JSON.stringify({tok:S.cfg.tok,exp:S.cfg.exp}))}catch(e){}}
 function cfgTokDrop(){try{if(PIN)localStorage.removeItem(cfgTokKey(PIN))}catch(e){}}
-function cfgTokLoad(pin){try{const o=JSON.parse(localStorage.getItem(cfgTokKey(pin))||'null');if(o&&o.tok&&o.exp>Date.now())return {tok:String(o.tok),exp:Number(o.exp)}}catch(e){}return null}
-function cfgLockClear(){S.cfg.tok='';S.cfg.exp=0;S.cfg.d=null;cfgTokDrop();CPAD=null}
+function cfgTokLoad(pin){try{const o=JSON.parse(localStorage.getItem(cfgTokKey(pin))||'null');if(o&&o.tok&&o.exp>Date.now())return {tok:String(o.tok),exp:Number(o.exp)}}catch(e){}try{localStorage.removeItem(rcKey(pin,'cfgAvGet',[]))}catch(e){}return null}   // ronda 95: sin sesión viva no se queda copia de Configuración avanzada
+// Ronda 95: la copia de Configuración avanzada guardada en el teléfono SOLO se usa con una sesión de código viva (6 h) y se borra con «Bloquear ahora», al vencer y al cerrar sesión
+const cfgCacheArgs=[];
+function cfgCacheDrop(){try{if(PIN){localStorage.removeItem(rcKey(PIN,'cfgAvGet',cfgCacheArgs))}}catch(e){}}
+function cfgCacheSave(d){if(cfgOk(S.cfg,Date.now()))rcPut('cfgAvGet',cfgCacheArgs,d,Date.now())}
+function cfgCacheLoad(){if(!cfgOk(S.cfg,Date.now())){cfgCacheDrop();return null}return rcGet('cfgAvGet',cfgCacheArgs)}
+function cfgLockClear(){S.cfg.tok='';S.cfg.exp=0;S.cfg.d=null;cfgTokDrop();cfgCacheDrop();CPAD=null}
 // qué cambió entre la fila original (o) y lo elegido (v) → [[campo,valor]] (una llamada al servidor por campo)
 function cfgChanges(sec,o,v){
   const t=x=>String(x==null?'':x);
@@ -3495,8 +3541,11 @@ async function cfgEnter(){
   if(!S.cfgAv)return;
   S.cfg.err='';
   try{
-    if(cfgOk(S.cfg,Date.now())){if(!S.cfg.d)await cfgFetch();else cfgRefreshBg();return}   // ronda 90: lo que ya hay en memoria se pinta al instante y se refresca aparte (NUNCA a localStorage: está detrás del código)
-    S.cfg.tok='';S.cfg.pad=null;CPAD=null;
+    if(cfgOk(S.cfg,Date.now())){
+      if(!S.cfg.d){const c=cfgCacheLoad();if(c){S.cfg.d=c.d;S.cfg.err='';render();cfgRefreshBg();cfgNext();return}await cfgFetch()}   // ronda 95: con sesión viva se pinta lo guardado en el teléfono y se refresca aparte
+      else cfgRefreshBg();
+      return}   // ronda 90: lo que ya hay en memoria se pinta al instante y se refresca aparte
+    S.cfg.tok='';S.cfg.pad=null;CPAD=null;cfgCacheDrop();
     if(!S.cfg.est){render();S.cfg.est=await srv('cfgAvEstado')}   // ronda 94: normalmente ya llegó en segundo plano (cfgPrefetch)
   }catch(e){S.cfg.err=errMsg(e)}
   render();
@@ -3516,12 +3565,12 @@ function cfgFail(e){
 }
 async function cfgRefreshBg(){
   if(S.cfg.bg||!cfgOk(S.cfg,Date.now()))return;S.cfg.bg=true;S.rcN=(S.rcN||0)+1;paintStatus();
-  try{const d=await srv('cfgAvGet',S.cfg.tok);if(cfgOk(S.cfg,Date.now())){S.cfg.d=d;S.cfg.err='';(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});softRender()}}
+  try{const d=await srv('cfgAvGet',S.cfg.tok);if(cfgOk(S.cfg,Date.now())){S.cfg.d=d;cfgCacheSave(d);S.cfg.err='';(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});softRender()}}
   catch(e){if(/vencida/.test(errMsg(e)))cfgFail(e)}
   finally{S.cfg.bg=false;S.rcN=Math.max(0,(S.rcN||1)-1);paintStatus()}
 }
 function cfgApplyData(d){
-  S.cfg.d=d;S.cfg.err='';S.rebuildPending=!!d.rebuildPending||S.rebuildPending;
+  S.cfg.d=d;cfgCacheSave(d);S.cfg.err='';S.rebuildPending=!!d.rebuildPending||S.rebuildPending;
   const was=S.config.semana_pago;(d.config||[]).forEach(c=>{S.config[c.key]=c.valor});
   if(S.config.semana_pago!==was){remapPaid(S.config.semana_pago);S.wk=wkStart(TODAY,S.config.semana_pago);S.sr=null;}
 }
@@ -3892,12 +3941,40 @@ function openActDoc(aid,i){
     ${act?`<div class="stack"><button class="btn" data-actup="${esc(aid)}|${i}">Subir nueva versión</button></div>`:''}`,{closeLabel:'Cerrar'});
 }
 // Abrir / descargar el archivo de una versión DENTRO de la app (el servidor lo lee de Drive: el personal no necesita acceso a Drive)
+const DOC_IDX='adv_ops_cdocs';
+const docIdx=()=>{try{const a=JSON.parse(localStorage.getItem(DOC_IDX)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}};
+async function docCacheGet(vid){
+  try{
+    if(typeof caches==='undefined')return null;
+    const c=await caches.open(DOC_CACHE),r=await c.match(docUrl(vid));if(!r)return null;
+    const blob=await r.blob();let name='';try{name=decodeURIComponent(r.headers.get('x-doc-name')||'')}catch(e){}
+    try{localStorage.setItem(DOC_IDX,JSON.stringify(docIdx().map(x=>x.id===String(vid)?Object.assign({},x,{at:Date.now()}):x)))}catch(e){}   // último uso (para borrar primero lo más viejo)
+    return {blob,name,mime:r.headers.get('content-type')||blob.type}
+  }catch(e){return null}
+}
+async function docCachePut(vid,f){
+  try{
+    if(typeof caches==='undefined')return;
+    const t=docTrim(docIdx(),{id:String(vid),size:f.blob.size,at:Date.now()});if(t.skip)return;
+    const c=await caches.open(DOC_CACHE);
+    await c.put(docUrl(vid),new Response(f.blob,{headers:{'content-type':f.mime||f.blob.type||'application/octet-stream','x-doc-name':encodeURIComponent(f.name||'')}}));
+    for(const id of t.drop)await c.delete(docUrl(id));
+    localStorage.setItem(DOC_IDX,JSON.stringify(t.keep));
+  }catch(e){}   // sin espacio / sin Cache Storage: se abre igual, solo no queda guardado
+}
+function docCacheClear(){try{if(typeof caches!=='undefined')caches.delete(DOC_CACHE)}catch(e){}try{localStorage.removeItem(DOC_IDX)}catch(e){}}
 async function actVer(vid,descargar){
   setBusy(1);
   try{
-    const r=await srv('getArchivoActivo',vid);
-    const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-    const url=URL.createObjectURL(new Blob([u8],{type:r.mime}));
+    let f=await docCacheGet(vid);   // ronda 95: la segunda vez es instantánea y funciona sin conexión
+    if(!f){
+      const r=await srv('getArchivoActivo',vid);
+      const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      f={blob:new Blob([u8],{type:r.mime}),name:r.name,mime:r.mime};
+      await docCachePut(vid,f);
+    }
+    const r={name:f.name};
+    const url=URL.createObjectURL(f.blob);
     if(descargar){const l=document.createElement('a');l.href=url;l.download=r.name||'documento';document.body.appendChild(l);l.click();l.remove();toast('Descargado')}
     else{const w=window.open(url,'_blank');if(!w){const l=document.createElement('a');l.href=url;l.target='_blank';l.rel='noopener';document.body.appendChild(l);l.click();l.remove()}}
     setTimeout(()=>URL.revokeObjectURL(url),120000);
@@ -4119,7 +4196,7 @@ function showPin(msg){
 }
 function logout(msg){
   PIN='';Q=[];clearTimeout(qTimer);try{localStorage.removeItem('adv_ops_pin')}catch(e){}
-  cacheClear();S.pref=false;S.act=null;S.mnt=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
+  cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
 }
 async function pinKey(k){
   if($('pin').hidden||saving)return;

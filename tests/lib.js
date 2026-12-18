@@ -90,6 +90,7 @@ function fakeSpreadsheet() {
   };
   const ss = {
     _sheets: sheets,
+    getId: () => 'fake-ss-id',
     getSheetByName: n => sheets[n] || null,
     insertSheet: n => { sheets[n] = mk(n); return sheets[n]; },
     getSheets: () => Object.values(sheets)
@@ -112,4 +113,25 @@ function fakeEnv(ss) {
   };
 }
 
-module.exports = { loadGs, loadNew, loadOld, J, test, runAll, fakeSpreadsheet, fakeEnv, OLD_REF };
+/** Round 95: fake Advanced Sheets service over a fakeSpreadsheet: Values.batchGet with UNFORMATTED_VALUE + SERIAL_NUMBER (Date cells → serial numbers of the local wall clock, trailing empty cells / rows trimmed like the API). counter.n = calls. */
+function fakeSheetsService(ss, counter) {
+  counter = counter || { n: 0 };
+  const serial = d => (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()) - Date.UTC(1899, 11, 30)) / 86400000;
+  const colNum = s => s.split('').reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0);
+  const svc = { Spreadsheets: { Values: { batchGet: (id, o) => {
+    counter.n++;
+    if (counter.fail) throw new Error(counter.fail);
+    if (id !== 'fake-ss-id') throw new Error('bad id');
+    if (o.valueRenderOption !== 'UNFORMATTED_VALUE' || o.dateTimeRenderOption !== 'SERIAL_NUMBER') throw new Error('bad render options');
+    return { valueRanges: o.ranges.map(rg => {
+      const m = /^'((?:[^']|'')+)'!A(\d+):([A-Z]+)$/.exec(rg); if (!m) throw new Error('bad range ' + rg);
+      const sh = ss._sheets[m[1].replace(/''/g, "'")]; if (!sh) throw new Error('Unable to parse range: ' + rg);
+      const w = colNum(m[3]), rows = sh._d.rows.slice(Number(m[2]) - 1).map(r => { const o2 = r.slice(0, w).map(v => (v instanceof Date ? serial(v) : v)); while (o2.length && (o2[o2.length - 1] === '' || o2[o2.length - 1] === undefined)) o2.pop(); return o2; });
+      while (rows.length && !rows[rows.length - 1].length) rows.pop();
+      return rows.length ? { range: rg, values: rows } : { range: rg };
+    }) };
+  } } } };
+  svc._counter = counter; return svc;
+}
+
+module.exports = { fakeSheetsService, loadGs, loadNew, loadOld, J, test, runAll, fakeSpreadsheet, fakeEnv, OLD_REF };
