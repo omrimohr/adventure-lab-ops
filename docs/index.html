@@ -708,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v94';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v95';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1117,7 +1117,7 @@ const RC_READS={cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,repo
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
-const RC_WRITES={addCorrectivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
+const RC_WRITES={addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1357,7 +1357,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento',addTarea:'Tarea',completarTarea:'Tarea hecha',anularTarea:'Anulación de tarea',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento',addTarea:'Tarea',completarTarea:'Tarea hecha',anularTarea:'Anulación de tarea',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1430,6 +1430,20 @@ function optApply(S,q,ctx){
         else if(c.estado!=='cerrado'){const p=a[1]||{},nc=(p.costo===''||p.costo==null)?null:Number(p.costo);Object.assign(c,{estado:'cerrado',hasta:p.hasta||ctx.today,resolucion:p.resolucion||'',pend:mark,pf:!!q.fail});if(nc!==null&&!(c.costo>0))cost(x,c,nc);if(nc!==null){c.costo=nc;c.faltaCosto=!(nc>0)}}
         x.fuera=mntOpen(x).some(z=>z.fuera)});
     }
+  }else if(/^(savePreventivo|hechoPreventivo|quitarPreventivo)$/.test(q.fn)){
+    // ronda 101: al instante en Mantenimiento; el servidor recalcula fechas / horas al terminar la cola
+    const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros),mk={pend:mark,pf:!!q.fail};
+    const calc=(x,r)=>{const hs=(r.hechos||[])[0];if(r.unidad==='horas'){const b=hs&&hs.horometro!==null&&hs.horometro!==undefined?Number(hs.horometro):(r.ultimo===''||r.ultimo==null?null:Number(r.ultimo));r.base=b;r.next=b===null?null:Math.round((b+Number(r.cada))*10)/10;r.faltan=r.next===null||x.horas===null||x.horas===undefined?null:Math.round((r.next-x.horas)*10)/10;r.eta='';r.estado=b===null?'sindato':r.faltan===null?'ok':r.faltan<=0?'vencido':r.faltan<=10?'pronto':'ok'}else{const b=hs?hs.fecha:r.ultimo;r.base=b||null;r.next=null;r.dias=null;r.estado=b?'ok':'sindato'}};
+    const drop=rid=>{D.proximos=(D.proximos||[]).filter(z=>z.rid!==rid)};
+    if(q.fn==='savePreventivo'){const p=a[0]||{},x=all.find(z=>z.id===p.activoId);if(!x)return;x.prev=x.prev||[];
+      let r=p.id?x.prev.find(z=>z.id===p.id):x.prev.find(z=>z.cid===q.id);
+      const base={nombre:p.nombre,cada:Number(p.cada),unidad:p.unidad,avisar:Number(p.avisar),resp:p.responsable||'',respOk:!!p.responsable,ultimo:p.ultimo};
+      if(r)Object.assign(r,base,mk);else{r=Object.assign({id:'q:'+q.id,cid:q.id,hechos:[]},base,mk);x.prev.push(r)}
+      calc(x,r);drop(r.id);
+    }else if(q.fn==='hechoPreventivo'){const p=a[0]||{},x=all.find(z=>z.id===p.activoId),r=x&&(x.prev||[]).find(z=>z.id===p.reglaId);if(!r||(r.hechos||[]).some(h=>h.cid===q.id))return;
+      r.hechos=[{id:'q:'+q.id,cid:q.id,fecha:p.fecha||ctx.today,horometro:p.horometro===''?null:Number(p.horometro),costo:p.costo===''?null:Number(p.costo),nota:p.nota||'',por:ctx.user}].concat(r.hechos||[]);
+      Object.assign(r,mk);calc(x,r);drop(r.id);
+    }else{all.forEach(x=>{x.prev=(x.prev||[]).filter(r=>r.id!==String(a[0]))});drop(String(a[0]))}
   }else if(q.fn==='saveConcepto'){
     const p=a[0]||{},o=p.original,low=x=>String(x==null?'':x).trim().toLowerCase();S.conceptos=S.conceptos||[];
     let i=o?S.conceptos.findIndex(c=>c.t===o.tipo&&low(c.n)===low(o.concepto)):-1;
@@ -1495,7 +1509,7 @@ function notifBuild(salud,pend,role,fb,stk){
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
     if(a.tipo==='tareas'&&typeof TAREAS_ON!=='undefined'&&!TAREAS_ON)return;
-    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
+    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.tipo==='preventivo'?{t:'prev',aid:String(a.aid||''),rid:String(a.rid||'')}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   (stk||[]).forEach(a=>out.push({id:'stk'+a.id,kind:'stock',text:a.text,key:a.key,go:{t:'stock',id:a.id},late:false}));
@@ -2481,7 +2495,7 @@ mant(){
   const sm=[mes>0?'Este mes '+fmt0(mes):'',fuera.length?'Fuera de servicio: '+fuera.map(esc).join(', '):''].filter(Boolean);
   if(sm.length)h+=`<p class="lede">${sm.map((x,i)=>i===1?`<span class="redc">${x}</span>`:x).join(' · ')}</p>`;
   if(fc)h+=`<p class="lede warnc" style="margin-top:-12px">${fc} ${fc===1?'mantenimiento correctivo con costo pendiente':'mantenimientos correctivos con costo pendiente'}</p>`;
-  if(prox.length)h+=`<div class="group"><div class="ghead">Próximos</div><div class="list">${prox.map(x=>`<div class="cell"><span class="main t">${esc(x.texto||'')}</span><span class="v">${esc(x.cuando||'')}</span></div>`).join('')}</div></div>`;
+  if(prox.length)h+=`<div class="group"><div class="ghead">Próximos</div><div class="list">${prox.map(x=>`<button class="cell" data-prev="${esc(x.aid)}|${esc(x.rid)}"><span class="main"><span class="t">${esc(x.nombre)} · ${esc(x.boat)}</span><div class="s ${x.estado==='vencido'?'redc':'warnc'}">${esc(prevCuando(x))}${x.resp?' · '+esc(x.resp):''}</div></span><span class="v">${esc(prevNext(x))}</span>${chev}</button>`).join('')}</div></div>`;
   h+=`<div class="group"><div class="ghead">Embarcaciones</div><div class="list">${d.boats.length?d.boats.map(a=>mntRow(a)).join(''):'<div class="empty">No hay embarcaciones activas.</div>'}</div></div>`;
   if(d.otros.length)h+=`<div class="group"><div class="list"><button class="cell" data-view="mantotros"><span class="main t">Tablas, kayaks y vehículos</span>${chev}</button></div></div>`;
   return h;
@@ -2538,13 +2552,13 @@ mantboat(id){
   let h=topBar('Mantenimiento',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Mantenimiento correctivo',s:'+'}]:[]},bk));
   const corr=`<button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Mantenimiento correctivo</span><span class="v">${a.faltaCosto?`<span class="warnc">falta costo</span>`:a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(g.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'<span class="mut">ninguno</span>')}</span>${chev}</button>`;
   if(a.barco){
-    h+=`<div class="sumrow"><div class="c"><div class="k">Horas de motor</div><div class="bigk">${a.horas===null||a.horas===undefined?'—':hmN(a.horas)+' h'}</div></div><div class="c"><div class="k">Próximo servicio</div><div class="bigk" style="color:var(--ink3)">—</div></div></div>`;
+    const ps=prevServicio(a),pc=ps?(ps.estado==='vencido'?'redc':ps.estado==='pronto'?'warnc':''):'';
+    h+=`<div class="sumrow"><div class="c"><div class="k">Horas de motor</div><div class="bigk">${a.horas===null||a.horas===undefined?'—':hmN(a.horas)+' h'}</div></div><div class="c"><div class="k">Próximo servicio</div>${ps&&ps.next!==null?`<div class="bigk ${pc}">${esc(prevNext(ps))}</div>${ps.faltan!==null?`<div class="s ${pc}" style="font-size:12px;margin-top:2px">${esc(prevCuando(ps))}</div>`:''}`:'<div class="bigk" style="color:var(--ink3)">—</div>'}</div></div>`;
     const op=!!g.open;
     h+=`<div class="group"><div class="list"><button class="cell${op?' open':''}" data-mntlec aria-expanded="${op}"><span class="main t">Lecturas de horómetro</span>${chev}</button>${op?(a.lecturas.length?a.lecturas.map(x=>mntLec(a,x)).join(''):'<div class="cell"><span class="main s">Todavía no hay lecturas.</span></div>'):''}
-      ${corr}
-      <div class="cell"><span class="main t">Plan preventivo</span><span class="v mut">sin plan todavía</span></div></div></div>`;
+      ${corr}</div></div>`;
   }else h+=`<div class="group"><div class="list">${corr}</div></div>`;
-  return h;
+  return h+prevGroup(a);
 },
 mantcorr(id){
   const a=mntFind(id),bk={back:'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:id};
@@ -3857,6 +3871,94 @@ function mntLec(a,x){
   const w=!!x.w;
   return `<button class="cell${w?' w-orange':''}" data-mntdep="${esc(x.av)}|${esc(x.fecha)}"><span class="main"><span class="t" style="white-space:normal">${esc(mntDia(x.fecha))} · ${esc(x.hora)} · ${esc(x.item)}</span><div class="s${w?' warnc':''}">Salida ${hmN(x.s)} → Regreso ${x.r===null||x.r===undefined?'pendiente':hmN(x.r)}</div>${w?`<div class="s warnc">${svgI('alert',13)} ${esc(x.w)}</div>`:''}</span><span class="v">${x.h===null||x.h===undefined?'':hmN(x.h)+' h'}</span>${chev}</button>`;
 }
+// Ronda 101: mantenimiento preventivo POR activo (cada barco tiene su propia lista, se configura en su página)
+const prevH=n=>n===null||n===undefined||isNaN(n)?'—':(Math.round(n*10)/10).toLocaleString('en-US');
+const prevCada=p=>'cada '+prevH(p.cada)+(p.unidad==='horas'?' h':p.unidad==='dias'?(p.cada===1?' día':' días'):(p.cada===1?' mes':' meses'));
+const prevNext=p=>p.next===null||p.next===undefined?'':p.unidad==='horas'?prevH(p.next)+' h':mntDia(p.next);
+function prevCuando(p){
+  if(p.estado==='sindato')return 'falta el último servicio';
+  if(p.unidad==='horas'){if(p.faltan===null||p.faltan===undefined)return '';return p.faltan<=0?'se pasó por '+prevH(-p.faltan)+' h':'faltan '+prevH(p.faltan)+' h'+(p.eta?' · ≈ '+mntDia(p.eta):'')}
+  if(p.dias===null||p.dias===undefined)return '';
+  return p.dias<0?'venció hace '+(-p.dias)+(p.dias===-1?' día':' días'):p.dias===0?'toca hoy':'en '+p.dias+(p.dias===1?' día':' días');
+}
+const prevUlt=p=>p.base===null||p.base===undefined?'':(p.unidad==='horas'?'último '+prevH(p.base)+' h':'última vez '+mntDia(p.base));
+// el servicio de motor (horas) que toca antes: el recuadro «Próximo servicio»
+const prevServicio=a=>((a&&a.prev)||[]).filter(p=>p.unidad==='horas'&&p.next!==null&&p.next!==undefined).sort((x,y)=>(x.faltan===null?1e9:x.faltan)-(y.faltan===null?1e9:y.faltan))[0]||null;
+function prevGroup(a){
+  const L=a.prev||[],ed=can('activos');if(!L.length&&!ed)return '';
+  let h=`<div class="group"><div class="ghead">Mantenimiento preventivo</div><div class="list">${L.length?L.map(p=>{
+    const c=p.estado==='vencido'?'redc':p.estado==='pronto'?'warnc':'',v=(p.estado==='vencido'||p.estado==='pronto')?prevCuando(p).split(' · ')[0]:p.estado==='sindato'?'':prevNext(p);
+    const sub=[prevCada(p),prevUlt(p)||'<span class="warnc">falta el último servicio</span>',p.resp?(p.respOk?esc(p.resp):'<span class="warnc">sin responsable</span>'):'<span class="warnc">sin responsable</span>'].filter(Boolean).join(' · ');
+    return `<button class="cell" data-prev="${esc(a.id)}|${esc(p.id)}"><span class="main"><span class="t">${esc(p.nombre)}</span><div class="s">${sub}</div>${p.pend?`<div class="s mut">guardando…</div>`:''}</span><span class="v ${c}">${esc(v)}</span>${chev}</button>`}).join(''):'<div class="cell"><span class="main s">Sin mantenimiento preventivo.</span></div>'}</div></div>`;
+  if(ed)h+=`<div class="stack"><button class="btn plain" data-prevnew="${esc(a.id)}">+ Agregar mantenimiento preventivo</button></div>`;
+  return h;
+}
+let pv=null;
+const PREV_U=[['horas','Horas de motor'],['dias','Días'],['meses','Meses']],PREV_AV=[['7','1 semana antes'],['14','2 semanas antes'],['0','Al llegar']];
+function prevUltField(u,val){
+  return u==='horas'?`<div class="field"><label for="pvL">Último servicio (h)</label><input id="pvL" type="number" inputmode="decimal" step="any" min="0" placeholder="horómetro" value="${val===''||val===null||val===undefined?'':esc(val)}"></div>`
+    :dateField('pvL',{label:'Última vez',value:/^\d{4}-/.test(String(val||''))?String(val):'',max:TODAY,title:'Última vez',quick:['hoy','ayer']});
+}
+function openPrev(aid,rid){
+  const a=mntFind(aid);if(!a)return;const p=rid?(a.prev||[]).find(x=>x.id===rid):null;if(rid&&!p)return;
+  const ed=can('activos'),us=((S.mnt&&S.mnt.data&&S.mnt.data.usuarios)||(S.equipo||[]).map(x=>x.nombre)).slice();
+  const u=p?p.unidad:(a.barco?'horas':'meses');pv={aid,rid:rid||'',u,ult:p?p.ultimo:''};
+  const resp=p?p.resp:'',opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
+  const respOpts=opt('','Sin responsable',!resp)+us.map(n=>opt(n,n,n===resp)).join('')+(resp&&us.indexOf(resp)<0?opt(resp,resp+' (inactivo)',true):'');
+  let b=`<div class="group"><div class="list">
+    <div class="field"><label for="pvN">Qué hay que hacer</label><input id="pvN" type="text" maxlength="80" placeholder="Ej. Limpieza de casco" value="${p?esc(p.nombre):''}"${ed?'':' disabled'}></div>
+    <div class="field"><label for="pvC">Cada</label><input id="pvC" type="number" inputmode="decimal" step="any" min="0" placeholder="${u==='horas'?'100':'3'}" value="${p?esc(p.cada):''}"${ed?'':' disabled'}></div>
+    <div class="field"><label for="pvU">Unidad</label><select id="pvU"${ed?'':' disabled'}>${PREV_U.filter(x=>a.barco||x[0]!=='horas').map(x=>opt(x[0],x[1],x[0]===u)).join('')}</select></div>
+    <div class="field"><label for="pvA">Avisar</label><select id="pvA"${ed?'':' disabled'}>${PREV_AV.map(x=>opt(x[0],x[1],Number(x[0])===(p?p.avisar:7))).join('')}</select></div>
+    <div class="field"><label for="pvR">Responsable</label><select id="pvR"${ed?'':' disabled'}>${respOpts}</select></div>
+    ${p&&(p.hechos||[]).length?`<div class="cell"><span class="main t">Último servicio</span><span class="v">${esc((p.unidad==='horas'?prevH(p.base)+' h · ':'')+mntDia(p.ultFecha||p.hechos[0].fecha))}</span></div>`:`<div id="pvLW">${prevUltField(u,p?p.ultimo:'')}</div>`}
+    ${p&&p.estado!=='sindato'&&p.next!==null?`<div class="cell"><span class="main t">Próximo</span><span class="v ${p.estado==='vencido'?'redc':p.estado==='pronto'?'warnc':''}">${esc(prevNext(p))}${prevCuando(p)?' · '+esc(prevCuando(p).split(' · ')[0]):''}</span></div>`:''}</div>
+    <div class="gfoot">${u==='horas'&&!(p&&(p.hechos||[]).length)?'Solo la primera vez: escribe a cuántas horas se hizo el último servicio. Después se actualiza solo con «Marcar hecho». ':''}Responsable: usuarios activos de Más › Usuarios; si lo desactivas, el aviso pasa a los admins hasta que elijas otro.</div></div>
+    <div id="pvErr" class="ferr" role="alert" hidden></div>`;
+  if(p){
+    b+=`<div class="group"><div class="ghead">Servicios hechos</div><div class="list">${(p.hechos||[]).length?p.hechos.map(x=>`<div class="cell"><span class="main"><span class="t">${x.horometro!==null&&x.horometro!==undefined&&p.unidad==='horas'?prevH(x.horometro)+' h · ':''}${esc(mntDia(x.fecha))}</span><div class="s">${[x.por,x.nota].filter(Boolean).map(esc).join(' · ')}</div></span><span class="v">${x.costo>0?fmt0(x.costo):''}</span></div>`).join(''):'<div class="cell"><span class="main s">Todavía no hay servicios registrados.</span></div>'}</div></div>`;
+    if(ed&&!p.pend)b+=`<div class="stack"><button type="button" class="btn" data-prevhecho="${esc(aid)}|${esc(rid)}">Marcar hecho</button><button type="button" class="link" style="margin-top:8px;color:var(--red)" data-prevdel="${esc(aid)}|${esc(rid)}">Quitar este mantenimiento</button></div>`;
+  }
+  sheet(p?p.nombre:'Nuevo · '+a.nombre,b,ed?{ok:savePrev,okLabel:p?'Guardar':'Agregar',input:e=>{
+    const t=e&&e.target;if(t&&t.id==='pvU'&&t.value!==pv.u){pv.u=t.value;const w=$('pvLW');if(w)w.innerHTML=prevUltField(pv.u,'')}
+    const er=$('pvErr');if(er)er.hidden=true}}:{closeLabel:'Cerrar'});
+}
+function prevErr(m){const e=$('pvErr');if(e){e.textContent=m;e.hidden=false}}
+function savePrev(){
+  if(!pv)return;const n=$('pvN').value.trim(),c=$('pvC').value.trim(),l=$('pvL')?String($('pvL').value).trim():'';
+  if(!n)return prevErr('Escribe qué hay que hacer');
+  if(!(Number(c)>0))return prevErr('«Cada» debe ser un número mayor que 0');
+  if(pv.u==='horas'&&l!==''&&!(Number(l)>=0))return prevErr('El último servicio debe ser un número de horas');
+  const p={id:pv.rid,activoId:pv.aid,nombre:n,cada:Number(c),unidad:pv.u,avisar:Number($('pvA').value),responsable:$('pvR').value,ultimo:pv.u==='horas'?(l===''?'':Number(l)):l,cid:uuid()};
+  closeSheet();enqueue('savePreventivo',[p]);toast(pv.rid?'Mantenimiento preventivo guardado':'Mantenimiento preventivo agregado');
+}
+function openPrevHecho(aid,rid){
+  const a=mntFind(aid),p=a&&(a.prev||[]).find(x=>x.id===rid);if(!p)return;pv={aid,rid,u:p.unidad};
+  const hr=p.unidad==='horas',toca=p.next!==null&&p.next!==undefined?(hr?'Toca a '+prevH(p.next)+' h':'Toca el '+mntDia(p.next)):'';
+  const foot=()=>{if(!hr)return 'El costo entra como mantenimiento preventivo de '+esc(a.nombre)+' (no en el costo % de tours).';const v=Number(($('phH')||{}).value);return (isFinite(v)&&String(($('phH')||{}).value).trim()!==''?'Próximo servicio: '+prevH(v+p.cada)+' h. ':'')+'El costo entra como mantenimiento preventivo de '+esc(a.nombre)+' (no en el costo % de tours).'};
+  sheet('Marcar hecho',`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">${esc(p.nombre)} · ${esc(a.nombre)}</span><div class="s">${[toca,p.resp].filter(Boolean).map(esc).join(' · ')}</div></span></div></div></div>
+    <div class="group"><div class="list">${hr?`<div class="field"><label for="phH">Horómetro al servicio</label><input id="phH" type="number" inputmode="decimal" step="any" min="0" value="${a.horas===null||a.horas===undefined?'':esc(a.horas)}"></div>`:''}
+    ${dateField('phF',{label:'Fecha',value:TODAY,max:TODAY,title:'Fecha del servicio',quick:['hoy','ayer']})}
+    <div class="field"><label for="phC">Costo</label><input id="phC" type="number" inputmode="decimal" step="any" min="0" placeholder="MXN (opcional)"></div></div></div>
+    <div class="group"><div class="ghead">Nota</div>${noteBox('phN','Ej. cambio de aceite y filtros')}</div>
+    <div class="gfoot" id="phFoot">${foot()}</div><div id="phErr" class="ferr" role="alert" hidden></div>`,
+    {ok:()=>{
+      const h=$('phH')?String($('phH').value).trim():'',c=String($('phC').value).trim(),er=$('phErr');
+      if(hr&&!(h!==''&&Number(h)>=0)){er.textContent='Falta el horómetro';er.hidden=false;return}
+      if(c!==''&&!(Number(c)>=0)){er.textContent='El costo debe ser un número';er.hidden=false;return}
+      closeSheet();enqueue('hechoPreventivo',[{reglaId:rid,activoId:aid,fecha:$('phF').value||TODAY,horometro:hr?Number(h):'',costo:c,nota:$('phN').value.trim(),cid:uuid()}]);toast('Servicio registrado')},
+     okLabel:'Hecho',input:()=>{const f=$('phFoot');if(f)f.innerHTML=foot();$('phErr').hidden=true}});
+}
+function openPrevDel(aid,rid){
+  const a=mntFind(aid),p=a&&(a.prev||[]).find(x=>x.id===rid);if(!p)return;
+  sheet('Quitar mantenimiento',`<p class="lede">¿Quitar «${esc(p.nombre)}» de ${esc(a.nombre)}? Los servicios hechos se quedan guardados.</p>`,{ok:()=>{closeSheet();enqueue('quitarPreventivo',[rid]);toast('Mantenimiento preventivo quitado')},okLabel:'Quitar'});
+}
+function prevGo(aid,rid,hecho){
+  tab='mas';S.boatFrom='mant';const on=stackView&&stackView.name==='mantboat'&&stackView.arg===aid;
+  if(!on){stackView={name:'mantboat',arg:aid};boatEnsure();render();goTop()}
+  const open=()=>{if(hecho)openPrevHecho(aid,rid);else openPrev(aid,rid)};
+  if(mntFind(aid))open();else mntFetch(true).then(open);
+}
 async function mntOpenDep(av,date,id,nombre){
   if(!S.deps.some(x=>x.id===av))await ensureRange(date,date);
   S.depFrom='mnt|'+id+'|'+nombre;stackView={name:'dep',arg:av};render();goTop();
@@ -4643,6 +4745,7 @@ async function notifGo(id){
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='tareas'){tab='tareas';stackView=null;S.tv='mis';S.depFrom='';render();goTop();return}
   if(g.t==='inc'){tab='mas';incOpen(g.id,'incs');return}
+  if(g.t==='prev'){prevGo(g.aid,g.rid,true);return}  // ronda 101: el responsable toca el aviso → Marcar hecho
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
 }
 // Cambiar de día o semana nunca espera al servidor: se pinta ya y, si falta rango, llega en segundo plano
@@ -4694,6 +4797,8 @@ document.addEventListener('click',e=>{
     const cfs=on('[data-crfs]');if(cfs){cfs.setAttribute('aria-checked',cfs.getAttribute('aria-checked')!=='true');return}
     const nca=on('[data-ncask]');if(nca){ncAsk(nca.dataset.ncask);return}
     const ajd=on('[data-ajncd]');if(ajd){ajncDecide(ajd.dataset.ajncd);return}
+    const phe=on('[data-prevhecho]');if(phe){const x=phe.dataset.prevhecho.split('|');closeSheet();openPrevHecho(x[0],x[1]);return} // ronda 101
+    const pdl=on('[data-prevdel]');if(pdl){const x=pdl.dataset.prevdel.split('|');closeSheet();openPrevDel(x[0],x[1]);return}
     const ccl=on('[data-corrclose]');if(ccl){const x=ccl.dataset.corrclose.split('|');closeSheet();openCorrClose(x[0],x[1]);return}
     const cna=on('[data-corranul]');if(cna){const x=cna.dataset.corranul.split('|');closeSheet();openCorrAnul(x[0],x[1]);return}
     const asw2=on('[data-auswitch]');if(asw2&&au){if(asw2.dataset.auswitch==='nv')auSetNv(!au.noVence);actUpRead();return}
@@ -4803,6 +4908,8 @@ document.addEventListener('click',e=>{
   const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
   const bdt=on('[data-boatdet]');if(bdt){stackView={name:'boatdet',arg:bdt.dataset.boatdet};render();goTop();return}
   if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
+  const prv=on('[data-prev]');if(prv){const x=prv.dataset.prev.split('|');prevGo(x[0],x[1]);return} // ronda 101: mantenimiento preventivo del barco
+  const pnw=on('[data-prevnew]');if(pnw){openPrev(pnw.dataset.prevnew,'');return}
   const mco=on('[data-mntcorr]');if(mco){stackView={name:'mantcorr',arg:mco.dataset.mntcorr};render();goTop();return}
   const mdq=on('[data-mntdep]');if(mdq){const x=mdq.dataset.mntdep.split('|'),a=stackView&&mntFind(stackView.arg);mntOpenDep(x[0],x[1],a?a.id:'','Mantenimiento');return}
   const crr=on('[data-corr]');if(crr){const x=crr.dataset.corr.split('|');openCorrDet(x[0],x[1]);return}

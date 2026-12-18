@@ -56,11 +56,11 @@ function esperaErr_(txt) { return /^Sin candado|^Error temporal de Google|^Corta
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
-    addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
+    addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, savePreventivo: savePreventivo, quitarPreventivo: quitarPreventivo, hechoPreventivo: hechoPreventivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
@@ -1213,6 +1213,7 @@ function gdSharedBody_(ss, desde, hasta, today, st) {
     // inputs of the per-request parts
     salSlim: salSlim, ctrlSlim: control.map(c => ({ d: c.d, est: c.est })), pendMs: pend.map(x => x.ms), lastRawMs: lastRawMs,
     cancelAl: cancelAl, bitErrAl: bitErrAl, estAv: estAv, conteoEv: conteoEv, ajncSol: ajncSolicitudes_(moves, items), // round 85: requests waiting for the owner
+    prev: T('preventivo', () => { try { return prevAvisosShared_(ss, today); } catch (e) { return null; } }), // round 101: upcoming preventive maintenance (bell)
     act: T('activos (resumen)', () => activosResumen_(ss, today, desde, hasta)) // round 75: unavailability ranges + document warnings (null without data)
   };
 }
@@ -1249,6 +1250,8 @@ function getData(pin, desde, hasta, opts) {
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
   if (actOk && sh.act) sh.act.avisos.forEach(a => salud.push({ tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }));
+  // round 101: preventive maintenance → its responsable; nobody (or an inactive user) → the admins
+  (sh.prev || []).forEach(p => { if (p.respOk ? gasNorm_(p.resp) === gasNorm_(u.nombre) : u.rol === 'admin') salud.push({ tipo: 'preventivo', rol: 'todos', texto: p.texto, aid: p.aid, rid: p.rid }); });
   if (isCfgOwner_(u)) (sh.ajncSol || []).forEach(a => salud.push({ tipo: 'ajnc', rol: 'admin', texto: a.texto, k: a.k, rw: a.rw, rg: a.rg, aj: a })); // round 85: only the owner is asked to authorize
   // round 86: equipo (puestos), tareas (own + subordinados), incidencias; per request (never cached: they depend on the user), each guarded so a problem here never breaks the app
   let equipo = [], tareas = [], incidencias = [];

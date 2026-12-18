@@ -49,8 +49,14 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
       { id: 'CO4', activoId: A('Barracuda').id, texto: 'Se dañó el cabo de proa', fuera: false, desde: dd(-1), hasta: '', costo: null, resolucion: '', estado: 'abierto', por: 'Jesús', cerradoPor: '', creado: 3, anulado: false, incId: 'IN-demo', faltaCosto: true }];
     const S = (av, n, hh, item, s0, r0) => ({ av: av, fecha: dd(n), hora: hh, item: item, t: Date.parse(dd(n) + 'T' + hh + ':00Z'), neto: 3200, names: ['Huracán'], hm: [{ barco: 'Huracán', s: s0, r: r0, h: r0 === null ? null : Math.round((r0 - s0) * 10) / 10 }] });
     const sal = [S('9000', -1, '09:00', 'Bacalar Lagoon Boat Tour', 1236.2, 1239.8), S('9001', -1, '10:30', 'Shared Sailing Tour', 1239.1, 1242.4), S('8002', -3, '14:30', 'Private Boat Tour', 1233.0, 1236.1), S('8003', -4, '11:00', 'Private Boat Tour', 1226.4, 1229.8), S('8004', -5, '09:30', 'Bacalar Lagoon Boat Tour', 1222.9, 1226.3)];
-    const m = E.mantResumen_({ assets: assets.filter(a => a.activo !== false), corr: corr, compras: compras, items: items, salidas: sal, today: today });
-    stub = 'window.__DEMO_MANT=' + JSON.stringify({ ok: true, today: today, anio: today.slice(0, 4), boats: J(m.boats), otros: J(m.otros), proximos: [], tiposBarco: E.MANT_BOAT_TIPOS }) + ';\n' + stub;
+    // round 101: preventive plan of the demo = the real seed rule on every boat + one extra item on Huracán, through the real prevPlan_
+    const usuarios = ['Omri', 'Carlos Navarro', 'Jesús', 'Angelica', 'Pedro Chan', 'Ignacio Arceo'];
+    const prev = assets.filter(a => a.activo !== false && E.MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0).map((a, i) => ({ id: 'PVd' + i, creado: i, activoId: a.id, nombre: 'Servicio de motor', cada: 100, unidad: 'horas', avisar: 7, resp: 'Jesús', ultimo: a.nombre === 'Barracuda' ? 900 : '', activo: true, cid: '' }));
+    prev.push({ id: 'PVdx', creado: 99, activoId: A('Huracán').id, nombre: 'Limpieza de casco', cada: 3, unidad: 'meses', avisar: 7, resp: 'Carlos Navarro', ultimo: dd(-80), activo: true, cid: '' });
+    const hur = prev.find(r => r.activoId === A('Huracán').id && r.unidad === 'horas');
+    const prevH = [{ id: 'PHd1', creado: 2, reglaId: hur.id, activoId: hur.activoId, fecha: dd(-30), horometro: 1150, costo: 2400, nota: 'Cambio de aceite y filtros', por: 'Jesús', anulado: false }, { id: 'PHd0', creado: 1, reglaId: hur.id, activoId: hur.activoId, fecha: dd(-60), horometro: 1050, costo: 2250, nota: '', por: 'Jesús', anulado: false }];
+    const m = E.mantResumen_({ assets: assets.filter(a => a.activo !== false), corr: corr, compras: compras, items: items, salidas: sal, today: today, prev: prev, prevH: prevH, usuarios: usuarios });
+    stub = 'window.__DEMO_MANT=' + JSON.stringify({ ok: true, today: today, anio: today.slice(0, 4), boats: J(m.boats), otros: J(m.otros), proximos: J(m.proximos), usuarios: usuarios, tiposBarco: E.MANT_BOAT_TIPOS }) + ';\n' + stub;
     // round 87: Reporte mensual of the demo = the real rmBuild_ over realistic month data (departures of tests/report-fixture.js, losses, incidents, tareas, conteos, correctivos)
     {
       const RF = require('./report-fixture'), rep = {}, meses = E.rmMeses_(today), cfg = { conteo_dia: 'domingo', conteo_hora: '17:00' };
