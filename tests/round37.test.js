@@ -201,7 +201,8 @@ test('end to end: week closed on the first rebuild after it ends — Estimados w
   const before = JSON.stringify(est); e.G.ex.rebuildAll(); assert.strictEqual(JSON.stringify(e.rows('Estimados')), before, 'idempotent');
   assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 14);
   const d = J(e.G.ex.getData('0000', '2026-11-25', '2026-12-10'));
-  assert.ok(d.salud.some(a => a.tipo === 'estimado' && /Gasolina pontón: \+9% vs promedio \(sem 30 nov\)/.test(a.texto)));
+  assert.ok(!d.salud.some(a => a.tipo === 'estimado'), 'round 99: estimate variations are not notifications');
+  assert.ok(e.G.ex.estAvisos_(e.G.ex.loadEstimados_(e.ss), 5, '2026-12-10').some(a => /Gasolina pontón: \+9% vs promedio \(sem 30 nov\)/.test(a.texto)), 'still computed (Estimados / report)');
   e.G.ex.saveUser('0000', { nombre: 'Jesús', pinNuevo: '3333', rol: 'op' });
   assert.ok(!J(e.G.ex.getData('3333', '2026-11-25', '2026-12-10')).salud.some(a => a.tipo === 'estimado'), 'admin only');
 });

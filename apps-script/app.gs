@@ -1239,7 +1239,8 @@ function getData(pin, desde, hasta, opts) {
   });
   const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
-  const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).concat(sh.estAv).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  // round 99: estimate variations (sh.estAv) are no longer notifications (owner: clutter); they stay in Más › Estimados (orange Δ) and the weekly report's Variaciones
+  const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const conteo = conteoEstado_(sh.cfg, sh.conteoEv, new Date());
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
