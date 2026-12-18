@@ -697,7 +697,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves'}};
 let PIN='';
-const APP_VER='v88';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v89';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1471,7 +1471,14 @@ function optMark(S,q){
   if(/Correctivo$/.test(q.fn)&&S.mnt&&S.mnt.data)S.mnt.data.boats.concat(S.mnt.data.otros).forEach(x=>x.correctivos.forEach(c=>{if(c.pend){c.pend=mark;c.pf=pf}}));
 }
 // Notificaciones del sistema: [{id, kind, text, go}] (go: {t:'dep',date,av} | {t:'pend'} | {t:'fh'} | null). Para sumar otra clase de aviso, agrega aquí un push con su {kind,text,go}.
-function notifBuild(salud,pend,role,fb){
+// Ronda 96: stock bajo. Productos controlados y activos con stock < mínimo (min > 0). Se calcula en el cliente con el mismo stock() de la pantalla Stock.
+const stockLowList=(items,stockOf)=>(items||[]).filter(i=>i&&i.controlStock&&i.active&&Number(i.min)>0&&stockOf(i.id)<Number(i.min));
+const stockNum=n=>Number(n).toLocaleString('es-MX',{maximumFractionDigits:1});
+const stockLowTxt=(i,s)=>'Pedir '+i.name+': '+stockNum(s)+' '+(s===1?i.unit:i.units)+' (mínimo '+stockNum(i.min)+')';
+const stockWho=(role,canFn)=>role==='admin'||!!canFn('compras')||!!canFn('inventario'); // admin, o con permiso compras / inventario
+// [{id,name,text,key}] — key = producto + día: si la atiendes, vuelve a salir al día siguiente mientras siga bajo (no cambia con el número de stock)
+const stockAlerts=(items,stockOf,role,canFn,day)=>stockWho(role,canFn)?stockLowList(items,stockOf).map(i=>({id:String(i.id),name:i.name,text:stockLowTxt(i,stockOf(i.id)),key:'stock|'+i.id+'|'+day})):[];
+function notifBuild(salud,pend,role,fb,stk){
   const out=[],adm=role==='admin',pn=adm?(pend||[]).length:0,fn=adm?fbNew(fb):0;
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
@@ -1479,13 +1486,14 @@ function notifBuild(salud,pend,role,fb){
     const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
+  (stk||[]).forEach(a=>out.push({id:'stk'+a.id,kind:'stock',text:a.text,key:a.key,go:{t:'stock',id:a.id},late:false}));
   if(fn)out.unshift({id:'feedback',kind:'feedback',text:fn+(fn===1?' reporte nuevo':' reportes nuevos'),go:{t:'fb'}});
   if(pn)out.unshift({id:'pend',kind:'pend',text:pn+(pn===1?' elemento por configurar':' elementos por configurar'),go:{t:'pend'}});
   return out;
 }
 // Ronda 59: notificaciones atendidas. La clave es el aviso (tipo + texto, sin el contador de horas): si el aviso cambia (otra cifra, otra salida) vuelve a salir.
 const ND_DIAS=7;
-const notifKey=n=>String((n&&n.kind)||'')+'|'+String((n&&n.text)||'').replace(/\(\d+ h\)/g,'').replace(/\s+/g,' ').trim();
+const notifKey=n=>(n&&n.key)?String(n.key):String((n&&n.kind)||'')+'|'+String((n&&n.text)||'').replace(/\(\d+ h\)/g,'').replace(/\s+/g,' ').trim();
 function notifPrune(nd,nowMs){const o={};Object.keys(nd||{}).forEach(k=>{if(nowMs-Number(nd[k])<ND_DIAS*86400000)o[k]=nd[k]});return o}
 const notifSplit=(l,nd,nowMs)=>{const d=notifPrune(nd,nowMs),v=[],h=[];(l||[]).forEach(n=>(d[notifKey(n)]?h:v).push(n));return {v,h}};
 // Ronda 62: ¿el recurso es un barco? (nombre que contiene uno de los barcos conocidos; mayúsculas, acentos y signos no importan)
@@ -2155,7 +2163,8 @@ const PEND_GROUPS=[['tipo','Tipos de cliente','tag'],['campo','Campos','sliders'
 const PEND_TITLE={tipo:'Tipo de cliente nuevo',campo:'Campo nuevo',rol:'Rol nuevo',item:'Tour nuevo'};
 const pendN=()=>S.role==='admin'?S.pend.length:0;
 const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
-const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback);   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
+const stkA=()=>S.moves&&S.items&&S.perms?stockAlerts(S.items,stock,S.role,can,TODAY):[];
+const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback,stkA());   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
 const ndKey=()=>'adv_ops_nd:'+strHash(String(S.user||''));
 function ndGet(){try{return JSON.parse(localStorage.getItem(ndKey())||'{}')||{}}catch(e){return {}}}
 function ndSet(o){try{localStorage.setItem(ndKey(),JSON.stringify(notifPrune(o,Date.now())))}catch(e){}}
@@ -2631,7 +2640,7 @@ cfgsec(sec){
   else if(sec==='afiliados')body=(d.afiliados||[]).map(x=>rowE(x.clave,x.nombre,x.visto?'visto '+String(x.visto).slice(0,10):'',cfgLbl(AFIL_T,x.tipo),'')).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'||c.key==='ramona_desde'?gasDay(c.valor):c.key==='ramona_persona'?'$'+c.valor+'/pers.':c.key==='ramona_min'||c.key==='ramona_max'?'$'+c.valor:c.key==='ramona_pax_base'?c.valor+' pax':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
+    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'||c.key==='ramona_desde'?gasDay(c.valor):c.key==='ramona_persona'?'$'+c.valor+'/pers.':c.key==='ramona_min'||c.key==='ramona_max'?'$'+c.valor:c.key==='ramona_pax_base'?c.valor+' pax':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='alerta_reporte_comercial'?(c.valor==='sí'?'Sí':'No'):c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
@@ -3606,6 +3615,10 @@ function cfgEdit(sec,clave){
       body=`<div class="group"><div class="ghead">Recordar a</div><div class="chips" role="group">${all.map(n=>`<button type="button" class="chip" data-ce="av:${esc(n)}" aria-pressed="${cur.some(x=>cfgNorm(x)===cfgNorm(n))}">${esc(n)}</button>`).join('')}</div><div class="gfoot">Reciben «Hoy toca conteo de stock» desde la hora del conteo. Si pasan 15 horas sin conteo, el aviso («Conteo de stock atrasado») también le llega a todos los admins. Para sumar a alguien, agrégalo primero en Más › Usuarios.</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
+    if(clave==='alerta_reporte_comercial'){
+      body=`<div class="group"><div class="ghead">Avisar si falta el reporte de Comercial</div>${ceChips('valor',[['no','No'],['sí','Sí']],c.valor,'chips')}</div><div class="gfoot">Con «Sí», el admin recibe «Falta reporte de Comercial del …» cuando un día sigue con ingreso estimado. Mientras no tengamos el reporte de Comercial, déjalo en «No»: el ingreso sigue marcado «est.».</div>`;
+      sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
+    }
     const opts=clave==='semana_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
     if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)){
       const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
@@ -4470,6 +4483,10 @@ function render(){
   if(mb){let bd=mb.querySelector('.bdg');const n=pendN();
     if(n){if(!bd){bd=document.createElement('span');bd.className='bdg';mb.appendChild(bd)}bd.textContent=n;mb.setAttribute('aria-label','Más, '+n+' por configurar')}
     else{if(bd)bd.remove();mb.removeAttribute('aria-label')}}
+  const sb=document.querySelector('.tab[data-tab="stock"]');
+  if(sb){let bd=sb.querySelector('.bdg');const n=stkA().length;
+    if(n){if(!bd){bd=document.createElement('span');bd.className='bdg';sb.appendChild(bd)}bd.textContent=n;sb.setAttribute('aria-label','Stock, '+n+(n===1?' producto bajo el mínimo':' productos bajo el mínimo'))}
+    else{if(bd)bd.remove();sb.removeAttribute('aria-label')}}
   const tb=document.querySelector('.tab[data-tab="tareas"]');
   if(tb){let bd=tb.querySelector('.bdg');const n=myVenc();
     if(n){if(!bd){bd=document.createElement('span');bd.className='bdg';tb.appendChild(bd)}bd.textContent=n;tb.setAttribute('aria-label','Tareas, '+n+(n===1?' vencida':' vencidas'))}
@@ -4588,6 +4605,7 @@ async function notifGo(id){
   const n=notifList().find(x=>x.id===id);if(!n||!n.go)return;
   closeSheet();const g=n.go;
   if(g.t==='dep'){await goDep(g.date,g.av);return}
+  if(g.t==='stock'){tab='stock';stackView={name:'item',arg:g.id};S.depFrom='';render();goTop();return}
   if(g.t==='pend'){tab='mas';stackView={name:'pend'};render();goTop();return}
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}

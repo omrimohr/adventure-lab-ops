@@ -160,7 +160,7 @@ test('tour Estado: AUTO rows → Nuevo – revisar, all others OK; explicit valu
 });
 
 // ---------- health ----------
-const H = (o) => J(E.saludAlerts_(Object.assign({ nowMs: Date.parse('2026-11-24T17:00:00Z'), today: '2026-11-24', hhmm: '12:00', dow: 2, lastRawMs: Date.parse('2026-11-24T16:30:00Z'),
+const H = (o) => J(E.saludAlerts_(Object.assign({ alertaComercial: 'sí', /* round 96: opt-in */ nowMs: Date.parse('2026-11-24T17:00:00Z'), today: '2026-11-24', hhmm: '12:00', dow: 2, lastRawMs: Date.parse('2026-11-24T16:30:00Z'),
   salidas: [], control: [], pendMs: [], erroresHoy: 0, ctrlFrom: '2026-11-16' }, o)));
 const types = a => a.map(x => x.tipo);
 test('health 1: webhook silence > 4 h, 07:00–21:00 only, not on Wednesday, overnight gap ignored', () => {
