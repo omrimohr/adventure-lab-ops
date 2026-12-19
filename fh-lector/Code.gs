@@ -62,18 +62,25 @@ function login_() {
   var r2 = UrlFetchApp.fetch('https://fareharbor.com/api/v1/login/', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: false,
     headers: { Cookie: jar, 'X-CSRFToken': cookieVal_(jar, 'csrftoken'), Referer: 'https://fareharbor.com/login/' },
-    payload: JSON.stringify({ username: user, password: pass })
+    payload: JSON.stringify({ shortname: pr.getProperty('FH_COMPANY') || 'thegaiaexperience', username: user, password: pass, remember_device: true })
   });
   jar = mergeCookies_(jar, r2);
   var code = r2.getResponseCode(), body = r2.getContentText().slice(0, 400).replace(/\s+/g, ' ');
   // the response never contains the password; log it so the real login flow can be seen
   log_('login: envío', code, 'respuesta: ' + body);
-  var dosPasos = /two.?factor|2fa|otp|one.?time|verification code/i.test(body);
+  var dosPasos = dosPasos_(r2.getContentText());
   if (code >= 300) throw new Error(dosPasos ? 'FareHarbor pide un código (2FA): renovar a mano' : 'Login rechazado (' + code + '): ver la respuesta en el log');
   pr.setProperty('FH_COOKIE', jar);
   return jar;
 }
 
+/** Pure: does the login answer ask for a verification code? Only when otp_code / mfa_channel carry an error or a flag says so (the field NAMES alone are always present). */
+function dosPasos_(txt) {
+  var j; try { j = JSON.parse(String(txt || '')); } catch (e) { return /two.?factor|verification code|one.?time (pass)?code/i.test(String(txt || '')); }
+  var f = (j && j.login_form) || {};
+  var has = function (a) { return Array.isArray(a) && a.length > 0; };
+  return has(f.otp_code) || has(f.mfa_channel) || !!(j && (j.mfa_required || j.otp_required || j.requires_mfa || j.two_factor_required));
+}
 /** One GET to an allowed path. Retries the login once on 401/403. */
 function leer_(path) {
   if (!pathOk_(path)) throw new Error('Ruta no permitida: ' + path);
@@ -113,4 +120,4 @@ function probarManifest() {
   log_('prueba manifest', 200, txt); Logger.log(txt);
 }
 
-if (typeof module !== 'undefined') module.exports = { pathOk_: pathOk_, mergeCookies_: mergeCookies_, cookieVal_: cookieVal_ };
+if (typeof module !== 'undefined') module.exports = { dosPasos_: dosPasos_, pathOk_: pathOk_, mergeCookies_: mergeCookies_, cookieVal_: cookieVal_ };

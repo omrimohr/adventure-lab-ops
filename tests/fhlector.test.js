@@ -10,3 +10,9 @@ test('fh-lector: cookie jar', () => {
   const j = L.mergeCookies_('a=1; csrftoken=old', resp);
   assert.strictEqual(L.cookieVal_(j, 'csrftoken'), 'abc'); assert.strictEqual(L.cookieVal_(j, 'sessionid'), 's1'); assert.strictEqual(L.cookieVal_(j, 'a'), '1');
 });
+test('fh-lector: 2FA detection ignores field names', () => {
+  const base = '{"login_form":{"all":[],"shortname":["Please enter your company shortname."],"username":[],"email":[],"password":[],"otp_code":[],"mfa_channel":[],"remember_device":[]},"status":400}';
+  assert.strictEqual(L.dosPasos_(base), false);
+  assert.strictEqual(L.dosPasos_('{"login_form":{"otp_code":["Enter the code"]}}'), true);
+  assert.strictEqual(L.dosPasos_('{"mfa_required":true}'), true);
+});
