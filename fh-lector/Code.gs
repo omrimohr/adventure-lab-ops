@@ -65,10 +65,11 @@ function login_() {
     payload: JSON.stringify({ username: user, password: pass })
   });
   jar = mergeCookies_(jar, r2);
-  var code = r2.getResponseCode(), body = r2.getContentText().slice(0, 200);
-  var dosPasos = /two.?factor|verification|otp|code/i.test(body);
-  log_('login: envío', code, dosPasos ? 'pide código (2FA)' : (code < 300 ? 'ok' : 'respuesta: ' + body.replace(/\s+/g, ' ')));
-  if (code >= 300) throw new Error(dosPasos ? 'FareHarbor pide un código (2FA): renovar a mano' : 'Login rechazado (' + code + ')');
+  var code = r2.getResponseCode(), body = r2.getContentText().slice(0, 400).replace(/\s+/g, ' ');
+  // the response never contains the password; log it so the real login flow can be seen
+  log_('login: envío', code, 'respuesta: ' + body);
+  var dosPasos = /two.?factor|2fa|otp|one.?time|verification code/i.test(body);
+  if (code >= 300) throw new Error(dosPasos ? 'FareHarbor pide un código (2FA): renovar a mano' : 'Login rechazado (' + code + '): ver la respuesta en el log');
   pr.setProperty('FH_COOKIE', jar);
   return jar;
 }
