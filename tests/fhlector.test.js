@@ -1,0 +1,12 @@
+// FH lector: only whitelisted read paths are allowed.
+const assert = require('assert'); const { test } = require('./lib');
+const L = require('../fh-lector/Code.gs');
+test('fh-lector: read whitelist', () => {
+  ['manifest/v2/availabilities/date/2026-12-19/', 'availabilities/2098129933/', 'bookings/395463163/', 'items/258806/'].forEach(p => assert(L.pathOk_(p), p));
+  ['bookings/1/cancel/', 'bookings/1/refund/', 'users/', '/bookings/1/', 'bookings/1/?x=1', 'items/../users/', 'bookings/1/update/', ''].forEach(p => assert(!L.pathOk_(p), p));
+});
+test('fh-lector: cookie jar', () => {
+  const resp = { getAllHeaders: () => ({ 'Set-Cookie': ['csrftoken=abc; Path=/', 'sessionid=s1; HttpOnly'] }) };
+  const j = L.mergeCookies_('a=1; csrftoken=old', resp);
+  assert.strictEqual(L.cookieVal_(j, 'csrftoken'), 'abc'); assert.strictEqual(L.cookieVal_(j, 'sessionid'), 's1'); assert.strictEqual(L.cookieVal_(j, 'a'), '1');
+});
