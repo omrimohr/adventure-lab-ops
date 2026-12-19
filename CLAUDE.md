@@ -14,7 +14,7 @@ Owner: Omri (Adventure Lab, Bacalar). FareHarbor company `thegaiaexperience`. Sp
 - **Per-thing settings live on the thing.** Something that belongs to one boat/asset/person is configured on that item's own page (e.g. each boat's preventive maintenance on Huracán › Mantenimiento), not in a general page listing every item.
 - **People pickers are linked to Más › Usuarios.** Options = active users (never hard-coded names); a deactivated / missing person → the item shows "sin responsable" and its alerts go to the admins.
 - **Warnings.** Reuse what exists: the "Avisos" group (orange `.cell.w-orange` rows), the ⚠ count and the bell. Don't invent new alert boxes. The bell is for things someone must act on; analysis (estimate variations, trends) stays in its report. A warning a person checked can be cleared (Revisada / ✓ atendida); only real errors block closing a week.
-- **Money / colours.** Bruto big, neto small under it; cost % colour: ≤ 32 % green, ≤ 40 neutral, ≤ 60 orange, > 60 red. One filled button per screen, the rest plain/soft. Design system "Arena · salvia" (Round 8), line icons, no colour emoji in chrome.
+- **Money / colours.** Bruto big, neto small under it; cost % colour (Round 103): ≤ 33 % green, ≤ 40 neutral, ≤ 80 orange, > 80 red. One filled button per screen, the rest plain/soft. Design system "Arena · salvia" (Round 8), line icons, no colour emoji in chrome.
 - **Hidden features.** Tareas stays hidden (`TAREAS_ON = false`) until it is redesigned; reuse its engine, not its tab.
 
 ## Pieces
@@ -763,3 +763,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 
 ## Round 102 (18 Dec 2026): timeouts de Google como espera
 - 18 Dec 11:13 `migratePreventivoSeed20261218_` logged "Service Spreadsheets timed out…" (Google very slow that day: T_FULL max 497 s, T_GETDATA max 60 s); the next run finished the seed. Conexión FareHarbor counted it as a real error. `esperaErr_` now also returns true for any `esErrorTemporal_` text, so Google transient messages logged by any step are esperas. Server only. Tests: `tests/round102.test.js`.
+
+## Round 103 (19 Dec 2026): colores de costo, gasolina sale del stock por carga
+- Cost % colours (`costCls`): ≤ 33 green, ≤ 40 neutral, ≤ 80 orange, > 80 red (was 32 / 40 / 60). Monthly report cost score: 100 at ≤ 33 %, 0 at ≥ 80 % (`RM_COSTO_OK` / `RM_COSTO_CERO`).
+- Gasolina: every bitácora litre of product `gas` is a carga and leaves the bodega, whichever side it is written on (`consumoSalida_`: Salida + Regreso for gas; other products still Salida − Regreso). DB 19 Dec: all 45 cargas were on Salida, so history does not change.
+- Pending (IVA out of neto, owner 19 Dec): only bookings that carry IVA in FareHarbor (receipt_taxes > 0; 49 of ~1,600 on 19 Dec, affiliates Intrepid Travel, Aviomar Adventours, Mia, Mexikoo, Journaway, Cancun Travel Group, Visit to Costa Maya, Malinali Travel) lose their IVA from neto. Waiting for FareHarbor answers (does invoice_price / Net Revenue Collected include the tax; how custom fields / hora extra are taxed) before building.
+- `APP_VER` = 'v96', CACHE `al-ops-v96`. Tests: `tests/round103.test.js` (round 45 / 87 thresholds updated).

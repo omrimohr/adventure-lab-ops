@@ -10,10 +10,10 @@ test('Personas excludes day passes and shows them apart', () => {
 // Cost % is measured on TOURS only (rentals and day passes shown apart); colour rule.
 const vm = require('vm');
 const cc = vm.runInNewContext(/const costCls=[^\n]*/.exec(html)[0].replace(/\/\/.*$/, '') + '\ncostCls');
-test('costCls boundaries 32 / 40 / 60', () => {
-  assert.strictEqual(cc(null), ''); assert.strictEqual(cc(0), 'ok'); assert.strictEqual(cc(32), 'ok');
-  assert.strictEqual(cc(33), ''); assert.strictEqual(cc(40), ''); assert.strictEqual(cc(41), 'warn');
-  assert.strictEqual(cc(60), 'warn'); assert.strictEqual(cc(61), 'bad');
+test('costCls boundaries 33 / 40 / 80 (round 103)', () => {
+  assert.strictEqual(cc(null), ''); assert.strictEqual(cc(0), 'ok'); assert.strictEqual(cc(33), 'ok');
+  assert.strictEqual(cc(34), ''); assert.strictEqual(cc(40), ''); assert.strictEqual(cc(41), 'warn');
+  assert.strictEqual(cc(80), 'warn'); assert.strictEqual(cc(81), 'bad');
 });
 test('summary: Ingreso / Costo only over tours, extra line for rentals and day passes', () => {
   assert.ok(html.indexOf('const isTour=d=>!isRenta(d)&&!isPase(d)') >= 0);

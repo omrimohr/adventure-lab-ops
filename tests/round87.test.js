@@ -7,8 +7,8 @@ const E = loadNew().ex;
 const U = vm.runInNewContext(/\/\/ ==PURE-BEGIN==[^\n]*\n([\s\S]*?)\/\/ ==PURE-END==/.exec(html)[1] + '\n({rmMesesC,rmCls,rmWeekLabel,rmRaw})', {});
 
 test('round 87: score functions and colours', () => {
-  assert.strictEqual(E.rmScoreCosto_(29), 100); assert.strictEqual(E.rmScoreCosto_(32), 100);
-  assert.strictEqual(E.rmScoreCosto_(46), 50); assert.strictEqual(E.rmScoreCosto_(60), 0); assert.strictEqual(E.rmScoreCosto_(75), 0); assert.strictEqual(E.rmScoreCosto_(null), null);
+  assert.strictEqual(E.rmScoreCosto_(29), 100); assert.strictEqual(E.rmScoreCosto_(33), 100);
+  assert.strictEqual(E.rmScoreCosto_(56.5), 50); assert.strictEqual(E.rmScoreCosto_(80), 0); assert.strictEqual(E.rmScoreCosto_(90), 0); // round 103: 33 → 80 assert.strictEqual(E.rmScoreCosto_(null), null);
   assert.strictEqual(E.rmScoreInc_(0, 300), 100); assert.strictEqual(E.rmScoreInc_(2, 333), 88); assert.strictEqual(E.rmScoreInc_(10, 100), 0); assert.strictEqual(E.rmScoreInc_(1, 0), null);
   [[100, 'ok'], [80, 'ok'], [79, 'warn'], [60, 'warn'], [59, 'bad'], [0, 'bad'], [null, '']].forEach(([s, c]) => { assert.strictEqual(E.rmColor_(s), c); assert.strictEqual(U.rmCls(s), c); });
 });

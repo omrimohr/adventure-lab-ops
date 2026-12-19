@@ -2947,7 +2947,7 @@ function guardarReunion(pin, lunes, notas, acuerdos) {
 // ---------------- Round 87: Reporte mensual (live, no closing) ----------------
 const RM_MIN_MES = '2026-11';                       // first month of the app
 const RM_MOTIVOS_ = ['merma', 'perdida', 'rotura', 'otro']; // Ajustes Motivo that are LOSSES (Inventario completo / Conteo inicial / Error de conteo are counting, never cost)
-const RM_COSTO_OK = 32, RM_COSTO_CERO = 60;         // score 100 at <= 32 % of neto, 0 at >= 60 %
+const RM_COSTO_OK = 33, RM_COSTO_CERO = 80;         // round 103: score 100 at <= 33 % of neto, 0 at >= 80 % (was 32 / 60)
 const RM_INC_POR_100 = 20;                          // points lost per incident per 100 pax
 /** Pure: months of the report, current first, back to RM_MIN_MES */
 function rmMeses_(today) {
@@ -2968,7 +2968,7 @@ function rmSemanas_(mes) {
   return out;
 }
 const rmClamp_ = n => Math.max(0, Math.min(100, Math.round(n)));
-/** Pure: cost score. 100 at <= 32 % of neto, linear to 0 at 60 %; null without a cost % */
+/** Pure: cost score. 100 at <= 33 % of neto, linear to 0 at 80 % (round 103); null without a cost % */
 function rmScoreCosto_(pct) {
   if (pct === null || pct === undefined || !isFinite(pct)) return null;
   if (pct <= RM_COSTO_OK) return 100; if (pct >= RM_COSTO_CERO) return 0;

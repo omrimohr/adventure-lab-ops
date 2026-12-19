@@ -708,7 +708,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v95';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v96';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1168,7 +1168,7 @@ const fhBookUrl=(url,date)=>!url?'':(date?String(url).replace(/\/dashboard\/\?ov
 const fhA=(url,text,{gray,label}={})=>`<a class="fhl${gray?' gray':''}" href="${esc(url)}" target="_blank" rel="noopener"${label?` aria-label="${esc(label)}"`:''}>${text?esc(text)+' ':''}<span aria-hidden="true">↗</span></a>`;
 // Avisos de una salida (para el contador de avisos de la fila): avisos del servidor + tripulación sin rol + alertas de pago
 const isRenta=d=>String((d&&d.tipo)||'').toLowerCase().trim()==='renta';
-const costCls=p=>p===null||p===undefined||isNaN(p)?'':p<=32?'ok':p<=40?'':p<=60?'warn':'bad';   // round 45: objetivo < 32 %. ok ≤32 · neutro ≤40 · warn ≤60 · bad >60
+const costCls=p=>p===null||p===undefined||isNaN(p)?'':p<=33?'ok':p<=40?'':p<=80?'warn':'bad';   // round 103: ok ≤33 · neutro ≤40 · warn ≤80 · bad >80 (was 32/40/60)
 const isTour=d=>!isRenta(d)&&!isPase(d);   // round 45: el % de costo se mide solo sobre tours (sin rentas ni day pass)
 const isPase=d=>String((d&&d.barco)||'').toLowerCase().trim()==='otro'; // day passes: no cuentan en Tours, Rentas ni pax del día
 // "Sin recurso": salida con reservas activas de clientes y ningún recurso (se calcula aquí también, así no espera al recálculo del servidor)

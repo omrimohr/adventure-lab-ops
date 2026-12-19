@@ -3399,7 +3399,8 @@ function consumoSalida_(bitRows, productos, M) {
     if (p.id === 'fru') return; // fruit counts people (allocateFruta_), not stock
     if (s[p.id] === undefined && r[p.id] === undefined) return;
     if (p.id !== 'gas' && (r[p.id] || 0) > (s[p.id] || 0)) return; // round 34: Regreso > Salida = counting error → 0, never negative
-    const q = (s[p.id] || 0) - (r[p.id] || 0);
+    // round 103: gasolina litres are refuels (cargas) loaded into the boat → each one leaves the bodega, whichever side (Salida / Regreso) it was written on
+    const q = p.id === 'gas' ? (s[p.id] || 0) + (r[p.id] || 0) : (s[p.id] || 0) - (r[p.id] || 0);
     if (q) out[p.id] = q;
   });
   return out;
