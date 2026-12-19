@@ -31,6 +31,7 @@ function base_() {
   return b || ('https://fareharbor.com/api/v1/companies/' + (pr.getProperty('FH_COMPANY') || 'thegaiaexperience') + '/');
 }
 function log_(what, status, info) {
+  try { Logger.log(what + ' · ' + status + ' · ' + String(info || '').slice(0, 300)); } catch (e) {}
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet() || null; if (!ss) return;
     var sh = ss.getSheetByName('Log') || ss.insertSheet('Log');
