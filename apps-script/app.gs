@@ -50,7 +50,7 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1 };
+const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1, fhLectorEstado: 1, fhLectorGuardar: 1, fhActualizar: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 // Round 102: any Google transient message (e.g. a migration's "Service Spreadsheets timed out") is a wait, not an error
 function esperaErr_(txt) { const t = String(txt || ''); return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(t) || esErrorTemporal_(t); }
@@ -62,7 +62,7 @@ const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: t
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, savePreventivo: savePreventivo, quitarPreventivo: quitarPreventivo, hechoPreventivo: hechoPreventivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
-    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, fhActualizar: typeof fhActualizar === 'function' ? fhActualizar : undefined, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
+    saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, fhActualizar: typeof fhActualizar === 'function' ? fhActualizar : undefined, fhLectorEstado: typeof fhLectorEstado === 'function' ? fhLectorEstado : undefined, fhLectorGuardar: typeof fhLectorGuardar === 'function' ? fhLectorGuardar : undefined, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
@@ -1207,7 +1207,11 @@ function gdSharedBody_(ss, desde, hasta, today, st) {
   let fbRows = null;
   T('read Feedback', () => { try { if (tabHas_(ss, 'Feedback')) fbRows = readTab_(ss, 'Feedback', FEEDBACK_HEADERS).map(r => r.map(v => v instanceof Date ? fmtDate_(v, 'yyyy-MM-dd HH:mm') : v)); } catch (e) { fbRows = null; } return fbRows; }, v => v ? gdDim_(v) : 'none');
 
+  // round 108: boats per departure (FareHarbor resources + bitácora boats) for the Incidencias "Barco" filter; known boats only
+  const salBoats = {};
+  T('salBoats', () => { try { salidas.forEach(x => { const seen = {}; (typeof salBoatNames_ === 'function' ? salBoatNames_(x[20], x[SAL_BOATS], M) : []).forEach(n => { const g = gasBarco_(n); if (g && !seen[g.barco]) { seen[g.barco] = 1; (salBoats[String(x[0])] = salBoats[String(x[0])] || []).push(g.barco); } }); }); } catch (e) {} return salBoats; }, v => Object.keys(v).length + ' salidas');
   return {
+    salBoats: salBoats,
     perms: perms, cfg: cfg, items: items, purchases: compras, moves: moves, priceLog: priceLogFrom_(compras), deps: deps,
     rates: buildRates_(rd('Tarifas', TAR_HEADERS)), paid: paid, weekly: weekly, externos: externos, control: control, tours: tours,
     concRows: concRows, staff: staffFromCrew_(crewRows, today, 90), rentasSug: rentasSugerencias_(extRows, today, 180), comidas: comidas, fh: fh, pend: pend, feedbackRows: fbRows, salMaxT: salMaxT_(salidas),
@@ -1261,6 +1265,7 @@ function getData(pin, desde, hasta, opts) {
     equipo = usersAll.filter(x => x.activo).map(x => ({ nombre: x.nombre, puesto: x.puesto, reporta: x.reporta }));
     tareas = tareasDe_(ss, u, usersAll, sh.conteoEv, Date.now());
     incidencias = incidenciasDe_(ss, u, today);
+    incidencias.forEach(x => { const b = (sh.salBoats || {})[x.av] || []; x.barcos = (x.barco && b.indexOf(x.barco) < 0 ? [x.barco] : []).concat(b); }); // round 108
     equipoAvisos_(u, tareas, incidencias).forEach(a => salud.push(a));
   } catch (eEq) { equipo = equipo || []; }
   let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }

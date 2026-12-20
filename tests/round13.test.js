@@ -68,5 +68,5 @@ test('wiring: report uses the custom calendar + table; no native date input (uni
   assert.ok(!/type="date"/.test(sec) && !/class="srd"|id="srA"|id="srB"/.test(html), 'no native date input in the report');
   assert.ok(!/data-srm|Un día<\/button>/.test(html));
   ['dbBar(\'sr\'', 'data-dsd', 'data-dsm', 'data-dsok', 'class="srt"', 'Incluye los dos días completos, hasta el cierre de operaciones.', 'tfoot'].forEach(k => assert.ok(html.includes(k), k));
-  assert.ok(/'al-ops-v(1\d|[2-9]\d)'/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8')));
+  assert.ok(/'al-ops-v(1\d|[2-9]\d|\d{3})'/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8')));
 });

@@ -168,7 +168,7 @@ test('client wiring: Notas de bitácora block + soft "+ Agregar costo" (prefille
   assert.ok(/function openAj\(av,tipo,persona,nota\)/.test(html) && /a\[3\]==='nota'/.test(html) && /d\.nb\.monto/.test(html));
   assert.ok(/Fruta\$\{d\.fp\?' · '\+num\(d\.fp\)\+' pers\.'/.test(html) && /<span class="est">est\.<\/span><\/span><\/div>`:''}\$\{c\.des/.test(html));
   assert.ok(/Café\$\{c\.cafeG\?/.test(html));
-  assert.ok(/class="crewhint">¿Cambiaste la tripulación en FareHarbor\? Agrega una nota a una reserva para actualizar\.</.test(html) && /\.crewhint\{[^}]*var\(--ink3\)/.test(html) && /\.crewhint\{font-size:12px/.test(html));
+  assert.ok(/fhHint\(d,.¿Cambiaste la tripulación en FareHarbor\?.,.¿Cambiaste la tripulación en FareHarbor\? Agrega una nota a una reserva para actualizar\../.test(html) && /\.crewhint\{[^}]*var\(--ink3\)/.test(html) && /\.crewhint\{font-size:12px/.test(html));
   assert.ok(!/\$\{rbRows\(d\)\}\$\{caRows\(d\)\}/.test(html));
   assert.ok(/fruta_persona/.test(html) && /fruta_persona: 'Fruta por persona \(estimado\)'/.test(app));
 });

@@ -45,6 +45,18 @@ function fhConv_(mb, ciMap) {
   return { pk: String(mb.pk), av: fhAvOf_(mb), fecha: String(a.start_at || '').slice(0, 10), cust: cust, res: res, hl: a.headline === undefined ? null : String(a.headline || '') };
 }
 
+/** Pure (round 108): crew path of a manifest availability uri ('/api/v1/companies/x/items/274513/availabilities/-50044994/' → 'items/274513/availabilities/-50044994/crew-members/'), '' when none. */
+function fhCrewPath_(uri) { const m = /\/items\/(\d+)\/availabilities\/(-?\d+)\/?$/.exec(String(uri || '')); return m ? 'items/' + m[1] + '/availabilities/' + m[2] + '/crew-members/' : ''; }
+/** Pure (round 108): crew-members answer → webhook-shape availability.crew_members (role pk/short_name, user pk/name/username, note). */
+function fhCrewConv_(data) {
+  const l = (data && data.crew_members) || [];
+  return l.map(m => {
+    const r = (m && m.role) || null, u = (m && m.user) || {};
+    return { pk: m.pk, role: r ? { pk: r.pk, short_name: r.short_name || r.unicode || '', name: r.name || r.unicode || r.short_name || '' } : null,
+      user: { pk: u.pk, name: u.name || '', username: u.username || '' }, note: m.note || '' };
+  });
+}
+
 /**
  * Pure: lay an overlay over a webhook booking payload (returns the same object, changed in place) when the reading
  * is newer than the payload (receivedMs). Customers are matched by pk; resource names are kept from the payload
@@ -59,6 +71,7 @@ function fhApply_(b, ov, leidoMs, receivedMs) {
     b.resource_uses = ov.res.map(u => ({ pk: u.pk, resource: names[String(u.resource.pk)] || u.resource, use_count: u.use_count }));
   }
   if (ov.hl !== null && ov.hl !== undefined && b.availability) b.availability.headline = ov.hl;
+  if (Array.isArray(ov.crew) && b.availability) b.availability.crew_members = ov.crew; // round 108
   return b;
 }
 
@@ -114,6 +127,11 @@ function fhRefrescarFecha_(ss, fecha, io) {
   const data = call('manifest/v2/availabilities/date/' + fecha + '/');
   const bks = (data && data.bookings) || [];
   const ovs = bks.map(mb => fhConv_(mb, FHL_CI_)).filter(o => o.pk && o.pk !== 'undefined');
+  // round 108: crew per availability (one read each; a failed read = crew unknown, the payload's stays)
+  const crewBy = {};
+  bks.forEach(mb => { const av = fhAvOf_(mb), path = fhCrewPath_((mb.availability || {}).uri); if (av && path && !(av in crewBy)) crewBy[av] = path; });
+  Object.keys(crewBy).forEach(av => { try { crewBy[av] = fhCrewConv_(call(crewBy[av])); } catch (e) { crewBy[av] = null; } });
+  ovs.forEach(o => { o.crew = Array.isArray(crewBy[o.av]) ? crewBy[o.av] : null; });
   const leido = new Date(io.nowMs || Date.now());
   fhOverlaySave_(ss, ovs, leido.toISOString());
   // patch Reservas rows of these bookings and collect their availabilities
@@ -138,7 +156,7 @@ function fhRefrescarFecha_(ss, fecha, io) {
       nuevo[RES_REC] = bookingResText_(b, ops);
       if ([33, 34, 35, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
     });
-    if (cambios) recomputeSalidas_(ss, Object.keys(avs), ensureBarco_(ss), loadIngresos_(ss), M);
+    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), ensureBarco_(ss), loadIngresos_(ss), M);
     Object.keys(avs).forEach(av => { try { finAvEncolar_(av); } catch (e) {} });
   }
   try { PropertiesService.getScriptProperties().setProperty('FHL_ULTIMA', leido.toISOString()); } catch (e) {}
@@ -155,6 +173,39 @@ function fhActualizar(pin, fecha) {
   if (!lock.tryLock(20000)) return { ok: false, ocupado: true };
   try { const r = fhRefrescarFecha_(SpreadsheetApp.getActiveSpreadsheet(), String(fecha)); SpreadsheetApp.flush(); return r; }
   finally { lock.releaseLock(); }
+}
+
+/**
+ * Round 108: the reader URL / key are saved from the app (Configuración avanzada, owner + code) because the Apps Script
+ * editor only lets you add 50 Script Properties by hand. Stored in Script Properties by code; the key is never sent back.
+ */
+function fhLectorUrlOk_(url) { return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(String(url || '').trim()); }
+function fhLectorEstado(pin, token) {
+  cfgTokenOk_(pin, token);
+  const p = PropertiesService.getScriptProperties(), url = p.getProperty('FH_READER_URL') || '';
+  return { ok: true, on: fhReaderOn_(), url: url, key: !!p.getProperty('FH_READER_KEY'), ultima: p.getProperty('FHL_ULTIMA') || '' };
+}
+/** Save (or clear with both empty) and test with one read. key '' on edit = keep the stored key. */
+function fhLectorGuardar(pin, token, url, key) {
+  const u = cfgTokenOk_(pin, token), p = PropertiesService.getScriptProperties();
+  url = String(url || '').trim(); key = String(key || '').trim();
+  if (!url && !key) {
+    p.deleteProperty('FH_READER_URL'); p.deleteProperty('FH_READER_KEY');
+    try { cfgLog_(ss_(), u, 'lector', 'FH lector', 'Lectura de FareHarbor', 'estado', 'activa', 'apagada'); } catch (e) {}
+    bumpDataVer_();
+    return { ok: true, on: false };
+  }
+  if (!fhLectorUrlOk_(url)) throw new Error('La dirección debe ser la del web app de FH lector (https://script.google.com/macros/s/…/exec)');
+  if (key && key.length < 16) throw new Error('La clave debe tener al menos 16 caracteres');
+  if (!key && !p.getProperty('FH_READER_KEY')) throw new Error('Falta la clave');
+  const antes = p.getProperty('FH_READER_URL') || '';
+  p.setProperty('FH_READER_URL', url);
+  if (key) p.setProperty('FH_READER_KEY', key);
+  try { cfgLog_(ss_(), u, 'lector', 'FH lector', 'Lectura de FareHarbor', 'dirección' + (key ? ' y clave' : ''), antes, url); } catch (e) {}
+  bumpDataVer_();
+  let prueba = '';
+  try { fhReaderCall_('manifest/v2/availabilities/date/' + fmtDate_(new Date(), 'yyyy-MM-dd') + '/'); } catch (e) { prueba = String(e.message || e); }
+  return { ok: true, on: true, prueba: prueba };
 }
 
 /** Pure: does a scheduled read run at this instant? (hourly trigger; acts only at FHL_HORAS_ Cancún, first 59 min) */
@@ -196,4 +247,4 @@ function migrateFhLectorTrigger_(ss) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });

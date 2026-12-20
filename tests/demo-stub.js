@@ -311,9 +311,9 @@ const RPT={closed:{},meet:{'2026-11-30':{notas:'Revisar gasolina del pontón.\nB
     R('TF1','Ignacio Arceo','Lavar los chalecos','semanal:domingo','', '')
   ];
   D.incs=[
-    {id:'IN1',origen:'app',av:'9000',texto:'Se rompió un remo durante el tour. El cliente no tuvo problema.',personas:['Juan Pérez'],por:'Jesús',resolucion:'',costo:450,cobrar:'Juan Pérez',estado:'pendiente',creada:-1},
-    {id:'IN2',origen:'fareharbor',av:'9000',texto:'Faltó agua fría a bordo, el cliente lo comentó al bajar.',personas:[],por:'FareHarbor',resolucion:'',costo:null,cobrar:'',estado:'pendiente',creada:-1},
-    {id:'IN3',origen:'app',av:'',texto:'Golpe leve al muelle al atracar. Hay que pintar el costado.',personas:['Juan Pérez'],por:'Carlos Navarro',resolucion:'',costo:750,cobrar:'Juan Pérez',estado:'pendiente',creada:-3},
+    {id:'IN1',origen:'app',av:'9000',texto:'Se rompió un remo durante el tour. El cliente no tuvo problema.',personas:['Juan Pérez'],por:'Jesús',resolucion:'',costo:450,cobrar:'Juan Pérez',estado:'pendiente',creada:-1,barcos:['Huracán']},
+    {id:'IN2',origen:'fareharbor',av:'9000',texto:'Faltó agua fría a bordo, el cliente lo comentó al bajar.',personas:[],por:'FareHarbor',resolucion:'',costo:null,cobrar:'',estado:'pendiente',creada:-1,barcos:['Huracán','Barracuda']},
+    {id:'IN3',origen:'app',av:'',texto:'Golpe leve al muelle al atracar. Hay que pintar el costado.',personas:['Juan Pérez'],por:'Carlos Navarro',resolucion:'',costo:750,cobrar:'Juan Pérez',estado:'pendiente',creada:-3,barcos:['El Rey']},
     {id:'IN4',origen:'app',av:'9001',texto:'Marinero llegó 20 minutos tarde a la salida.',personas:['Pedro Chan'],por:'Jesús',resolucion:'Hablé con él, no se repite.',costo:null,cobrar:'',estado:'resuelta',resuelta:1,resueltaPor:'Jesús',creada:-1}
   ];
 }
@@ -404,6 +404,8 @@ const API={
    let i=p.original?D.conceptos.findIndex(c=>c.t===p.original.tipo&&low(c.n)===low(p.original.concepto)):-1;const same=D.conceptos.findIndex(c=>c.t===p.tipo&&low(c.n)===low(n));if(same>=0&&same!==i){if(i>=0||!p.original)throw new Error('Ya existe ese concepto');i=same}
    const row={n:n,t:p.tipo,m:p.monto===''||p.monto==null?null:Number(p.monto),a:p.activo!==false};if(i>=0)D.conceptos[i]=row;else D.conceptos.push(row);return {ok:true}},
  // ---- Configuración avanzada (round 27): demo code 123456 ----
+ fhLectorEstado:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,on:true,url:'https://script.google.com/macros/s/AKfycbxON1zk8paoSOdzak_b98b8Cs_LQCsVCnsL478-vDiM9FgtF4lKtwp3PEAeghCnKYdSpQ/exec',key:true,ultima:''}},
+ fhLectorGuardar:(pin,tok,url,key)=>{cfgChk(pin,tok);return {ok:true,on:!!url,prueba:''}},
  cfgAvEstado:(pin)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');return {ok:true,set:CFG.set,bloqueado:CFG.lock}},
  cfgAvUnlock:(pin,code,code2)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');
    if(!CFG.set){if(!/^\d{6}$/.test(code||''))throw new Error('El código debe tener exactamente 6 dígitos');if(code!==code2)throw new Error('Los dos códigos no coinciden');CFG.code=code;CFG.set=true;const r=Object.assign({ok:true,creado:true},cfgTok());r.d=API.cfgAvGet(pin,CFG.tok);return r}

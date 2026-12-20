@@ -712,7 +712,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v99';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v100';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1092,7 +1092,7 @@ function fhHint(d,q,old,cls){
 }
 async function fhUpd(fecha){
   if(S.fhBusy)return;S.fhBusy=fecha;softRender();
-  try{const r=await srv('fhActualizar',[fecha]);
+  try{const r=await srv('fhActualizar',fecha);
     if(r&&r.ok){toast(r.cambios?'Actualizado desde FareHarbor':'Ya estaba al día');await refresh(true)}
     else toast(r&&r.ocupado?'Ocupado, intenta en 1 min':(r&&r.error)||'No se pudo leer FareHarbor')}
   catch(e){toast('No se pudo leer FareHarbor')}
@@ -1138,7 +1138,7 @@ const RC_READS={cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,repo
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
-const RC_WRITES={addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
+const RC_WRITES={fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1957,9 +1957,19 @@ function incMeses(incs,hoy){const s={};s[String(hoy).slice(0,7)]=1;(incs||[]).fo
 // Round 106: an incident needs a look until someone assigns a person, writes a resolución or a cost (red dot on Más › Incidencias)
 const incSinRevisar=x=>!!x&&!(x.personas&&x.personas.length)&&!String(x.resolucion||'').trim()&&(x.costo===null||x.costo===undefined);
 // Round 106: incidents of the month, newest first, optional person filter ('' = todas, '~' = sin asignar)
-function incLista(incs,mes,per){
-  return (incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes&&(!per||(per==='~'?!x.personas.length:x.personas.some(p=>lowC(p)===lowC(per))))).sort((a,b)=>(b.fecha+(b.creada||'')).localeCompare(a.fecha+(a.creada||'')));
+// Round 108: f = {p: persona ('' | '~' sin asignar | name), b: barco, c: solo por cobrar} (a string = persona, old callers)
+const incCobra=x=>!!x&&Number(x.costo)>0&&!!String(x.cobrar||'').trim();
+function incLista(incs,mes,f){
+  if(typeof f==='string'||!f)f={p:f||''};const per=f.p||'',bc=f.b||'';
+  return (incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes&&(!per||(per==='~'?!x.personas.length:x.personas.some(p=>lowC(p)===lowC(per))))&&(!bc||(x.barcos||(x.barco?[x.barco]:[])).some(b=>lowC(b)===lowC(bc)))&&(!f.c||incCobra(x))).sort((a,b)=>(b.fecha+(b.creada||'')).localeCompare(a.fecha+(a.creada||'')));
 }
+// Round 108: filter options of the month (people with incidents, boats of the incidents' departures)
+function incFiltroOps(incs,mes){
+  const l=(incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes),ps={},bs={};let sin=false;
+  l.forEach(x=>{if(!x.personas.length)sin=true;x.personas.forEach(p=>{ps[p]=1});(x.barcos||(x.barco?[x.barco]:[])).forEach(b=>{if(b)bs[b]=1})});
+  return {personas:Object.keys(ps).sort((a,b)=>a.localeCompare(b)),sin:sin,barcos:Object.keys(bs).sort((a,b)=>a.localeCompare(b))};
+}
+function incFiltroTxt(f){f=f||{};const t=[];if(f.p)t.push(f.p==='~'?'Sin asignar':f.p);if(f.b)t.push(f.b);if(f.c)t.push('Por cobrar');return t.join(' · ')}
 function incGrupos(incs,mes){
   const l=(incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes),by={},sin=[];
   l.forEach(x=>{if(!x.personas.length){sin.push(x);return}x.personas.forEach(p=>{(by[p]=by[p]||[]).push(x)})});
@@ -2331,7 +2341,7 @@ dep(id){
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
     return `<div class="cell${tapA?' tap crow':''}"${tapA?` role="button" tabindex="0" data-ajnew="${esc(d.id)}|pago|${esc(x.n)}" aria-label="Agregar un ajuste a ${esc(x.n)}"`:''}><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${x.ext?'<span class="rb">Ext.</span>'+esc(extLabel(x))+'</div><div class="sn">incluido en Renta de barco':x.r?`<span class="rb">${esc(rb(x.r))}</span>${esc(x.r)}`:WI+'Falta rol'}${p.hx?` · hora extra ${fmt(p.hx)}`:''}</div>${p.tr&&!x.ext?`<div class="sn">incl. ${esc(trTxt(p.tr,d.barco).toLowerCase())}</div>`:''}${!x.ext&&(x.bc||x.nt)?`<div class="sn">${x.bc?'Barco: '+esc(x.bc):esc(x.nt)}</div>`:''}${crewAlert(x,d)?`<div class="s" style="color:var(--orange)">${WI}${esc(crewAlert(x,d))}</div>`:''}</span>${x.ext?`<span class="v">${fmt(0)}</span>`:!x.r?'':`<span class="v">${fmt(p.tot)}</span>`}</div>`+own.map(a=>ajRow(d,a,true)).join('')}).join('')||'<div class="empty">Sin tripulación asignada.</div>'}${ajOtros(d)}${cancDecRows(d)}${miss.length?`<div class="cell"><span class="main"><span class="t" style="color:var(--orange)">${WI}Falta rol en FareHarbor</span></span></div>`:''}</div>
-<div class="crewhint">¿Cambiaste la tripulación en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
+${fhHint(d,'¿Cambiaste la tripulación en FareHarbor?','¿Cambiaste la tripulación en FareHarbor? Agrega una nota a una reserva para actualizar.')}</div>`;
   const costoLink=ajOk?`<span class="tlinks"><button type="button" class="tlink" data-rbnew="${esc(d.id)}" aria-label="Agregar una renta de barco externo">+ Renta de barco</button><button type="button" class="tlink" data-ajnew="${esc(d.id)}|costo|" aria-label="Agregar un costo a la salida">+ Agregar</button></span>`:'',cAj=ajCosto(d).map(a=>ajRow(d,a,false)).join(''),pAj=ajSum(ajPago(d));
   if(c)h+=`<div class="group">${gh('costos','Costos',costoLink)}<div class="list dlist">
     <div class="cell"><span class="main t">Bebidas</span><span class="v">${fmt(c.b)}</span></div>
@@ -2682,6 +2692,7 @@ cfgav(){
    +(S.rebuildPending?'<div class="live">Recalculando… (puede tardar hasta 15 min)</div>':'')
    +(d?`<div class="group"><div class="list">${CFG_SECS.map(row).join('')}</div></div>
    <div class="group"><div class="list">
+    <button class="cell" data-fhlec><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Lectura de FareHarbor</span><div class="s">${S.fhRead?'Activa':'Sin configurar'}</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
@@ -3739,6 +3750,26 @@ async function cfgSave(){
     const sec=ce.sec;ce=null;S.rebuildPending=true;setBusy(-1);closeSheet();await cfgFetch();toast('Guardado. Recalculando historial…');return;
   }catch(e){setBusy(-1);if(/vencida/.test(errMsg(e))){cfgFail(e);return}er.textContent=errMsg(e);er.hidden=false;ok.disabled=false;ok.textContent=lbl;await cfgFetch().catch(()=>{})}
 }
+// Round 108: FH lector address + key, saved by code into Script Properties (the editor only allows 50 by hand)
+async function fhLecSheet(){
+  const tok=S.cfg&&S.cfg.tok;let st=null;
+  const body=m=>`<div class="group"><div class="ghead">Web app de FH lector</div><div class="list">
+    <div class="field"><label for="fhlUrl">Dirección</label><input id="fhlUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(st&&st.url||'')}"></div>
+    <div class="field"><label for="fhlKey">Clave</label><input id="fhlKey" type="password" autocomplete="off" placeholder="${st&&st.key?'Guardada':'Al menos 16 caracteres'}"></div>
+    </div><div class="gfoot"><button type="button" class="link" data-fhlgen>Generar clave</button> · Pon la misma clave en FH lector › Propiedades del script › READER_KEY. Para apagarla, deja los dos campos vacíos.</div></div>${m?`<div class="${/^Conectado/.test(m)?'live':'warn'}">${esc(m)}</div>`:''}`;
+  const save=async()=>{
+    const url=$('fhlUrl').value.trim(),key=$('fhlKey').value.trim();
+    try{const r=await srv('fhLectorGuardar',tok,url,key);S.fhRead=!!r.on;
+      if(!r.on){closeSheet();toast('Lectura de FareHarbor apagada');render();return}
+      st=Object.assign({},st,{url:url,key:true});
+      const m=r.prueba?'Guardado, pero la prueba falló: '+r.prueba:'Conectado · la prueba leyó FareHarbor';
+      sheet('Lectura de FareHarbor',body(m),{ok:save,okLabel:'Guardar'});if(!r.prueba)toast('Lectura de FareHarbor activa');
+    }catch(e){sheet('Lectura de FareHarbor',body(String(e.message||e)),{ok:save,okLabel:'Guardar'})}
+  };
+  sheet('Lectura de FareHarbor','<div class="empty">Cargando…</div>');
+  try{st=await srv('fhLectorEstado',tok)}catch(e){st={}}
+  sheet('Lectura de FareHarbor',body(''),{ok:save,okLabel:'Guardar'});
+}
 function cfgCodeSheet(){
   CPAD=null;const st={a:'',n:'',step:1};
   const T=['','Código actual','Código nuevo','Repite el código nuevo'];
@@ -4460,14 +4491,19 @@ tperson(name){
   return h+tareasListasHtml(name);
 },
 incs(){
-  const l=S.incs||[],ms=incMeses(l,TODAY),mes=S.incMes&&ms.indexOf(S.incMes)>=0?S.incMes:ms[0],per=S.incP||'';
-  const g=incGrupos(l,mes),L=incLista(l,mes,per),gp=per?g.find(x=>(x.persona||'~')===per):null;
+  const l=S.incs||[],ms=incMeses(l,TODAY),mes=S.incMes&&ms.indexOf(S.incMes)>=0?S.incMes:ms[0],f=S.incF||(S.incF={p:'',b:'',c:false});
+  const L=incLista(l,mes,f),fo=incFiltroOps(l,mes),ft=incFiltroTxt(f);
   let h=topBar('Incidencias',{back:'Más',backTo:'mas'})+dbBar('inc',{unit:'month',value:mes,min:ms[ms.length-1],max:dbYm(TODAY),onPick:v=>{S.incMes=v;render()}});
-  const opts=[['','Todas']].concat(g.map(x=>[x.persona||'~',x.persona||'Sin asignar']));
-  if(per&&!opts.some(o=>o[0]===per))opts.push([per,per==='~'?'Sin asignar':per]);
-  h+=`<div class="group"><div class="list"><label class="cell"><span class="main t">Persona</span><select class="incsel" data-incfil aria-label="Filtrar por persona">${opts.map(([v,t])=>`<option value="${esc(v)}"${v===per?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div></div>`;
-  if(!L.length)return h+`<div class="empty">${per?'Sin incidencias de esta persona este mes.':'Sin incidencias este mes.'}</div>`;
-  const sum=`${L.length} ${L.length===1?'incidencia':'incidencias'}${gp&&gp.cobrar>0?' · '+fmt0(gp.cobrar)+' por cobrar':''}`;
+  h+=`<div class="frow"><span class="fl">${ft?`Filtro: <b>${esc(ft)}</b> · <button type="button" class="link" data-incfq>quitar</button>`:''}</span><button type="button" class="fbtn${ft?' on':''}" data-incfo aria-label="Filtrar incidencias" aria-expanded="${!!S.incFo}">${svgI('filter',20)}Filtrar${ft?'<i class="fdot"></i>':''}</button></div>`;
+  if(S.incFo){
+    const sel=(k,lab,opts)=>`<label class="cell"><span class="main t">${lab}</span><select class="incsel" data-incfil="${k}" aria-label="${lab}">${opts.map(([v,t])=>`<option value="${esc(v)}"${v===(f[k]||'')?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+    const po=[['','Todas']].concat(fo.personas.map(p=>[p,p]));if(fo.sin)po.push(['~','Sin asignar']);if(f.p&&!po.some(o=>o[0]===f.p))po.push([f.p,f.p==='~'?'Sin asignar':f.p]);
+    const bo=[['','Todos']].concat(fo.barcos.map(b=>[b,b]));if(f.b&&!bo.some(o=>o[0]===f.b))bo.push([f.b,f.b]);
+    h+=`<div class="group"><div class="list">${sel('p','Persona',po)}${sel('b','Barco',bo)}<div class="cell"><span class="main t">Solo por cobrar</span><button type="button" class="sw" role="switch" aria-checked="${!!f.c}" aria-label="Solo por cobrar" data-incfc><i></i></button></div></div></div>`;
+  }
+  if(!L.length)return h+`<div class="empty">${ft?'Nada con este filtro este mes.':'Sin incidencias este mes.'}</div>`;
+  const cob=L.reduce((a,x)=>a+(incCobra(x)?Number(x.costo):0),0);
+  const sum=`${L.length} ${L.length===1?'incidencia':'incidencias'}${cob>0?' · '+fmt0(cob)+' por cobrar':''}`;
   return h+`<div class="group"><div class="ghead">${esc(sum)}</div><div class="list">${L.map(x=>{const hr=String(x.creada||'').slice(11,16);const sub=tareaDia(x.fecha)+(hr?' · '+hr:'')+' · '+(x.item||'General')+' · '+(x.personas.length?x.personas.join(', '):'sin persona');
     return `<button type="button" class="cell" data-inc="${esc(x.id)}"><span class="main"><span class="t one">${esc(x.texto)}</span><div class="s">${esc(sub)}</div></span>${x.costo?`<span class="v">${fmt0(x.costo)}</span>`:''}${incSinRevisar(x)?'<span class="incdot" role="img" aria-label="Sin revisar"></span>':''}${chev}</button>`}).join('')}</div></div>`;
 },
@@ -4789,7 +4825,7 @@ document.addEventListener('input',e=>{
   if(e.target.matches&&e.target.matches('[data-cfgq]')){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#cfgList [data-q]').forEach(b=>{b.hidden=!!q&&b.dataset.q.indexOf(q)<0});return}
   if(inFn)inFn(e)});
 document.addEventListener('change',e=>{
-  const ifl=e.target&&e.target.closest&&e.target.closest('[data-incfil]');if(ifl){S.incP=ifl.value;render();return} // round 106
+  const ifl=e.target&&e.target.closest&&e.target.closest('[data-incfil]');if(ifl){S.incF=S.incF||{p:'',b:'',c:false};S.incF[ifl.dataset.incfil||'p']=ifl.value;render();return} // round 106/108
   if(inFn)inFn(e)});
 document.addEventListener('keydown',e=>{
   const bk=e.target&&e.target.closest&&e.target.closest('[data-bk]');
@@ -4979,6 +5015,9 @@ document.addEventListener('click',e=>{
   if(on('[data-report]')){openFeedback();return}
   if(on('[data-bell]')){openNotifs();return}
   if(on('[data-fopen]')){S.fopen=!S.fopen;render();return}
+  if(on('[data-incfo]')){S.incFo=!S.incFo;render();return} // round 108
+  if(on('[data-incfc]')){S.incF=S.incF||{p:'',b:'',c:false};S.incF.c=!S.incF.c;render();return}
+  if(on('[data-incfq]')){S.incF={p:'',b:'',c:false};S.incFo=false;render();return}
   const fl=on('[data-filter]');if(fl){S.filter=depFilter(fl.dataset.filter).key;S.fopen=false;try{localStorage.setItem('adv_ops_depfilter',S.filter)}catch(e){}render();goList();return}
   const bx=on('[data-bitx]');if(bx){bitOpen=bitOpen===bx.dataset.bitx?null:bx.dataset.bitx;render();return}
   const rv2=on('[data-rev]');if(rv2){doRev(rv2.dataset.rev);return}
@@ -5000,6 +5039,8 @@ document.addEventListener('click',e=>{
   if(on('[data-cfgretry]')){cfgEnter();return}
   if(on('[data-cfglockn]')){cfgLockClear();S.cfg.est={set:true};S.cfg.pad=null;render();toast('Bloqueado');return}
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
+  if(on('[data-fhlec]')){fhLecSheet();return} // round 108
+  if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   const csc=on('[data-cfgsec]');if(csc){stackView={name:'cfgsec',arg:csc.dataset.cfgsec};render();goTop();return}
   const ced=on('[data-cfgedit]');if(ced){const x=ced.dataset.cfgedit,i=x.indexOf('|');cfgEdit(x.slice(0,i),x.slice(i+1));return}
   const crv=on('[data-cfgrev]');if(crv){cfgRevSheet(crv.dataset.cfgrev);return}
