@@ -744,7 +744,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
-  S.rebuildPending=!!(d.rebuildPending||d.finEnCurso); // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild S.fhRead=!!d.fhRead; // round 107
+  S.rebuildPending=!!(d.rebuildPending||d.finEnCurso);S.fhRead=!!d.fhRead; /* round 107 */ // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild
   S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.equipo=d.equipo||[];S.tareas=d.tareas||[];S.incs=d.incidencias||[];S.puesto=(d.user&&d.user.puesto)||'';
   ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
