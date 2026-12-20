@@ -31,3 +31,10 @@ jobs:
       - name: Push code
         working-directory: fh-lector
         run: clasp push -f
+      - name: Web app deployment (first time creates it; later updates the same URL)
+        working-directory: fh-lector
+        run: |
+          DEP=$(clasp deployments | grep -v '@HEAD' | grep -oE 'AKfyc[A-Za-z0-9_-]+' | head -1 || true)
+          if [ -z "$DEP" ]; then clasp deploy -d "FH lector"; else clasp deploy -i "$DEP" -d "FH lector"; fi
+          DEP=$(clasp deployments | grep -v '@HEAD' | grep -oE 'AKfyc[A-Za-z0-9_-]+' | head -1)
+          echo "WEBAPP_URL=https://script.google.com/macros/s/$DEP/exec"
