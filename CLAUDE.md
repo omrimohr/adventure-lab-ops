@@ -775,3 +775,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - `finRapido` trigger every 10 min (`migrateTriggerRapido20261217_`, guard `MIG_R84_TRG` = '10'; the old 5-min trigger is replaced on the first run after deploy).
 - `recalcAviso_` ("El recálculo automático no corre desde hace N h") counts hours without the night pause (`msSinNoche_`).
 - Tests: `tests/round104.test.js`; `tests/lib.js` `loadGs` disables the pause (NOCHE_DESDE = NOCHE_HASTA = 0) unless `extraGlobals.KEEP_NOCHE`. Server only, no `docs/` change.
+
+## Round 105 (19 Dec 2026): reservas directas sin pagar
+- Real case #397342426 (Private Rooftop Catamaran, direct, booked by Valentin, unpaid $8,500) showed neto $0 est. `netEstimate_` for DIRECT bookings = max(amount_paid, receipt_total): unpaid / partly paid direct bookings now count their full total as estimated income (affiliate / referral rules unchanged; Comercial's report still wins).
+- App: booking row shows a small orange "sin pagar" under the money (`sinPagar(b)` PURE: no affiliate, not Santiago, paid < total; `.snp`).
+- `BITACORA_RULE_V` = '38' (history recalculated once). `APP_VER` = 'v97', CACHE `al-ops-v97`. Tests: `tests/round105.test.js`.

@@ -40,6 +40,7 @@ body{margin:0}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 img{max-width:100%}
 .ntrow{padding:0!important;align-items:stretch}.ntrow .ntgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px 12px var(--px);background:none;border:0;color:inherit;font:inherit;text-align:left}.ntrow .ntok{flex:none;width:52px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-left:1px solid var(--hair);color:var(--acc)}.ntfoot{padding:10px 16px 0}.ntbtns{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 8px 0}
+.snp{font-size:11px;color:var(--orange);text-align:right;margin-top:2px}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -708,7 +709,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v96';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v97';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1077,6 +1078,8 @@ function bitParts(d,nowKey){
 const SG_TXT='Santiago · no es ingreso';
 const sgQ=txt=>`<span class="sgq">${txt||SG_TXT}</span>`;
 const moneyD=(d,net,est)=>d&&d.sg?sgQ('no es ingreso'):money2(grossOf(d),net,est);   // d.sg = TODAS las reservas activas son de Santiago
+/** Round 105: direct booking (no affiliate) whose payment is below its total → small orange "sin pagar" (its estimated neto already counts the full total). */
+const sinPagar=b=>!!b&&!b.sg&&!b.aff&&b.tot>0&&(Number(b.paid)||0)<b.tot-0.5;
 function money2(gross,net,est,big){
   const g=(gross===null||gross===undefined||gross==='')?'—':fmt(gross);
   const n=net===undefined?'':net===null?'<span class="mn pend">neto pendiente</span>':`<span class="mn"><small>neto</small> ${fmt(net)}${est?' <em>est.</em>':''}</span>`;
@@ -2293,7 +2296,7 @@ dep(id){
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
-    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
+    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}${sinPagar(b)?'<div class="snp">sin pagar</div>':''}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
     ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${d.sg?sgQ('no es ingreso'):money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
