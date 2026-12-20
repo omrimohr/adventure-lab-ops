@@ -15,7 +15,7 @@ test('round 76c: no Importado / Impreso en el barco / Subido in the Activos UI, 
   assert.ok(!/impreso:au\./.test(html));
 });
 test('round 76c: departure order = FareHarbor hint, 12px gap, orange document line', () => {
-  const i = html.indexOf("if(hintOk)h+='<div class=\"crewhint hintt\">"), j = html.indexOf("actNdInfo(d,ACT_ND).forEach");
+  const i = html.indexOf("if(hintOk)h+=fhHint(d,"), j = html.indexOf("actNdInfo(d,ACT_ND).forEach");
   assert.ok(i > 0 && j > i, 'hint first');
   assert.ok(/margin-top:12px/.test(html.slice(j, j + 300)));
 });

@@ -43,6 +43,7 @@ img{max-width:100%}
 .snp{font-size:11px;color:var(--orange);text-align:right;margin-top:2px}
 .incdot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:0 0 8px;margin-left:8px}
 .incsel{border:0;background:transparent;color:var(--acc);font:inherit;text-align:right;max-width:60%}
+.fhupd{background:none;border:0;padding:0;font:inherit;color:var(--acc);font-weight:500;cursor:pointer}.fhupd[disabled]{color:var(--ink3)}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -711,7 +712,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v98';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v99';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -743,7 +744,7 @@ function flushRender(){if(pendingRender)softRender()}
 let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
-  S.rebuildPending=!!(d.rebuildPending||d.finEnCurso); // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild
+  S.rebuildPending=!!(d.rebuildPending||d.finEnCurso); // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild S.fhRead=!!d.fhRead; // round 107
   S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.equipo=d.equipo||[];S.tareas=d.tareas||[];S.incs=d.incidencias||[];S.puesto=(d.user&&d.user.puesto)||'';
   ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
@@ -1082,6 +1083,21 @@ const sgQ=txt=>`<span class="sgq">${txt||SG_TXT}</span>`;
 const moneyD=(d,net,est)=>d&&d.sg?sgQ('no es ingreso'):money2(grossOf(d),net,est);   // d.sg = TODAS las reservas activas son de Santiago
 /** Round 105: direct booking (no affiliate) whose payment is below its total → small orange "sin pagar" (its estimated neto already counts the full total). */
 const sinPagar=b=>!!b&&!b.sg&&!b.aff&&b.tot>0&&(Number(b.paid)||0)<b.tot-0.5;
+/** Round 107: hint under check-in / resources / titular. With the FareHarbor reader configured (S.fhRead) a small link reads that day's manifest now; else the old "agrega una nota" text. */
+function fhHint(d,q,old,cls){
+  const c='crewhint'+(cls?' '+cls:'');
+  if(!S.fhRead)return `<div class="${c}">${esc(old)}</div>`;
+  const busy=S.fhBusy===d.date;
+  return `<div class="${c}">${esc(q)} <button type="button" class="lnk fhupd" data-fhupd="${esc(d.date)}"${busy?' disabled':''}>${busy?'Actualizando…':'Actualizar'}</button></div>`;
+}
+async function fhUpd(fecha){
+  if(S.fhBusy)return;S.fhBusy=fecha;softRender();
+  try{const r=await srv('fhActualizar',[fecha]);
+    if(r&&r.ok){toast(r.cambios?'Actualizado desde FareHarbor':'Ya estaba al día');await refresh(true)}
+    else toast(r&&r.ocupado?'Ocupado, intenta en 1 min':(r&&r.error)||'No se pudo leer FareHarbor')}
+  catch(e){toast('No se pudo leer FareHarbor')}
+  finally{S.fhBusy=null;softRender()}
+}
 function money2(gross,net,est,big){
   const g=(gross===null||gross===undefined||gross==='')?'—':fmt(gross);
   const n=net===undefined?'':net===null?'<span class="mn pend">neto pendiente</span>':`<span class="mn"><small>neto</small> ${fmt(net)}${est?' <em>est.</em>':''}</span>`;
@@ -2296,7 +2312,7 @@ dep(id){
   let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',d.sg?'<span class="sgp">Santiago</span>':'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
   const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d)&&!d.sg; // round 63: cambios en FareHarbor que no envían webhook
   if(d.sg)h+='<div class="crewhint sgban">Reserva de Santiago: no cuenta (sin costo, sin bitácora, sin pax)</div>';
-  if(hintOk)h+='<div class="crewhint hintt">¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.</div>';
+  if(hintOk)h+=fhHint(d,'¿Cambiaste el titular en FareHarbor?','¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.','hintt');
   actNdInfo(d,ACT_ND).forEach((m,k)=>{h+='<div class="crewhint actwarn"'+(k===0&&hintOk?' style="margin-top:12px"':'')+'>'+WI+esc(m)+'</div>'});
   const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
   const rcs=String(d.alerts||'').split(' | ').filter(a=>RCERO_RE.test(a)),nsq=d.rev?noShowAlerts(d).concat(rcs):[],nsHint=!d.rev&&(noShowAlerts(d).length||rcs.length)&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar y quitar el aviso</span></span></div>':'';
@@ -2305,12 +2321,12 @@ dep(id){
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
     return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}${sinPagar(b)?'<div class="snp">sin pagar</div>':''}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
-    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${d.sg?sgQ('no es ingreso'):money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?'<div class="crewhint">¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.</div>':''}</div>`;
+    ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${d.sg?sgQ('no es ingreso'):money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?fhHint(d,'¿Hiciste check-in o no show en FareHarbor?','¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.'):''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
   if(!isCanc(d)&&!pase)h+=`<div class="group">${gh('resources','Resources')}<div class="list">${(d.res||[]).map(r=>{const tb=tablasDe(r.name,r.n);if(tb===null&&TABLAS_RE.test(String(r.name||'')))return `<div class="cell c"><span class="main t">${esc(r.name)}</span></div>`;
     if(tb===null)return `<div class="cell c"><span class="main t">${esc(r.name)}</span><span class="v">${num(r.n)}${esBarcoRes(r.name,S.boats)?' pax':''}</span></div>`;  // round 62: boats show guests assigned (not capacity)
-    const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div><div class="crewhint">¿Cambiaste los barcos en FareHarbor? Agrega una nota a una reserva para actualizar.</div></div>`;
+    const dg=tablasDesglose(tb,depPax(d).n);return `<div class="cell"><span class="main"><span class="t">${esc(r.name)} · ${tablasTxt(tb)}</span>${dg?`<div class="sn">${esc(dg)}</div>`:''}</span></div>`}).join('')||'<div class="empty">Sin resources asignados.</div>'}</div>${fhHint(d,'¿Cambiaste los barcos en FareHarbor?','¿Cambiaste los barcos en FareHarbor? Agrega una nota a una reserva para actualizar.')}</div>`;
   if(!pase&&!d.sg)h+=bitSection(d,fut);
   const ajOk=can('ajustes')&&!fut;
   if(!pase)h+=`<div class="group">${gh('crew','Tripulación',ajOk?`<button type="button" class="tlink" data-ajnew="${esc(d.id)}|pago|" aria-label="Agregar un ajuste de pago">+ Ajuste</button>`:'')}<div class="list dlist crewl">${d.crew.map(x=>{const p=payLine(d,x),own=ajOf(d,x.n),tapA=ajOk&&!x.ext;
@@ -4909,6 +4925,7 @@ document.addEventListener('click',e=>{
   if(on('[data-teamgo]')){tab='tareas';stackView=null;S.tv='equipo';render();goTop();return}
   const tdn=on('[data-tdone]');if(tdn){tareaToggle(tdn.dataset.tdone,true);return}
   const tck=on('[data-tchk]');if(tck){const t=(S.tareas||[]).find(x=>x.id===tck.dataset.tchk);if(t)tareaToggle(t.id,!t.done);return}
+  const fhu=on('[data-fhupd]');if(fhu){fhUpd(fhu.dataset.fhupd);return} // round 107
   if(on('[data-incgen]')){openInc('');return}
   const inw=on('[data-incnew]');if(inw){openInc(inw.dataset.incnew);return}
   const inc1=on('[data-inc]');if(inc1){incOpen(inc1.dataset.inc,stackView&&stackView.name==='incp'?'incp|'+stackView.arg:stackView&&stackView.name==='dep'?'dep|'+stackView.arg:'incs');return}

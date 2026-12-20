@@ -1471,7 +1471,7 @@ function latestFromRaw_(ss) {
     if (!res) res = slow(k, rows);
     if (res) latest[k] = res;
   });
-  return latest;
+  return typeof fhOverlayLatest_ === 'function' ? fhOverlayLatest_(ss, latest) : latest; // round 107: FareHarbor dashboard readings (check-in, resources, headline) laid over newer than the payload
 }
 
 function rebuildReservas() {
@@ -1652,6 +1652,7 @@ function recomputeSalidas_(ss, avPks, tours, ing, M) {
   const rows = res.getRange(2, 1, last - 1, RES_HEADERS.length).getValues();
   const raw = sheet_(ss, 'Raw', RAW_HEADERS);
   const now = new Date();
+  const ovs = typeof fhOverlayLoad_ === 'function' ? fhOverlayLoad_(ss) : {}; // round 107
   avPks.forEach(avPk => {
     const list = [];
     rows.forEach(r => {
@@ -1661,6 +1662,8 @@ function recomputeSalidas_(ss, avPks, tours, ing, M) {
       try {
         const b = JSON.parse(json).booking;
         if (r[2] === 'rebooked') b.status = 'rebooked';
+        const ov = ovs[String(b.pk)];
+        if (ov) { const rc = raw.getRange(Number(r[29]), 1).getValue(); const rt = rc instanceof Date ? rc.getTime() : Date.parse(String(rc)); fhApply_(b, ov.ov, ov.ms, isNaN(rt) ? 0 : rt); } // round 107
         list.push({ b: b, row: Number(r[29]), tc: r[RES_CTC] });
       } catch (err) { logError_(ss, 'recompute ' + avPk, err, json); }
     });
@@ -3809,6 +3812,7 @@ function rebuildPrep_(ss) {
   bc_('prep migrateActivosArchivos20261211_'); try { if (!prepAgotado_()) migrateActivosArchivos20261211_(ss); } catch (e) { logError_(ss, 'migrateActivosArchivos20261211_', e, ''); } // round 76: Monday files → Drive (time-boxed 60 s, resumes next run)
   bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
   bc_('prep migratePreventivoSeed20261218_'); try { if (!prepAgotado_()) migratePreventivoSeed20261218_(ss); } catch (e) { logError_(ss, 'migratePreventivoSeed20261218_', e, ''); } // round 101: Servicio de motor cada 100 h on every boat
+  bc_('prep migrateFhLectorTrigger_'); try { if (!prepAgotado_() && typeof migrateFhLectorTrigger_ === 'function') migrateFhLectorTrigger_(ss); } catch (e) { logError_(ss, 'migrateFhLectorTrigger_', e, ''); } // round 107: hourly FareHarbor read trigger (only once FH_READER_URL is set)
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
   bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users
   bc_('prep migratePermisosR94_'); try { if (!prepAgotado_()) migratePermisosR94_(ss); } catch (e) { logError_(ss, 'migratePermisosR94_', e, ''); } // round 94: Permisos per puesto
@@ -3822,7 +3826,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'T_REPMES', 'GD_BATCH', 'GD_BATCH_OFF', 'WARM_AT'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'FHL_ULTIMA', 'MIG_R107_FHTRG', 'T_REPMES', 'GD_BATCH', 'GD_BATCH_OFF', 'WARM_AT'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};

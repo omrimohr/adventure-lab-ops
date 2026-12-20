@@ -23,8 +23,8 @@ test('hints: check-in / no show under Bookings, hora / titular under the title; 
   assert.ok(html.includes('¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.'));
   assert.ok(html.includes('¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.'));
   assert.ok(html.includes('const hintOk=!isPase(d)&&!isCanc(d)&&!noOp(d)'));
-  assert.ok(/if\(hintOk\)h\+='<div class="crewhint hintt">/.test(html));
-  assert.ok(/\$\{hintOk&&d\.bookings\.length\?'<div class="crewhint">¿Hiciste check-in/.test(html));
+  assert.ok(/if\(hintOk\)h\+=fhHint\(d,'¿Cambiaste el titular/.test(html)); // round 107: fhHint (reader link or the old text)
+  assert.ok(/\$\{hintOk&&d\.bookings\.length\?fhHint\(d,'¿Hiciste check-in/.test(html));
   assert.ok(!/depCard[^]{0,0}crewhint/.test(html), 'cards untouched');
 });
 
