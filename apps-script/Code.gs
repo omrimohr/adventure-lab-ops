@@ -337,11 +337,23 @@ function sistemaInfo_(props) {
   return { tiempos: tiemposInfo_(props), lastRun: String(props.LAST_RUN || ''), lastFin: String(props.LAST_FIN || ''), lastFull: String(props.LAST_FULL || ''),
     pending: props.REBUILD_PENDING === '1', pendingSince: props.REBUILD_PENDING === '1' ? String(props.PENDING_SINCE || '') : '' };
 }
-/** Pure: lastRun (ISO) older than 2 h → admin health warning, else null (no record yet = no warning). */
+/** Round 104: automatic jobs (15-min rebuildFinanzas, finRapido) pause from NOCHE_DESDE to NOCHE_HASTA Cancún (fixed UTC-5). Manual runs (recalcular, app buttons) and webhooks are not affected. */
+var NOCHE_DESDE = 23, NOCHE_HASTA = 6;
+function esNoche_(ms) {
+  const h = new Date(ms - 5 * 3600000).getUTCHours();
+  return NOCHE_DESDE > NOCHE_HASTA ? (h >= NOCHE_DESDE || h < NOCHE_HASTA) : (h >= NOCHE_DESDE && h < NOCHE_HASTA);
+}
+/** Pure: ms between two instants NOT counting the night pause (15-min steps, max 14 days). */
+function msSinNoche_(t, nowMs) {
+  const step = 900000; let ms = 0, n = 0;
+  for (let x = t; x < nowMs && n < 1344; x += step, n++) if (!esNoche_(x)) ms += Math.min(step, nowMs - x);
+  return ms;
+}
+/** Pure: lastRun (ISO) older than 2 h (night pause not counted) → admin health warning, else null (no record yet = no warning). */
 function recalcAviso_(lastRunIso, nowMs) {
   const t = Date.parse(lastRunIso || '');
   if (isNaN(t)) return null;
-  const h = (nowMs - t) / 3600000;
+  const h = msSinNoche_(t, nowMs) / 3600000;
   if (h <= 2) return null;
   return { nivel: 'warn', tipo: 'recalculo', texto: 'El recálculo automático no corre desde hace ' + Math.floor(h) + ' h', rol: 'admin' };
 }
@@ -3903,6 +3915,7 @@ function errTempRegistrar_(txt) {
 }
 /** Entry point of the 15-min trigger: a transient Google error is logged ONCE in Errores and the run simply ends (the checkpoint / pending flags are untouched, the next run retries). Anything else is re-thrown as before. */
 function rebuildFinanzas() {
+  if (esNoche_(Date.now())) return { noche: true }; // round 104: paused at night (nothing read or written); webhooks still land in Raw and the 06:00 run processes them
   let r;
   bcStart_(); // round 79: breadcrumbs (detects a previous run killed by Google); never throws
   try { r = rebuildFinanzasCuerpo_(); SpreadsheetApp.flush(); } // round 65: flush pending writes INSIDE the try, so a Google timeout while saving is caught here and not at the end of the execution (failure e-mail)
@@ -4273,6 +4286,7 @@ function reemplazarFilas_(ss, name, headers, col, pks, rows) {
 }
 /** Trigger entry (every 5 minutes). Empty queue = one property read and out. */
 function finRapido() {
+  if (esNoche_(Date.now())) return { noche: true }; // round 104: paused at night; the queue is kept for the morning
   let q;
   try { q = finAvCola_(PropertiesService.getScriptProperties().getProperty('FIN_AV_Q')); } catch (e) { return { omitido: true }; }
   if (!q.length) return { vacia: true };
@@ -4327,16 +4341,16 @@ function rapidoSumar_(ms) {
     p.setProperty('RAPIDO_DIA', JSON.stringify({ day: hoy, ms: d.ms + Math.max(0, Math.round(ms)) }));
   } catch (e) {}
 }
-/** One-time (guard MIG_R84_TRG): installs the 5-minute trigger for finRapido (replaces an older one). Errors → ONE Errores row, retried next run. */
+/** One-time (guard MIG_R84_TRG = '10' since round 104): installs the 10-minute trigger for finRapido (replaces an older one). Errors → ONE Errores row, retried next run. */
 function migrateTriggerRapido20261217_(ss) {
   const p = PropertiesService.getScriptProperties();
-  if (p.getProperty('MIG_R84_TRG') === '5') return { hecho: true }; // '5' = installed every 5 minutes (an older '1' = 1-minute trigger is replaced)
+  if (p.getProperty('MIG_R84_TRG') === '10') return { hecho: true }; // '10' = installed every 10 minutes (round 104; an older '1' / '5' trigger is replaced)
   if (typeof ScriptApp === 'undefined') return { omitido: true };
   try {
     const old = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'finRapido');
     old.forEach(t => ScriptApp.deleteTrigger(t)); // the interval of an existing trigger cannot be read: always replace
-    ScriptApp.newTrigger('finRapido').timeBased().everyMinutes(5).create();
-    p.setProperty('MIG_R84_TRG', '5');
+    ScriptApp.newTrigger('finRapido').timeBased().everyMinutes(10).create();
+    p.setProperty('MIG_R84_TRG', '10');
     return { hecho: true, creado: true, reemplazados: old.length };
   } catch (e) {
     if (!p.getProperty('MIG_R84_TRG_ERR')) { p.setProperty('MIG_R84_TRG_ERR', '1'); logError_(ss, 'migrateTriggerRapido20261217_', e, ''); }
@@ -4933,7 +4947,7 @@ function incidenciasFhSync_(ss, bit, M, now) {
   plan.upd.forEach(x => sh.getRange(x.row, 7).setValue(x.texto));
   return { added: plan.add.length, updated: plan.upd.length };
 }
-if (typeof module !== 'undefined') module.exports = { RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
+if (typeof module !== 'undefined') module.exports = { esNoche_: esNoche_, msSinNoche_: msSinNoche_, RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
   bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, rawdGet_, rawdPut_, rawdPrefetch_, rawdFaltan_, rawGrupos_, rawDriveIds_, rawPrewarm_, rawDriveFetch_, rebuildPrewarm_, errTempRegistrar_, bcStart_, PREWARM_MAX_RUNS, RAWD_MAX_CHUNKS, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, MIG_R84C_RAM, migrateRamonaTramos20261217_, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migratePagoSemana20261218_, MIG_R100_PAY, MIG_R100_INI, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };

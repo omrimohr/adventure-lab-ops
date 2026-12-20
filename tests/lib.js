@@ -27,6 +27,7 @@ function loadGs(sources, extraGlobals) {
     vm.runInContext(src, ctx, { filename: 'gs' });
     Object.assign(ex, sandbox.module.exports);
   });
+  if (!(extraGlobals && extraGlobals.KEEP_NOCHE)) vm.runInContext("if (typeof NOCHE_DESDE !== 'undefined') { NOCHE_DESDE = 0; NOCHE_HASTA = 0; }", ctx); // round 104: no night pause in tests (they run at any hour)
   return { ctx, ex, get: name => vm.runInContext(name, ctx) };
 }
 const read = f => fs.readFileSync(path.join(ROOT, 'apps-script', f), 'utf8');

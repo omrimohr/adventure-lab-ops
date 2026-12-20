@@ -769,3 +769,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Gasolina: every bitácora litre of product `gas` is a carga and leaves the bodega, whichever side it is written on (`consumoSalida_`: Salida + Regreso for gas; other products still Salida − Regreso). DB 19 Dec: all 45 cargas were on Salida, so history does not change.
 - Pending (IVA out of neto, owner 19 Dec): only bookings that carry IVA in FareHarbor (receipt_taxes > 0; 49 of ~1,600 on 19 Dec, affiliates Intrepid Travel, Aviomar Adventours, Mia, Mexikoo, Journaway, Cancun Travel Group, Visit to Costa Maya, Malinali Travel) lose their IVA from neto. Waiting for FareHarbor answers (does invoice_price / Net Revenue Collected include the tax; how custom fields / hora extra are taxed) before building.
 - `APP_VER` = 'v96', CACHE `al-ops-v96`. Tests: `tests/round103.test.js` (round 45 / 87 thresholds updated).
+
+## Round 104 (19 Dec 2026): pausa nocturna, costo rápido cada 10 min
+- Automatic jobs `rebuildFinanzas` (15 min) and `finRapido` return `{noche:true}` at once from 23:00 to 06:00 Cancún (`NOCHE_DESDE` / `NOCHE_HASTA`, pure `esNoche_`, fixed UTC-5); nothing is read or written (breadcrumbs / LAST_RUN untouched). Webhooks (doPost) keep landing in Raw and the FIN_AV_Q queue is kept; the first run at 06:00 processes them. Manual runs (`recalcular`, any app button) work at any hour.
+- `finRapido` trigger every 10 min (`migrateTriggerRapido20261217_`, guard `MIG_R84_TRG` = '10'; the old 5-min trigger is replaced on the first run after deploy).
+- `recalcAviso_` ("El recálculo automático no corre desde hace N h") counts hours without the night pause (`msSinNoche_`).
+- Tests: `tests/round104.test.js`; `tests/lib.js` `loadGs` disables the pause (NOCHE_DESDE = NOCHE_HASTA = 0) unless `extraGlobals.KEEP_NOCHE`. Server only, no `docs/` change.

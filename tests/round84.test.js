@@ -161,10 +161,10 @@ test('transient Google error: ONE Errores row, nothing thrown, queue kept for th
 
 test('trigger install: guarded migration in rebuildPrep_, one 5-minute finRapido trigger; an older 1-minute one is deleted and replaced; never duplicated', () => {
   const e = env(), T = e.fe.ScriptApp._triggers;
-  assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1); assert.strictEqual(T[0].min, 5); assert.strictEqual(e.fe.props.MIG_R84_TRG, '5');
+  assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1); assert.strictEqual(T[0].min, 10); assert.strictEqual(e.fe.props.MIG_R84_TRG, '10');
   T.length = 0; T.push({ fn: 'finRapido', min: 1 }); T.push({ fn: 'otra', min: 15 }); e.fe.props.MIG_R84_TRG = '1'; // older install
   e.G.ctx.rebuildPrep_(e.ss);
-  assert.deepStrictEqual(T.map(t => t.fn + ':' + t.min).sort(), ['finRapido:5', 'otra:15']); assert.strictEqual(e.fe.props.MIG_R84_TRG, '5');
+  assert.deepStrictEqual(T.map(t => t.fn + ':' + t.min).sort(), ['finRapido:10', 'otra:15']); assert.strictEqual(e.fe.props.MIG_R84_TRG, '10');
   e.G.ctx.rebuildPrep_(e.ss); assert.strictEqual(T.filter(t => t.fn === 'finRapido').length, 1, 'guard: no second install');
   T.length = 0; delete e.fe.props.MIG_R84_TRG; assert.strictEqual(J(e.G.ctx.migrateTriggerRapido20261217_(e.ss)).creado, true); assert.strictEqual(T.length, 1);
   T.length = 0; delete e.fe.props.MIG_R84_TRG; const na = e.fe.ScriptApp.newTrigger; e.fe.ScriptApp.newTrigger = () => { throw new Error('auth'); };
