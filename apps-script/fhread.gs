@@ -117,20 +117,32 @@ function fhReaderCall_(path) {
   return j.data;
 }
 
+/** Round 110: several reader calls at once (UrlFetchApp.fetchAll) → [data | null] in the same order (null = that read failed). */
+function fhReaderCallMany_(paths) {
+  if (!paths.length) return [];
+  const p = PropertiesService.getScriptProperties(), url = p.getProperty('FH_READER_URL'), key = p.getProperty('FH_READER_KEY');
+  if (!url || !key) throw new Error('La lectura de FareHarbor no está configurada');
+  const rs = UrlFetchApp.fetchAll(paths.map(path => ({ url: url, method: 'post', contentType: 'text/plain', payload: JSON.stringify({ key: key, path: path }), muteHttpExceptions: true, followRedirects: true })));
+  return rs.map(r => { let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {} return j && j.ok ? j.data : null; });
+}
+
 /**
  * Reads the manifest of one date, stores the overlays, patches Reservas (check-in + Recursos columns) and
  * recomputes the Salidas of that date. → {ok, reservas, cambios, salidas}. Caller holds the script lock.
  */
-function fhRefrescarFecha_(ss, fecha, io) {
+function fhRefrescarFecha_(ss, fecha, io, soloAv) {
   io = io || {};
   const call = io.call || fhReaderCall_;
+  const many = io.callMany || (io.call ? (ps => ps.map(x => { try { return call(x); } catch (e) { return null; } })) : fhReaderCallMany_);
   const data = call('manifest/v2/availabilities/date/' + fecha + '/');
-  const bks = (data && data.bookings) || [];
+  // round 110: the app's Actualizar refreshes only ITS departure (soloAv); the scheduled read does the whole day
+  const bks = ((data && data.bookings) || []).filter(mb => !soloAv || fhAvOf_(mb) === String(soloAv));
   const ovs = bks.map(mb => fhConv_(mb, FHL_CI_)).filter(o => o.pk && o.pk !== 'undefined');
   // round 108: crew per availability (one read each; a failed read = crew unknown, the payload's stays)
   const crewBy = {};
   bks.forEach(mb => { const av = fhAvOf_(mb), path = fhCrewPath_((mb.availability || {}).uri); if (av && path && !(av in crewBy)) crewBy[av] = path; });
-  Object.keys(crewBy).forEach(av => { try { crewBy[av] = fhCrewConv_(call(crewBy[av])); } catch (e) { crewBy[av] = null; } });
+  const avList = Object.keys(crewBy), crewData = many(avList.map(av => crewBy[av])); // round 110: all crews at once
+  avList.forEach((av, i) => { try { crewBy[av] = crewData[i] ? fhCrewConv_(crewData[i]) : null; } catch (e) { crewBy[av] = null; } });
   ovs.forEach(o => { o.crew = Array.isArray(crewBy[o.av]) ? crewBy[o.av] : null; });
   const leido = new Date(io.nowMs || Date.now());
   fhOverlaySave_(ss, ovs, leido.toISOString());
@@ -165,13 +177,13 @@ function fhRefrescarFecha_(ss, fecha, io) {
 }
 
 /** API (any logged-in user): "Cambió en FareHarbor · actualizar" → reads that date now. */
-function fhActualizar(pin, fecha) {
+function fhActualizar(pin, fecha, av) {
   auth_(pin);
   if (!fhReaderOn_()) return { ok: false, error: 'La lectura de FareHarbor no está configurada' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ''))) throw new Error('Fecha inválida');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, ocupado: true };
-  try { const r = fhRefrescarFecha_(SpreadsheetApp.getActiveSpreadsheet(), String(fecha)); SpreadsheetApp.flush(); return r; }
+  try { const r = fhRefrescarFecha_(SpreadsheetApp.getActiveSpreadsheet(), String(fecha), null, av ? String(av) : ''); SpreadsheetApp.flush(); return r; }
   finally { lock.releaseLock(); }
 }
 
@@ -247,4 +259,4 @@ function migrateFhLectorTrigger_(ss) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhReaderCallMany_, fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });

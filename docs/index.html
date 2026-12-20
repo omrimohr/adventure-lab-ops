@@ -712,7 +712,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v101';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v102';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1087,13 +1087,13 @@ const sinPagar=b=>!!b&&!b.sg&&!b.aff&&b.tot>0&&(Number(b.paid)||0)<b.tot-0.5;
 function fhHint(d,q,old,cls){
   const c='crewhint'+(cls?' '+cls:'');
   if(!S.fhRead)return `<div class="${c}">${esc(old)}</div>`;
-  const busy=S.fhBusy===d.date;
-  return `<div class="${c}">${esc(q)} <button type="button" class="lnk fhupd" data-fhupd="${esc(d.date)}"${busy?' disabled':''}>${busy?'Actualizando…':'Actualizar'}</button></div>`;
+  const busy=S.fhBusy===d.id; // round 110: only this departure
+  return `<div class="${c}">${esc(q)} <button type="button" class="lnk fhupd" data-fhupd="${esc(d.date)}" data-fhav="${esc(d.id)}"${busy?' disabled':''}>${busy?'Actualizando…':'Actualizar'}</button></div>`;
 }
-async function fhUpd(fecha){
-  if(S.fhBusy)return;S.fhBusy=fecha;softRender();
-  try{const r=await srv('fhActualizar',fecha);
-    if(r&&r.ok){toast(r.cambios?'Actualizado desde FareHarbor':'Ya estaba al día');await refresh(true)}
+async function fhUpd(fecha,av){
+  if(S.fhBusy)return;S.fhBusy=av||fecha;softRender();
+  try{const r=await srv('fhActualizar',fecha,av||'');
+    if(r&&r.ok){toast(r.reservas?'Actualizado desde FareHarbor':'FareHarbor no tiene reservas en esta salida');await refresh(true)}
     else toast(r&&r.ocupado?'Ocupado, intenta en 1 min':(r&&r.error)||'No se pudo leer FareHarbor')}
   catch(e){toast('No se pudo leer FareHarbor')}
   finally{S.fhBusy=null;softRender()}
@@ -4964,7 +4964,7 @@ document.addEventListener('click',e=>{
   if(on('[data-teamgo]')){tab='tareas';stackView=null;S.tv='equipo';render();goTop();return}
   const tdn=on('[data-tdone]');if(tdn){tareaToggle(tdn.dataset.tdone,true);return}
   const tck=on('[data-tchk]');if(tck){const t=(S.tareas||[]).find(x=>x.id===tck.dataset.tchk);if(t)tareaToggle(t.id,!t.done);return}
-  const fhu=on('[data-fhupd]');if(fhu){fhUpd(fhu.dataset.fhupd);return} // round 107
+  const fhu=on('[data-fhupd]');if(fhu){fhUpd(fhu.dataset.fhupd,fhu.dataset.fhav);return} // round 107
   if(on('[data-incgen]')){openInc('');return}
   const inw=on('[data-incnew]');if(inw){openInc(inw.dataset.incnew);return}
   const inc1=on('[data-inc]');if(inc1){incOpen(inc1.dataset.inc,stackView&&stackView.name==='incp'?'incp|'+stackView.arg:stackView&&stackView.name==='dep'?'dep|'+stackView.arg:'incs');return}
