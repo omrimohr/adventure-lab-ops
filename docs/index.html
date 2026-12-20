@@ -41,6 +41,8 @@ body{margin:0}
 img{max-width:100%}
 .ntrow{padding:0!important;align-items:stretch}.ntrow .ntgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px 12px var(--px);background:none;border:0;color:inherit;font:inherit;text-align:left}.ntrow .ntok{flex:none;width:52px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-left:1px solid var(--hair);color:var(--acc)}.ntfoot{padding:10px 16px 0}.ntbtns{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 8px 0}
 .snp{font-size:11px;color:var(--orange);text-align:right;margin-top:2px}
+.incdot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:0 0 8px;margin-left:8px}
+.incsel{border:0;background:transparent;color:var(--acc);font:inherit;text-align:right;max-width:60%}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -709,7 +711,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v97';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v98';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1936,6 +1938,12 @@ const mesLabel=ym=>MON[Number(String(ym).slice(5,7))-1]+' '+String(ym).slice(0,4
 // Meses con incidencias (más reciente primero); el mes actual siempre está
 function incMeses(incs,hoy){const s={};s[String(hoy).slice(0,7)]=1;(incs||[]).forEach(x=>{if(x.fecha)s[x.fecha.slice(0,7)]=1});return Object.keys(s).sort().reverse()}
 // Agrupa por persona involucrada (una incidencia con 2 personas cuenta en las dos); «Sin asignar» al final. cobrar = suma de Costo donde «Cobrar a» es esa persona
+// Round 106: an incident needs a look until someone assigns a person, writes a resolución or a cost (red dot on Más › Incidencias)
+const incSinRevisar=x=>!!x&&!(x.personas&&x.personas.length)&&!String(x.resolucion||'').trim()&&(x.costo===null||x.costo===undefined);
+// Round 106: incidents of the month, newest first, optional person filter ('' = todas, '~' = sin asignar)
+function incLista(incs,mes,per){
+  return (incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes&&(!per||(per==='~'?!x.personas.length:x.personas.some(p=>lowC(p)===lowC(per))))).sort((a,b)=>(b.fecha+(b.creada||'')).localeCompare(a.fecha+(a.creada||'')));
+}
 function incGrupos(incs,mes){
   const l=(incs||[]).filter(x=>x.fecha&&x.fecha.slice(0,7)===mes),by={},sin=[];
   l.forEach(x=>{if(!x.personas.length){sin.push(x);return}x.personas.forEach(p=>{(by[p]=by[p]||[]).push(x)})});
@@ -2630,7 +2638,7 @@ mas(){
   const fn=adm?fbNew(S.feedback):0,
     fbRow=row('feedback','report',adm?'Feedback':'Mis reportes',adm?(fn?'Errores y sugerencias':'Todo al día'):((S.feedback||[]).length+' enviados'),fn?`<span class="badge red">${fn}</span>`:'');
   const tn=hasTeam()?(S.tareas||[]).filter(t=>t.vencida&&lowC(t.persona)!==lowC(S.user)).length:0,
-    incN=incVe()?(S.incs||[]).filter(x=>x.estado==='pendiente').length:0,
+    incN=incVe()?(S.incs||[]).filter(incSinRevisar).length:0,
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
@@ -4436,10 +4444,16 @@ tperson(name){
   return h+tareasListasHtml(name);
 },
 incs(){
-  const l=S.incs||[],ms=incMeses(l,TODAY),mes=S.incMes&&ms.indexOf(S.incMes)>=0?S.incMes:ms[0],g=incGrupos(l,mes);
+  const l=S.incs||[],ms=incMeses(l,TODAY),mes=S.incMes&&ms.indexOf(S.incMes)>=0?S.incMes:ms[0],per=S.incP||'';
+  const g=incGrupos(l,mes),L=incLista(l,mes,per),gp=per?g.find(x=>(x.persona||'~')===per):null;
   let h=topBar('Incidencias',{back:'Más',backTo:'mas'})+dbBar('inc',{unit:'month',value:mes,min:ms[ms.length-1],max:dbYm(TODAY),onPick:v=>{S.incMes=v;render()}});
-  if(!g.length)return h+'<div class="empty">Sin incidencias este mes.</div>';
-  return h+`<div class="group"><div class="ghead">Por persona</div><div class="list">${g.map(x=>`<button type="button" class="cell" data-incp="${esc(x.persona||'~')}"><span class="main"><span class="t">${esc(x.persona||'Sin asignar')}</span><div class="s">${x.items.length} ${x.items.length===1?'incidencia':'incidencias'}${x.persona?'':' · sin persona'}</div></span>${x.cobrar>0?`<span class="v">${fmt0(x.cobrar)} por cobrar</span>`:''}${chev}</button>`).join('')}</div></div>`;
+  const opts=[['','Todas']].concat(g.map(x=>[x.persona||'~',x.persona||'Sin asignar']));
+  if(per&&!opts.some(o=>o[0]===per))opts.push([per,per==='~'?'Sin asignar':per]);
+  h+=`<div class="group"><div class="list"><label class="cell"><span class="main t">Persona</span><select class="incsel" data-incfil aria-label="Filtrar por persona">${opts.map(([v,t])=>`<option value="${esc(v)}"${v===per?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div></div>`;
+  if(!L.length)return h+`<div class="empty">${per?'Sin incidencias de esta persona este mes.':'Sin incidencias este mes.'}</div>`;
+  const sum=`${L.length} ${L.length===1?'incidencia':'incidencias'}${gp&&gp.cobrar>0?' · '+fmt0(gp.cobrar)+' por cobrar':''}`;
+  return h+`<div class="group"><div class="ghead">${esc(sum)}</div><div class="list">${L.map(x=>{const hr=String(x.creada||'').slice(11,16);const sub=tareaDia(x.fecha)+(hr?' · '+hr:'')+' · '+(x.item||'General')+' · '+(x.personas.length?x.personas.join(', '):'sin persona');
+    return `<button type="button" class="cell" data-inc="${esc(x.id)}"><span class="main"><span class="t one">${esc(x.texto)}</span><div class="s">${esc(sub)}</div></span>${x.costo?`<span class="v">${fmt0(x.costo)}</span>`:''}${incSinRevisar(x)?'<span class="incdot" role="img" aria-label="Sin revisar"></span>':''}${chev}</button>`}).join('')}</div></div>`;
 },
 incp(arg){
   const mes=S.incMes||TODAY.slice(0,7),g=incGrupos(S.incs,mes).find(x=>(x.persona||'~')===arg),nm=arg==='~'?'Sin asignar':arg;
@@ -4759,6 +4773,7 @@ document.addEventListener('input',e=>{
   if(e.target.matches&&e.target.matches('[data-cfgq]')){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#cfgList [data-q]').forEach(b=>{b.hidden=!!q&&b.dataset.q.indexOf(q)<0});return}
   if(inFn)inFn(e)});
 document.addEventListener('change',e=>{
+  const ifl=e.target&&e.target.closest&&e.target.closest('[data-incfil]');if(ifl){S.incP=ifl.value;render();return} // round 106
   if(inFn)inFn(e)});
 document.addEventListener('keydown',e=>{
   const bk=e.target&&e.target.closest&&e.target.closest('[data-bk]');

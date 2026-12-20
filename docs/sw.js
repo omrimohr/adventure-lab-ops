@@ -3,7 +3,7 @@
 // downloads the fresh shell, deletes old caches, and the page reloads once.
 // Round 93: the shell is fetched with a ?v=<CACHE> query (past the browser AND GitHub's CDN cache) and stored under its plain URL;
 // activate only deletes OUR old SHELL caches (al-ops-v<N>), never the sellers' app cache (al-vend-*) nor the document files cache (al-ops-docs, round 95: opened Activos documents, kept across version bumps).
-const CACHE = 'al-ops-v97';
+const CACHE = 'al-ops-v98';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

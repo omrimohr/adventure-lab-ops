@@ -3549,7 +3549,7 @@ function anularIncidencia(pin, id, motivo) {
 function equipoAvisos_(u, tareas, incs) {
   const out = [], me = lowN_(u.nombre), n = (tareas || []).filter(t => t.vencida && lowN_(t.persona) === me).length;
   if (n) out.push({ nivel: 'warn', tipo: 'tareas', texto: n + (n === 1 ? ' tarea vencida' : ' tareas vencidas'), rol: 'todos' });
-  if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && x.estado === 'pendiente' && !x.personas.length) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
+  if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && !x.personas.length && !String(x.resolucion || '').trim() && (x.costo === null || x.costo === undefined)) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
   return out;
 }
 
