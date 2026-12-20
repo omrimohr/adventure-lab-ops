@@ -2754,7 +2754,7 @@ function depAvisos_(d, nowKey) {
   if (rptPase_(d)) a = st.filter(x => !/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/.test(x) && !/^Costo adicional sin monto/.test(x));
   else if (rptCanc_(d)) a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptCancPend_(d) ? ['Cancelada con tripulación: ¿se paga?' + (d.cn.min !== null && d.cn.min !== undefined ? ' · ' + cancelAntesTxt_(d.cn.min) : '')] : []);
   else a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptNoRes_(d) ? ['Sin recurso asignado'] : []).concat(rptBitAlert_(d, nowKey) || []);
-  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero)/.test(x))); // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
+  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero|Falta horómetro|Bitácora sin nombre del barco)/.test(x))); // round 109: horómetro / boat name too (revisada with confirmation) // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
   const nb = d && d.nb;
   if (nb && (nb.ida || nb.reg) && !d.rev && !(d.aj || []).some(x => x.tipo === 'costo')) a = a.concat(['Nota en bitácora: revisar costo']);
   if (!rptPase_(d)) (d.crew || []).forEach(c => { const ca = crewAlert_(c, d); if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (ca) a.push(ca); });

@@ -712,7 +712,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v100';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v101';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1243,7 +1243,7 @@ const rpFlotaTxt=f=>!f||!f.dias?'':f.fuera?'Flota: '+f.fuera+(f.fuera===1?' día
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
-const RCERO_RE=/^Regreso en cero/;   // ronda 97: como No show, se quita al marcar la salida revisada
+const RCERO_RE=/^(Regreso en cero|Falta horómetro|Bitácora sin nombre del barco)/;const HM_RE=/^Falta horómetro/; // round 109: also cleared by Revisada (horómetro asks first)   // ronda 97: como No show, se quita al marcar la salida revisada
 // Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
@@ -3450,8 +3450,10 @@ function dfSet(id,v){
 function dfDisable(id,on){const inp=$(id),b=document.querySelector('[data-dfield="'+id+'"]');if(inp)inp.disabled=!!on;if(b)b.disabled=!!on}
 
 
-function doRev(id){
+function doRev(id,force){
   const d=S.deps.find(x=>x.id===id);if(!d||!can('revisar')||!okish(d)||missingRole(d).length||d.rev)return;
+  const hm=String(d.alerts||'').split(' | ').filter(a=>HM_RE.test(a)); // round 109: owner wants the hour meter, so ask before
+  if(hm.length&&!force){sheet('Falta el horómetro',`<div class="group"><div class="list">${hm.map(a=>`<div class="cell w-orange"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div><div class="gfoot">El horómetro es muy importante. Lo mejor es pedir que lo pongan en FareHarbor antes de marcar revisado.</div></div><div class="stack"><button type="button" class="btn plain" data-revforce="${esc(id)}">Marcar revisado de todas formas</button></div>`,{closeLabel:'Volver'});return}
   enqueue('markRev',[id]);toast('Marcado como revisado');
 }
 function doPaid(name){
@@ -4881,6 +4883,7 @@ document.addEventListener('click',e=>{
     const adl0=on('[data-actdl]');if(adl0){actVer(adl0.dataset.actdl,true);return}
     const aan=on('[data-actanul]');if(aan){const id=aan.dataset.actanul;closeSheet();actAnular(id);return}
     const cid=on('[data-cidep]');if(cid){const id=cid.dataset.cidep;closeSheet();S.depFrom='';stackView={name:'dep',arg:id};render();goTop();return}
+    const rvf=on('[data-revforce]');if(rvf){const id=rvf.dataset.revforce;closeSheet();doRev(id,true);return} // round 109
     const nd0=on('[data-ndis]');if(nd0){notifDismiss([nd0.dataset.ndis]);return}
     if(on('[data-nclear]')){notifDismiss('*');return}
     if(on('[data-nrest]')){notifRestore();return}

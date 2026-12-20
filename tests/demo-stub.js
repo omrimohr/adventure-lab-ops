@@ -226,6 +226,7 @@ function init(){
   D.deps.forEach(d=>{d.aj=[]});
   // round 85: horómetro de dos salidas de ayer (la segunda con aviso: salida menor que el regreso anterior)
   {const h0=D.deps.find(x=>x.id==='9000'),h1=D.deps.find(x=>x.id==='9001');if(h0)h0.hm=[{barco:'Huracán',s:1236.2,r:1239.8,h:3.6}];if(h1){h1.hm=[{barco:'Huracán',s:1239.1,r:1242.4,h:3.3}];h1.alerts=(h1.alerts?h1.alerts+' | ':'')+'Horómetro: salida menor que el regreso anterior (Huracán)'}}
+  {const h9=D.deps.find(x=>x.id==='9000');if(h9){h9.rev=null;h9.alerts=(h9.alerts?h9.alerts+' | ':'')+'Falta horómetro de regreso (Huracán) | Bitácora sin nombre del barco'}} // round 109 demo
   const d0=D.deps.find(x=>x.id==='9000'),d3=D.deps.find(x=>x.id==='9003'),mkAj=(id,tipo,persona,concepto,monto,motivo,por,at)=>({id:id,tipo:tipo,persona:persona,concepto:concepto,monto:monto,motivo:motivo,por:por,creado:addDays(-1)+' '+at,cid:id});
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));

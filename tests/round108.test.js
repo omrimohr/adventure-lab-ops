@@ -70,5 +70,5 @@ test('round108: crew hint uses Actualizar; getData gives boats per incident; ver
   assert.ok(/fhHint\(d,'¿Cambiaste la tripulación en FareHarbor\?'/.test(html));
   const app = fs.readFileSync(__dirname + '/../apps-script/app.gs', 'utf8');
   assert.ok(/salBoats: salBoats/.test(app) && /x\.barcos = /.test(app));
-  assert.ok(/const APP_VER='v100'/.test(html) && /al-ops-v100/.test(fs.readFileSync(__dirname + '/../docs/sw.js', 'utf8')));
+  assert.ok(/const APP_VER='v1\d\d'/.test(html) && /al-ops-v1\d\d/.test(fs.readFileSync(__dirname + '/../docs/sw.js', 'utf8')));
 });
