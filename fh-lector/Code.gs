@@ -15,7 +15,8 @@ var READ_PATHS = [
   /^manifest\/v2\/availabilities\/date\/\d{4}-\d{2}-\d{2}\/$/,
   /^availabilities\/\d+\/$/,
   /^bookings\/\d+\/$/,
-  /^items\/\d+\/$/
+  /^items\/\d+\/$/,
+  /^items\/\d+\/availabilities\/-?\d+\/crew-members\/$/ // crew of one availability (read-only list)
 ];
 var ACTION_WORDS = /(cancel|refund|delete|update|create|edit|rebook|checkin\/set|send|pay|void|merge|move)/i;
 
