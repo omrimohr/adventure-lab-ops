@@ -67,7 +67,7 @@ function login_() {
   jar = mergeCookies_(jar, r2);
   var code = r2.getResponseCode(), body = r2.getContentText().slice(0, 400).replace(/\s+/g, ' ');
   // the response never contains the password; log it so the real login flow can be seen
-  log_('login: envío', code, 'respuesta: ' + body);
+  log_('login: envío', code, code < 300 ? 'ok' : 'respuesta: ' + body); // success body (user / company data) is not logged
   var dosPasos = dosPasos_(r2.getContentText());
   if (code >= 300) throw new Error(dosPasos ? 'FareHarbor pide un código (2FA): renovar a mano' : 'Login rechazado (' + code + '): ver la respuesta en el log');
   pr.setProperty('FH_COOKIE', jar);
