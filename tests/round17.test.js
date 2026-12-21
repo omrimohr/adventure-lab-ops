@@ -49,7 +49,7 @@ test('round 17: eventualesReport API — admin or perm "pagar"; reads Eventuales
   const r = J(G.eventualesReport('0000', '2026-06-01', '2026-06-30')); assert.ok(r.ok); assert.deepStrictEqual(r.rows.map(x => [x.n, x.ganado, x.pagado, x.pendiente]), [['Juan', 450, 450, 0]]);
   assert.strictEqual(J(G.eventualesReport('0000', '2026-06-10')).totals.salidas, 1, 'hasta defaults to desde');
   G.saveUser('0000', { nombre: 'Jesús', pinNuevo: '3333', rol: 'op' });
-  assert.throws(() => G.eventualesReport('3333', '2026-06-01', '2026-06-30'), /no puede ver este reporte/, 'op without pagar');
+  assert.ok(G.eventualesReport('3333', '2026-06-01', '2026-06-30').ok, 'round 115: op without pagar can view');
   const sh = e.ss.getSheetByName('Permisos'); sh._d.rows.forEach(x => { if (x[0] === 'pagar') x[3] = 'sí'; });
   assert.ok(G.eventualesReport('3333', '2026-06-01', '2026-06-30').ok, 'op with pagar');
   assert.throws(() => G.eventualesReport('9999', '2026-06-01', '2026-06-30'), /PIN incorrecto/);

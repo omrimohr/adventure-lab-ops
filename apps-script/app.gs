@@ -1775,7 +1775,7 @@ function eventualesReport_(evRows, pagoRows, desde, hasta) {
 /** Admin or anyone with the "pagar" permission. Reads the Eventuales (pay lines per departure) and Pagos tabs: history is not limited to getData's window. */
 function eventualesReport(pin, desde, hasta) {
   const u = auth_(pin), ss = ss_();
-  if (u.rol !== 'admin' && !permOk_(loadPerms_(ss), u, 'pagar')) throw new Error('Tu rol no puede ver este reporte');
+  // round 115: any logged-in user can see Eventuales by dates (marking paid still needs perm pagar)
   const d = validYmd_(desde), h = validYmd_(hasta) || d;
   if (!d) throw new Error('Elige las fechas del reporte');
   const rep = eventualesReport_(readTab_(ss, 'Eventuales', EV_HEADERS), readTab_(ss, 'Pagos', PAGO_HEADERS).filter(r => r[1] !== ''), d, h);

@@ -842,7 +842,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v107';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v108';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2649,7 +2649,7 @@ ev(){
   if(!ps.length&&!ext.length)return h+`<div class="group"><div class="list"><div class="empty">Sin salidas en esta semana.</div></div></div>`;
   if(ps.length)h+=evSumLine(evSummary('week',{tot,n:ps.length,paid}))+`<div class="group"><div class="list">${ps.map(p=>{const pg=S.paid[ws+'|'+p.n];return `<button class="cell" data-person="${esc(p.n)}"><span class="main"><span class="t">${esc(p.n)}</span><div class="s">${[...p.roles].join(', ')||(p.adj.length&&!p.lines.length?'Solo ajustes':'Sin rol')} · ${p.lines.length} ${p.lines.length===1?'salida':'salidas'}${p.adj.length?' · '+pl(p.adj.length,'ajuste','ajustes'):''}${p.hx?` · ${p.hx} h extra`:''}</div>${p.miss?`<div class="s" style="color:var(--orange)">${WI}Falta rol en una salida</div>`:''}${p.rate?`<div class="s" style="color:var(--orange)">${WI}Tarifa pendiente o sin tarifa</div>`:''}</span><span class="v" style="text-align:right">${fmt(p.tot)}${pg?'<div class="s" style="color:var(--green)">Pagado</div>':''}</span>${chev}</button>`}).join('')}</div></div>`;
   if(ext.length)h+=extGroups(ext);
-  if(ps.length&&evOk())h+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina</button></div>';
+  if(ps.length)h+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina</button></div>';
   return h;
 },
 evrange(){
@@ -4149,7 +4149,7 @@ function evPayRow(){
   return `<div class="cell evpcell"><span class="main"><span class="t">${esc(a)}</span><div class="s">${esc(b)}</div></span></div>`;
 }
 function evHead(){
-  const mode=evMode(S.evp),ok=evOk(),dia=S.config.semana_pago,ws=wkStart(TODAY,dia);let c;
+  const mode=evMode(S.evp),ok=true,dia=S.config.semana_pago,ws=wkStart(TODAY,dia);let c;
   if(mode==='week')c=ok?{unit:'week',value:S.wk,dia,stepLim:{},max:TODAY,sheetUnit:'range',sheetValue:{a:S.wk,b:addD(S.wk,6)},presetKeys:['sem','sempas','mes','mespas']}
     :{unit:'week',value:S.wk,dia,stepLim:{},max:ws,presetKeys:['sem','sempas']};
   else if(mode==='month')c={unit:'month',value:dbYm(S.evp.desde),dia,stepLim:{max:dbYm(TODAY)},max:TODAY,sheetUnit:'range',sheetValue:{a:S.evp.desde,b:S.evp.hasta},presetKeys:['sem','sempas','mes','mespas']};

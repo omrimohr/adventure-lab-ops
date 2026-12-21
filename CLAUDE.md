@@ -848,3 +848,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Responsabilidades done show "Hecha HH:MM" (also the ones that mark themselves, from `doneAt`).
 - `APP_VER` = 'v106', CACHE `al-ops-v106`. Screenshots `/home/claude/demo/shoot114.py` → `r114-*.png`.
 - **Round 114b.** Calendar: responsabilidades are an outlined square (paper background + 1.5 px salvia border, `.tkev.r`), pendientes stay filled rounded; late stays red; month dots for responsabilidades are outlined squares. Legend updated. `APP_VER` = 'v107', CACHE `al-ops-v107`.
+
+## Round 115 (21 Dec 2026): Eventuales por fechas para todos
+- Owner: Jesús (coordinador, perm `pagar` = no) could not pick dates / months in Eventuales. Viewing by period (`evHead` range / month modes, `eventualesReport`) and the PDF de nómina are now open to every logged-in user; "Marcar pagado" still needs perm `pagar` (`evOk`). `APP_VER` = 'v108', CACHE `al-ops-v108`. Tests: round 17 / 63 expectations updated.

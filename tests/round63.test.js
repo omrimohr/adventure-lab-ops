@@ -162,7 +162,7 @@ test('PDF de nómina: print view per person (tours, adjustments, totals), plain 
   assert.ok(h.includes('Nómina eventuales · Semana')); assert.ok(h.includes('<h2>Ana</h2>')); assert.ok(h.includes('Sunset Sailing')); assert.ok(h.includes('Total general')); assert.ok(h.includes('Generado lun 7/dic 2026 10:00 · Omri'));
 });
 test('PDF de nómina: wiring', () => {
-  assert.ok(/ps\.length&&evOk\(\)\)h\+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina<\/button>/.test(html));
+  assert.ok(/ps\.length\)h\+='<div class="stack"><button type="button" class="btn plain" data-nomina>PDF de nómina<\/button>/.test(html));
   assert.ok(/if\(on\('\[data-nomina\]'\)\)\{printNomina\(\);return\}/.test(html));
   const f = html.slice(html.indexOf('function printNomina'), html.indexOf('function evHead'));
   assert.ok(/nominaHtml\(weekPeople\(S\.wk\),wkLabel\(S\.wk\)/.test(f) && /window\.print\(\)/.test(f) && /afterprint/.test(f));
