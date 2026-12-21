@@ -93,7 +93,7 @@ test('round 86: equipoAvisos_ — own overdue count; new FareHarbor incidents (n
   const tareas = [{ vencida: true, persona: 'Jesús' }, { vencida: true, persona: 'Angelica' }, { vencida: false, persona: 'Jesús' }];
   const incs = [{ origen: 'fareharbor', estado: 'pendiente', personas: [], item: 'Tour', id: 'IN1' }, { origen: 'fareharbor', estado: 'pendiente', personas: ['Juan'], item: 'X', id: 'IN2' }];
   const a = J(E.equipoAvisos_({ nombre: 'Jesús', puesto: 'coordinador' }, tareas, incs));
-  assert.deepStrictEqual(a.map(x => x.tipo), ['tareas', 'incidencia']); assert.strictEqual(a[0].texto, '1 tarea vencida'); assert.strictEqual(a[1].texto, 'Incidencia nueva: Tour');
+  assert.deepStrictEqual(a.map(x => x.tipo), ['tareas', 'incidencia']); assert.strictEqual(a[0].texto, '1 pendiente atrasado'); assert.strictEqual(a[1].texto, 'Incidencia nueva: Tour');
   assert.deepStrictEqual(J(E.equipoAvisos_({ nombre: 'Angelica', puesto: 'asistente' }, tareas, incs)).map(x => x.tipo), ['tareas']);
 });
 test('round 86: client helpers — lists, subtitle, incident title, months and groups (por cobrar)', () => {

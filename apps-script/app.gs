@@ -57,13 +57,13 @@ function esperaErr_(txt) { const t = String(txt || ''); return /^Sin candado|^Er
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, revisarTarea: 1, editTarea: 1, subTarea: 1, checkResp: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, savePreventivo: savePreventivo, quitarPreventivo: quitarPreventivo, hechoPreventivo: hechoPreventivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, fhActualizar: typeof fhActualizar === 'function' ? fhActualizar : undefined, fhLectorEstado: typeof fhLectorEstado === 'function' ? fhLectorEstado : undefined, fhLectorGuardar: typeof fhLectorGuardar === 'function' ? fhLectorGuardar : undefined, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
-    addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
+    addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, revisarTarea: revisarTarea, editTarea: editTarea, subTarea: subTarea, checkResp: checkResp, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     getActivos: getActivos, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, verificarLecturaBatch: verificarLecturaBatch, activosReport: activosReport,
@@ -3124,7 +3124,10 @@ function reporteMensual(pin, mes, opts) {
 // ---------------- Round 86: puestos, jerarquía, tareas e incidencias ----------------
 const PUESTOS = ['director', 'comercial', 'coordinador', 'asistente', 'administracion'];
 const INC_PUESTOS_ = ['director', 'comercial', 'coordinador']; // who can create / edit / resolve incidencias in the app (asistente reports through FareHarbor)
-const TAREAS_TAB = 'Tareas', TAREAS_HEADERS = ['ID', 'Tipo', 'Nombre', 'Persona', 'Creada por', 'Creada', 'Vence', 'Repetir', 'Hora', 'Estado', 'Hecha', 'Hecha por', 'Anulado', 'Motivo', 'ID cliente'];
+const TAREAS_TAB = 'Tareas', TAREAS_HEADERS = ['ID', 'Tipo', 'Nombre', 'Persona', 'Creada por', 'Creada', 'Vence', 'Repetir', 'Hora', 'Estado', 'Hecha', 'Hecha por', 'Anulado', 'Motivo', 'ID cliente', 'Detalles', 'Subtareas', 'Aviso', 'Revisor', 'Origen', 'Revisión', 'Nota revisión', 'Auto', 'Foto'];
+// round 111: END columns. Subtareas = JSON: tarea [{t, h}] (checklist ticked in place) · responsabilidad [{t, foto}] (template; ticks per period in Tareas checklist). Aviso '' | avisar | revisar. Revisión '' | revisar | aprobada | regresada. Origen '' | ia | reunion. Auto '' | bitacoras | inventario.
+const TCHK_TAB = 'Tareas checklist', TCHK_HEADERS = ['Tarea ID', 'Periodo', 'Índice', 'Hecho', 'Foto', 'Por', 'Fecha', 'ID cliente'];
+const TAREAS_FOLDER = 'Adventure Lab Ops – Tareas', MIG_R111_TAR = 'MIG_R111_TAR';
 const HECHAS_TAB = 'Tareas hechas', HECHAS_HEADERS = ['Tarea ID', 'Periodo', 'Hecha', 'Por', 'ID cliente', 'Anulado', 'Anulado por'];
 const TAR_DOW_ = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 const TAR_OFF_ = 5 * 3600000; // Cancún = UTC−5 all year
@@ -3226,11 +3229,32 @@ function validateTarea_(p, users, actor) {
     repetir = repetirNorm_(p.repetir);
     if (!repetir) throw new Error('Elige cada cuánto se repite');
   }
-  return { tipo: tipo, nombre: nombre, persona: u.nombre, vence: vence, repetir: repetir, hora: hora };
+  const ex = tareaExtra_(p, users, tipo);
+  return Object.assign({ tipo: tipo, nombre: nombre, persona: u.nombre, vence: vence, repetir: repetir, hora: hora }, ex);
 }
+/** Pure (round 111): detalles, subtareas, aviso, revisor, origen, auto of an addTarea / editTarea payload. */
+function tareaExtra_(p, users, tipo) {
+  p = p || {};
+  const detalles = String(p.detalles === undefined || p.detalles === null ? '' : p.detalles).trim().slice(0, 1000);
+  const subs = (Array.isArray(p.subtareas) ? p.subtareas : []).map(x => typeof x === 'string' ? { t: x } : (x || {}))
+    .map(x => ({ t: String(x.t === undefined || x.t === null ? '' : x.t).replace(/\s+/g, ' ').trim().slice(0, 120), h: !!x.h, foto: !!x.foto }))
+    .filter(x => x.t).slice(0, 30).map(x => tipo === 'responsabilidad' ? { t: x.t, foto: x.foto } : { t: x.t, h: x.h });
+  const aviso = ['avisar', 'revisar'].indexOf(lowN_(p.aviso)) >= 0 ? lowN_(p.aviso) : '';
+  let revisor = '';
+  if (aviso) {
+    const r = (users || []).find(x => x.activo !== false && lowN_(x.nombre) === lowN_(p.revisor));
+    if (!r) throw new Error(aviso === 'revisar' ? 'Elige quién lo revisa' : 'Elige a quién avisar');
+    revisor = r.nombre;
+  }
+  const origen = ['ia', 'reunion'].indexOf(lowN_(p.origen)) >= 0 ? lowN_(p.origen) : '';
+  const auto = ['bitacoras', 'inventario'].indexOf(lowN_(p.auto)) >= 0 ? lowN_(p.auto) : '';
+  return { detalles: detalles, subtareas: subs, aviso: aviso, revisor: revisor, origen: origen, auto: tipo === 'responsabilidad' ? auto : '' };
+}
+const tareaSubsParse_ = v => { try { const a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 /** Pure: can `actor` touch (complete / annul) a task row? complete: the person, the creator or someone above; annul: the creator or someone above (never the person alone, unless they made it). */
 function tareaPuede_(users, actor, t, accion) {
   const me = lowN_(actor.nombre), above = subordinados_(users, actor.nombre).map(lowN_).indexOf(lowN_(t.persona)) >= 0, creator = lowN_(t.por) === me;
+  if (accion === 'revisar') return lowN_(t.revisor) === me || creator || above;
   return accion === 'anular' ? (creator || above) : (lowN_(t.persona) === me || creator || above);
 }
 /**
@@ -3239,25 +3263,29 @@ function tareaPuede_(users, actor, t, accion) {
  * tarea: vencida = not done and Vence < today; done tareas show only on the day they were done. responsabilidad: state of its period; vencida = not done and the due moment (day + Hora, else end of day) passed.
  * "Inventario completo" (semanal) is marked done by itself when a full stock count exists from 6 h before its due moment (conteoEv = events of conteoEventos_: {mot, fecha, reg (ms | ISO | Date), por}).
  */
-function tareasItems_(rows, hechas, nowMs, conteoEv) {
+function tareasItems_(rows, hechas, nowMs, conteoEv, chk) {
   const today = ymdOfMs_(nowMs), hecBy = {}, ts = v => v instanceof Date ? v.getTime() : (v === '' || v === undefined || v === null ? NaN : (typeof v === 'number' ? v : Date.parse(v)));
   const stamp = ms => isNaN(ms) ? '' : new Date(ms - TAR_OFF_).toISOString().slice(0, 16).replace('T', ' ');
   (hechas || []).forEach(h => { if (h[0] === '' || yes_(h[5])) return; hecBy[String(h[0]) + '|' + String(ymd_(h[1]))] = h; });
+  const ck = tchkEstado_(chk); // round 111: checklist ticks per period (latest row per item wins)
   const out = [];
   (rows || []).forEach(r => {
     if (r[0] === '' || yes_(r[12])) return;
-    const t = { id: String(r[0]), tipo: lowN_(r[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea', nombre: String(r[2] || ''), persona: String(r[3] || ''), por: String(r[4] || ''), vence: ymd_(r[6]), repetir: repetirNorm_(r[7]), hora: hhmmCell_(r[8]), periodo: '', due: '', done: false, doneAt: '', doneBy: '', vencida: false, auto: false };
+    const t = { id: String(r[0]), tipo: lowN_(r[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea', nombre: String(r[2] || ''), persona: String(r[3] || ''), por: String(r[4] || ''), vence: ymd_(r[6]), repetir: repetirNorm_(r[7]), hora: hhmmCell_(r[8]), periodo: '', due: '', done: false, doneAt: '', doneBy: '', vencida: false, auto: false,
+      detalles: String(r[15] || ''), subs: tareaSubsParse_(r[16]), aviso: lowN_(r[17]), revisor: String(r[18] || ''), origen: lowN_(r[19]), rev: lowN_(r[20]), nota: String(r[21] || ''), autoK: lowN_(r[22]) || (esInventario_({ nombre: String(r[2] || ''), repetir: repetirNorm_(r[7]) }) ? 'inventario' : ''), foto: String(r[23] || '') };
     if (t.tipo === 'tarea') {
       t.done = lowN_(r[9]) === 'hecha';
       const dm = ts(r[10]);
-      if (t.done) { t.doneAt = stamp(dm); t.doneBy = String(r[11] || ''); if (t.doneAt.slice(0, 10) !== today) return; }
+      if (t.done) { t.doneAt = stamp(dm); t.doneBy = String(r[11] || ''); if (t.doneAt.slice(0, 10) !== today && t.rev !== 'revisar') return; } // round 111: waiting for review stays until reviewed
       t.due = t.vence; t.vencida = !t.done && !!t.vence && t.vence < today;
     } else {
       const pp = tareaPeriodo_(t.repetir, nowMs); if (!pp) return;
       t.periodo = pp.periodo; t.due = pp.dueDay + (t.hora ? ' ' + t.hora : '');
       const dueMs = tareaDueMs_(pp.dueDay, t.hora), h = hecBy[t.id + '|' + pp.periodo];
+      const st = ck[t.id + '|' + pp.periodo] || {};
+      t.chk = t.subs.map((x, i) => ({ t: x.t, foto: !!x.foto, h: !!(st[i] && st[i].h), url: st[i] && st[i].h ? st[i].foto : '' }));
       if (h) { t.done = true; t.doneAt = stamp(ts(h[2])); t.doneBy = String(h[3] || ''); }
-      else if (esInventario_(t)) {
+      else if (t.autoK === 'inventario' || esInventario_(t)) {
         let best = null;
         (conteoEv || []).forEach(e => {
           if (String(e.mot) !== 'Inventario completo') return;
@@ -3293,17 +3321,19 @@ function tareasDe_(ss, u, users, conteoEv, nowMs) {
   const rows = readOpt_(ss, TAREAS_TAB, TAREAS_HEADERS);
   if (!rows.length) return [];
   const ok = {}; ok[lowN_(u.nombre)] = 1; subordinados_(users, u.nombre).forEach(n => { ok[lowN_(n)] = 1; });
-  return tareasItems_(rows.filter(r => ok[lowN_(r[3])]), readOpt_(ss, HECHAS_TAB, HECHAS_HEADERS), nowMs, conteoEv);
+  const me = lowN_(u.nombre);
+  return tareasItems_(rows.filter(r => ok[lowN_(r[3])] || lowN_(r[18]) === me), readOpt_(ss, HECHAS_TAB, HECHAS_HEADERS), nowMs, conteoEv, readOpt_(ss, TCHK_TAB, TCHK_HEADERS)); // round 111: the revisor also sees the item
 }
 function addTarea(pin, p) {
   const u = auth_(pin);
   return withLock_(() => {
     const ss = ss_(), users = usersFromRows_(usersRows_(ss, false)), f = validateTarea_(p, users, u);
     const sh = tareasTab_(ss), cid = cidOf_((p || {}).cid);
+    if (f.auto && puestoNorm_((users.find(x => lowN_(x.nombre) === lowN_(u.nombre)) || {}).puesto) !== 'director') f.auto = '';
     const r0 = cidRow_(sh, 15, cid);
     if (r0) return { ok: true, id: String(sh.getRange(r0, 1).getValue()), dup: true };
     const id = tareaId_();
-    sh.appendRow([id, f.tipo, f.nombre, f.persona, u.nombre, new Date(), f.vence, f.repetir, f.hora, f.tipo === 'tarea' ? 'pendiente' : '', '', '', '', '', cid]);
+    sh.appendRow([id, f.tipo, f.nombre, f.persona, u.nombre, new Date(), f.vence, f.repetir, f.hora, f.tipo === 'tarea' ? 'pendiente' : '', '', '', '', '', cid, f.detalles, JSON.stringify(f.subtareas), f.aviso, f.revisor, f.origen, '', '', f.auto, '']);
     return { ok: true, id: id };
   });
 }
@@ -3323,7 +3353,11 @@ function completarTarea(pin, p) {
       const ya = lowN_(row[9]) === 'hecha';
       if (hecho === ya) return { ok: true, dup: true };
       if (hecho) sh.getRange(r, 10, 1, 3).setValues([['hecha', now, u.nombre]]); else sh.getRange(r, 10, 1, 3).setValues([['pendiente', '', '']]);
-      return { ok: true };
+      // round 111: "Avisar y revisar": done by someone other than the revisor waits for review; the revisor finishing it approves it at once
+      const rv = tareaRevAlCompletar_(lowN_(row[17]), String(row[18] || ''), u.nombre, hecho);
+      sh.getRange(r, 21).setValue(rv);
+      if (hecho && p.img) { try { sh.getRange(r, 24).setValue(tareaFoto_(p.img, String(row[0]))); } catch (eF) { logError_(ss, 'foto tarea', eF, String(row[0])); } }
+      return { ok: true, rev: rv };
     }
     const rep = repetirNorm_(row[7]), pp = tareaPeriodo_(rep, now.getTime());
     if (!pp) throw new Error('Repetición inválida');
@@ -3355,6 +3389,151 @@ function anularTarea(pin, id, motivo) {
     sh.getRange(r, 13, 1, 2).setValues([['sí', why + ' · ' + u.nombre]]);
     return { ok: true };
   });
+}
+
+// ---- Round 111: review, edit, subtasks, responsibility checklist ----
+/** Pure: Revisión cell after completing / un-completing a tarea. */
+function tareaRevAlCompletar_(aviso, revisor, actor, hecho) {
+  if (!hecho) return '';
+  if (aviso !== 'revisar') return '';
+  return lowN_(revisor) === lowN_(actor) ? 'aprobada' : 'revisar';
+}
+/** Pure: Tareas checklist rows → {'id|periodo': {i: {h, foto}}}; the latest row per (id, periodo, i) wins. */
+function tchkEstado_(rows) {
+  const out = {};
+  (rows || []).forEach(r => {
+    if (r[0] === '' || r[0] === undefined) return;
+    const k = String(r[0]) + '|' + String(ymd_(r[1])), i = Number(r[2]);
+    if (!isFinite(i)) return;
+    (out[k] = out[k] || {})[i] = { h: yes_(r[3]), foto: String(r[4] || '') };
+  });
+  return out;
+}
+/** Pure: is the checklist complete? every item ticked and every photo item with a photo. Empty checklist = false. */
+function tchkCompleto_(tpl, st) {
+  if (!tpl || !tpl.length) return false;
+  return tpl.every((x, i) => st && st[i] && st[i].h && (!x.foto || st[i].foto));
+}
+function tareaFoto_(dataUrl, name) {
+  const m = /^data:(image\/[a-z]+);base64,(.+)$/i.exec(String(dataUrl || ''));
+  if (!m) return '';
+  const it = DriveApp.getFoldersByName(TAREAS_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(TAREAS_FOLDER);
+  return folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name + '.jpg')).getUrl();
+}
+function tareasEnsureCols_(sh) {
+  const n = TAREAS_HEADERS.length;
+  try {
+    if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+    if (sh.getRange(1, n).getValue() !== TAREAS_HEADERS[n - 1]) sh.getRange(1, 1, 1, n).setValues([TAREAS_HEADERS]).setFontWeight('bold');
+  } catch (e) {}
+}
+function tareaRow_(ss, id) {
+  const sh = tareasTab_(ss); tareasEnsureCols_(sh);
+  const r = cidRow_(sh, 1, String(id || ''));
+  if (!r) throw new Error('No encontré la tarea');
+  const row = sh.getRange(r, 1, 1, TAREAS_HEADERS.length).getValues()[0];
+  if (yes_(row[12])) throw new Error('Esa tarea ya fue anulada');
+  return { sh: sh, r: r, row: row, t: { persona: String(row[3] || ''), por: String(row[4] || ''), revisor: String(row[18] || '') } };
+}
+/** p = {id, decision: 'aprobar' | 'regresar', nota}. The revisor, the creator or someone above. Regresar needs a note: back to pending (due today if it was earlier), Revisión 'regresada'. */
+function revisarTarea(pin, p) {
+  const u = auth_(pin); p = p || {};
+  const dec = lowN_(p.decision) === 'regresar' ? 'regresar' : lowN_(p.decision) === 'aprobar' ? 'aprobar' : '';
+  if (!dec) throw new Error('Decisión inválida');
+  const nota = clean_(p.nota, 300);
+  if (dec === 'regresar' && !nota) throw new Error('Escribe por qué la regresas');
+  return withLock_(() => {
+    const ss = ss_(), x = tareaRow_(ss, p.id), users = usersFromRows_(usersRows_(ss, false));
+    if (!tareaPuede_(users, u, x.t, 'revisar')) throw new Error('No puedes revisar esta tarea');
+    const rev = lowN_(x.row[20]);
+    if (dec === 'aprobar') {
+      if (rev === 'aprobada') return { ok: true, dup: true };
+      x.sh.getRange(x.r, 21, 1, 2).setValues([['aprobada', nota ? nota + ' · ' + u.nombre : '']]);
+      return { ok: true };
+    }
+    if (rev === 'regresada' && lowN_(x.row[9]) !== 'hecha') return { ok: true, dup: true };
+    const today = ymdOfMs_(Date.now()), v = ymd_(x.row[6]), vence = !v || v < today ? today : v;
+    x.sh.getRange(x.r, 7).setValue(vence);
+    x.sh.getRange(x.r, 10, 1, 3).setValues([['pendiente', '', '']]);
+    x.sh.getRange(x.r, 21, 1, 2).setValues([['regresada', nota + ' · ' + u.nombre]]);
+    return { ok: true };
+  });
+}
+/** p = {id, nombre?, detalles?, subtareas?, vence?, persona?, aviso?, revisor?, repetir?, hora?}. The creator or someone above; responsibilities: Director / Coordinador. */
+function editTarea(pin, p) {
+  const u = auth_(pin); p = p || {};
+  return withLock_(() => {
+    const ss = ss_(), x = tareaRow_(ss, p.id), users = usersFromRows_(usersRows_(ss, false)), row = x.row;
+    if (!tareaPuede_(users, u, x.t, 'anular')) throw new Error('Solo quien la creó o su jefe puede cambiarla');
+    const tipo = lowN_(row[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea';
+    const cur = { tipo: tipo, nombre: row[2], persona: row[3], vence: ymd_(row[6]), repetir: row[7], hora: hhmmCell_(row[8]), detalles: row[15], subtareas: tareaSubsParse_(row[16]), aviso: row[17], revisor: row[18], origen: row[19], auto: row[22] };
+    const m = {}; Object.keys(cur).forEach(k => { m[k] = p[k] !== undefined ? p[k] : cur[k]; });
+    const f = validateTarea_(m, users, u);
+    x.sh.getRange(x.r, 3, 1, 2).setValues([[f.nombre, f.persona]]);
+    x.sh.getRange(x.r, 7, 1, 3).setValues([[f.vence, f.repetir, f.hora]]);
+    x.sh.getRange(x.r, 16, 1, 5).setValues([[f.detalles, JSON.stringify(f.subtareas), f.aviso, f.revisor, f.origen]]);
+    return { ok: true };
+  });
+}
+/** p = {id, i, hecho, cid}: ticks a subtask of a (one-time) tarea in place. */
+function subTarea(pin, p) {
+  const u = auth_(pin); p = p || {};
+  return withLock_(() => {
+    const ss = ss_(), x = tareaRow_(ss, p.id), users = usersFromRows_(usersRows_(ss, false));
+    if (!tareaPuede_(users, u, x.t, 'completar')) throw new Error('No puedes marcar esta tarea');
+    const subs = tareaSubsParse_(x.row[16]), i = Number(p.i);
+    if (!subs[i]) throw new Error('No encontré la subtarea');
+    const h = p.hecho === undefined ? true : !!p.hecho;
+    if (!!subs[i].h === h) return { ok: true, dup: true };
+    subs[i].h = h;
+    x.sh.getRange(x.r, 17).setValue(JSON.stringify(subs));
+    return { ok: true };
+  });
+}
+/** p = {id, periodo, i, hecho, img, cid}: ticks one checklist item of a responsibility for the period; when the whole checklist is complete the period is marked done (Tareas hechas), un-ticking undoes that. */
+function checkResp(pin, p) {
+  const u = auth_(pin); p = p || {};
+  return withLock_(() => {
+    const ss = ss_(), x = tareaRow_(ss, p.id), users = usersFromRows_(usersRows_(ss, false)), row = x.row;
+    if (lowN_(row[1]) !== 'responsabilidad') throw new Error('No es una responsabilidad');
+    if (!tareaPuede_(users, u, x.t, 'completar')) throw new Error('No puedes marcar esta responsabilidad');
+    const tpl = tareaSubsParse_(row[16]), i = Number(p.i);
+    if (!tpl[i]) throw new Error('No encontré ese punto');
+    const now = new Date(), rep = repetirNorm_(row[7]), pp = tareaPeriodo_(rep, now.getTime());
+    if (!pp) throw new Error('Repetición inválida');
+    const periodo = periodoOk_(rep, p.periodo) && String(p.periodo) <= pp.periodo ? String(p.periodo) : pp.periodo;
+    const cs = sheet_(ss, TCHK_TAB, TCHK_HEADERS), cid = cidOf_(p.cid);
+    if (cid && cidRow_(cs, 8, cid)) return { ok: true, dup: true };
+    const h = p.hecho === undefined ? true : !!p.hecho;
+    let foto = '';
+    if (h && p.img) { try { foto = tareaFoto_(p.img, String(row[0]) + '_' + periodo + '_' + i); } catch (eF) { logError_(ss, 'foto checklist', eF, String(row[0])); } }
+    if (h && tpl[i].foto && !foto) throw new Error('Este punto necesita foto');
+    cs.appendRow([String(row[0]), periodo, i, h ? 'sí' : 'no', foto, u.nombre, now, cid]);
+    const n = cs.getLastRow() - 1, st = tchkEstado_(cs.getRange(2, 1, n, TCHK_HEADERS.length).getValues())[String(row[0]) + '|' + periodo] || {};
+    const full = tchkCompleto_(tpl, st);
+    const hs = hechasTab_(ss), hn = hs.getLastRow() - 1, hrows = hn >= 1 ? hs.getRange(2, 1, hn, HECHAS_HEADERS.length).getValues() : [];
+    const idx = hrows.findIndex(r2 => String(r2[0]) === String(row[0]) && String(ymd_(r2[1])) === periodo && !yes_(r2[5]));
+    if (full && idx < 0) hs.appendRow([String(row[0]), periodo, now, u.nombre, cid ? cid + ':full' : '', '', '']);
+    if (!full && idx >= 0) hs.getRange(idx + 2, 6, 1, 2).setValues([['sí', u.nombre]]);
+    return { ok: true, completa: full, foto: foto };
+  });
+}
+/** One time: the seeded responsibilities get their Auto kind (Revisar bitácoras del día → bitacoras, Inventario completo → inventario). */
+function migrateTareasR111_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(MIG_R111_TAR) === '1') return { skipped: true };
+  if (!sheetByName_(ss, TAREAS_TAB)) return { waiting: true };
+  const sh = tareasTab_(ss); tareasEnsureCols_(sh);
+  const n = sh.getLastRow() - 1, rows = n >= 1 ? sh.getRange(2, 1, n, TAREAS_HEADERS.length).getValues() : [];
+  let set = 0;
+  rows.forEach((r, i) => {
+    if (r[22] || lowN_(r[1]) !== 'responsabilidad') return;
+    const k = lowN_(r[2]), a = k === 'revisar bitacoras del dia' ? 'bitacoras' : k === 'inventario completo' ? 'inventario' : '';
+    if (a) { sh.getRange(i + 2, 23).setValue(a); set++; }
+  });
+  props.setProperty(MIG_R111_TAR, '1');
+  if (set) bumpDataVer_();
+  return { set: set };
 }
 
 // ---- One-time migrations (guards in Script Properties; called from rebuildPrep_) ----
@@ -3553,7 +3732,15 @@ function anularIncidencia(pin, id, motivo) {
 /** Pure: salud entries for ONE user: own overdue tasks; for director / coordinador, new incidencias that came from FareHarbor and still have nobody assigned. */
 function equipoAvisos_(u, tareas, incs) {
   const out = [], me = lowN_(u.nombre), n = (tareas || []).filter(t => t.vencida && lowN_(t.persona) === me).length;
-  if (n) out.push({ nivel: 'warn', tipo: 'tareas', texto: n + (n === 1 ? ' tarea vencida' : ' tareas vencidas'), rol: 'todos' });
+  if (n) out.push({ nivel: 'warn', tipo: 'tareas', texto: n + (n === 1 ? ' pendiente atrasado' : ' pendientes atrasados'), rol: 'todos' });
+  // round 111: review flow
+  (tareas || []).forEach(t => {
+    if (t.tipo !== 'tarea') return;
+    const mine = lowN_(t.revisor) === me && lowN_(t.persona) !== me;
+    if (t.done && t.rev === 'revisar' && mine) out.push({ nivel: 'info', tipo: 'tarearev', texto: 'Por revisar: ' + t.nombre + ' (' + t.persona + ')', rol: 'todos', tid: t.id });
+    else if (t.done && t.aviso === 'avisar' && mine) out.push({ nivel: 'info', tipo: 'tareaok', texto: t.persona + ' terminó: ' + t.nombre, rol: 'todos', tid: t.id });
+    if (!t.done && t.rev === 'regresada' && lowN_(t.persona) === me) out.push({ nivel: 'warn', tipo: 'tareareg', texto: 'Te regresaron: ' + t.nombre, rol: 'todos', tid: t.id });
+  });
   if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && !x.personas.length && !String(x.resolucion || '').trim() && (x.costo === null || x.costo === undefined)) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
   return out;
 }
@@ -3569,4 +3756,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
   rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
-if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_, PERM_HEADERS, PERM_PUESTOS, PERM_SEED, permRow_, planPermisosR94_, migratePermisosR94_, MIG_R94_PERM, loadPerms_, savePerm });
+if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, tareaExtra_, tareaRevAlCompletar_, tchkEstado_, tchkCompleto_, revisarTarea, editTarea, subTarea, checkResp, migrateTareasR111_, TCHK_TAB, TCHK_HEADERS, MIG_R111_TAR, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_, PERM_HEADERS, PERM_PUESTOS, PERM_SEED, permRow_, planPermisosR94_, migratePermisosR94_, MIG_R94_PERM, loadPerms_, savePerm });

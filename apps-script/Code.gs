@@ -3859,6 +3859,7 @@ function rebuildPrep_(ss) {
   bc_('prep migratePermisosR94_'); try { if (!prepAgotado_()) migratePermisosR94_(ss); } catch (e) { logError_(ss, 'migratePermisosR94_', e, ''); } // round 94: Permisos per puesto
   bc_('prep migrateRolesR88_'); try { if (!prepAgotado_()) migrateRolesR88_(ss); } catch (e) { logError_(ss, 'migrateRolesR88_', e, ''); } // round 88: ONE role per user (Puesto) + derived Rol cell
   bc_('prep migrateTareasSeedR86_'); try { if (!prepAgotado_()) migrateTareasSeedR86_(ss); } catch (e) { logError_(ss, 'migrateTareasSeedR86_', e, ''); } // round 86: seed responsabilidades (Jesús)
+  bc_('prep migrateTareasR111_'); try { if (!prepAgotado_() && typeof migrateTareasR111_ === 'function') migrateTareasR111_(ss); } catch (e) { logError_(ss, 'migrateTareasR111_', e, ''); } // round 111: Auto kind of the seeded responsibilities
   bc_('prep migrateHoraExtra20261126_'); try { if (!prepAgotado_()) migrateHoraExtra20261126_(ss); } catch (e) { logError_(ss, 'migrateHoraExtra20261126_', e, ''); } // round 20: Campos 2021180 → 'hora extra' (sets REBUILD_PENDING when it changes)
   // round 51: seeds / migrations / header repairs may have written tabs that getData reads. Round 54: only when this run really did something (a bump every 15 min made the cache — and its warm-up — useless)
   let snap1 = snap0; try { snap1 = prepSnap_(PropertiesService.getScriptProperties().getProperties()); } catch (e1) {}

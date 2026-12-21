@@ -137,7 +137,7 @@ test('forms: hidden input keeps $(id).value; Vence quick chips (+1 año, Sin ven
   const code = html.replace(/\/\/[^\n]*/g, '');
   assert.ok(/<input type="hidden" id="\$\{esc\(id\)\}" value="\$\{esc\(v\)\}"/.test(code) && /inp\.dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/.test(code));
   assert.ok(/quick:\[\{k:'1y',l:'\+1 año',v:dbAddYear\(TODAY\)\},\{k:'nv',l:'Sin vencimiento',fn:\(\)=>auSetNv\(true\)\}\]/.test(code) && /function auSetNv\(on\)/.test(code) && /dfDisable\('auV',au\.noVence\)/.test(code));
-  assert.ok(/dateField\('crD',\{label:'Desde',value:TODAY,max:TODAY/.test(code) && /dateField\('ccH',\{label:'Arreglado el',value:TODAY,min:c\.desde,max:TODAY/.test(code) && /dateField\('tnV',\{label:'Fecha',value:'',min:TODAY/.test(code));
+  assert.ok(/dateField\('crD',\{label:'Desde',value:TODAY,max:TODAY/.test(code) && /dateField\('ccH',\{label:'Arreglado el',value:TODAY,min:c\.desde,max:TODAY/.test(code) && /dateField\('tnV',\{label:'Fecha(?: límite)?',value:[^,]+,min:TODAY/.test(code));
   assert.ok(!/dateField\('sDate',\{[^}]*(min|max):/.test(code), '+ Gasto date had no limits');
 });
 test('history: a date sheet opened over a form is its own history entry (back closes only it)', () => {

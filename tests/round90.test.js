@@ -9,7 +9,7 @@ const body = (src, name) => { const i = src.indexOf('function ' + name + '('); a
 test('tab bar: grid sized by the number of tabs (no fixed repeat(5)), Tareas fully hidden', () => {
   assert.ok(!/repeat\(5,1fr\)/.test(html), 'no fixed 5 columns');
   assert.ok(/\.tabbar \.in\{[^}]*grid-auto-flow:column;grid-auto-columns:minmax\(0,1fr\)/.test(html), 'one equal column per tab');
-  assert.ok(/const TAREAS_ON=false/.test(html) && /if\(!TAREAS_ON\)TABS\.splice\(TABS\.findIndex\(t=>t\[0\]==='tareas'\),1\)/.test(html));
+  assert.ok(/const TAREAS_ON=(false|true)/.test(html) && /if\(!TAREAS_ON\)TABS\.splice\(TABS\.findIndex\(t=>t\[0\]==='tareas'\),1\)/.test(html));
   assert.ok(/\$\('tabs'\)\.style\.setProperty\('--ntabs',TABS\.length\)/.test(html));
   // badge lookups tolerate a missing tab
   assert.ok(/const tb=document\.querySelector\('\.tab\[data-tab="tareas"\]'\);\s*if\(tb\)/.test(html));

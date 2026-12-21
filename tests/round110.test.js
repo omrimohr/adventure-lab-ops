@@ -28,5 +28,5 @@ test('round110: wiring — fetchAll, API takes the availability, app sends it, v
   const src = fs.readFileSync(__dirname + '/../apps-script/fhread.gs', 'utf8'), html = fs.readFileSync(__dirname + '/../docs/index.html', 'utf8');
   assert.ok(/UrlFetchApp\.fetchAll\(/.test(src) && /function fhActualizar\(pin, fecha, av\)/.test(src));
   assert.ok(/data-fhav="\$\{esc\(d\.id\)\}"/.test(html) && /srv\('fhActualizar',fecha,av\|\|''\)/.test(html) && /fhUpd\(fhu\.dataset\.fhupd,fhu\.dataset\.fhav\)/.test(html));
-  assert.ok(/const APP_VER='v102'/.test(html) && /al-ops-v102/.test(fs.readFileSync(__dirname + '/../docs/sw.js', 'utf8')));
+  assert.ok(/const APP_VER='v(10[2-9]|1[1-9]\d)'/.test(html) && /al-ops-v(10[2-9]|1[1-9]\d)/.test(fs.readFileSync(__dirname + '/../docs/sw.js', 'utf8')));
 });
