@@ -840,3 +840,10 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Checkbox / square and initials align with the FIRST line of the task (`.cell.tk` align-items flex-start, `.chk` margin-top −3 px).
 - Data (not code): responsabilidad "Inventario completo" for Jesus (semanal:domingo 17:00, Auto `inventario`, row TA-inv-semanal) added 20 Dec; it marks itself done from the stock count.
 - `APP_VER` = 'v105', CACHE `al-ops-v105`. Screenshots `/home/claude/demo/shoot113.py` → `r113-*.png`.
+
+## Round 114 (20 Dec 2026): colores por persona, filtro de Tareas, hora de hecho
+- Each person gets a muted colour (`tkPc(name)` = index in the alphabetical list of `S.equipo` + me, 8 classes `.pc0`–`.pc7` with `--pcb` / `--pci`, light + dark). Used by the initials circle on team rows (`tkWhoR`), the Personas avatars (`.tkav`) and the calendar.
+- Week calendar: team items look like mine (no dashed border) with a small initials badge on the top-right corner in the person's colour (`.tkev.hb`, `.tkb`); text up to 3 lines. Month view: team dots in the person's colour (late stays red). Legend "Equipo (iniciales)".
+- Filter button (`data-tkfil`, filter icon, orange dot when something is turned on) in the Tareas title row → sheet "Filtro" with switches Responsabilidades (calendar only) and Hechas (list "Hechos" group + calendar), both OFF by default, saved per device (`adv_ops_tkf`, `tkF()`).
+- Responsabilidades done show "Hecha HH:MM" (also the ones that mark themselves, from `doneAt`).
+- `APP_VER` = 'v106', CACHE `al-ops-v106`. Screenshots `/home/claude/demo/shoot114.py` → `r114-*.png`.

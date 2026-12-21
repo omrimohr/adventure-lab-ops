@@ -765,6 +765,24 @@ button.chk{cursor:pointer}
 .tk .chk.sm,.tk button.chk.sm{margin-top:-1px}
 .tk .tkwho{align-self:flex-start;margin-top:-3px}
 .cell.tk>.v,.cell.tk>.chev,.cell.tk>svg{align-self:flex-start;margin-top:1px}
+
+/* ronda 114: colores por persona, globo con iniciales en el calendario, filtro */
+.pc0{--pcb:#DCE6D8;--pci:#3E5A3A}.pc1{--pcb:#D9E2EE;--pci:#34506E}.pc2{--pcb:#F0DDD3;--pci:#8A4A2E}.pc3{--pcb:#E6DAE8;--pci:#634A6B}
+.pc4{--pcb:#EFE3C6;--pci:#7A5E1E}.pc5{--pcb:#D3E6E3;--pci:#2F5F59}.pc6{--pcb:#F0D9DE;--pci:#83404F}.pc7{--pcb:#DEDCD6;--pci:#55524A}
+[data-theme="dark"] .pc0{--pcb:#344232;--pci:#B5CDAF}[data-theme="dark"] .pc1{--pcb:#2F3B4A;--pci:#AFC3DC}[data-theme="dark"] .pc2{--pcb:#4A3329;--pci:#E3B9A3}[data-theme="dark"] .pc3{--pcb:#40344A;--pci:#CDB8D6}
+[data-theme="dark"] .pc4{--pcb:#4A4028;--pci:#DCC58C}[data-theme="dark"] .pc5{--pcb:#2C4441;--pci:#A6D0C9}[data-theme="dark"] .pc6{--pcb:#4A2F36;--pci:#E3B2BE}[data-theme="dark"] .pc7{--pcb:#3B3934;--pci:#C9C5BB}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pc0{--pcb:#344232;--pci:#B5CDAF}:root:not([data-theme="light"]) .pc1{--pcb:#2F3B4A;--pci:#AFC3DC}:root:not([data-theme="light"]) .pc2{--pcb:#4A3329;--pci:#E3B9A3}:root:not([data-theme="light"]) .pc3{--pcb:#40344A;--pci:#CDB8D6}:root:not([data-theme="light"]) .pc4{--pcb:#4A4028;--pci:#DCC58C}:root:not([data-theme="light"]) .pc5{--pcb:#2C4441;--pci:#A6D0C9}:root:not([data-theme="light"]) .pc6{--pcb:#4A2F36;--pci:#E3B2BE}:root:not([data-theme="light"]) .pc7{--pcb:#3B3934;--pci:#C9C5BB}}
+.tkwho[class*=" pc"]{background:var(--pcb);color:var(--pci);border:0}
+.tkav[class*=" pc"]{background:var(--pcb);color:var(--pci)}
+.tkev{-webkit-line-clamp:3;padding:4px 4px}
+.tkev.hb{position:relative;overflow:visible;display:block;padding-top:9px;margin-top:6px}
+.tkev.hb>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tkev.tm{background:var(--fill);border:0;color:var(--ink)}.tkev.tm.r{background:var(--acc-soft);color:var(--acc)}.tkev.tm.late{background:var(--red);color:#fff}
+.tkb{position:absolute;top:-7px;right:-2px;min-width:18px;height:18px;padding:0 3px;border-radius:9px;background:var(--pcb);color:var(--pci);font-style:normal;font-size:11px;font-weight:500;line-height:18px;text-align:center;box-shadow:0 0 0 1.5px var(--paper)}
+.tkmo .dots i.pcd{background:var(--pci)}
+.tklg i.tklgb{width:auto;height:16px;padding:0 4px;border-radius:8px;background:#E6DAE8;color:#634A6B;font-style:normal;font-size:11px;line-height:16px;vertical-align:0}
+.act.tkfb{position:relative}.act.tkfb .fdot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--orange)}
+
 </style>
 </head>
 <body>
@@ -821,7 +839,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v105';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v106';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -4807,10 +4825,16 @@ function incGroupDep(d){
 }
 // ===== Ronda 111: Tareas (vistas) =====
 const TK_CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const tkS=()=>S.tk||(S.tk={seg:'pen',vista:'lista',cal:'semana',wk:'',mes:'',sel:'',hechos:false,team:(()=>{try{return localStorage.getItem('adv_ops_tkteam')==='1'}catch(e){return false}})()});
+const tkS=()=>S.tk||(S.tk={seg:'pen',vista:'lista',cal:'semana',wk:'',mes:'',sel:'',hechos:false,team:(()=>{try{return localStorage.getItem('adv_ops_tkteam')==='1'}catch(e){return false}})(),f:(()=>{try{const v=JSON.parse(localStorage.getItem('adv_ops_tkf')||'null');return v&&typeof v==='object'?{resp:!!v.resp,hech:!!v.hech}:{resp:false,hech:false}}catch(e){return{resp:false,hech:false}}})()});
+const tkF=()=>tkS().f||(tkS().f={resp:false,hech:false});   // ronda 114: filtro (por defecto sin responsabilidades en el calendario y sin hechas)
+const tkFOn=()=>{const f=tkF();return f.resp||f.hech};
+function tkFSave(){try{localStorage.setItem('adv_ops_tkf',JSON.stringify(tkF()))}catch(e){}}
+// ronda 114: un color tranquilo por persona (orden alfabético de los usuarios, así no se repiten)
+const TK_PC_N=8;
+function tkPc(n){const k=lowC(n);if(!k)return 0;const L=Array.from(new Set((S.equipo||[]).map(u=>lowC(u.nombre)).concat([lowC(S.user)]))).filter(Boolean).sort();let i=L.indexOf(k);if(i<0){i=0;for(const ch of k)i=(i*31+ch.charCodeAt(0))>>>0}return i%TK_PC_N}
 const tkTeam=()=>tkS().team&&hasTeam()?subordinadosC(S.equipo,S.user):[];   // ronda 112: personas del equipo que se muestran junto a lo mío
 const TK_TMC=`<span class="chk tmc" aria-hidden="true">${svgI('users',20)}</span>`;   // ronda 113: lo del equipo no se marca desde aquí
-const tkWhoR=t=>`<span class="tkwho" title="${esc(t.persona)}" aria-label="De ${esc(t.persona)}">${esc(tkIni(t.persona))}</span>`;   // ronda 113: iniciales a la derecha
+const tkWhoR=t=>`<span class="tkwho pc${tkPc(t.persona)}" title="${esc(t.persona)}" aria-label="De ${esc(t.persona)}">${esc(tkIni(t.persona))}</span>`;   // ronda 113: iniciales a la derecha
 const tkWho=t=>`<span class="tmeta tmw">${svgI('users',13)} ${esc(t.persona)}</span>`;
 const tkById=id=>(S.tareas||[]).find(t=>t.id===String(id));
 const tkIni=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join('');
@@ -4848,7 +4872,7 @@ const relTk=s=>{const d=String(s||'').slice(0,10),h=String(s||'').slice(11,16);r
 function tkRRow(t){
   const pg=tkProg(t),done=tkDone(t),late=!done&&t.vencida;let v='',vc='';
   if(t.autoK==='bitacoras'&&!t.done){const a=tkBitAuto();v=a.n?a.ok+' de '+a.n:'';}
-  if(done)v=t.doneAt?(t.doneAt.slice(0,10)===TODAY?t.doneAt.slice(11,16):tareaDia(t.doneAt.slice(0,10)).toLowerCase()):'hecha';
+  if(done)v=t.doneAt?'Hecha '+(t.doneAt.slice(0,10)===TODAY?t.doneAt.slice(11,16):tareaDia(t.doneAt.slice(0,10)).toLowerCase()):'Hecha';   // ronda 114: con la hora
   else if(late){v='atrasada';vc=' neg'}
   else if(pg.n&&!v)v=pg.d+'/'+pg.n;
   else if(!v){const dd=String(t.due||'').slice(0,10);v=dd===TODAY?(t.hora||'hoy'):dd===addD(TODAY,1)?'mañana':tareaDia(dd).toLowerCase()}
@@ -4875,7 +4899,7 @@ function tkPendHtml(persona){
   h+=tkSec('','cal','Próximos',L.prox.map(t=>tkPRow(t)));
   h+=tkSec('','note','Sin fecha',L.sin.map(t=>tkPRow(t)));
   if(!L.rev.length&&!L.late.length&&!L.hoy.length&&!L.prox.length&&!L.sin.length)h+=`<div class="empty">Sin pendientes.${self?' Toca «+ Pendiente» para agregar uno.':''}</div>`;
-  if(L.hechos.length)h+=`<button type="button" class="tkcoll" data-tkhech>${svgI('right',14).replace('class="gi"','class="gi'+(k.hechos?' op':'')+'"')}Hechos (${L.hechos.length})</button>${k.hechos?`<div class="list">${L.hechos.map(t=>tkPRow(t)).join('')}</div>`:''}`;
+  if(L.hechos.length&&tkF().hech)h+=`<button type="button" class="tkcoll" data-tkhech>${svgI('right',14).replace('class="gi"','class="gi'+(k.hechos?' op':'')+'"')}Hechos (${L.hechos.length})</button>${k.hechos?`<div class="list">${L.hechos.map(t=>tkPRow(t)).join('')}</div>`:''}`;
   return h;
 }
 function tkResHtml(persona){
@@ -4887,7 +4911,11 @@ function tkResHtml(persona){
 const TK_LIST='<svg class="gi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>';
 function tkHead(){
   const k=tkS(),cal=k.vista==='cal';
-  return `<div class="hrow has"><h1>Tareas</h1><span class="tacts">${hasTeam()?`<button class="act tkteamb${k.team?' on':''}" data-tkteam aria-pressed="${!!k.team}" aria-label="${k.team?'Ocultar lo del equipo':'Mostrar lo del equipo'}">${svgI('users',20)}</button>`:''}<button class="act" data-tkview aria-label="${cal?'Ver lista':'Ver calendario'}">${cal?TK_LIST:svgI('cal',20)}</button></span></div>`;
+  return `<div class="hrow has"><h1>Tareas</h1><span class="tacts">${hasTeam()?`<button class="act tkteamb${k.team?' on':''}" data-tkteam aria-pressed="${!!k.team}" aria-label="${k.team?'Ocultar lo del equipo':'Mostrar lo del equipo'}">${svgI('users',20)}</button>`:''}<button class="act tkfb" data-tkfil aria-label="Filtro">${svgI('filter',20)}${tkFOn()?'<i class="fdot"></i>':''}</button><button class="act" data-tkview aria-label="${cal?'Ver lista':'Ver calendario'}">${cal?TK_LIST:svgI('cal',20)}</button></span></div>`;
+}
+function tkFilSheet(){
+  const f=tkF(),row=(k,l,s)=>`<div class="cell"><span class="main"><span class="t">${l}</span><div class="s">${s}</div></span><button type="button" class="sw" role="switch" aria-checked="${!!f[k]}" aria-label="${l}" data-tkfs="${k}"><i></i></button></div>`;
+  sheet('Filtro',`<div class="group"><div class="list">${row('resp','Responsabilidades','En el calendario')}${row('hech','Hechas','En la lista y el calendario')}</div></div>`,{ok:closeSheet,okLabel:'Listo'});
 }
 const tkFab=pre=>`<button type="button" class="fab" data-tnew="${esc(pre||'')}">${svgI('plus',22)}Pendiente</button>`;
 // calendario: mis items + pendientes del equipo (punteado)
@@ -4895,28 +4923,30 @@ function tkCalItems(a,b){
   const me=lowC(S.user),subs=tkTeam().map(lowC),out={};
   (S.tareas||[]).forEach(t=>{const mine=lowC(t.persona)===me,team=subs.indexOf(lowC(t.persona))>=0;
     if(!mine&&!team)return;
+    if(t.tipo==='responsabilidad'&&!tkF().resp)return;   // ronda 114
     tkOcc(t,a,b).forEach(d=>{
       const cur=t.tipo==='responsabilidad'?String(t.due||'').slice(0,10)===d||(String(t.repetir).indexOf('diario')===0&&d===TODAY):true;
       const done=cur&&tkDone(t),late=t.tipo==='responsabilidad'?(cur&&!done&&t.vencida):(!t.done&&d<TODAY);
+      if(done&&!tkF().hech)return;   // ronda 114
       (out[d]=out[d]||[]).push({t,cls:(t.tipo==='responsabilidad'?'r':'')+(late?' late':'')+(done?' ok':'')+(!mine?' tm':'')});
     })});
   return out;
 }
 function tkCalHtml(){
   const k=tkS(),seg=`<div class="tkseg"><div class="seg" role="group" aria-label="Calendario">${[['semana','Semana'],['mes','Mes']].map(([v,l])=>`<button type="button" data-tkcal="${v}" aria-pressed="${k.cal===v}">${l}</button>`).join('')}</div></div>`;
-  const lg=`<div class="tklg"><span><i style="background:var(--acc-soft);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${tkTeam().length?'<span><i style="border:1px dashed var(--rule);border-radius:6px"></i>Equipo</span>':''}</div>`;
+  const lg=`<div class="tklg"><span><i style="background:var(--acc-soft);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${tkTeam().length?'<span><i class="tklgb">AB</i>Equipo (iniciales)</span>':''}</div>`;
   if(k.cal==='mes'){
     const ym=k.mes||TODAY.slice(0,7),first=ym+'-01',x=pd(first),off=(x.getDay()+6)%7,start=addD(first,-off),end=addD(start,41);
     const len=new Date(x.getFullYear(),x.getMonth()+1,0).getDate(),last=ym+'-'+p2(len),endR=addD(last,(7-((pd(last).getDay()+6)%7)-1));
     const it=tkCalItems(start,endR),sel=k.sel&&k.sel.slice(0,7)===ym?k.sel:(TODAY.slice(0,7)===ym?TODAY:first);
-    let cells='';for(let d=start;d<=endR;d=addD(d,1)){const l=it[d]||[],dots=l.slice(0,4).map(e=>`<i class="${e.cls.indexOf('r')===0?'r':''}${e.cls.indexOf('late')>=0?' late':''}"></i>`).join('');
+    let cells='';for(let d=start;d<=endR;d=addD(d,1)){const l=it[d]||[],dots=l.slice(0,4).map(e=>`<i class="${e.cls.indexOf('r')===0?'r':''}${e.cls.indexOf('late')>=0?' late':''}${e.cls.indexOf('tm')>=0&&e.cls.indexOf('late')<0?' pcd pc'+tkPc(e.t.persona):''}"></i>`).join('');
       cells+=`<button type="button" class="d${d.slice(0,7)!==ym?' out':''}${d===TODAY?' tdy':''}${d===sel?' sel':''}" data-tksel="${d}"><span>${pd(d).getDate()}</span><div class="dots">${dots}</div></button>`}
     const day=(it[sel]||[]).map(e=>e.t.tipo==='responsabilidad'?tkRRow(e.t):tkPRow(e.t,{team:lowC(e.t.persona)!==lowC(S.user)}));
     return seg+dbBar('tkm',{unit:'month',value:ym,onPick:v=>{tkS().mes=v;tkS().sel='';render()}})+`<div class="tkmo">${['L','M','M','J','V','S','D'].map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>`+(day.length?tkSec('','cal',esc(cap(tareaDia(sel))),day):`<div class="empty">Nada para ${esc(tareaDia(sel).toLowerCase())}.</div>`)+lg;
   }
   const ws=k.wk||addD(TODAY,-((pd(TODAY).getDay()+6)%7)),we=addD(ws,6),it=tkCalItems(ws,we),L='LMMJVSD';
   let hd='',cols='';for(let i=0;i<7;i++){const d=addD(ws,i);hd+=`<div class="dh${d===TODAY?' tdy':''}">${L[i]}<b>${pd(d).getDate()}</b></div>`;
-    cols+=`<div class="col${d===TODAY?' tdy':''}">${(it[d]||[]).map(e=>`<button type="button" class="tkev ${e.cls}" data-${e.t.tipo==='responsabilidad'?'tkro':'tko'}="${esc(e.t.id)}">${e.cls.indexOf('tm')>=0?'<b>'+esc(tkIni(e.t.persona))+'</b> ':''}${esc(e.t.nombre)}</button>`).join('')}</div>`}
+    cols+=`<div class="col${d===TODAY?' tdy':''}">${(it[d]||[]).map(e=>`<button type="button" class="tkev ${e.cls}${e.cls.indexOf('tm')>=0?' hb':''}" data-${e.t.tipo==='responsabilidad'?'tkro':'tko'}="${esc(e.t.id)}">${e.cls.indexOf('tm')>=0?`<i class="tkb pc${tkPc(e.t.persona)}" aria-label="De ${esc(e.t.persona)}">${esc(tkIni(e.t.persona))}</i>`:''}<span>${esc(e.t.nombre)}</span></button>`).join('')}</div>`}
   return seg+dbBar('tkw',{unit:'week',value:ws,dia:'lunes',onPick:v=>{tkS().wk=v;render()}})+`<div class="tkwk">${hd}${cols}</div>`+lg;
 }
 function tkPendCount(){const L=tkGrupos(S.tareas,S.user,TODAY);return L.late.length+L.hoy.length+L.prox.length+L.sin.length}
@@ -4933,7 +4963,7 @@ tequipo(){
   let h=topBar('Mi equipo',{back:'Tareas',backTo:'tareas'});
   h+=tkSec('grn','check','Por revisar · '+L.rev.length,L.rev.map(t=>tkPRow(t,{rev:true})),'rev');
   h+=tkSec('red','alert','Atrasados · '+E.late.length,E.late.map(t=>tkPRow(t,{team:true})),'late');
-  h+=tkSec('','users','Personas',E.per.map(p=>`<button type="button" class="cell tk" data-tper="${esc(p.nombre)}"><span class="tkav">${esc(tkIni(p.nombre))}</span><span class="main"><span class="t">${esc(p.nombre)}</span><div class="tkprs"><span>${p.pend} ${p.pend===1?'pendiente':'pendientes'}</span>${p.late?`<span class="r">${p.late} ${p.late===1?'atrasado':'atrasados'}</span>`:''}${p.rN?`<span>Resp. hoy ${p.rD}/${p.rN}</span>`:''}</div></span>${chev}</button>`));
+  h+=tkSec('','users','Personas',E.per.map(p=>`<button type="button" class="cell tk" data-tper="${esc(p.nombre)}"><span class="tkav pc${tkPc(p.nombre)}">${esc(tkIni(p.nombre))}</span><span class="main"><span class="t">${esc(p.nombre)}</span><div class="tkprs"><span>${p.pend} ${p.pend===1?'pendiente':'pendientes'}</span>${p.late?`<span class="r">${p.late} ${p.late===1?'atrasado':'atrasados'}</span>`:''}${p.rN?`<span>Resp. hoy ${p.rD}/${p.rN}</span>`:''}</div></span>${chev}</button>`));
   h+=tkSec('','check','Pendientes del equipo',E.pend.map(t=>tkPRow(t,{team:true})));
   return `<div class="tkpad">${h}</div>`+tkFab();
 },
@@ -5528,6 +5558,7 @@ document.addEventListener('click',e=>{
     const avr0=on('[data-actver]');if(avr0){actVer(avr0.dataset.actver,false);return}
     const adl0=on('[data-actdl]');if(adl0){actVer(adl0.dataset.actdl,true);return}
     const aan=on('[data-actanul]');if(aan){const id=aan.dataset.actanul;closeSheet();actAnular(id);return}
+    const tfs=on('[data-tkfs]');if(tfs){const f=tkF(),k=tfs.dataset.tkfs;f[k]=!f[k];tkFSave();tfs.setAttribute('aria-checked',String(f[k]));render();return}   // ronda 114
     const cid=on('[data-cidep]');if(cid){const id=cid.dataset.cidep;closeSheet();S.depFrom='';stackView={name:'dep',arg:id};render();goTop();return}
     const rvf=on('[data-revforce]');if(rvf){const id=rvf.dataset.revforce;closeSheet();doRev(id,true);return} // round 109
     const nd0=on('[data-ndis]');if(nd0){notifDismiss([nd0.dataset.ndis]);return}
@@ -5615,6 +5646,7 @@ document.addEventListener('click',e=>{
   const tkc=on('[data-tkcal]');if(tkc){tkS().cal=tkc.dataset.tkcal;render();return}
   const tksl=on('[data-tksel]');if(tksl){tkS().sel=tksl.dataset.tksel;render();return}
   if(on('[data-tkhech]')){tkS().hechos=!tkS().hechos;render();return}
+  if(on('[data-tkfil]')){tkFilSheet();return}   // ronda 114
   const tkap=on('[data-tkap]');if(tkap){tkAprobar(tkap.dataset.tkap);return}
   const tkrg=on('[data-tkrg]');if(tkrg){tkRegresar(tkrg.dataset.tkrg);return}
   const tkan=on('[data-tkan]');if(tkan){tkAnular(tkan.dataset.tkan);return}
