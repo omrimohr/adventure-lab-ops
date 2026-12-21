@@ -857,3 +857,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Undo.** "Deshacer" on the pendiente page also when the review is aprobada (server already resets Revisión on hecho=false). Marking done shows a toast "Pendiente hecho · Deshacer" (10 s).
 - **No stutter.** `render(same)`: `softRender` (background refresh after the queue empties) calls `render(true)`, which skips `innerHTML` when the HTML is identical (`lastHtml`); every other render repaints as before.
 - `APP_VER` = 'v109', CACHE `al-ops-v109`. Tests: `tests/round116.test.js`.
+
+## Round 117 (21 Dec 2026): avisos de bitácora en tablas, horómetro "NA"
+- From the 21 Dec meeting with Jesús. `bitFaltantes_`: "Bitácora sin nombre del barco" only when Tours Barco is a boat (pontón / catamarán / monocasco / hobie), never for tablas (sup) / kayak / otro. The horómetro field accepts "NA", "N/A", "no aplica", "no tiene", "sin horómetro" (`hmNA_`) = boat without an hour meter (El Cormorán, Tiamat today): no "Falta horómetro" alert. `BITACORA_RULE_V` = '41'. Server only. Tests: `tests/round117.test.js` (round 110b version check generic).
