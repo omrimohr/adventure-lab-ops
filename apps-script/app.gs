@@ -3029,6 +3029,7 @@ function rmTareas_(rows, hechas, desde, hasta, nowMs) {
       const p = repetirParse_(rep), creada = ymd_(r[5]) || desde, hora = hhmmCell_(r[8]), ds = [];
       if (p.k === 'diario') { for (let d = desde; d <= hasta; d = ymdAdd_(d, 1)) ds.push([d, d]); }
       else if (p.k === 'semanal') { for (let mon = estLunes_(desde); mon <= hasta; mon = ymdAdd_(mon, 7)) { const dd = ymdAdd_(mon, p.dow); if (dd >= desde && dd <= hasta) ds.push([mon, dd]); } }
+      else if (p.k === 'cada') { for (let d = desde; d <= hasta; d = ymdAdd_(d, 1)) if (repOn_(p, d)) ds.push([d, d]); }
       else { const len = Number(hasta.slice(8, 10)), dd = desde.slice(0, 8) + String(Math.min(p.dia, len)).padStart(2, '0'); ds.push([desde.slice(0, 7), dd]); }
       ds.forEach(x => { if (x[1] < creada || tareaDueMs_(x[1], hora) > nowMs) return; resp.n++; if (hec[id + '|' + x[0]]) resp.ok++; });
     } else {
@@ -3171,7 +3172,13 @@ const incVe_ = u => incPuede_(u) || (!!u && puestoNorm_(u.puesto) === 'administr
 const ymdAdd_ = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const ymdDow_ = ymd => (new Date(ymd + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = lunes
 const ymdOfMs_ = ms => new Date(ms - TAR_OFF_).toISOString().slice(0, 10);
-/** Pure: 'diario' | 'semanal:domingo' | 'mensual:15' → {k, dow?, dia?} or null */
+/**
+ * Pure: a repetition text → object or null.
+ * Legacy (round 86): 'diario' → {k:'diario'} · 'semanal:domingo' → {k:'semanal', dow} · 'mensual:15' → {k:'mensual', dia}.
+ * Round 112 (custom): 'cada:<n>:<u>[:<det>]' + optional '|desde:yyyy-MM-dd' '|hasta:yyyy-MM-dd' '|veces:<n>'
+ *   u = dia | semana (det = weekdays 'lunes,jueves') | mes (det = day 1–31) | anio (det = 'MM-DD') → {k:'cada', n, u, dows?, dia?, md?, desde, hasta, veces}.
+ */
+const REP_MAXN_ = { dia: 365, semana: 52, mes: 24, anio: 5 };
 function repetirParse_(s) {
   s = lowN_(s);
   if (s === 'diario') return { k: 'diario' };
@@ -3179,26 +3186,97 @@ function repetirParse_(s) {
   if (m) { const i = TAR_DOW_.indexOf(m[1]); return i >= 0 ? { k: 'semanal', dow: i } : null; }
   m = /^mensual:(\d{1,2})$/.exec(s);
   if (m && Number(m[1]) >= 1 && Number(m[1]) <= 31) return { k: 'mensual', dia: Number(m[1]) };
-  return null;
+  const parts = s.split('|'), head = parts[0].split(':');
+  if (head[0] !== 'cada' || head.length < 3) return null;
+  const n = Number(head[1]), u = head[2], det = head.slice(3).join(':');
+  if (!REP_MAXN_[u] || !(n >= 1 && n <= REP_MAXN_[u] && Math.floor(n) === n)) return null;
+  const r = { k: 'cada', n: n, u: u, desde: '', hasta: '', veces: 0 };
+  if (u === 'semana') {
+    const dows = det.split(',').map(x => TAR_DOW_.indexOf(x.trim())).filter((x, i, a) => x >= 0 && a.indexOf(x) === i).sort((a, b) => a - b);
+    if (!dows.length) return null; r.dows = dows;
+  } else if (u === 'mes') { const d = Number(det); if (!(d >= 1 && d <= 31)) return null; r.dia = d; }
+  else if (u === 'anio') { const mm = /^(\d{2})-(\d{2})$/.exec(det); if (!mm || +mm[1] < 1 || +mm[1] > 12 || +mm[2] < 1 || +mm[2] > 31) return null; r.md = det; }
+  else if (det) return null;
+  for (let i = 1; i < parts.length; i++) {
+    const kv = /^(desde|hasta|veces):(.+)$/.exec(parts[i]); if (!kv) return null;
+    if (kv[1] === 'veces') { const v = Number(kv[2]); if (!(v >= 1 && v <= 999 && Math.floor(v) === v)) return null; r.veces = v; }
+    else { if (!/^\d{4}-\d{2}-\d{2}$/.test(kv[2]) || !validYmd_(kv[2])) return null; r[kv[1]] = kv[2]; }
+  }
+  if (r.hasta && r.veces) return null;
+  if (r.hasta && r.desde && r.hasta < r.desde) return null;
+  return r;
 }
-/** Pure: canonical text of a repetition ('' when invalid) */
-function repetirNorm_(s) { const r = repetirParse_(s); return !r ? '' : r.k === 'diario' ? 'diario' : r.k === 'semanal' ? 'semanal:' + TAR_DOW_[r.dow] : 'mensual:' + r.dia; }
+/** Pure: canonical text of a repetition ('' when invalid). A custom one equal to a legacy kind is written the legacy way. */
+function repetirNorm_(s) {
+  const r = repetirParse_(s); if (!r) return '';
+  if (r.k === 'diario') return 'diario';
+  if (r.k === 'semanal') return 'semanal:' + TAR_DOW_[r.dow];
+  if (r.k === 'mensual') return 'mensual:' + r.dia;
+  const plain = r.n === 1 && !r.desde && !r.hasta && !r.veces;
+  if (plain && r.u === 'dia') return 'diario';
+  if (plain && r.u === 'semana' && r.dows.length === 1) return 'semanal:' + TAR_DOW_[r.dows[0]];
+  if (plain && r.u === 'mes') return 'mensual:' + r.dia;
+  const det = r.u === 'semana' ? ':' + r.dows.map(i => TAR_DOW_[i]).join(',') : r.u === 'mes' ? ':' + r.dia : r.u === 'anio' ? ':' + r.md : '';
+  return 'cada:' + r.n + ':' + r.u + det + (r.desde ? '|desde:' + r.desde : '') + (r.hasta ? '|hasta:' + r.hasta : '') + (r.veces ? '|veces:' + r.veces : '');
+}
+/** Pure (round 112): does a custom repetition need a start date (every N > 1, or a count)? */
+const repNecesitaDesde_ = r => !!r && r.k === 'cada' && !r.desde && (r.n > 1 || r.veces > 0);
+const REP_ANCLA_ = '2026-01-05'; // a Monday: anchor of "every N" when no start date was stored
+const ymdLen_ = ym => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+/** Pure (round 112): is `ymd` an occurrence of the custom repetition r (start / count / end ignored here except desde)? */
+function repOnBase_(r, ymd) {
+  const a = r.desde || REP_ANCLA_;
+  if (r.desde && ymd < r.desde) return false;
+  if (r.u === 'dia') { const df = Math.round((Date.parse(ymd) - Date.parse(a)) / 864e5); return ((df % r.n) + r.n) % r.n === 0; }
+  if (r.u === 'semana') {
+    if (r.dows.indexOf(ymdDow_(ymd)) < 0) return false;
+    const w = Math.round((Date.parse(ymdAdd_(ymd, -ymdDow_(ymd))) - Date.parse(ymdAdd_(a, -ymdDow_(a)))) / (7 * 864e5)); return ((w % r.n) + r.n) % r.n === 0;
+  }
+  const ym = ymd.slice(0, 7), mi = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - (Number(a.slice(0, 4)) * 12 + Number(a.slice(5, 7)));
+  if (r.u === 'mes') return ((mi % r.n) + r.n) % r.n === 0 && Number(ymd.slice(8, 10)) === Math.min(r.dia, ymdLen_(ym));
+  const mo = r.md.slice(0, 2), dd = Number(r.md.slice(3, 5)), yd = Number(ymd.slice(0, 4)) - Number(a.slice(0, 4));
+  return ymd.slice(5, 7) === mo && Number(ymd.slice(8, 10)) === Math.min(dd, ymdLen_(ymd.slice(0, 7))) && ((yd % r.n) + r.n) % r.n === 0;
+}
+/** Pure (round 112): last day of a custom repetition: hasta, or the day of its N-th occurrence (veces), else '' (never ends). */
+function repFin_(r) {
+  if (r.hasta) return r.hasta;
+  if (!r.veces) return '';
+  let c = 0, d = r.desde || REP_ANCLA_;
+  for (let i = 0; i < 12000; i++, d = ymdAdd_(d, 1)) if (repOnBase_(r, d) && ++c >= r.veces) return d;
+  return d;
+}
+/** Pure (round 112): occurrence test for any repetition text or parsed object. */
+function repOn_(rep, ymd) {
+  const r = typeof rep === 'string' ? repetirParse_(rep) : rep; if (!r) return false;
+  if (r.k === 'diario') return true;
+  if (r.k === 'semanal') return ymdDow_(ymd) === r.dow;
+  if (r.k === 'mensual') return Number(ymd.slice(8, 10)) === Math.min(r.dia, ymdLen_(ymd.slice(0, 7)));
+  if (!repOnBase_(r, ymd)) return false;
+  const fin = repFin_(r); return !fin || ymd <= fin;
+}
 /**
  * Pure: current period of a responsabilidad at nowMs (Cancún). → {periodo, dueDay}. diario: the day. semanal: the MONDAY of the week (due on the chosen weekday).
  * mensual: 'yyyy-MM' (due on that day of the month, clamped to the month length).
+ * custom (round 112): the next occurrence on or after today (periodo = dueDay = that day); null when it already ended.
  */
 function tareaPeriodo_(repetir, nowMs) {
   const r = repetirParse_(repetir), today = ymdOfMs_(nowMs);
   if (!r) return null;
   if (r.k === 'diario') return { periodo: today, dueDay: today };
   if (r.k === 'semanal') { const mon = ymdAdd_(today, -ymdDow_(today)); return { periodo: mon, dueDay: ymdAdd_(mon, r.dow) }; }
-  const ym = today.slice(0, 7), len = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+  if (r.k === 'cada') {
+    const fin = repFin_(r);
+    let d = r.desde && r.desde > today ? r.desde : today;
+    for (let i = 0; i < 2000; i++, d = ymdAdd_(d, 1)) { if (fin && d > fin) return null; if (repOnBase_(r, d)) return { periodo: d, dueDay: d }; }
+    return null;
+  }
+  const ym = today.slice(0, 7), len = ymdLen_(ym);
   return { periodo: ym, dueDay: ym + '-' + String(Math.min(r.dia, len)).padStart(2, '0') };
 }
 /** Pure: due moment (ms) of a day + optional 'HH:mm' (no hour = end of that day) */
 const tareaDueMs_ = (dueDay, hora) => Date.parse(dueDay + 'T' + (/^\d{2}:\d{2}$/.test(String(hora || '')) ? hora + ':00' : '23:59:59') + '-05:00');
 /** Pure: is this period string valid for the repetition kind? */
-const periodoOk_ = (repetir, p) => { const r = repetirParse_(repetir); p = String(p || ''); return !!r && (r.k === 'mensual' ? /^\d{4}-\d{2}$/.test(p) : /^\d{4}-\d{2}-\d{2}$/.test(p)); };
+const periodoOk_ = (repetir, p) => { const r = repetirParse_(repetir); p = String(p || ''); return !!r && (r.k === 'mensual' ? /^\d{4}-\d{2}$/.test(p) : /^\d{4}-\d{2}-\d{2}$/.test(p)); }; // custom: the occurrence day
 const esInventario_ = t => lowN_(t.nombre) === 'inventario completo' && t.repetir.indexOf('semanal') === 0;
 
 /**
@@ -3228,6 +3306,7 @@ function validateTarea_(p, users, actor) {
   } else {
     repetir = repetirNorm_(p.repetir);
     if (!repetir) throw new Error('Elige cada cuánto se repite');
+    if (repNecesitaDesde_(repetirParse_(repetir))) repetir = repetirNorm_(repetir + '|desde:' + ymdOfMs_(Date.now())); // round 112: «cada N» counts from today
   }
   const ex = tareaExtra_(p, users, tipo);
   return Object.assign({ tipo: tipo, nombre: nombre, persona: u.nombre, vence: vence, repetir: repetir, hora: hora }, ex);
@@ -3468,7 +3547,10 @@ function editTarea(pin, p) {
     const tipo = lowN_(row[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea';
     const cur = { tipo: tipo, nombre: row[2], persona: row[3], vence: ymd_(row[6]), repetir: row[7], hora: hhmmCell_(row[8]), detalles: row[15], subtareas: tareaSubsParse_(row[16]), aviso: row[17], revisor: row[18], origen: row[19], auto: row[22] };
     const m = {}; Object.keys(cur).forEach(k => { m[k] = p[k] !== undefined ? p[k] : cur[k]; });
+    const conv = tipo === 'tarea' && !!repetirNorm_(p.repetir); // round 112: «Repetir» turns a pendiente into a responsabilidad
+    if (conv) { m.tipo = 'responsabilidad'; m.vence = ''; m.aviso = ''; m.revisor = ''; }
     const f = validateTarea_(m, users, u);
+    if (conv) { x.sh.getRange(x.r, 2).setValue('responsabilidad'); x.sh.getRange(x.r, 10).setValue(''); }
     x.sh.getRange(x.r, 3, 1, 2).setValues([[f.nombre, f.persona]]);
     x.sh.getRange(x.r, 7, 1, 3).setValues([[f.vence, f.repetir, f.hora]]);
     x.sh.getRange(x.r, 16, 1, 5).setValues([[f.detalles, JSON.stringify(f.subtareas), f.aviso, f.revisor, f.origen]]);
@@ -3756,4 +3838,4 @@ if (typeof module !== 'undefined') module.exports = { trFromCosto_, esperaErr_, 
   reporteSemanal, reporteMensual, cerrarReporte, reabrirReporte, guardarReunion,
   rmMeses_, rmRango_, rmSemanas_, rmScoreCosto_, rmScoreInc_, rmColor_, rmMermas_, rmDisponibilidad_, rmTareas_, rmConteos_, rmCumplimiento_, rmBuild_, rmKey_, rptMantenimientoRango_
 };
-if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, tareaExtra_, tareaRevAlCompletar_, tchkEstado_, tchkCompleto_, revisarTarea, editTarea, subTarea, checkResp, migrateTareasR111_, TCHK_TAB, TCHK_HEADERS, MIG_R111_TAR, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_, PERM_HEADERS, PERM_PUESTOS, PERM_SEED, permRow_, planPermisosR94_, migratePermisosR94_, MIG_R94_PERM, loadPerms_, savePerm });
+if (typeof module !== 'undefined') Object.assign(module.exports, { repKey_, repCached_, gasolinaBuild_, activoDeDano_, incEnsureCols_, ROL_DE_PUESTO_, rolDePuesto_, rolEfectivo_, planRolesR88_, migrateRolesR88_, MIG_R88_ROL, PUESTOS, INC_PUESTOS_, TAREAS_TAB, TAREAS_HEADERS, HECHAS_TAB, HECHAS_HEADERS, puestoNorm_, subordinados_, incPuede_, incVe_, repetirParse_, repetirNorm_, repOn_, repFin_, repNecesitaDesde_, tareaPeriodo_, tareaDueMs_, validateTarea_, tareaPuede_, tareasItems_, tareasDe_, addTarea, completarTarea, anularTarea, tareaExtra_, tareaRevAlCompletar_, tchkEstado_, tchkCompleto_, revisarTarea, editTarea, subTarea, checkResp, migrateTareasR111_, TCHK_TAB, TCHK_HEADERS, MIG_R111_TAR, planPuestosR86_, migratePuestosR86_, migrateTareasSeedR86_, incidenciasFromRows_, incidenciasDe_, normIncidencia_, addIncidencia, editIncidencia, resolverIncidencia, anularIncidencia, equipoAvisos_, ymdAdd_, ymdOfMs_, PERM_HEADERS, PERM_PUESTOS, PERM_SEED, permRow_, planPermisosR94_, migratePermisosR94_, MIG_R94_PERM, loadPerms_, savePerm });

@@ -2019,12 +2019,12 @@ const DOW_PL=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Doming
 function tareaSub(t,today){
   const hh=t.hora?' '+t.hora:'',done=t.done&&t.doneAt?('hecha '+(t.doneAt.slice(0,10)===today?t.doneAt.slice(11,16):tareaDia(t.doneAt.slice(0,10)))):'';
   if(t.tipo!=='responsabilidad')return t.done?done:(t.vence?tareaDia(t.vence):'Sin fecha');
-  const k=String(t.repetir||'').split(':')[0],lab=k==='diario'?'Diario':k==='semanal'?'Semanal':'Mensual';
+  const k=repGrupo(t.repetir),lab=k==='diario'?'Diario':k==='semanal'?'Semanal':k==='mensual'?'Mensual':'Se repite';
   if(t.done)return lab+' · '+done;
   if(t.vencida)return 'Vencida · '+tareaDia(String(t.due||'').slice(0,10))+hh;
   if(k==='diario')return 'Diario'+(t.hora?' · '+t.hora:'');
-  if(k==='semanal')return 'Semanal · '+tareaDia(String(t.due||'').slice(0,10)).toLowerCase()+hh;
-  return 'Mensual · día '+(String(t.repetir).split(':')[1]||'')+hh;
+  if(k==='mensual'&&repParse(t.repetir).k==='mensual')return 'Mensual · día '+repParse(t.repetir).dia+hh;
+  return lab+' · '+tareaDia(String(t.due||'').slice(0,10)).toLowerCase()+hh;
 }
 // Título corto de una incidencia: primera frase, máx. 42 caracteres (corta en palabra)
 function incTitulo(txt){
@@ -2116,6 +2116,7 @@ const dbIsCurrent=(unit,v,today,dia)=>unit==='range'||String(v)===dbToday(unit,t
 const dbDays=(a,b)=>Math.round((pd(b)-pd(a))/86400000)+1;
 function dbSum(unit,v,o){                                                                                    // línea de resumen de la hoja
   o=o||{};const t=o.today,p=dbPeriod(unit,v);
+  if(unit==='day'&&!v)return ['Sin fecha'];
   if(unit==='day'){const x=pd(v),rel=t?(v===t?'hoy':v===addD(t,-1)?'ayer':v===addD(t,1)?'mañana':''):'';return [DB_DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear(),rel].filter(Boolean)}
   if(unit==='week')return [dbLabel('week',v),o.note||''].filter(Boolean);
   if(unit==='month')return [dbMonthName(v),o.note||''].filter(Boolean);
@@ -2201,22 +2202,80 @@ function tkGrupos(items,me,today){
 }
 // Responsabilidades de `me` por frecuencia, ordenadas por hora / día
 function tkResGrupos(items,me){
-  const G={diario:[],semanal:[],mensual:[]},m=lowC(me);
-  (items||[]).forEach(t=>{if(t.tipo!=='responsabilidad'||lowC(t.persona)!==m)return;const k=String(t.repetir||'').split(':')[0];if(G[k])G[k].push(t)});
+  const G={diario:[],semanal:[],mensual:[],otras:[]},m=lowC(me);
+  (items||[]).forEach(t=>{if(t.tipo!=='responsabilidad'||lowC(t.persona)!==m)return;const k=repGrupo(t.repetir);if(G[k])G[k].push(t)});
   Object.keys(G).forEach(k=>G[k].sort((a,b)=>String(a.due||'').localeCompare(String(b.due||''))));
   return G;
 }
 const TK_DOW=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
-// Días (yyyy-MM-dd) entre a y b en que aparece un item: pendiente = su fecha límite; responsabilidad = cada día / su día de la semana / su día del mes
+// ronda 112: repeticiones. Igual que repetirParse_ del servidor: 'diario' · 'semanal:domingo' · 'mensual:15' · 'cada:<n>:<dia|semana|mes|anio>[:<det>][|desde:…][|hasta:…][|veces:n]'
+const REP_MAXN={dia:365,semana:52,mes:24,anio:5},REP_ANCLA='2026-01-05';
+const ymdDowC=d=>(pd(d).getDay()+6)%7,ymdLenC=ym=>new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate();
+function repParse(s){
+  s=String(s||'').trim().toLowerCase();
+  if(s==='diario')return {k:'diario'};
+  let m=/^semanal:([a-z]+)$/.exec(s);if(m){const i=TK_DOW.indexOf(m[1]);return i>=0?{k:'semanal',dow:i}:null}
+  m=/^mensual:(\d{1,2})$/.exec(s);if(m&&+m[1]>=1&&+m[1]<=31)return {k:'mensual',dia:+m[1]};
+  const parts=s.split('|'),h=parts[0].split(':');if(h[0]!=='cada'||h.length<3)return null;
+  const n=Number(h[1]),u=h[2],det=h.slice(3).join(':');if(!REP_MAXN[u]||!(n>=1&&n<=REP_MAXN[u]&&Math.floor(n)===n))return null;
+  const r={k:'cada',n,u,desde:'',hasta:'',veces:0};
+  if(u==='semana'){const dw=det.split(',').map(x=>TK_DOW.indexOf(x.trim())).filter((x,i,a)=>x>=0&&a.indexOf(x)===i).sort((a,b)=>a-b);if(!dw.length)return null;r.dows=dw}
+  else if(u==='mes'){const d=Number(det);if(!(d>=1&&d<=31))return null;r.dia=d}
+  else if(u==='anio'){if(!/^\d{2}-\d{2}$/.test(det))return null;r.md=det}
+  else if(det)return null;
+  for(let i=1;i<parts.length;i++){const kv=/^(desde|hasta|veces):(.+)$/.exec(parts[i]);if(!kv)return null;if(kv[1]==='veces'){const v=Number(kv[2]);if(!(v>=1&&v<=999))return null;r.veces=v}else{if(!/^\d{4}-\d{2}-\d{2}$/.test(kv[2]))return null;r[kv[1]]=kv[2]}}
+  return r;
+}
+// texto canónico de un objeto de repetición (el de la hoja Repetir); una personalizada igual a una antigua se escribe a la antigua
+function repStr(r){
+  if(!r)return '';
+  if(r.k==='diario')return 'diario';if(r.k==='semanal')return 'semanal:'+TK_DOW[r.dow];if(r.k==='mensual')return 'mensual:'+r.dia;
+  const plain=r.n===1&&!r.desde&&!r.hasta&&!r.veces;
+  if(plain&&r.u==='dia')return 'diario';
+  if(plain&&r.u==='semana'&&r.dows.length===1)return 'semanal:'+TK_DOW[r.dows[0]];
+  if(plain&&r.u==='mes')return 'mensual:'+r.dia;
+  const det=r.u==='semana'?':'+r.dows.map(i=>TK_DOW[i]).join(','):r.u==='mes'?':'+r.dia:r.u==='anio'?':'+r.md:'';
+  return 'cada:'+r.n+':'+r.u+det+(r.desde?'|desde:'+r.desde:'')+(r.hasta?'|hasta:'+r.hasta:'')+(r.veces?'|veces:'+r.veces:'');
+}
+function repOnBase(r,d){
+  const a=r.desde||REP_ANCLA;if(r.desde&&d<r.desde)return false;
+  const md=(x,n)=>((x%n)+n)%n===0;
+  if(r.u==='dia')return md(Math.round((Date.parse(d)-Date.parse(a))/864e5),r.n);
+  if(r.u==='semana'){if(r.dows.indexOf(ymdDowC(d))<0)return false;return md(Math.round((Date.parse(addD(d,-ymdDowC(d)))-Date.parse(addD(a,-ymdDowC(a))))/(7*864e5)),r.n)}
+  const ym=d.slice(0,7),mi=Number(ym.slice(0,4))*12+Number(ym.slice(5,7))-(Number(a.slice(0,4))*12+Number(a.slice(5,7)));
+  if(r.u==='mes')return md(mi,r.n)&&Number(d.slice(8,10))===Math.min(r.dia,ymdLenC(ym));
+  return d.slice(5,7)===r.md.slice(0,2)&&Number(d.slice(8,10))===Math.min(Number(r.md.slice(3,5)),ymdLenC(ym))&&md(Number(d.slice(0,4))-Number(a.slice(0,4)),r.n);
+}
+function repFin(r){if(r.hasta)return r.hasta;if(!r.veces)return '';let c=0,d=r.desde||REP_ANCLA;for(let i=0;i<12000;i++,d=addD(d,1))if(repOnBase(r,d)&&++c>=r.veces)return d;return d}
+function repOn(rep,d){
+  const r=typeof rep==='string'?repParse(rep):rep;if(!r)return false;
+  if(r.k==='diario')return true;if(r.k==='semanal')return ymdDowC(d)===r.dow;
+  if(r.k==='mensual')return Number(d.slice(8,10))===Math.min(r.dia,ymdLenC(d.slice(0,7)));
+  if(!repOnBase(r,d))return false;const f=repFin(r);return !f||d<=f;
+}
+const REP_DIA3=['lun','mar','mié','jue','vie','sáb','dom'];
+const repDias=dw=>dw.length===7?'todos los días':dw.length===5&&dw.join()==='0,1,2,3,4'?'lunes a viernes':dw.map(i=>dw.length===1?DOW_PL[i].toLowerCase():REP_DIA3[i]).join(dw.length===2?' y ':', ');
+// «Cada día» · «Cada semana · domingo» · «Cada mes · día 15» · «Cada año · 20 dic» · «Cada 2 semanas · lun y jue» · «… · hasta 31 mar» / «… · 10 veces»
+function repTxt(rep){
+  const r=typeof rep==='string'?repParse(rep):rep;if(!r)return 'No se repite';
+  if(r.k==='diario')return 'Cada día';if(r.k==='semanal')return 'Cada semana · '+DOW_PL[r.dow].toLowerCase();if(r.k==='mensual')return 'Cada mes · día '+r.dia;
+  const U={dia:['día','días'],semana:['semana','semanas'],mes:['mes','meses'],anio:['año','años']}[r.u];
+  let t='Cada '+(r.n===1?U[0]:r.n+' '+U[1]);
+  if(r.u==='semana')t+=' · '+repDias(r.dows);
+  else if(r.u==='mes')t+=' · día '+r.dia;
+  else if(r.u==='anio')t+=' · '+Number(r.md.slice(3,5))+' '+MON[Number(r.md.slice(0,2))-1];
+  if(r.desde&&r.desde>TODAY)t+=' · desde '+Number(r.desde.slice(8,10))+' '+MON[Number(r.desde.slice(5,7))-1];
+  if(r.hasta)t+=' · hasta '+Number(r.hasta.slice(8,10))+' '+MON[Number(r.hasta.slice(5,7))-1];
+  if(r.veces)t+=' · '+r.veces+(r.veces===1?' vez':' veces');
+  return t;
+}
+// grupo en Responsabilidades: diario · semanal · mensual · otras
+function repGrupo(rep){const r=repParse(rep);if(!r)return '';if(r.k!=='cada')return r.k;if(r.n!==1||r.u==='anio')return 'otras';return {dia:'diario',semana:'semanal',mes:'mensual'}[r.u]}
+// Días (yyyy-MM-dd) entre a y b en que aparece un item: pendiente = su fecha límite; responsabilidad = sus repeticiones
 function tkOcc(t,a,b){
   if(t.tipo!=='responsabilidad')return t.vence&&t.vence>=a&&t.vence<=b?[t.vence]:[];
-  const r=String(t.repetir||'').split(':'),out=[];
-  for(let d=a;d<=b;d=addD(d,1)){
-    const x=pd(d),dw=(x.getDay()+6)%7;
-    if(r[0]==='diario')out.push(d);
-    else if(r[0]==='semanal'&&TK_DOW[dw]===r[1])out.push(d);
-    else if(r[0]==='mensual'){const n=Number(r[1]),len=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();if(x.getDate()===Math.min(n,len))out.push(d)}
-  }
+  const r=repParse(t.repetir),out=[];if(!r)return out;
+  for(let d=a;d<=b;d=addD(d,1))if(repOn(r,d))out.push(d);
   return out;
 }
 // Checklist de una responsabilidad (periodo actual) → {n, d, fotos}; pendiente → subtareas {n, d}
@@ -2226,10 +2285,11 @@ function tkProg(t){
 }
 // Frecuencia corta de una responsabilidad: «21:00» · «domingo 17:00» · «día 1»
 function tkFreq(t){
-  const r=String(t.repetir||'').split(':'),h=t.hora||'';
-  if(r[0]==='diario')return h||'cada día';
-  if(r[0]==='semanal')return (DOW_PL[TK_DOW.indexOf(r[1])]||'').toLowerCase()+(h?' '+h:'');
-  return 'día '+(r[1]||'')+(h?' '+h:'');
+  const r=repParse(t.repetir),h=t.hora||'';if(!r)return h;
+  if(r.k==='diario')return h||'cada día';
+  if(r.k==='semanal')return DOW_PL[r.dow].toLowerCase()+(h?' '+h:'');
+  if(r.k==='mensual')return 'día '+r.dia+(h?' '+h:'');
+  const x=repTxt(r);return (r.n===1&&r.u!=='anio'?x.replace(/^Cada (día|semana|mes) · /,''):x.charAt(0).toLowerCase()+x.slice(1))+(h?' '+h:'');
 }
 // Equipo: por persona {nombre, pend, late, rN, rD}; listas: atrasados del equipo y pendientes del equipo
 function tkEquipo(items,subs,today){
@@ -2809,7 +2869,7 @@ mas(){
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
-  +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`),TAREAS_ON&&hasTeam()&&`<button class="cell" data-teamgo><span class="ic acc">${svgI('check',20)}</span><span class="main"><span class="t">Tareas del equipo</span><div class="s">Qué tiene pendiente cada persona</div></span>${tn?`<span class="badge red">${tn}</span>`:''}${chev}</button>`])
+  +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
@@ -4767,7 +4827,7 @@ function tkPendHtml(persona){
 }
 function tkResHtml(persona){
   const G=tkResGrupos(S.tareas,persona);
-  let h=tkSec('','refresh','Diarias',G.diario.map(tkRRow))+tkSec('','refresh','Semanales',G.semanal.map(tkRRow))+tkSec('','refresh','Mensuales',G.mensual.map(tkRRow));
+  let h=tkSec('','refresh','Diarias',G.diario.map(tkRRow))+tkSec('','refresh','Semanales',G.semanal.map(tkRRow))+tkSec('','refresh','Mensuales',G.mensual.map(tkRRow))+tkSec('','refresh','Otras',G.otras.map(tkRRow));
   if(!h)h='<div class="empty">Sin responsabilidades.</div>';
   return h;
 }
@@ -4850,7 +4910,7 @@ tarea(id){
 resp(id){
   const t=tkById(id);if(!t)return topBar('Responsabilidad',{back:'Tareas',backTo:'tareas'})+'<div class="empty">Esta responsabilidad ya no está.</div>';
   const pg=tkProg(t),canC=tkCan(t,'completar'),canE=tkCan(t,'editar')&&['director','coordinador'].indexOf(myPuesto())>=0,done=tkDone(t);
-  const k=String(t.repetir||'').split(':')[0],sub=(k==='diario'?'Cada día':k==='semanal'?'Cada '+tkFreq(t):'Cada mes · '+tkFreq(t))+(pg.n?' · '+pg.d+' de '+pg.n:'')+(t.persona&&lowC(t.persona)!==lowC(S.user)?' · '+t.persona:'');
+  const sub=repTxt(t.repetir)+(t.hora?' · '+t.hora:'')+(pg.n?' · '+pg.d+' de '+pg.n:'')+(t.persona&&lowC(t.persona)!==lowC(S.user)?' · '+t.persona:'');
   let h=topBar(t.nombre,{back:'Tareas',backTo:'tareas',sub,acts:[canE&&{k:'tkedit',pre:t.id,l:'Editar',s:'⋯'}]});
   if(t.autoK==='bitacoras'){const a=tkBitAuto();h+=`<div class="group"><div class="list"><div class="cell"><div class="main"><div class="t">Bitácoras de hoy</div></div><span class="v${a.n&&a.ok>=a.n?' pos':''}">${a.ok} de ${a.n}</span></div></div></div>`}
   if(t.autoK==='inventario')h+=`<div class="group"><div class="list"><div class="cell"><div class="main"><div class="t">Inventario completo</div></div><span class="v${done?' pos':t.vencida?' neg':''}">${done?'hecho '+relTk(t.doneAt):t.vencida?'atrasado':'pendiente'}</span></div></div></div>`;
