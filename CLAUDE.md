@@ -851,3 +851,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 
 ## Round 115 (21 Dec 2026): Eventuales por fechas para todos
 - Owner: Jesús (coordinador, perm `pagar` = no) could not pick dates / months in Eventuales. Viewing by period (`evHead` range / month modes, `eventualesReport`) and the PDF de nómina are now open to every logged-in user; "Marcar pagado" still needs perm `pagar` (`evOk`). `APP_VER` = 'v108', CACHE `al-ops-v108`. Tests: round 17 / 63 expectations updated.
+
+## Round 116 (21 Dec 2026): el responsable edita su pendiente, deshacer, sin parpadeo al guardar
+- **Edit by the responsable.** `tareaPuede_` gets accion `jefe` (creator or above). `editTarea` now needs `completar` (responsable, creator or above); when the actor is not `jefe`, persona / aviso / revisor / repetir / hora / origen / auto are dropped, so the responsable changes only name, details, subtasks and Fecha límite. Client `tkCan(t,'editar')` = same as completar; the pendiente page shows Responsable / Al terminar / Revisor read-only and hides Repetir and "Anular pendiente" unless `tkCan(t,'jefe')`.
+- **Undo.** "Deshacer" on the pendiente page also when the review is aprobada (server already resets Revisión on hecho=false). Marking done shows a toast "Pendiente hecho · Deshacer" (10 s).
+- **No stutter.** `render(same)`: `softRender` (background refresh after the queue empties) calls `render(true)`, which skips `innerHTML` when the HTML is identical (`lastHtml`); every other render repaints as before.
+- `APP_VER` = 'v109', CACHE `al-ops-v109`. Tests: `tests/round116.test.js`.

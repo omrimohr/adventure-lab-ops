@@ -842,7 +842,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v108';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v109';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -860,7 +860,7 @@ function setBusy(n,bg){if(bg)bgN=Math.max(0,bgN+n);else busyN=Math.max(0,busyN+n
 function softRender(){
   const a=document.activeElement;
   if($('sheetRoot').innerHTML||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('app').contains(a))){pendingRender=true;return}
-  const y=window.scrollY;pendingRender=false;render();window.scrollTo(0,y);
+  const y=window.scrollY;pendingRender=false;render(true);window.scrollTo(0,y);
 }
 // Reloj de la app: avanza la hora del servidor cada minuto para que Terminadas / En curso / Próximas se actualicen solas
 function tickClock(){
@@ -4849,7 +4849,7 @@ function tkBitAuto(){
 const tkAutoDone=t=>t.autoK==='bitacoras'&&!t.done&&(()=>{const a=tkBitAuto();return a.n>0&&a.ok>=a.n})();
 const tkDone=t=>t.done||tkAutoDone(t);
 const tkCan=(t,acc)=>{const me=lowC(S.user),subs=subordinadosC(S.equipo,S.user).map(lowC),above=subs.indexOf(lowC(t.persona))>=0,cr=lowC(t.por)===me;
-  if(acc==='revisar')return lowC(t.revisor)===me||cr||above;if(acc==='editar')return cr||above;return lowC(t.persona)===me||cr||above};
+  if(acc==='revisar')return lowC(t.revisor)===me||cr||above;if(acc==='jefe')return cr||above;return lowC(t.persona)===me||cr||above};
 // fila de un pendiente (círculo). o.team: muestra la persona; o.rev: botones de revisión
 function tkPRow(t,o){
   o=o||{};const late=!t.done&&t.vence&&t.vence<TODAY,pg=tkProg(t),me=lowC(S.user),ch=[];
@@ -4978,7 +4978,7 @@ tperson(name){
 },
 tarea(id){
   const t=tkById(id);if(!t)return topBar('Pendiente',{back:'Tareas',backTo:'tareas'})+'<div class="empty">Este pendiente ya no está.</div>';
-  const canE=tkCan(t,'editar')&&!String(t.id).startsWith('q:'),canC=tkCan(t,'completar'),canR=t.done&&t.rev==='revisar'&&tkCan(t,'revisar'),pu=myPuesto();
+  const canE=tkCan(t,'editar')&&!String(t.id).startsWith('q:'),jefe=tkCan(t,'jefe'),canC=tkCan(t,'completar'),canR=t.done&&t.rev==='revisar'&&tkCan(t,'revisar'),pu=myPuesto();
   const AV={'':'Sin avisar',avisar:'Solo avisar',revisar:'Avisar y revisar'},RV={revisar:'Por revisar',aprobada:'Aprobada',regresada:'Regresada'};
   const row=(l,v,c)=>`<div class="cell"><div class="main"><div class="t">${l}</div></div><span class="v${c?' '+c:''}">${esc(v)}</span></div>`;
   const late=!t.done&&t.vence&&t.vence<TODAY;
@@ -4993,10 +4993,10 @@ tarea(id){
       <div class="cell tk"><span class="chk sm ph"></span><input class="tksubi" data-tpsi="new" maxlength="120" enterkeyhint="next" placeholder="Agregar subtarea" aria-label="Agregar subtarea"></div></div></div>`;
     h+=`<div class="group"><div class="list">
       <button type="button" class="cell" data-tpdate><div class="main"><div class="t">Fecha límite</div></div><span class="v${late?' neg':''}">${esc(t.vence?tareaDia(t.vence):'Sin fecha')}</span>${chev}</button>
-      ${pu==='director'||pu==='coordinador'?`<button type="button" class="cell" data-tprep><div class="main"><div class="t">Repetir</div></div><span class="v">No se repite</span>${chev}</button>`:''}
-      ${who.length>1?`<div class="field"><label>Responsable</label><select data-tped="persona" aria-label="Responsable">${who.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.persona))).join('')}</select></div>`:row('Responsable',t.persona)}
-      <div class="field"><label>Al terminar</label><select data-tped="aviso" aria-label="Al terminar">${[['','Sin avisar'],['avisar','Solo avisar'],['revisar','Avisar y revisar']].map(([v,l])=>opt(v,l,v===(t.aviso||''))).join('')}</select></div>
-      ${t.aviso?`<div class="field"><label>${t.aviso==='revisar'?'Revisor':'Avisar a'}</label><select data-tped="revisor" aria-label="Revisor">${revs.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.revisor||''))).join('')}</select></div>`:''}
+      ${jefe&&(pu==='director'||pu==='coordinador')?`<button type="button" class="cell" data-tprep><div class="main"><div class="t">Repetir</div></div><span class="v">No se repite</span>${chev}</button>`:''}
+      ${jefe&&who.length>1?`<div class="field"><label>Responsable</label><select data-tped="persona" aria-label="Responsable">${who.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.persona))).join('')}</select></div>`:row('Responsable',t.persona)}
+      ${jefe?`<div class="field"><label>Al terminar</label><select data-tped="aviso" aria-label="Al terminar">${[['','Sin avisar'],['avisar','Solo avisar'],['revisar','Avisar y revisar']].map(([v,l])=>opt(v,l,v===(t.aviso||''))).join('')}</select></div>`:row('Al terminar',AV[t.aviso||''])}
+      ${t.aviso&&!jefe?row(t.aviso==='revisar'?'Revisor':'Avisar a',t.revisor):''}${t.aviso&&jefe?`<div class="field"><label>${t.aviso==='revisar'?'Revisor':'Avisar a'}</label><select data-tped="revisor" aria-label="Revisor">${revs.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.revisor||''))).join('')}</select></div>`:''}
       ${t.done?row('Hecho',(t.doneBy?t.doneBy+' · ':'')+relTk(t.doneAt)):''}${t.rev?row('Revisión',RV[t.rev]||t.rev):''}${t.por&&lowC(t.por)!==lowC(S.user)?row('Creado por',t.por+(t.origen?' · '+(t.origen==='ia'?'IA':'Reunión'):'')):''}
     </div></div></div>`;
   }else{
@@ -5009,8 +5009,8 @@ tarea(id){
   if(t.foto)h+=`<div class="group"><div class="list"><a class="cell" href="${esc(t.foto==='pending'?'#':t.foto)}" target="_blank" rel="noopener"><span class="ic acc">${svgI('camera',20)}</span><span class="main"><span class="t">${t.foto==='pending'?'Foto · subiendo…':'Ver foto'}</span></span>${chev}</a></div></div>`;
   if(canR)h+=`<div class="stack"><button type="button" class="btn" data-tkap="${esc(t.id)}">Aprobar</button><button type="button" class="btn plain" data-tkrg="${esc(t.id)}">Regresar</button></div>`;
   else if(canC&&!t.done)h+=`<div class="stack"><button type="button" class="btn" data-tkdone="${esc(t.id)}">Marcar hecho</button>${t.aviso==='revisar'&&lowC(t.persona)===lowC(S.user)?`<button type="button" class="btn plain" data-tkdfoto="${esc(t.id)}">Marcar hecho con foto</button>`:''}</div>`;
-  else if(canC&&t.done&&t.rev!=='aprobada')h+=`<div class="stack"><button type="button" class="btn plain" data-tkdone="${esc(t.id)}">Deshacer</button></div>`;
-  if(canE)h+=`<div class="stack"><button type="button" class="link" data-tkan="${esc(t.id)}" style="color:var(--red);padding:0">Anular pendiente</button></div>`;
+  else if(canC&&t.done)h+=`<div class="stack"><button type="button" class="btn plain" data-tkdone="${esc(t.id)}">Deshacer</button></div>`;
+  if(canE&&jefe)h+=`<div class="stack"><button type="button" class="link" data-tkan="${esc(t.id)}" style="color:var(--red);padding:0">Anular pendiente</button></div>`;
   return `<div class="tkpad">${h}</div><input id="tkFile" type="file" accept="image/*" hidden>`;
 },
 resp(id){
@@ -5029,7 +5029,7 @@ resp(id){
 function tkToggle(id){
   const t=tkById(id);if(!t)return;const hecho=!t.done;
   enqueue('completarTarea',[{id:t.id,hecho:hecho,periodo:t.periodo||'',cid:uuid()}]);
-  if(hecho)toast(t.tipo==='responsabilidad'?'Responsabilidad hecha':t.aviso==='revisar'&&lowC(t.revisor)!==lowC(S.user)?'Hecho · enviado a '+t.revisor:'Pendiente hecho');
+  if(hecho)toast(t.tipo==='responsabilidad'?'Responsabilidad hecha':t.aviso==='revisar'&&lowC(t.revisor)!==lowC(S.user)?'Hecho · enviado a '+t.revisor:'Pendiente hecho',null,0,{label:'Deshacer',fn:()=>{const x=tkById(id);if(x&&x.done)tkToggle(id);toast('Deshecho')}}); // round 116
 }
 function tkAprobar(id){const t=tkById(id);if(!t)return;enqueue('revisarTarea',[{id:t.id,decision:'aprobar',cid:uuid()}]);toast('Aprobado')}
 function tkRegresar(id){
@@ -5345,11 +5345,12 @@ function incOpen(id,from){S.incFrom=from||'incs';stackView={name:'inc',arg:id};r
 // Edita un campo de la incidencia sin repintar (el teclado no se cierra): texto, costo, cobrar a
 function incEditQuiet(id,patch){const x=(S.incs||[]).find(z=>z.id===id);if(!x)return;patch.id=id;patch.cid=uuid();enqueue('editIncidencia',[patch],true)}
 
-function render(){
+let lastHtml='';
+function render(same){same=same===true;
   const app=$('app'),nk=scrollKey(tab,stackView,S),keepY=nk===curKey?window.scrollY:0; // misma vista (datos nuevos, cola optimista): el scroll nunca salta
   curKey=nk;
-  try{app.innerHTML=roleBar()+(stackView?V[stackView.name](stackView.arg):V[tab]())}
-  catch(err){app.innerHTML=roleBar()+`<div class="warn">No pude mostrar esta pantalla: ${esc(err.message)}</div>`;console.warn(err)}
+  try{const html=roleBar()+(stackView?V[stackView.name](stackView.arg):V[tab]());if(!(same&&html===lastHtml&&app.firstChild))app.innerHTML=html;lastHtml=html} // round 116: background refresh with the same data = no repaint (no stutter after saving)
+  catch(err){lastHtml='';app.innerHTML=roleBar()+`<div class="warn">No pude mostrar esta pantalla: ${esc(err.message)}</div>`;console.warn(err)}
   document.querySelectorAll('.tab').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const mb=document.querySelector('.tab[data-tab="mas"]');
   if(mb){let bd=mb.querySelector('.bdg');const n=pendN();

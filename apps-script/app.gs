@@ -3334,6 +3334,7 @@ const tareaSubsParse_ = v => { try { const a = JSON.parse(String(v || '[]')); re
 function tareaPuede_(users, actor, t, accion) {
   const me = lowN_(actor.nombre), above = subordinados_(users, actor.nombre).map(lowN_).indexOf(lowN_(t.persona)) >= 0, creator = lowN_(t.por) === me;
   if (accion === 'revisar') return lowN_(t.revisor) === me || creator || above;
+  if (accion === 'jefe') return creator || above; // round 116: who may change responsable / aviso / revisor / repetir
   return accion === 'anular' ? (creator || above) : (lowN_(t.persona) === me || creator || above);
 }
 /**
@@ -3543,7 +3544,8 @@ function editTarea(pin, p) {
   const u = auth_(pin); p = p || {};
   return withLock_(() => {
     const ss = ss_(), x = tareaRow_(ss, p.id), users = usersFromRows_(usersRows_(ss, false)), row = x.row;
-    if (!tareaPuede_(users, u, x.t, 'anular')) throw new Error('Solo quien la creó o su jefe puede cambiarla');
+    if (!tareaPuede_(users, u, x.t, 'completar')) throw new Error('No puedes cambiar esta tarea');
+    if (!tareaPuede_(users, u, x.t, 'jefe')) { p = Object.assign({}, p); ['persona', 'aviso', 'revisor', 'repetir', 'hora', 'origen', 'auto'].forEach(k => { delete p[k]; }); } // round 116: the responsable edits name, details, subtasks and date only
     const tipo = lowN_(row[1]) === 'responsabilidad' ? 'responsabilidad' : 'tarea';
     const cur = { tipo: tipo, nombre: row[2], persona: row[3], vence: ymd_(row[6]), repetir: row[7], hora: hhmmCell_(row[8]), detalles: row[15], subtareas: tareaSubsParse_(row[16]), aviso: row[17], revisor: row[18], origen: row[19], auto: row[22] };
     const m = {}; Object.keys(cur).forEach(k => { m[k] = p[k] !== undefined ? p[k] : cur[k]; });
