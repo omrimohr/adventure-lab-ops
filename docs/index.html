@@ -52,7 +52,7 @@ img{max-width:100%}
 :root{
   --sand:#F7F3EC; --paper:#FFFDF8; --paper2:#FBF8F2; --hair:#EAE2D4; --sep2:#F0E9DC; --rule:#DCD2C0;
   --ink:#2B2620; --ink2:#7A6F60; --ink3:#9C9183;
-  --acc:#3E4A3D; --acc-ink:#F7F3EC; --acc-soft:#E6ECE2; --fill:#EFE9DD;
+  --acc:#3E4A3D; --acc-ink:#F7F3EC; --acc-soft:#E6ECE2; --tm-bg:#F8EFD4; --fill:#EFE9DD;
   --green:#3E6B48; --dotg:#5C8A5F; --orange:#A8742A; --red:#B5532F; --neutral:#D6CCBB; --badge:#B5532F;
   --scrim:rgba(43,38,32,.34);
   --serif:'Lora',Georgia,'Times New Roman',serif;
@@ -63,14 +63,14 @@ img{max-width:100%}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --sand:#1E1C18; --paper:#2A2722; --paper2:#25221E; --hair:#3A352E; --sep2:#322E28; --rule:#4A443A;
   --ink:#E8E0D2; --ink2:#B3A895; --ink3:#8C826F;
-  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --fill:#34302A;
+  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --fill:#34302A;
   --green:#7FB08A; --dotg:#7FB08A; --orange:#D4A257; --red:#E0805F; --neutral:#4A443A;
   --scrim:rgba(0,0,0,.55); color-scheme:dark}}
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{
   --sand:#1E1C18; --paper:#2A2722; --paper2:#25221E; --hair:#3A352E; --sep2:#322E28; --rule:#4A443A;
   --ink:#E8E0D2; --ink2:#B3A895; --ink3:#8C826F;
-  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --fill:#34302A;
+  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --fill:#34302A;
   --green:#7FB08A; --dotg:#7FB08A; --orange:#D4A257; --red:#E0805F; --neutral:#4A443A;
   --scrim:rgba(0,0,0,.55); color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -754,11 +754,11 @@ button.chk{cursor:pointer}
 .tkpd.ro{white-space:pre-wrap}
 .tksubi.done{text-decoration:line-through;color:var(--ink3)}
 .tk .chk.ph{border-style:dashed}
-.tk.oth{background:var(--acc-soft)}
 .tmeta.tmw{color:var(--acc);display:inline-flex;align-items:center;gap:3px}
 .act.tkteamb.on{background:var(--acc-soft);color:var(--acc);border-radius:10px}
-.tk.oth{background:var(--acc-soft);margin:6px 0 6px 12px;border-left:3px solid var(--acc);border-radius:10px 0 0 10px}
-.list .tk.oth+.tk.oth{margin-top:2px}
+.tk.oth{background:var(--tm-bg);margin:4px 0}
+.tk .chk.tmc{border:0;background:none;color:var(--ink3);opacity:.7;display:grid;place-items:center;cursor:default}
+.tk .chk.tmc svg{width:20px;height:20px}
 .tkwho{width:28px;height:28px;border-radius:50%;background:var(--paper);color:var(--acc);border:1px solid var(--acc);display:grid;place-items:center;font-size:12px;font-weight:500;flex:none;align-self:center;margin-left:8px}
 .tk.cell,.cell.tk{align-items:flex-start}
 .tk .chk,.tk button.chk{align-self:flex-start;margin-top:-3px}
@@ -4809,6 +4809,7 @@ function incGroupDep(d){
 const TK_CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const tkS=()=>S.tk||(S.tk={seg:'pen',vista:'lista',cal:'semana',wk:'',mes:'',sel:'',hechos:false,team:(()=>{try{return localStorage.getItem('adv_ops_tkteam')==='1'}catch(e){return false}})()});
 const tkTeam=()=>tkS().team&&hasTeam()?subordinadosC(S.equipo,S.user):[];   // ronda 112: personas del equipo que se muestran junto a lo mío
+const TK_TMC=`<span class="chk tmc" aria-hidden="true">${svgI('users',20)}</span>`;   // ronda 113: lo del equipo no se marca desde aquí
 const tkWhoR=t=>`<span class="tkwho" title="${esc(t.persona)}" aria-label="De ${esc(t.persona)}">${esc(tkIni(t.persona))}</span>`;   // ronda 113: iniciales a la derecha
 const tkWho=t=>`<span class="tmeta tmw">${svgI('users',13)} ${esc(t.persona)}</span>`;
 const tkById=id=>(S.tareas||[]).find(t=>t.id===String(id));
@@ -4839,7 +4840,7 @@ function tkPRow(t,o){
   const btns=o.rev?`<div class="rvb">${t.foto?`<button type="button" data-tko="${esc(t.id)}">Ver</button>`:`<button type="button" data-tkap="${esc(t.id)}">Aprobar</button>`}<button type="button" class="no" data-tkrg="${esc(t.id)}">Regresar</button></div>`:'';
   const can=tkCan(t,'completar');
   const oth=!o.rev&&lowC(t.persona)!==me;
-  return `<div class="cell tk${t.pend?' pend':''}${oth?' oth':''}">${can&&!o.rev?`<button type="button" class="chk${t.done?' on':''}${late?' late':''}" data-tkdone="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done?'Deshacer':'Marcar hecho'}">${t.done?TK_CK:''}</button>`:`<span class="chk${t.done?' on':''}">${t.done?TK_CK:''}</span>`}
+  return `<div class="cell tk${t.pend?' pend':''}${oth?' oth':''}">${oth?TK_TMC:can&&!o.rev?`<button type="button" class="chk${t.done?' on':''}${late?' late':''}" data-tkdone="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done?'Deshacer':'Marcar hecho'}">${t.done?TK_CK:''}</button>`:`<span class="chk${t.done?' on':''}">${t.done?TK_CK:''}</span>`}
   <div class="main"><button type="button" class="tkm" data-tko="${esc(t.id)}"><div class="t${t.done&&!o.rev?' done':''}">${esc(t.nombre)}</div>${ch.length?`<div class="s">${ch.join('')}</div>`:''}${reg}</button>${btns}</div>${!o.rev&&lowC(t.persona)!==me?tkWhoR(t):''}</div>`;
 }
 const relTk=s=>{const d=String(s||'').slice(0,10),h=String(s||'').slice(11,16);return d===TODAY?'hoy '+h:tareaDia(d).toLowerCase()+' '+h};
@@ -4855,7 +4856,8 @@ function tkRRow(t){
   if(t.autoK)meta.push('<span class="ttag">se marca sola</span>');
   if(pg.fotos)meta.push(`<span class="tmeta">${svgI('camera',13)} ${pg.fotos===1?'foto':pg.fotos+' con foto'}</span>`);
   const quick=!pg.n&&!t.autoK&&tkCan(t,'completar');
-  return `<div class="cell tk${t.pend?' pend':''}${lowC(t.persona)!==lowC(S.user)?' oth':''}">${quick?`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkr="${esc(t.id)}" aria-pressed="${done}" aria-label="${done?'Deshacer':'Marcar hecha'}">${done?TK_CK:''}</button>`:`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkro="${esc(t.id)}" aria-label="Abrir">${done?TK_CK:''}</button>`}
+  const othR=lowC(t.persona)!==lowC(S.user);
+  return `<div class="cell tk${t.pend?' pend':''}${othR?' oth':''}">${othR?TK_TMC:quick?`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkr="${esc(t.id)}" aria-pressed="${done}" aria-label="${done?'Deshacer':'Marcar hecha'}">${done?TK_CK:''}</button>`:`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkro="${esc(t.id)}" aria-label="Abrir">${done?TK_CK:''}</button>`}
   <button type="button" class="tkm" data-tkro="${esc(t.id)}"><div class="t${done?' done':''}">${esc(t.nombre)}</div><div class="s">${meta.join('')}</div></button><span class="v${vc}">${esc(v)}</span>${lowC(t.persona)!==lowC(S.user)?tkWhoR(t):''}${chev}</div>`;
 }
 const tkSec=(cls,ic,title,rows,lcls)=>rows.length?`<div class="group"><div class="ghead gh${cls?' '+cls:''}">${svgI(ic)}<span>${title}</span></div><div class="list${lcls?' '+lcls:''}">${rows.join('')}</div></div>`:'';
