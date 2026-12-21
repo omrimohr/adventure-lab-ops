@@ -168,7 +168,7 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
       nuevo[RES_REC] = bookingResText_(b, ops);
       if ([33, 34, 35, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
     });
-    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), ensureBarco_(ss), loadIngresos_(ss), M);
+    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), loadTours_(ss), loadIngresos_(ss), M);
     Object.keys(avs).forEach(av => { try { finAvEncolar_(av); } catch (e) {} });
   }
   try { PropertiesService.getScriptProperties().setProperty('FHL_ULTIMA', leido.toISOString()); } catch (e) {}
