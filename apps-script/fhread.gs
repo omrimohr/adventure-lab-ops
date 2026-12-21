@@ -50,10 +50,16 @@ function fhCrewPath_(uri) { const m = /\/items\/(\d+)\/availabilities\/(-?\d+)\/
 /** Pure (round 108): crew-members answer → webhook-shape availability.crew_members (role pk/short_name, user pk/name/username, note). */
 function fhCrewConv_(data) {
   const l = (data && data.crew_members) || [];
+  // round 112b: the dashboard sends each role / user in full only the FIRST time it appears in the answer; later repeats are
+  // only {cls, uri}. Resolve them by uri (pk from the uri, names from the first full copy).
+  const full = {}, uriPk = u => { const m = /\/(\d+|[^/]+)\/?$/.exec(String(u || '')); return m ? (isNaN(Number(m[1])) ? m[1] : Number(m[1])) : undefined; };
+  l.forEach(m => ['role', 'user'].forEach(k => { const o = m && m[k]; if (o && o.uri && (o.short_name || o.name || o.username)) full[o.uri] = o; }));
+  const res = o => o ? Object.assign({}, o.uri && full[o.uri] ? full[o.uri] : {}, o) : null;
   return l.map(m => {
-    const r = (m && m.role) || null, u = (m && m.user) || {};
-    return { pk: m.pk, role: r ? { pk: r.pk, short_name: r.short_name || r.unicode || '', name: r.name || r.unicode || r.short_name || '' } : null,
-      user: { pk: u.pk, name: u.name || '', username: u.username || '' }, note: m.note || '' };
+    const r = res(m && m.role), u = res(m && m.user) || {}, ru = r && r.uri && full[r.uri] ? full[r.uri] : r, uu = u.uri && full[u.uri] ? full[u.uri] : u;
+    const rpk = r ? (r.pk !== undefined ? r.pk : uriPk(r.uri)) : undefined;
+    return { pk: m.pk, role: r ? { pk: rpk, short_name: ru.short_name || ru.unicode || '', name: ru.name || ru.unicode || ru.short_name || '' } : null,
+      user: { pk: u.pk !== undefined ? u.pk : uu.pk, name: uu.name || '', username: uu.username || (typeof uriPk(u.uri) === 'string' ? uriPk(u.uri) : '') }, note: m.note || '' };
   });
 }
 
