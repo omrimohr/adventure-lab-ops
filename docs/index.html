@@ -777,12 +777,15 @@ button.chk{cursor:pointer}
 .tkev{-webkit-line-clamp:3;padding:4px 4px}
 .tkev.hb{position:relative;overflow:visible;display:block;padding-top:9px;margin-top:6px}
 .tkev.hb>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.tkev.tm{background:var(--fill);border:0;color:var(--ink)}.tkev.tm.r{background:var(--acc-soft);color:var(--acc)}.tkev.tm.late{background:var(--red);color:#fff}
+.tkev.tm{background:var(--fill);border:0;color:var(--ink)}.tkev.tm.r{background:var(--paper);color:var(--acc)}.tkev.tm.late{background:var(--red);color:#fff}
 .tkb{position:absolute;top:-7px;right:-2px;min-width:18px;height:18px;padding:0 3px;border-radius:9px;background:var(--pcb);color:var(--pci);font-style:normal;font-size:11px;font-weight:500;line-height:18px;text-align:center;box-shadow:0 0 0 1.5px var(--paper)}
 .tkmo .dots i.pcd{background:var(--pci)}
 .tklg i.tklgb{width:auto;height:16px;padding:0 4px;border-radius:8px;background:#E6DAE8;color:#634A6B;font-style:normal;font-size:11px;line-height:16px;vertical-align:0}
 .act.tkfb{position:relative}.act.tkfb .fdot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--orange)}
 
+/* ronda 114b: responsabilidad en el calendario = recuadro con borde (pendiente = relleno) */
+.tkev.r{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}.tkev.r.late{background:var(--red);box-shadow:none;color:#fff}
+.tkmo .dots i.r{background:none;box-shadow:inset 0 0 0 1.5px var(--acc)}
 </style>
 </head>
 <body>
@@ -839,7 +842,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v106';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v107';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -4934,7 +4937,7 @@ function tkCalItems(a,b){
 }
 function tkCalHtml(){
   const k=tkS(),seg=`<div class="tkseg"><div class="seg" role="group" aria-label="Calendario">${[['semana','Semana'],['mes','Mes']].map(([v,l])=>`<button type="button" data-tkcal="${v}" aria-pressed="${k.cal===v}">${l}</button>`).join('')}</div></div>`;
-  const lg=`<div class="tklg"><span><i style="background:var(--acc-soft);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${tkTeam().length?'<span><i class="tklgb">AB</i>Equipo (iniciales)</span>':''}</div>`;
+  const lg=`<div class="tklg"><span><i style="box-shadow:inset 0 0 0 1.5px var(--acc);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${tkTeam().length?'<span><i class="tklgb">AB</i>Equipo (iniciales)</span>':''}</div>`;
   if(k.cal==='mes'){
     const ym=k.mes||TODAY.slice(0,7),first=ym+'-01',x=pd(first),off=(x.getDay()+6)%7,start=addD(first,-off),end=addD(start,41);
     const len=new Date(x.getFullYear(),x.getMonth()+1,0).getDate(),last=ym+'-'+p2(len),endR=addD(last,(7-((pd(last).getDay()+6)%7)-1));
