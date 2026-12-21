@@ -722,6 +722,41 @@ button.chk{cursor:pointer}
 .tkmo .dots{display:flex;gap:3px;justify-content:center;margin-top:5px;flex-wrap:wrap}
 .tkmo .dots i{width:6px;height:6px;border-radius:50%;background:var(--ink3)}
 .tkmo .dots i.r{border-radius:1px;background:var(--acc)}.tkmo .dots i.late{background:var(--red)}
+.scrim{top:var(--vvt,0px);height:var(--vvh,100%);bottom:auto}
+.sheet{max-height:calc(var(--vvh,100vh) * .92)}
+.sheet.qa{padding:10px var(--px) calc(8px + env(safe-area-inset-bottom,0px));animation:none}
+.sheet input.qai,.sheet textarea.qad,input.tkpt,textarea.tkpd{border:0;box-shadow:none;border-radius:0;min-height:0}
+.tk input.tksubi:focus,input.tkpt:focus,textarea.tkpd:focus,.sheet input.qai:focus{outline:none;box-shadow:none}
+.qai{width:100%;border:0;background:none;font:inherit;font-size:20px;color:var(--ink);outline:0;padding:8px 0}
+.qad{width:100%;border:0;background:none;font:inherit;font-size:14px;color:var(--ink2);outline:0;padding:0 0 6px;resize:none}
+.qaico{display:flex;align-items:center;gap:2px;margin-top:4px;min-height:44px}
+.qaico .ib{width:40px;height:44px;border:0;background:none;color:var(--acc);display:grid;place-items:center;border-radius:10px;position:relative;flex:none;cursor:pointer}
+.qaico .ib.on{background:var(--acc-soft)}
+.qaico .ib select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+.qachips{display:flex;gap:6px;flex-wrap:wrap}.qachips:not(:empty){padding:2px 0 6px}
+.qachip{font:inherit;font-size:13px;color:var(--acc);background:var(--acc-soft);border:0;border-radius:8px;padding:4px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.qasv{margin-left:auto;font:inherit;font-weight:500;font-size:16px;color:var(--acc);background:none;border:0;padding:0 4px;min-height:44px;cursor:pointer;flex:none}
+.rph .radio{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--rule);flex:none;margin-right:12px;box-sizing:border-box}
+.rph .radio.on{border:6px solid var(--acc)}
+.rpcada{display:flex;align-items:center;gap:10px;padding:10px var(--px);font-size:16px;background:var(--paper)}
+.rpcada input{width:64px;min-height:40px;border:1px solid var(--rule);border-radius:10px;text-align:center;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+.rpcada select{min-height:40px;font-size:16px}
+.rpdays{display:flex;gap:6px;padding:4px var(--px) 12px;background:var(--paper)}
+.rpdays button{width:38px;height:38px;border-radius:50%;border:1px solid var(--rule);background:none;font:inherit;font-size:14px;color:var(--ink2);padding:0;cursor:pointer}
+.rpdays button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.rpfr{display:flex;align-items:center;background:none;border:0;font:inherit;color:var(--ink);padding:0;min-height:44px;flex:1;cursor:pointer;text-align:left}
+.rpfv{background:none;border:0;font:inherit;cursor:pointer}
+.rph .v input{width:56px;min-height:36px;border:1px solid var(--rule);border-radius:8px;text-align:center;font:inherit;font-size:14px;background:var(--paper);color:var(--ink)}
+.hint2{font-size:12px;color:var(--ink3);margin:4px 0 12px}
+.tkpt{width:100%;border:0;background:none;font:inherit;font-size:20px;color:var(--ink);outline:0;padding:4px 0;margin-top:4px}
+.tkpt.done{text-decoration:line-through;color:var(--ink3)}
+.tkpd{width:100%;border:0;background:none;font:inherit;font-size:14px;color:var(--ink2);outline:0;padding:2px 0 12px;resize:none;display:block}
+.tkpd.ro{white-space:pre-wrap}
+.tksubi.done{text-decoration:line-through;color:var(--ink3)}
+.tk .chk.ph{border-style:dashed}
+.tk.oth{background:var(--acc-soft)}
+.tmeta.tmw{color:var(--acc);display:inline-flex;align-items:center;gap:3px}
+.act.tkteamb.on{background:var(--acc-soft);color:var(--acc);border-radius:10px}
 </style>
 </head>
 <body>
@@ -778,7 +813,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v103';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v104';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1543,7 +1578,7 @@ function optApply(S,q,ctx){
     if(q.fn==='addTarea'){
       if(S.tareas.some(t=>t.id==='q:'+q.id))return;
       const resp=p.tipo==='responsabilidad',subs=(p.subtareas||[]).map(x=>resp?{t:x.t,foto:!!x.foto}:{t:x.t,h:!!x.h});
-      S.tareas.push({id:'q:'+q.id,tipo:resp?'responsabilidad':'tarea',nombre:String(p.nombre||''),persona:p.persona||ctx.user,por:ctx.user,vence:p.vence||'',repetir:p.repetir||'',hora:p.hora||'',periodo:'',due:resp?(p.repetir==='diario'?ctx.today+(p.hora?' '+p.hora:''):''):'',done:false,doneAt:'',doneBy:'',vencida:false,auto:false,
+      S.tareas.push({id:'q:'+q.id,tipo:resp?'responsabilidad':'tarea',nombre:String(p.nombre||''),persona:p.persona||ctx.user,por:ctx.user,vence:p.vence||'',repetir:p.repetir||'',hora:p.hora||'',periodo:'',due:resp?((repNext(p.repetir,ctx.today)||'')+(p.hora&&repNext(p.repetir,ctx.today)?' '+p.hora:'')):'',done:false,doneAt:'',doneBy:'',vencida:false,auto:false,
         detalles:p.detalles||'',subs:subs,chk:resp?subs.map(x=>({t:x.t,foto:x.foto,h:false,url:''})):undefined,aviso:p.aviso||'',revisor:p.revisor||'',origen:p.origen||'',rev:'',nota:'',autoK:'',foto:'',pend:mark,pf:!!q.fail});
     }else if(q.fn==='completarTarea'){
       const t=S.tareas.find(x=>x.id===String(p.id));if(!t)return;const hecho=p.hecho!==false;
@@ -1562,6 +1597,7 @@ function optApply(S,q,ctx){
     }else if(q.fn==='editTarea'){
       const t=S.tareas.find(x=>x.id===String(p.id));if(!t)return;
       ['nombre','detalles','persona','vence','repetir','hora','aviso','revisor'].forEach(k=>{if(p[k]!==undefined)t[k]=p[k]});
+      if(p.repetir&&t.tipo!=='responsabilidad'){t.tipo='responsabilidad';t.vence='';t.aviso='';t.revisor='';t.subs=(t.subs||[]).map(x=>({t:x.t,foto:false}));t.chk=t.subs.map(x=>({t:x.t,foto:false,h:false,url:''}));const d=repNext(t.repetir,ctx.today);t.periodo=d;t.due=d?d+(t.hora?' '+t.hora:''):''} // ronda 112
       if(p.subtareas){if(t.tipo==='responsabilidad'){const old=t.chk||[];t.subs=p.subtareas.map(x=>({t:x.t,foto:!!x.foto}));t.chk=t.subs.map((x,i)=>({t:x.t,foto:x.foto,h:!!(old[i]&&old[i].h),url:old[i]?old[i].url:''}))}else t.subs=p.subtareas.map(x=>({t:x.t,h:!!x.h}))}
     }else{
       S.tareas=S.tareas.filter(t=>t.id!==String(a[0]));
@@ -2187,13 +2223,13 @@ function dbHtml(o){
 }
 // ===== ronda 111: Tareas (pendientes + responsabilidades) =====
 // Pendientes de `me`: Por revisar (lo que yo reviso, aunque sea del equipo) · Atrasados · Hoy · Próximos · Sin fecha · Hechos (hoy)
-function tkGrupos(items,me,today){
-  const L={rev:[],late:[],hoy:[],prox:[],sin:[],hechos:[]},m=lowC(me);
+function tkGrupos(items,me,today,team){
+  const L={rev:[],late:[],hoy:[],prox:[],sin:[],hechos:[]},m=lowC(me),tm=(team||[]).map(lowC);
   (items||[]).forEach(t=>{
     if(t.tipo==='responsabilidad')return;
-    const mine=lowC(t.persona)===m;
-    if(t.done){if(t.rev==='revisar'&&lowC(t.revisor)===m&&!mine){L.rev.push(t);return}if(mine)L.hechos.push(t);return}
-    if(!mine)return;
+    const mine=lowC(t.persona)===m,other=!mine&&tm.indexOf(lowC(t.persona))>=0; // ronda 112: «team» = mostrar también lo del equipo
+    if(t.done){if(t.rev==='revisar'&&lowC(t.revisor)===m&&!mine){L.rev.push(t);return}if(mine||other)L.hechos.push(t);return}
+    if(!mine&&!other)return;
     if(t.vence&&t.vence<today)L.late.push(t);else if(t.vence===today)L.hoy.push(t);else if(t.vence)L.prox.push(t);else L.sin.push(t);
   });
   const by=(a,b)=>String(a.vence||'').localeCompare(String(b.vence||''))||String(a.nombre).localeCompare(String(b.nombre));
@@ -2201,9 +2237,9 @@ function tkGrupos(items,me,today){
   return L;
 }
 // Responsabilidades de `me` por frecuencia, ordenadas por hora / día
-function tkResGrupos(items,me){
-  const G={diario:[],semanal:[],mensual:[],otras:[]},m=lowC(me);
-  (items||[]).forEach(t=>{if(t.tipo!=='responsabilidad'||lowC(t.persona)!==m)return;const k=repGrupo(t.repetir);if(G[k])G[k].push(t)});
+function tkResGrupos(items,me,team){
+  const G={diario:[],semanal:[],mensual:[],otras:[]},m=lowC(me),tm=(team||[]).map(lowC);
+  (items||[]).forEach(t=>{if(t.tipo!=='responsabilidad'||(lowC(t.persona)!==m&&tm.indexOf(lowC(t.persona))<0))return;const k=repGrupo(t.repetir);if(G[k])G[k].push(t)});
   Object.keys(G).forEach(k=>G[k].sort((a,b)=>String(a.due||'').localeCompare(String(b.due||''))));
   return G;
 }
@@ -2269,6 +2305,8 @@ function repTxt(rep){
   if(r.veces)t+=' · '+r.veces+(r.veces===1?' vez':' veces');
   return t;
 }
+// próximo día (>= today) en que toca una repetición ('' si ya terminó)
+function repNext(rep,today){const r=repParse(rep);if(!r)return '';let d=r.desde&&r.desde>today?r.desde:today;for(let i=0;i<2000;i++,d=addD(d,1))if(repOn(r,d))return d;return ''}
 // grupo en Responsabilidades: diario · semanal · mensual · otras
 function repGrupo(rep){const r=repParse(rep);if(!r)return '';if(r.k!=='cada')return r.k;if(r.n!==1||r.u==='anio')return 'otras';return {dia:'diario',semana:'semanal',mes:'mensual'}[r.u]}
 // Días (yyyy-MM-dd) entre a y b en que aparece un item: pendiente = su fecha límite; responsabilidad = sus repeticiones
@@ -2304,6 +2342,7 @@ function tkEquipo(items,subs,today){
   return {per,late,pend,n:per.reduce((a,p)=>a+p.pend,0),nLate:late.length};
 }
 // ==PURE-END==
+(function(){const vv=window.visualViewport;if(!vv)return;const f=()=>{const r=document.documentElement.style;r.setProperty('--vvt',vv.offsetTop+'px');r.setProperty('--vvh',vv.height+'px')};vv.addEventListener('resize',f);vv.addEventListener('scroll',f);f()})(); // ronda 112: las hojas quedan encima del teclado
 try{S.filter=depFilter(localStorage.getItem('adv_ops_depfilter')||'todas').key}catch(e){} // último filtro usado
 try{S.canc=cancMode(localStorage.getItem('adv_ops_canc'))}catch(e){} // Ajustes › Canceladas (por dispositivo)
 
@@ -2864,8 +2903,7 @@ mas(){
   const row=(view,ic,t,sub,extra)=>`<button class="cell" data-view="${view}"><span class="ic acc">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${sub?`<div class="s">${sub}</div>`:''}</span>${extra||''}${chev}</button>`;
   const fn=adm?fbNew(S.feedback):0,
     fbRow=row('feedback','report',adm?'Feedback':'Mis reportes',adm?(fn?'Errores y sugerencias':'Todo al día'):((S.feedback||[]).length+' enviados'),fn?`<span class="badge red">${fn}</span>`:'');
-  const tn=hasTeam()?(S.tareas||[]).filter(t=>t.vencida&&lowC(t.persona)!==lowC(S.user)).length:0,
-    incN=incVe()?(S.incs||[]).filter(incSinRevisar).length:0,
+  const incN=incVe()?(S.incs||[]).filter(incSinRevisar).length:0,
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
@@ -3604,8 +3642,9 @@ function dsClose(){
   if(d&&d.c&&d.c.field){const f=document.querySelector('[data-dfield="'+d.c.field+'"]');if(f&&f.closest('.field'))f.closest('.field').classList.remove('act')}
   if(d&&d.pick){$('pickRoot').innerHTML='';if(pkOpen){pkOpen=false;if(!inPop)hBack(1)}}
   else closeSheet();
+  if(d&&d.c&&d.c.onClose)setTimeout(d.c.onClose,0); // ronda 112: el selector de Repetir vuelve a abrirse
 }
-function dsPopClose(){if(DS)dsClose();else $('pickRoot').innerHTML=''}   // el teléfono cierra solo el selector (pkOpen ya se apagó)
+function dsPopClose(){if(DS)dsClose();else{$('pickRoot').innerHTML='';RP=null}}   // el teléfono cierra solo el selector (pkOpen ya se apagó)
 function dsDone(v,k){const c=DS.c;dsClose();if(c.onPick)c.onPick(v,k)}
 function dsGoMonth(ymd){const d=DS;d.y=Number(ymd.slice(0,4));d.m=Number(ymd.slice(5,7))-1}
 function dsClick(on,t){
@@ -4760,7 +4799,9 @@ function incGroupDep(d){
 }
 // ===== Ronda 111: Tareas (vistas) =====
 const TK_CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const tkS=()=>S.tk||(S.tk={seg:'pen',vista:'lista',cal:'semana',wk:'',mes:'',sel:'',hechos:false});
+const tkS=()=>S.tk||(S.tk={seg:'pen',vista:'lista',cal:'semana',wk:'',mes:'',sel:'',hechos:false,team:(()=>{try{return localStorage.getItem('adv_ops_tkteam')==='1'}catch(e){return false}})()});
+const tkTeam=()=>tkS().team&&hasTeam()?subordinadosC(S.equipo,S.user):[];   // ronda 112: personas del equipo que se muestran junto a lo mío
+const tkWho=t=>`<span class="tmeta tmw">${svgI('users',13)} ${esc(t.persona)}</span>`;
 const tkById=id=>(S.tareas||[]).find(t=>t.id===String(id));
 const tkIni=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0).toUpperCase()).join('');
 // «Revisar bitácoras del día» se marca sola: salidas de hoy con bitácora que exigir
@@ -4781,14 +4822,15 @@ function tkPRow(t,o){
     else if(t.vence&&t.vence!==TODAY)ch.push(`<span class="dch">${esc(tareaDia(t.vence))}</span>`);
     if(pg.n)ch.push(`<span class="tmeta">${svgI('check',13)} ${pg.d}/${pg.n}</span>`);
     if(o.rev)ch.push(`<span class="tmeta">${esc(t.persona)} lo terminó${t.doneAt?' · '+esc(relTk(t.doneAt)):''}</span>`);
-    else if(o.team||lowC(t.persona)!==me)ch.push(`<span class="tmeta">${esc(t.persona)}</span>`);
+    else if(o.team||lowC(t.persona)!==me)ch.push(tkWho(t));
     else if(t.por&&lowC(t.por)!==me)ch.push(`<span class="tmeta">de ${esc(t.por)}</span>`);
     if(t.origen)ch.push(`<span class="ttag">${t.origen==='ia'?'IA':'Reunión'}</span>`);
   }
   const reg=!t.done&&t.rev==='regresada'&&t.nota?`<div class="tkreg">Regresada: ${esc(t.nota)}</div>`:'';
   const btns=o.rev?`<div class="rvb">${t.foto?`<button type="button" data-tko="${esc(t.id)}">Ver</button>`:`<button type="button" data-tkap="${esc(t.id)}">Aprobar</button>`}<button type="button" class="no" data-tkrg="${esc(t.id)}">Regresar</button></div>`:'';
   const can=tkCan(t,'completar');
-  return `<div class="cell tk${t.pend?' pend':''}">${can&&!o.rev?`<button type="button" class="chk${t.done?' on':''}${late?' late':''}" data-tkdone="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done?'Deshacer':'Marcar hecho'}">${t.done?TK_CK:''}</button>`:`<span class="chk${t.done?' on':''}">${t.done?TK_CK:''}</span>`}
+  const oth=!o.rev&&lowC(t.persona)!==me;
+  return `<div class="cell tk${t.pend?' pend':''}${oth?' oth':''}">${can&&!o.rev?`<button type="button" class="chk${t.done?' on':''}${late?' late':''}" data-tkdone="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done?'Deshacer':'Marcar hecho'}">${t.done?TK_CK:''}</button>`:`<span class="chk${t.done?' on':''}">${t.done?TK_CK:''}</span>`}
   <div class="main"><button type="button" class="tkm" data-tko="${esc(t.id)}"><div class="t${t.done&&!o.rev?' done':''}">${esc(t.nombre)}</div>${ch.length?`<div class="s">${ch.join('')}</div>`:''}${reg}</button>${btns}</div></div>`;
 }
 const relTk=s=>{const d=String(s||'').slice(0,10),h=String(s||'').slice(11,16);return d===TODAY?'hoy '+h:tareaDia(d).toLowerCase()+' '+h};
@@ -4801,10 +4843,11 @@ function tkRRow(t){
   else if(pg.n&&!v)v=pg.d+'/'+pg.n;
   else if(!v){const dd=String(t.due||'').slice(0,10);v=dd===TODAY?(t.hora||'hoy'):dd===addD(TODAY,1)?'mañana':tareaDia(dd).toLowerCase()}
   const meta=[`<span class="tmeta">${svgI('refresh',13)} ${esc(tkFreq(t))}</span>`];
+  if(lowC(t.persona)!==lowC(S.user))meta.unshift(tkWho(t));
   if(t.autoK)meta.push('<span class="ttag">se marca sola</span>');
   if(pg.fotos)meta.push(`<span class="tmeta">${svgI('camera',13)} ${pg.fotos===1?'foto':pg.fotos+' con foto'}</span>`);
   const quick=!pg.n&&!t.autoK&&tkCan(t,'completar');
-  return `<div class="cell tk${t.pend?' pend':''}">${quick?`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkr="${esc(t.id)}" aria-pressed="${done}" aria-label="${done?'Deshacer':'Marcar hecha'}">${done?TK_CK:''}</button>`:`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkro="${esc(t.id)}" aria-label="Abrir">${done?TK_CK:''}</button>`}
+  return `<div class="cell tk${t.pend?' pend':''}${lowC(t.persona)!==lowC(S.user)?' oth':''}">${quick?`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkr="${esc(t.id)}" aria-pressed="${done}" aria-label="${done?'Deshacer':'Marcar hecha'}">${done?TK_CK:''}</button>`:`<button type="button" class="chk sq${done?' on':''}${late?' late':''}" data-tkro="${esc(t.id)}" aria-label="Abrir">${done?TK_CK:''}</button>`}
   <button type="button" class="tkm" data-tkro="${esc(t.id)}"><div class="t${done?' done':''}">${esc(t.nombre)}</div><div class="s">${meta.join('')}</div></button><span class="v${vc}">${esc(v)}</span>${chev}</div>`;
 }
 const tkSec=(cls,ic,title,rows,lcls)=>rows.length?`<div class="group"><div class="ghead gh${cls?' '+cls:''}">${svgI(ic)}<span>${title}</span></div><div class="list${lcls?' '+lcls:''}">${rows.join('')}</div></div>`:'';
@@ -4814,7 +4857,7 @@ function tkTeamLine(){
   return `<button type="button" class="tkteam" data-teamgo>${svgI('users',16)}<span style="flex:1">Mi equipo · <b>${esc(names)}</b><br>${E.n} ${E.n===1?'pendiente':'pendientes'}${E.nLate?` · <span style="color:var(--red)">${E.nLate} ${E.nLate===1?'atrasado':'atrasados'}</span>`:''}</span>${chev}</button>`;
 }
 function tkPendHtml(persona){
-  const L=tkGrupos(S.tareas,persona,TODAY),k=tkS(),self=lowC(persona)===lowC(S.user);
+  const k=tkS(),self=lowC(persona)===lowC(S.user),L=tkGrupos(S.tareas,persona,TODAY,self?tkTeam():[]);
   let h='';
   if(self)h+=tkSec('grn','check','Por revisar · '+L.rev.length,L.rev.map(t=>tkPRow(t,{rev:true})),'rev');
   h+=tkSec('red','alert','Atrasados · '+L.late.length,L.late.map(t=>tkPRow(t)),'late');
@@ -4826,7 +4869,7 @@ function tkPendHtml(persona){
   return h;
 }
 function tkResHtml(persona){
-  const G=tkResGrupos(S.tareas,persona);
+  const G=tkResGrupos(S.tareas,persona,lowC(persona)===lowC(S.user)?tkTeam():[]);
   let h=tkSec('','refresh','Diarias',G.diario.map(tkRRow))+tkSec('','refresh','Semanales',G.semanal.map(tkRRow))+tkSec('','refresh','Mensuales',G.mensual.map(tkRRow))+tkSec('','refresh','Otras',G.otras.map(tkRRow));
   if(!h)h='<div class="empty">Sin responsabilidades.</div>';
   return h;
@@ -4834,14 +4877,14 @@ function tkResHtml(persona){
 const TK_LIST='<svg class="gi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>';
 function tkHead(){
   const k=tkS(),cal=k.vista==='cal';
-  return `<div class="hrow has"><h1>Tareas</h1><span class="tacts"><button class="act" data-tkview aria-label="${cal?'Ver lista':'Ver calendario'}">${cal?TK_LIST:svgI('cal',20)}</button></span></div>`;
+  return `<div class="hrow has"><h1>Tareas</h1><span class="tacts">${hasTeam()?`<button class="act tkteamb${k.team?' on':''}" data-tkteam aria-pressed="${!!k.team}" aria-label="${k.team?'Ocultar lo del equipo':'Mostrar lo del equipo'}">${svgI('users',20)}</button>`:''}<button class="act" data-tkview aria-label="${cal?'Ver lista':'Ver calendario'}">${cal?TK_LIST:svgI('cal',20)}</button></span></div>`;
 }
 const tkFab=pre=>`<button type="button" class="fab" data-tnew="${esc(pre||'')}">${svgI('plus',22)}Pendiente</button>`;
 // calendario: mis items + pendientes del equipo (punteado)
 function tkCalItems(a,b){
-  const me=lowC(S.user),subs=subordinadosC(S.equipo,S.user).map(lowC),out={};
+  const me=lowC(S.user),subs=tkTeam().map(lowC),out={};
   (S.tareas||[]).forEach(t=>{const mine=lowC(t.persona)===me,team=subs.indexOf(lowC(t.persona))>=0;
-    if(!mine&&!(team&&t.tipo!=='responsabilidad'))return;
+    if(!mine&&!team)return;
     tkOcc(t,a,b).forEach(d=>{
       const cur=t.tipo==='responsabilidad'?String(t.due||'').slice(0,10)===d||(String(t.repetir).indexOf('diario')===0&&d===TODAY):true;
       const done=cur&&tkDone(t),late=t.tipo==='responsabilidad'?(cur&&!done&&t.vencida):(!t.done&&d<TODAY);
@@ -4851,7 +4894,7 @@ function tkCalItems(a,b){
 }
 function tkCalHtml(){
   const k=tkS(),seg=`<div class="tkseg"><div class="seg" role="group" aria-label="Calendario">${[['semana','Semana'],['mes','Mes']].map(([v,l])=>`<button type="button" data-tkcal="${v}" aria-pressed="${k.cal===v}">${l}</button>`).join('')}</div></div>`;
-  const lg=`<div class="tklg"><span><i style="background:var(--acc-soft);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${hasTeam()?'<span><i style="border:1px dashed var(--rule);border-radius:6px"></i>Equipo</span>':''}</div>`;
+  const lg=`<div class="tklg"><span><i style="background:var(--acc-soft);border-radius:2px"></i>Responsabilidad</span><span><i style="background:var(--fill);border-radius:6px"></i>Pendiente</span><span><i style="background:var(--red);border-radius:6px"></i>Atrasado</span>${tkTeam().length?'<span><i style="border:1px dashed var(--rule);border-radius:6px"></i>Equipo</span>':''}</div>`;
   if(k.cal==='mes'){
     const ym=k.mes||TODAY.slice(0,7),first=ym+'-01',x=pd(first),off=(x.getDay()+6)%7,start=addD(first,-off),end=addD(start,41);
     const len=new Date(x.getFullYear(),x.getMonth()+1,0).getDate(),last=ym+'-'+p2(len),endR=addD(last,(7-((pd(last).getDay()+6)%7)-1));
@@ -4863,7 +4906,7 @@ function tkCalHtml(){
   }
   const ws=k.wk||addD(TODAY,-((pd(TODAY).getDay()+6)%7)),we=addD(ws,6),it=tkCalItems(ws,we),L='LMMJVSD';
   let hd='',cols='';for(let i=0;i<7;i++){const d=addD(ws,i);hd+=`<div class="dh${d===TODAY?' tdy':''}">${L[i]}<b>${pd(d).getDate()}</b></div>`;
-    cols+=`<div class="col${d===TODAY?' tdy':''}">${(it[d]||[]).map(e=>`<button type="button" class="tkev ${e.cls}" data-${e.t.tipo==='responsabilidad'?'tkro':'tko'}="${esc(e.t.id)}">${esc(e.t.nombre)}</button>`).join('')}</div>`}
+    cols+=`<div class="col${d===TODAY?' tdy':''}">${(it[d]||[]).map(e=>`<button type="button" class="tkev ${e.cls}" data-${e.t.tipo==='responsabilidad'?'tkro':'tko'}="${esc(e.t.id)}">${e.cls.indexOf('tm')>=0?'<b>'+esc(tkIni(e.t.persona))+'</b> ':''}${esc(e.t.nombre)}</button>`).join('')}</div>`}
   return seg+dbBar('tkw',{unit:'week',value:ws,dia:'lunes',onPick:v=>{tkS().wk=v;render()}})+`<div class="tkwk">${hd}${cols}</div>`+lg;
 }
 function tkPendCount(){const L=tkGrupos(S.tareas,S.user,TODAY);return L.late.length+L.hoy.length+L.prox.length+L.sin.length}
@@ -4873,7 +4916,7 @@ tareas(){
   if(k.vista==='cal')return `<div class="tkpad">${h+tkCalHtml()}</div>`+tkFab();
   h+=`<div class="tkseg"><div class="seg" role="group" aria-label="Ver">${[['pen','Pendientes · '+tkPendCount()],['res','Responsabilidades']].map(([v,l])=>`<button type="button" data-tkseg="${v}" aria-pressed="${k.seg===v}">${l}</button>`).join('')}</div></div>`;
   h+=k.seg==='res'?tkResHtml(S.user):tkPendHtml(S.user);
-  return `<div class="tkpad">${h+tkTeamLine()}</div>`+tkFab();
+  return `<div class="tkpad">${h}</div>`+tkFab();
 },
 tequipo(){
   const subs=subordinadosC(S.equipo,S.user),E=tkEquipo(S.tareas,subs,TODAY),L=tkGrupos(S.tareas,S.user,TODAY);
@@ -4892,14 +4935,34 @@ tperson(name){
 },
 tarea(id){
   const t=tkById(id);if(!t)return topBar('Pendiente',{back:'Tareas',backTo:'tareas'})+'<div class="empty">Este pendiente ya no está.</div>';
-  const canE=tkCan(t,'editar'),canC=tkCan(t,'completar'),canR=t.done&&t.rev==='revisar'&&tkCan(t,'revisar');
-  let h=topBar(t.nombre,{back:'Tareas',backTo:'tareas',acts:[canE&&{k:'tkedit',pre:t.id,l:'Editar',s:'⋯'}]});
-  if(t.detalles)h+=`<div class="group"><div class="list"><div class="tknote">${esc(t.detalles)}</div></div></div>`;
-  if(t.rev==='regresada'&&t.nota&&!t.done)h+=`<div class="group"><div class="list"><div class="cell w-orange"><div class="main"><div class="t">Regresada</div><div class="s">${esc(t.nota)}</div></div></div></div></div>`;
-  if((t.subs||[]).length)h+=`<div class="group">${gh('check','Subtareas · '+tkProg(t).d+'/'+tkProg(t).n)}<div class="list">${t.subs.map((x,i)=>`<div class="cell tk">${canC?`<button type="button" class="chk sm${x.h?' on':''}" data-tsub="${esc(t.id)}|${i}" aria-pressed="${!!x.h}" aria-label="${esc(x.t)}">${x.h?TK_CK:''}</button>`:`<span class="chk sm${x.h?' on':''}">${x.h?TK_CK:''}</span>`}<div class="main"><div class="t${x.h?' done':''}" style="font-size:14px">${esc(x.t)}</div></div></div>`).join('')}</div></div>`;
+  const canE=tkCan(t,'editar')&&!String(t.id).startsWith('q:'),canC=tkCan(t,'completar'),canR=t.done&&t.rev==='revisar'&&tkCan(t,'revisar'),pu=myPuesto();
   const AV={'':'Sin avisar',avisar:'Solo avisar',revisar:'Avisar y revisar'},RV={revisar:'Por revisar',aprobada:'Aprobada',regresada:'Regresada'};
   const row=(l,v,c)=>`<div class="cell"><div class="main"><div class="t">${l}</div></div><span class="v${c?' '+c:''}">${esc(v)}</span></div>`;
-  h+=`<div class="group"><div class="list">${row('Fecha límite',t.vence?tareaDia(t.vence):'Sin fecha',!t.done&&t.vence&&t.vence<TODAY?'neg':'')}${row('Responsable',t.persona)}${row('Al terminar',AV[t.aviso||''])}${t.aviso?row(t.aviso==='revisar'?'Revisor':'Avisar a',t.revisor):''}${t.done?row('Hecho',(t.doneBy?t.doneBy+' · ':'')+relTk(t.doneAt)):''}${t.rev?row('Revisión',RV[t.rev]||t.rev):''}${t.por?row('Creado por',t.por+(t.origen?' · '+(t.origen==='ia'?'IA':'Reunión'):'')):''}</div></div>`;
+  const late=!t.done&&t.vence&&t.vence<TODAY;
+  let h=topBar('Pendiente',{back:'Tareas',backTo:'tareas'});
+  if(canE){ // ronda 112: se edita aquí mismo y se guarda solo
+    const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
+    const pp=tkPeople(),who=[...new Set(pp.concat(pp.some(n=>lowC(n)===lowC(t.persona))?[]:[t.persona]))],revs=[...new Set([S.user].concat((S.equipo||[]).map(u=>u.nombre)).concat(t.revisor?[t.revisor]:[]))];
+    h+=`<div data-tp="${esc(t.id)}"><input class="tkpt${t.done?' done':''}" data-tped="nombre" maxlength="120" value="${esc(t.nombre)}" aria-label="Pendiente" enterkeyhint="done">
+    <textarea class="tkpd" data-tped="detalles" rows="2" maxlength="1000" placeholder="Agregar detalles" aria-label="Detalles">${esc(t.detalles||'')}</textarea>`;
+    if(t.rev==='regresada'&&t.nota&&!t.done)h+=`<div class="group"><div class="list"><div class="cell w-orange"><div class="main"><div class="t">Regresada</div><div class="s">${esc(t.nota)}</div></div></div></div></div>`;
+    h+=`<div class="group">${gh('check','Subtareas'+((t.subs||[]).length?' · '+tkProg(t).d+'/'+tkProg(t).n:''))}<div class="list">${(t.subs||[]).map((x,i)=>`<div class="cell tk">${canC?`<button type="button" class="chk sm${x.h?' on':''}" data-tsub="${esc(t.id)}|${i}" aria-pressed="${!!x.h}" aria-label="Marcar ${esc(x.t)}">${x.h?TK_CK:''}</button>`:`<span class="chk sm${x.h?' on':''}">${x.h?TK_CK:''}</span>`}<input class="tksubi${x.h?' done':''}" data-tpsi="${i}" value="${esc(x.t)}" maxlength="120" enterkeyhint="next" aria-label="Subtarea ${i+1}"></div>`).join('')}
+      <div class="cell tk"><span class="chk sm ph"></span><input class="tksubi" data-tpsi="new" maxlength="120" enterkeyhint="next" placeholder="Agregar subtarea" aria-label="Agregar subtarea"></div></div></div>`;
+    h+=`<div class="group"><div class="list">
+      <button type="button" class="cell" data-tpdate><div class="main"><div class="t">Fecha límite</div></div><span class="v${late?' neg':''}">${esc(t.vence?tareaDia(t.vence):'Sin fecha')}</span>${chev}</button>
+      ${pu==='director'||pu==='coordinador'?`<button type="button" class="cell" data-tprep><div class="main"><div class="t">Repetir</div></div><span class="v">No se repite</span>${chev}</button>`:''}
+      ${who.length>1?`<div class="field"><label>Responsable</label><select data-tped="persona" aria-label="Responsable">${who.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.persona))).join('')}</select></div>`:row('Responsable',t.persona)}
+      <div class="field"><label>Al terminar</label><select data-tped="aviso" aria-label="Al terminar">${[['','Sin avisar'],['avisar','Solo avisar'],['revisar','Avisar y revisar']].map(([v,l])=>opt(v,l,v===(t.aviso||''))).join('')}</select></div>
+      ${t.aviso?`<div class="field"><label>${t.aviso==='revisar'?'Revisor':'Avisar a'}</label><select data-tped="revisor" aria-label="Revisor">${revs.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(t.revisor||''))).join('')}</select></div>`:''}
+      ${t.done?row('Hecho',(t.doneBy?t.doneBy+' · ':'')+relTk(t.doneAt)):''}${t.rev?row('Revisión',RV[t.rev]||t.rev):''}${t.por&&lowC(t.por)!==lowC(S.user)?row('Creado por',t.por+(t.origen?' · '+(t.origen==='ia'?'IA':'Reunión'):'')):''}
+    </div></div></div>`;
+  }else{
+    h+=`<div class="tkpt ro${t.done?' done':''}">${esc(t.nombre)}</div>`;
+    if(t.detalles)h+=`<div class="tkpd ro">${esc(t.detalles)}</div>`;
+    if(t.rev==='regresada'&&t.nota&&!t.done)h+=`<div class="group"><div class="list"><div class="cell w-orange"><div class="main"><div class="t">Regresada</div><div class="s">${esc(t.nota)}</div></div></div></div></div>`;
+    if((t.subs||[]).length)h+=`<div class="group">${gh('check','Subtareas · '+tkProg(t).d+'/'+tkProg(t).n)}<div class="list">${t.subs.map((x,i)=>`<div class="cell tk">${canC?`<button type="button" class="chk sm${x.h?' on':''}" data-tsub="${esc(t.id)}|${i}" aria-pressed="${!!x.h}" aria-label="${esc(x.t)}">${x.h?TK_CK:''}</button>`:`<span class="chk sm${x.h?' on':''}">${x.h?TK_CK:''}</span>`}<div class="main"><div class="t${x.h?' done':''}" style="font-size:14px">${esc(x.t)}</div></div></div>`).join('')}</div></div>`;
+    h+=`<div class="group"><div class="list">${row('Fecha límite',t.vence?tareaDia(t.vence):'Sin fecha',late?'neg':'')}${row('Responsable',t.persona)}${row('Al terminar',AV[t.aviso||''])}${t.aviso?row(t.aviso==='revisar'?'Revisor':'Avisar a',t.revisor):''}${t.done?row('Hecho',(t.doneBy?t.doneBy+' · ':'')+relTk(t.doneAt)):''}${t.rev?row('Revisión',RV[t.rev]||t.rev):''}${t.por?row('Creado por',t.por+(t.origen?' · '+(t.origen==='ia'?'IA':'Reunión'):'')):''}</div></div>`;
+  }
   if(t.foto)h+=`<div class="group"><div class="list"><a class="cell" href="${esc(t.foto==='pending'?'#':t.foto)}" target="_blank" rel="noopener"><span class="ic acc">${svgI('camera',20)}</span><span class="main"><span class="t">${t.foto==='pending'?'Foto · subiendo…':'Ver foto'}</span></span>${chev}</a></div></div>`;
   if(canR)h+=`<div class="stack"><button type="button" class="btn" data-tkap="${esc(t.id)}">Aprobar</button><button type="button" class="btn plain" data-tkrg="${esc(t.id)}">Regresar</button></div>`;
   else if(canC&&!t.done)h+=`<div class="stack"><button type="button" class="btn" data-tkdone="${esc(t.id)}">Marcar hecho</button>${t.aviso==='revisar'&&lowC(t.persona)===lowC(S.user)?`<button type="button" class="btn plain" data-tkdfoto="${esc(t.id)}">Marcar hecho con foto</button>`:''}</div>`;
@@ -4954,8 +5017,8 @@ function openTarea(persona,editId){
   const per=ed?ed.persona:(persona&&pp.some(n=>lowC(n)===lowC(persona))?persona:S.user);
   tn={edit:ed?ed.id:'',resp:ed?ed.tipo==='responsabilidad':false,puede:pu==='director'||pu==='coordinador',
     subs:ed?(ed.tipo==='responsabilidad'?(ed.subs||[]).map(x=>({t:x.t,foto:!!x.foto})):(ed.subs||[]).map(x=>({t:x.t,h:!!x.h}))):[],
-    persona:per,aviso:ed?(ed.aviso||''):(lowC(per)===lowC(S.user)?'':'revisar'),revisor:ed?(ed.revisor||S.user):S.user};
-  const r0=ed&&ed.tipo==='responsabilidad'?String(ed.repetir||'diario').split(':'):['diario'];
+    persona:per,aviso:ed?(ed.aviso||''):(lowC(per)===lowC(S.user)?'':'revisar'),revisor:ed?(ed.revisor||S.user):S.user,
+    rep:ed&&ed.tipo==='responsabilidad'?(ed.repetir||'diario'):'diario',hora:ed&&ed.tipo==='responsabilidad'?(ed.hora||''):''};
   const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
   const who=[...new Set(pp.concat(ed&&pp.indexOf(ed.persona)<0?[ed.persona]:[]))];
   const revs=[...new Set([S.user].concat(act))];
@@ -4969,10 +5032,7 @@ function openTarea(persona,editId){
    <div class="field" id="tnRvr"><label for="tnRv" id="tnRvL">Revisor</label><select id="tnRv">${revs.map(n=>opt(n,n===S.user?n+' (yo)':n,lowC(n)===lowC(tn.revisor))).join('')}</select></div>
   </div></div>
   ${tn.puede&&!ed?`<div class="group" id="tnRl"><button type="button" class="link tnlnk" data-tnresp>Es una responsabilidad que se repite</button></div>`:''}
-  <div class="group" id="tnRb" hidden><div class="list"><div class="field"><label for="tnR">Se repite</label><select id="tnR">${[['diario','Cada día'],['semanal','Cada semana'],['mensual','Cada mes']].map(([k,l])=>opt(k,l,k===r0[0])).join('')}</select></div>
-    <div class="field" id="tnDr"><label for="tnD">Día</label><select id="tnD">${TK_DOW.map((k,i)=>opt(k,DOW_PL[i],k===(r0[0]==='semanal'?r0[1]:'domingo'))).join('')}</select></div>
-    <div class="field" id="tnMr"><label for="tnM">Día del mes</label><select id="tnM">${Array.from({length:31},(_,i)=>opt(String(i+1),String(i+1),String(i+1)===(r0[0]==='mensual'?r0[1]:'1'))).join('')}</select></div>
-    <div class="field"><label for="tnH">Hora<div class="s">Opcional</div></label><input id="tnH" type="time" value="${esc(ed&&ed.hora||'')}"></div></div></div>
+  <div class="group" id="tnRb" hidden><div class="list"><button type="button" class="cell" data-tnrep><div class="main"><div class="t">Se repite</div></div><span class="v" id="tnRepV">${esc(repTxt(tn.rep)+(tn.hora?' · '+tn.hora:''))}</span>${chev}</button></div></div>
   <div id="tnErr" class="ferr" role="alert" hidden></div>`,{ok:saveTarea,okLabel:'Guardar',input:tareaInput});
   tkSubsDraw();tareaInput({target:{}});
   if(!ed&&$('tnN'))$('tnN').focus();
@@ -4989,21 +5049,19 @@ function tareaInput(e){
   if(t.id==='tnP'){tn.persona=t.value;if(!tn.edit&&$('tnA')){tn.aviso=lowC(tn.persona)===lowC(S.user)?'':'revisar';$('tnA').value=tn.aviso}}
   if(t.id==='tnA')tn.aviso=t.value;
   if(t.id==='tnRv')tn.revisor=t.value;
-  const resp=tn.resp,rep=$('tnR')?$('tnR').value:'diario';
+  const resp=tn.resp;
   if($('tnVr'))$('tnVr').hidden=resp;
   if($('tnAr'))$('tnAr').hidden=resp;
   if($('tnRvr'))$('tnRvr').hidden=resp||!tn.aviso;
   if($('tnRvL'))$('tnRvL').textContent=tn.aviso==='avisar'?'Avisar a':'Revisor';
   if($('tnRb'))$('tnRb').hidden=!resp;
-  if($('tnDr'))$('tnDr').hidden=rep!=='semanal';
-  if($('tnMr'))$('tnMr').hidden=rep!=='mensual';
   if($('tnErr'))$('tnErr').hidden=true;
 }
 function tareaPayload(){
   const nom=($('tnN').value||'').replace(/\s+/g,' ').trim(),resp=tn.resp;
-  const rv=$('tnR')?$('tnR').value:'diario',rep=resp?(rv==='semanal'?'semanal:'+$('tnD').value:rv==='mensual'?'mensual:'+$('tnM').value:'diario'):'';
+  const rep=resp?tn.rep:'';
   const subs=tn.subs.map(x=>Object.assign({},x,{t:String(x.t||'').replace(/\s+/g,' ').trim()})).filter(x=>x.t);
-  return {tipo:resp?'responsabilidad':'tarea',nombre:nom,detalles:($('tnDt').value||'').trim(),subtareas:subs,persona:tn.persona,vence:resp?'':($('tnV')?$('tnV').value:''),repetir:rep,hora:resp&&$('tnH')?($('tnH').value||''):'',aviso:resp?'':tn.aviso,revisor:resp||!tn.aviso?'':tn.revisor,cid:uuid()};
+  return {tipo:resp?'responsabilidad':'tarea',nombre:nom,detalles:($('tnDt').value||'').trim(),subtareas:subs,persona:tn.persona,vence:resp?'':($('tnV')?$('tnV').value:''),repetir:rep,hora:resp?tn.hora:'',aviso:resp?'':tn.aviso,revisor:resp||!tn.aviso?'':tn.revisor,cid:uuid()};
 }
 function saveTarea(){
   if(!tn)return;const p=tareaPayload(),er=$('tnErr');
@@ -5011,6 +5069,172 @@ function saveTarea(){
   const ed=tn.edit;tn=null;closeSheet();
   if(ed){p.id=ed;enqueue('editTarea',[p]);toast('Guardado');return}
   enqueue('addTarea',[p]);toast(p.tipo==='tarea'?'Pendiente agregado':'Responsabilidad agregada');
+}
+
+// ===== ronda 112: Repetir · barra «+ Pendiente» · página del pendiente =====
+// --- hoja Repetir (en #pickRoot, encima de una hoja o de la página). o = {value, hora, base, allowNone, onPick(rep, hora)}
+let RP=null;
+const RP_U=[['dia','día','días'],['semana','semana','semanas'],['mes','mes','meses'],['anio','año','años']];
+function repQuick(base,allowNone){
+  const x=pd(base),dw=(x.getDay()+6)%7,dd=x.getDate(),md=p2(x.getMonth()+1)+'-'+p2(dd);
+  return [allowNone&&['','No se repite'],['diario','Cada día'],['semanal:'+TK_DOW[dw],'Cada semana · '+DOW_PL[dw].toLowerCase()],['mensual:'+dd,'Cada mes · día '+dd],['cada:1:anio:'+md,'Cada año · '+dd+' '+MON[x.getMonth()]]].filter(Boolean);
+}
+function repOpen(o){
+  const r=repParse(o.value),base=o.base||TODAY,bx=pd(base);
+  const c={n:1,u:'semana',dows:[(bx.getDay()+6)%7],dia:bx.getDate(),desde:base,fin:'nunca',hasta:addD(base,90),veces:10};
+  if(r){if(r.k==='diario')c.u='dia';else if(r.k==='semanal'){c.u='semana';c.dows=[r.dow]}else if(r.k==='mensual'){c.u='mes';c.dia=r.dia}
+    else{c.n=r.n;c.u=r.u;if(r.dows)c.dows=r.dows.slice();if(r.dia)c.dia=r.dia;if(r.desde)c.desde=r.desde;if(r.u==='anio'&&!r.desde)c.desde=String(bx.getFullYear())+'-'+r.md;if(r.hasta){c.fin='el';c.hasta=r.hasta}if(r.veces){c.fin='veces';c.veces=r.veces}}}
+  RP={o,value:o.value||'',hora:o.hora||'',base,view:'q',c};rpShow();
+}
+function rpBuild(c){ // objeto de repetición desde la vista Personalizado
+  const r={k:'cada',n:Math.max(1,Math.min(REP_MAXN[c.u],Math.floor(Number(c.n)||1))),u:c.u,desde:'',hasta:'',veces:0};
+  if(c.u==='semana')r.dows=(c.dows.length?c.dows:[(pd(c.desde).getDay()+6)%7]).slice().sort((a,b)=>a-b);
+  if(c.u==='mes')r.dia=Number(c.dia)||1;
+  if(c.u==='anio')r.md=c.desde.slice(5,10);
+  if(c.desde&&(c.desde>TODAY||r.n>1||c.fin==='veces'))r.desde=c.desde;
+  if(c.fin==='el'&&c.hasta)r.hasta=c.hasta<c.desde?c.desde:c.hasta;
+  if(c.fin==='veces')r.veces=Math.max(1,Math.min(999,Math.floor(Number(c.veces)||1)));
+  return r;
+}
+function rpShow(){
+  if(!RP)return;
+  $('pickRoot').innerHTML=`<div class="scrim" data-rpscrim><div class="sheet rph" role="dialog" aria-modal="true" aria-label="Repetir"><div class="bar"><button type="button" data-rpx>${RP.view==='c'?'‹ Atrás':'Cancelar'}</button><b>Repetir</b><span></span></div><div id="rpB"></div></div></div>`;
+  if(!pkOpen){pkOpen=true;hPush()}
+  rpPaint();
+}
+function rpPaint(){
+  const el=$('rpB');if(!el||!RP)return;const c=RP.c,cur=repStr(repParse(RP.value))||RP.value;
+  const radio=on=>`<span class="radio${on?' on':''}"></span>`;
+  const hora=`<div class="field"><label for="rpH">Hora<div class="s">Opcional</div></label><input id="rpH" type="time" value="${esc(RP.hora)}"></div>`;
+  if(RP.view==='q'){
+    const q=repQuick(RP.base,RP.o.allowNone),known=q.some(x=>x[0]===cur);
+    el.innerHTML=`<div class="group"><div class="list">${q.map(x=>`<button type="button" class="cell" data-rpq="${esc(x[0])}">${radio(x[0]===cur)}<div class="main"><div class="t">${esc(x[1])}</div></div></button>`).join('')}
+      ${cur&&!known?`<button type="button" class="cell" data-rpq="${esc(cur)}">${radio(true)}<div class="main"><div class="t">${esc(repTxt(cur))}</div></div></button>`:''}
+      <button type="button" class="cell" data-rpc>${radio(false)}<div class="main"><div class="t">Personalizado…</div></div>${chev}</button></div></div>
+      <div class="group"><div class="list">${hora}</div></div>`;
+    return;
+  }
+  const nn=Math.max(1,Number(c.n)||1),U=RP_U.map(u=>`<option value="${u[0]}"${u[0]===c.u?' selected':''}>${nn===1?u[1]:u[2]}</option>`).join('');
+  const days=c.u==='semana'?`<div class="rpdays" role="group" aria-label="Días">${['L','M','M','J','V','S','D'].map((d,i)=>`<button type="button" data-rpd="${i}" aria-pressed="${c.dows.indexOf(i)>=0}" aria-label="${DOW_PL[i]}">${d}</button>`).join('')}</div>`:'';
+  const mes=c.u==='mes'?`<div class="field"><label for="rpM">Día del mes</label><select id="rpM">${Array.from({length:31},(_,i)=>`<option value="${i+1}"${i+1===Number(c.dia)?' selected':''}>${i+1}</option>`).join('')}</select></div>`:'';
+  const r=rpBuild(c);
+  el.innerHTML=`<div class="group"><div class="list"><div class="rpcada"><span>Cada</span><input id="rpN" type="number" inputmode="numeric" min="1" max="${REP_MAXN[c.u]}" value="${esc(String(c.n))}" aria-label="Cada cuántos"><select id="rpU" aria-label="Unidad">${U}</select></div>${days}${mes}${hora}
+    <button type="button" class="cell" data-rpdate="desde"><div class="main"><div class="t">Empieza</div></div><span class="v">${esc(tareaDia(c.desde))}</span>${chev}</button></div></div>
+    <div class="group"><div class="ghead">Termina</div><div class="list">
+     <button type="button" class="cell" data-rpf="nunca">${radio(c.fin==='nunca')}<div class="main"><div class="t">Nunca</div></div></button>
+     <div class="cell">${`<button type="button" class="rpfr" data-rpf="el">${radio(c.fin==='el')}<span class="t">El</span></button>`}<button type="button" class="v rpfv" data-rpdate="hasta">${esc(tareaDia(c.hasta))}</button></div>
+     <div class="cell">${`<button type="button" class="rpfr" data-rpf="veces">${radio(c.fin==='veces')}<span class="t">Después de</span></button>`}<span class="v"><input id="rpV" type="number" inputmode="numeric" min="1" max="999" value="${esc(String(c.veces))}" aria-label="Veces"> veces</span></div>
+    </div></div>
+    <p class="hint2">${esc(repTxt(r)+(RP.hora?' · '+RP.hora:''))}.</p>
+    <div class="stack"><button type="button" class="btn" data-rpok>Listo</button></div>`;
+}
+function rpRead(){ // lee los campos de la vista abierta
+  if(!RP)return;const c=RP.c,g=id=>$(id);
+  if(g('rpH'))RP.hora=g('rpH').value||'';
+  if(g('rpN'))c.n=g('rpN').value;if(g('rpU'))c.u=g('rpU').value;if(g('rpM'))c.dia=Number(g('rpM').value);if(g('rpV'))c.veces=g('rpV').value;
+}
+function rpClose(){RP=null;$('pickRoot').innerHTML='';if(pkOpen){pkOpen=false;if(!inPop)hBack(1)}}
+function rpDone(v){const o=RP.o,h=RP.hora;rpClose();if(o.onPick)o.onPick(v,h)}
+function rpClick(on,t){
+  if(!RP||!on('#pickRoot'))return false;
+  if(t.matches('[data-rpscrim]')){rpClose();return true}
+  if(on('[data-rpx]')){if(RP.view==='c'){rpRead();RP.view='q';rpShow()}else rpClose();return true}
+  const q=on('[data-rpq]');if(q){rpRead();rpDone(q.dataset.rpq);return true}
+  if(on('[data-rpc]')){rpRead();RP.view='c';rpShow();return true}
+  const d=on('[data-rpd]');if(d){rpRead();const i=+d.dataset.rpd,a=RP.c.dows,k=a.indexOf(i);if(k>=0){if(a.length>1)a.splice(k,1)}else a.push(i);rpPaint();return true}
+  const f=on('[data-rpf]');if(f){rpRead();RP.c.fin=f.dataset.rpf;rpPaint();return true}
+  const dt=on('[data-rpdate]');if(dt){rpRead();const k=dt.dataset.rpdate,keep=RP;RP=null;
+    dsOpen({unit:'day',value:keep.c[k],min:k==='hasta'?keep.c.desde:TODAY,pick:true,title:k==='desde'?'Empieza':'Termina el',presets:[],
+      onPick:v=>{keep.c[k]=v;if(k==='hasta')keep.c.fin='el';if(k==='desde'&&keep.c.hasta<v)keep.c.hasta=addD(v,90)},onClose:()=>{RP=keep;rpShow()}});return true}
+  if(on('[data-rpok]')){rpRead();rpDone(repStr(rpBuild(RP.c)));return true}
+  return false;
+}
+// --- barra rápida «+ Pendiente» (encima del teclado, como Google Tasks)
+let QA=null;
+const QA_LINES='<svg class="gi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>';
+const QA_SUBS='<svg class="gi" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5.5l1 1 2-2M4 11.5l1 1 2-2"/><circle cx="5" cy="18" r="1"/></svg>';
+function qaOpen(persona){
+  const pp=tkPeople(),per=persona&&pp.some(n=>lowC(n)===lowC(persona))?persona:S.user,pu=myPuesto();
+  QA={persona:per,vence:'',rep:'',hora:'',det:false,puede:pu==='director'||pu==='coordinador'};
+  const who=pp.length>1?`<span class="ib" aria-label="Responsable">${svgI('person',20)}<select id="qaP" aria-label="Responsable">${pp.map(n=>`<option value="${esc(n)}"${lowC(n)===lowC(per)?' selected':''}>${esc(n===S.user?n+' (yo)':n)}</option>`).join('')}</select></span>`:'';
+  sheet('Nuevo pendiente',`<input id="qaN" class="qai" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="Nuevo pendiente" aria-label="Nuevo pendiente">
+   <textarea id="qaD" class="qad" rows="2" maxlength="1000" placeholder="Agregar detalles" aria-label="Detalles" hidden></textarea>
+   <div id="qaC" class="qachips"></div>
+   <div class="qaico"><button type="button" class="ib" data-qad aria-label="Detalles">${QA_LINES}</button><button type="button" class="ib" data-qas aria-label="Subtareas">${QA_SUBS}</button><button type="button" class="ib" data-qav aria-label="Fecha límite">${svgI('cal',20)}</button>${who}${QA.puede?`<button type="button" class="ib" data-qar aria-label="Repetir">${svgI('refresh',20)}</button>`:''}<button type="button" class="qasv" data-qaok>Guardar</button></div>`,{plain:true});
+  const sh=document.querySelector('#sheetRoot .sheet');if(sh)sh.classList.add('qa');
+  qaChips();const n=$('qaN');if(n)n.focus();
+}
+function qaChips(){
+  const el=$('qaC');if(!el||!QA)return;const ch=[];
+  if(QA.vence&&!QA.rep)ch.push(`<button type="button" class="qachip" data-qav>${esc(tareaDia(QA.vence))}</button>`);
+  if(lowC(QA.persona)!==lowC(S.user))ch.push(`<span class="qachip">${esc(QA.persona)}</span>`);
+  if(QA.rep)ch.push(`<button type="button" class="qachip" data-qar>${svgI('refresh',13)} ${esc(repTxt(QA.rep))}</button>`);
+  el.innerHTML=ch.join('');
+  const d=document.querySelector('[data-qad]');if(d)d.classList.toggle('on',QA.det);
+}
+function qaPayload(){
+  const nom=($('qaN').value||'').replace(/\s+/g,' ').trim(),resp=!!QA.rep,other=lowC(QA.persona)!==lowC(S.user);
+  return {tipo:resp?'responsabilidad':'tarea',nombre:nom,detalles:$('qaD')?($('qaD').value||'').trim():'',subtareas:[],persona:QA.persona,vence:resp?'':QA.vence,repetir:QA.rep,hora:resp?QA.hora:'',aviso:resp||!other?'':'revisar',revisor:resp||!other?'':S.user,cid:uuid()};
+}
+function qaSave(){
+  if(!QA)return;const p=qaPayload();if(!p.nombre){const n=$('qaN');if(n)n.focus();return}
+  QA=null;closeSheet();enqueue('addTarea',[p]);toast(p.tipo==='tarea'?'Pendiente agregado':'Responsabilidad agregada');
+}
+function qaClick(on,t){
+  if(!QA||!on('#sheetRoot'))return false;
+  if(t.matches('[data-scrim]')){QA=null;closeSheet();return true}
+  if(on('[data-qaok]')){qaSave();return true}
+  if(on('[data-qad]')){QA.det=!QA.det;const d=$('qaD');if(d){d.hidden=!QA.det;if(QA.det)d.focus()}qaChips();return true}
+  if(on('[data-qav]')){dsOpen({unit:'day',value:QA.vence,min:TODAY,pick:true,title:'Fecha límite',presets:dbPresets('day',TODAY,'lunes',['hoy','manana']),onPick:v=>{if(QA){QA.vence=v;qaChips()}}});return true}
+  if(on('[data-qar]')){repOpen({value:QA.rep,hora:QA.hora,base:QA.vence||TODAY,allowNone:true,onPick:(r,h)=>{if(QA){QA.rep=r;QA.hora=h;qaChips()}}});return true}
+  if(on('[data-qas]')){ // subtareas: se abre la hoja completa con lo escrito
+    const q=QA,nom=$('qaN').value||'',det=$('qaD')?$('qaD').value||'':'';QA=null;
+    openTarea(q.persona);if(!tn)return true;
+    $('tnN').value=nom;$('tnDt').value=det;if(q.vence)dfSet('tnV',q.vence);
+    if(q.rep){tn.resp=true;tn.rep=q.rep;tn.hora=q.hora;const v=$('tnRepV');if(v)v.textContent=repTxt(tn.rep)+(tn.hora?' · '+tn.hora:'');const rl=$('tnRl');if(rl)rl.hidden=true}
+    tn.subs.push(tn.resp?{t:'',foto:false}:{t:'',h:false});tkSubsDraw();tareaInput({target:{}});
+    const l=document.querySelectorAll('[data-tnsi]');if(l.length)l[l.length-1].focus();return true}
+  return false;
+}
+// Enter: en la barra rápida guarda; en una subtarea salta a la siguiente (o crea otra)
+function tkEnter(e){
+  const el=e.target;if(!el||!el.matches)return false;
+  if(el.id==='qaN'&&QA){e.preventDefault();qaSave();return true}
+  if(el.matches('[data-tnsi]')&&tn){
+    e.preventDefault();const i=+el.dataset.tnsi;tn.subs[i].t=el.value;
+    if(i===tn.subs.length-1){if(!el.value.trim())return true;tn.subs.push(tn.resp?{t:'',foto:false}:{t:'',h:false});tkSubsDraw()}
+    const l=document.querySelectorAll('[data-tnsi]');if(l[i+1])l[i+1].focus();return true}
+  if(el.matches('[data-tpsi]')){e.preventDefault();const i=el.dataset.tpsi;tpChange(el,true);
+    setTimeout(()=>{const l=[...document.querySelectorAll('[data-tpsi]')],k=i==='new'?l.length-1:l.findIndex(x=>x.dataset.tpsi===i)+1;if(l[k])l[k].focus()},30);return true}
+  if(el.matches('[data-tped="nombre"]')){e.preventDefault();el.blur();return true}
+  return false;
+}
+// --- página del pendiente: se edita en el lugar y se guarda solo
+function tpSave(t,f){enqueue('editTarea',[Object.assign({id:t.id,cid:uuid()},f)],true)}
+function tpChange(el,fromEnter){
+  const pg=el.closest('[data-tp]'),t=pg&&tkById(pg.dataset.tp);if(!t)return;
+  if(el.dataset.tpsi!==undefined){
+    const i=el.dataset.tpsi,v=String(el.value||'').replace(/\s+/g,' ').trim(),subs=(t.subs||[]).map(x=>({t:x.t,h:!!x.h}));
+    if(i==='new'){if(!v)return;subs.push({t:v,h:false});tpSave(t,{subtareas:subs});el.value='';render();return}
+    if(!subs[+i])return;if(v===subs[+i].t&&!fromEnter)return;
+    if(!v)subs.splice(+i,1);else subs[+i].t=v;
+    if(v!==(t.subs[+i]||{}).t){tpSave(t,{subtareas:subs});if(!v)render()}
+    return;
+  }
+  const k=el.dataset.tped,v=k==='nombre'||k==='detalles'?String(el.value||'').trim():el.value;
+  if(k==='nombre'&&!v){el.value=t.nombre;return}
+  if(String(t[k]||'')===v)return;
+  const f={};f[k]=v;
+  if(k==='aviso'&&v&&!t.revisor)f.revisor=S.user;
+  if(k==='aviso'&&!v)f.revisor='';
+  tpSave(t,f);if(k==='aviso'||k==='persona')render();
+}
+function tpClick(on,t){
+  const pg=on('[data-tp]');if(!pg||on('#sheetRoot')||on('#pickRoot'))return false;const x=tkById(pg.dataset.tp);if(!x)return false;
+  if(on('[data-tpdate]')){dsOpen({unit:'day',value:x.vence||'',min:x.vence&&x.vence<TODAY?x.vence:TODAY,pick:true,title:'Fecha límite',presets:dbPresets('day',TODAY,'lunes',['hoy','manana']).concat(x.vence?[{k:'sin',l:'Sin fecha',fn:()=>{tpSave(x,{vence:''});render()}}]:[]),
+    onPick:v=>{tpSave(x,{vence:v});render()}});return true}
+  if(on('[data-tprep]')){repOpen({value:'',base:x.vence||TODAY,allowNone:true,onPick:(r,h)=>{if(!r)return;tpSave(x,{repetir:r,hora:h});stackView={name:'resp',arg:x.id};histSwap();render();toast('Ahora es una responsabilidad')}});return true}
+  return false;
 }
 
 // ---- Incidencias: hoja «Nueva incidencia», personas, anular ----
@@ -5232,9 +5456,13 @@ document.addEventListener('input',e=>{
   if(inFn)inFn(e)});
 document.addEventListener('change',e=>{
   if(e.target&&e.target.id==='tkFile'){tkPhotoChosen(e.target.files&&e.target.files[0]);return} // ronda 111
+  if(e.target&&e.target.closest&&(e.target.closest('[data-tped]')||e.target.closest('[data-tpsi]'))){tpChange(e.target);return} // ronda 112
+  if(e.target&&e.target.id==='qaP'&&QA){QA.persona=e.target.value;qaChips();return}
+  if(e.target&&e.target.closest&&e.target.closest('#rpB')){rpRead();rpPaint();return}
   const ifl=e.target&&e.target.closest&&e.target.closest('[data-incfil]');if(ifl){S.incF=S.incF||{p:'',b:'',c:false};S.incF[ifl.dataset.incfil||'p']=ifl.value;render();return} // round 106/108
   if(inFn)inFn(e)});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&tkEnter(e))return;   // ronda 112
   const bk=e.target&&e.target.closest&&e.target.closest('[data-bk]');
   if(bk&&(e.key==='Enter'||e.key===' ')&&e.target===bk){e.preventDefault();const a=bk.dataset.bk.split('|');openBooking(a[0],a[1]);return}
   const an=e.target&&e.target.closest&&e.target.closest('[data-ajnew]');
@@ -5263,6 +5491,9 @@ document.addEventListener('click',e=>{
   const dbh=on('[data-dbh]');if(dbh){dbHoyGo(dbh.dataset.dbh);return}
   const dfl=on('[data-dfield]');if(dfl){dfOpen(dfl.dataset.dfield);return}
   if(dsClick(on,t))return;
+  if(rpClick(on,t))return;   // ronda 112: hoja Repetir
+  if(qaClick(on,t))return;   // ronda 112: barra «+ Pendiente»
+  if(tpClick(on,t))return;   // ronda 112: página del pendiente (edición en el lugar)
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
@@ -5322,6 +5553,7 @@ document.addEventListener('click',e=>{
     const upu=on('[data-upue]');if(upu&&uu&&!upu.disabled){uu.puesto=upu.dataset.upue;document.querySelectorAll('[data-upue]').forEach(b=>b.setAttribute('aria-pressed',b===upu));return}
     const tnp=on('[data-tnp]');if(tnp&&tn){tn.persona=tnp.dataset.tnp;document.querySelectorAll('[data-tnp]').forEach(b=>b.setAttribute('aria-pressed',b===tnp));return}
     const tnw=on('[data-tnw]');if(tnw&&tn){tn.cuando=tnw.dataset.tnw;document.querySelectorAll('[data-tnw]').forEach(b=>b.setAttribute('aria-pressed',b===tnw));tareaInput({target:tnw});if(tn.cuando==='fecha'&&$('tnV')&&!$('tnV').value)dfOpen('tnV');return}
+    if(on('[data-tnrep]')&&tn){repOpen({value:tn.rep,hora:tn.hora,base:TODAY,onPick:(r,h)=>{if(!tn)return;tn.rep=r||'diario';tn.hora=h;const v=$('tnRepV');if(v)v.textContent=repTxt(tn.rep)+(tn.hora?' · '+tn.hora:'')}});return}
     const tnr=on('[data-tnresp]');if(tnr&&tn){tn.resp=true;tn.subs=tn.subs.map(x=>({t:x.t,foto:false}));$('tnRl').hidden=true;const ti=document.querySelector('.sheet .bar b');if(ti)ti.textContent='Nueva responsabilidad';tkSubsDraw();tareaInput({target:tnr});return}
     if(on('[data-tnsadd]')&&tn){tn.subs.push(tn.resp?{t:'',foto:false}:{t:'',h:false});tkSubsDraw();const l=document.querySelectorAll('[data-tnsi]');if(l.length)l[l.length-1].focus();return}
     const tnsx=on('[data-tnsx]');if(tnsx&&tn){tn.subs.splice(+tnsx.dataset.tnsx,1);tkSubsDraw();return}
@@ -5386,8 +5618,9 @@ document.addEventListener('click',e=>{
     enqueue('checkResp',[{id:t.id,periodo:t.periodo||'',i:+a[1],hecho:!x.h,cid:uuid()}]);return}
   const tkro=on('[data-tkro]');if(tkro){tab='tareas';stackView={name:'resp',arg:tkro.dataset.tkro};render();goTop();return}
   const tko=on('[data-tko]');if(tko){tab='tareas';stackView={name:'tarea',arg:tko.dataset.tko};render();goTop();return}
-  if(on('[data-tnew]')){const x=on('[data-tnew]');openTarea(x.dataset.tnew||'');return}
+  if(on('[data-tnew]')){const x=on('[data-tnew]');qaOpen(x.dataset.tnew||'');return}
   const tpe=on('[data-tper]');if(tpe){tab='tareas';stackView={name:'tperson',arg:tpe.dataset.tper};render();goTop();return}
+  if(on('[data-tkteam]')){const k=tkS();k.team=!k.team;try{localStorage.setItem('adv_ops_tkteam',k.team?'1':'0')}catch(e){}render();toast(k.team?'Mostrando lo del equipo':'Solo lo mío');return}
   if(on('[data-teamgo]')){tab='tareas';stackView={name:'tequipo'};render();goTop();return}
   const tdn=on('[data-tdone]');if(tdn){tareaToggle(tdn.dataset.tdone,true);return}
   const tck=on('[data-tchk]');if(tck){const t=(S.tareas||[]).find(x=>x.id===tck.dataset.tchk);if(t)tareaToggle(t.id,!t.done);return}

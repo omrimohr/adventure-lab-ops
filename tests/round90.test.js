@@ -15,7 +15,7 @@ test('tab bar: grid sized by the number of tabs (no fixed repeat(5)), Tareas ful
   assert.ok(/const tb=document\.querySelector\('\.tab\[data-tab="tareas"\]'\);\s*if\(tb\)/.test(html));
   assert.ok(/const mb=document\.querySelector\('\.tab\[data-tab="mas"\]'\);\s*if\(mb\)/.test(html));
   // nothing about Tareas is reachable in Más while hidden
-  assert.ok(/TAREAS_ON&&hasTeam\(\)&&`<button class="cell" data-teamgo>/.test(html));
+  assert.ok(!/<span class="t">Tareas del equipo<\/span>/.test(html), 'round 112: no «Tareas del equipo» row in Más');
   assert.ok(/a\.tipo==='tareas'&&typeof TAREAS_ON!=='undefined'&&!TAREAS_ON\)return/.test(html));
   // simulate: 4 tabs => 4 columns (auto flow), 5 tabs => 5
   const m = html.match(/const TABS=\[[\s\S]*?\];\nif\(!TAREAS_ON\)TABS\.splice[^\n]*/)[0];
