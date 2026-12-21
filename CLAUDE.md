@@ -834,3 +834,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Team toggle**: people icon in the Tareas title row (`data-tkteam`, `tkS().team`, localStorage `adv_ops_tkteam`, `tkTeam()`): shows subordinates' pendientes / responsabilidades inside my lists and calendar (`.tk.oth` soft background, `tkWho` person tag, initials in the week view). The bottom "Mi equipo" line and Más › "Tareas del equipo" are gone.
 - Date sheet with an empty day shows "Sin fecha" (`dbSum`, was "undefined NaN").
 - `APP_VER` = 'v104', CACHE `al-ops-v104`. Tests: `tests/round112.test.js` (round 90 Más assertion updated). Screenshots `/home/claude/demo/shoot112.py` → `r112-*.png`.
+
+## Round 113 (20 Dec 2026): filas del equipo
+- Team items shown with the Tareas team toggle: light yellow background (`--tm-bg`, light #F8EFD4 / dark #3A3324, `.tk.oth`, 4 px vertical gap, no indent), the checkbox is replaced by a greyed, non-clickable people icon (`TK_TMC`, `.chk.tmc`) and the person's initials sit in a fixed circle on the right (`tkWhoR`, `.tkwho`), for pendientes and responsabilidades. Por revisar rows unchanged.
+- Checkbox / square and initials align with the FIRST line of the task (`.cell.tk` align-items flex-start, `.chk` margin-top −3 px).
+- Data (not code): responsabilidad "Inventario completo" for Jesus (semanal:domingo 17:00, Auto `inventario`, row TA-inv-semanal) added 20 Dec; it marks itself done from the stock count.
+- `APP_VER` = 'v105', CACHE `al-ops-v105`. Screenshots `/home/claude/demo/shoot113.py` → `r113-*.png`.
