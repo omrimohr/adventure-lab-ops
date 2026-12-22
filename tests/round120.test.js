@@ -38,7 +38,7 @@ test('r120: with real fruit purchases the price per person is recalculated too',
   assert.strictEqual(r.vals.fruta_persona, 12);
 });
 test('r120: wiring', () => {
-  assert.ok(/MIG_R120_EST/.test(code) && /own: p\.ext\.length/.test(code));
+  assert.ok(/MIG_R125_EST/.test(code) && /own: p\.ext\.length/.test(code));
   assert.ok(/const extra=frutaBit\(d\)\+/.test(html));
   const f = new Function('num', 'fmt', html.match(/function frutaBit\(d,fp\)\{[\s\S]*?\n\}/)[0] + ';return frutaBit')(n => n, n => '$' + n);
   assert.ok(/Fruta · 6 pers\./.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })) && /\$120/.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })));

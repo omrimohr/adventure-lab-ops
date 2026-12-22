@@ -895,3 +895,10 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 ## Round 124 (22 Dec 2026): la comprobación de versión nunca funcionaba
 - Real case: Omri's phone at 12:32 still painted the pre-Round 120 screen (no external boat names, no Fruta line per bitácora) although v112 / v113 were live and the DB had the names. `verCheck()` (Round 93) runs in its own script and compared with `APP_VER`, which lives inside the app's closure → ReferenceError swallowed by its `.catch`, so the 15 s fallback never ran. Now the app sets `window.APP_VER`. The forced reload waits (15 s steps) while a sheet is open or a field is focused.
 - Simulated with a new version whose worker cannot install: the page moves to the new version after ~15 s. `APP_VER` = 'v115', CACHE `al-ops-v115`. Tests: `tests/round124.test.js`.
+
+## Round 125 (22 Dec 2026): gasolina de salidas canceladas y litros sin barco
+- Owner: gasoline written in a bitácora is an expense of that tour, also when the tour was cancelled / moved; when the boat is unknown, share evenly (it only feeds the estimates).
+- `gasPropia_` also true when the bitácora has litres (no active booking, no Salida row). `barcosDeCanceladas_(resRows)` (pure): boat of the cancelled / rebooked guest booking (Reservas `Recursos`), used in `finPieza_` only when the departure has no active booking, no boat in the bitácora and no resource (real: 4 Dec 2014472568 → El Cormorán, 10 Dec 2014472570 → El Rey, both Pontón Privado [AMNH]).
+- `gasPorBarco_`: unnamed litres (and the hours of an unnamed slot next to external boats) are split evenly between the departure's own boats; no boat at all = shared by the group as before.
+- One-time recalculation again (guard `MIG_R125_EST`, replaces `MIG_R120_EST`), same 1–21 Dec window. Expected (checked on the real tabs): La Flaca 4.00, El Rey 3.76, El Cormorán 4.87; catamaranes / Tiamat unchanged. Barracuda has no litres anywhere in December (9 departures): pooled with Huracán (0.25 L/h).
+- Server only, no `docs/` change. Tests: `tests/round125.test.js`.
