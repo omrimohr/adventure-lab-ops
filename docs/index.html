@@ -849,7 +849,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v116';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v117';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2986,7 +2986,7 @@ cfgav(){
    +(d?`<div class="group"><div class="list">${CFG_SECS.map(row).join('')}</div></div>
    <div class="group"><div class="list">
     <button class="cell" data-fhlec><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Lectura de FareHarbor</span><div class="s">${S.fhRead?'Activa':'Sin configurar'}</div></span>${chev}</button>
-    <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Prueba, solo lectura</div></span>${chev}</button>
+    <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Actualizar y lecturas automáticas</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
@@ -4075,15 +4075,16 @@ async function fhLecSheet(){
 }
 // Round 126: read-only test of FareHarbor's official AI connection from our server (the key goes straight to Script Properties)
 async function fhmSheet(){
-  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='';
-  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». La prueba solo lee: no cambia nada en FareHarbor ni en la app.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div></div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Probar'})};
+  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='',ult=null;
+  const ultT=()=>{if(!ult)return'';const t=new Date(new Date(ult.at).getTime()-5*3600000).toISOString().slice(11,16);return `<div class="gfoot">Última lectura ${t} · ${ult.via==='oficial'?`conexión oficial · ${Number(ult.n)||0} reservas · ${segTxt(ult.ms)}`:ult.via==='respaldo'?'se usó la conexión de respaldo: '+esc(ult.err||''):'falló: '+esc(ult.err||'')}</div>`};
+  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». Solo lee: no cambia nada en FareHarbor.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div>${ultT()}</div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Probar'})};
   const run=async()=>{const k=$('fhmKey').value.trim(),b=$('sheetOk');if(!k&&!has){er='Falta la clave';show();return}
     b.disabled=true;b.textContent='Probando…';er='';
     try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos}catch(e){er=errMsg(e)}
     if($('fhmKey'))show()};
   fhmSheet.del=async()=>{try{await srv('fhmQuitar',tok);has=false;ps=null;er='';show();toast('Clave quitada')}catch(e){er=errMsg(e);show()}};
   sheet(T,'<div class="empty">Cargando…</div>');
-  try{has=!!(await srv('fhmEstado',tok)).key}catch(e){er=errMsg(e)}
+  try{const e=await srv('fhmEstado',tok);has=!!e.key;ult=e.ult}catch(e){er=errMsg(e)}
   show();
 }
 function cfgCodeSheet(){

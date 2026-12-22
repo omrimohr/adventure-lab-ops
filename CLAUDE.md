@@ -909,3 +909,10 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Key in Script Property `FH_MCP_KEY`, saved only after FareHarbor accepted it; never returned, logged or written. `fhmCall_` refuses any tool outside `FHM_TOOLS_` (3 reading tools).
 - Answer format: objects come in full once, then only `{cls, uri}` → `fhmIndex_`. Boats: `resource_uses[].resource_requirement.resource`; field pk: `custom_field_instance.custom_field.pk`. A booking is 200–300 KB.
 - `APP_VER` = 'v116', CACHE `al-ops-v116`. Tests: `tests/round126.test.js`.
+
+## Round 127 (22 Dec 2026): Actualizar y lecturas automáticas por la conexión oficial de FareHarbor
+- The Round 126 test passed live (8 of 8 steps, 22 Dec 17:45). `fhRefrescarFecha_` now reads through `fhmLeer_(ss, fecha, soloAv)` when `FH_MCP_KEY` exists; any failure (after one retry) → FH lector (`fhLectorLeer_`, the old code) if configured. `FHM_ULT` (Script Property + tab Sistema) = {at, via oficial|respaldo|ninguna, n, dia, ms, err} of the last reading; shown in Configuración avanzada › Conexión oficial.
+- `fhmLeer_`: active bookings of the day / departure from the Reservas tab (a booking no webhook announced is not read, as before it was not patched either) → `query_bookings_get` each, 10 at a time (`FHM_LOTE_`) → `fhmConv_` builds the manifest shape and reuses `fhConv_` (checked identical to the FH lector overlay on real bookings #397893436 and #397916451). Overlay, Reservas patch and Salidas code unchanged.
+- **Trap:** `list_availability_crew` fills role / user only the FIRST time each appears; repeats come as null. Those members are read one by one with `get_availability_crew_assignment`.
+- Open: watch the whole-day readings (rate limit unknown; `FHM_ULT.dia` true). After ~3 good days remove FH lector and its stored password.
+- `APP_VER` = 'v117', CACHE `al-ops-v117`. Tests: `tests/round127.test.js`.

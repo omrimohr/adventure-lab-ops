@@ -1,9 +1,9 @@
-// Round 126: TEST of FareHarbor's official AI connection (MCP) from our own server, without Claude. READ ONLY: only the
-// three tools in FHM_TOOLS_ can ever be called. Nothing in the app uses it yet; the result decides whether it replaces FH lector.
+// Rounds 126 / 127: FareHarbor's official AI connection (MCP) from our own server, without Claude. READ ONLY: only the tools in
+// FHM_TOOLS_ can ever be called. Actualizar and the scheduled readings use it first (fhmLeer_); FH lector is the fallback.
 // The access key (Bearer Token, created by the owner on FareHarbor's setup page) lives in Script Property FH_MCP_KEY; it is
 // never returned to the app, written to a sheet or put in an error text.
 const FHM_URL_ = 'https://mcp.fareharbor.com/mcp';
-const FHM_TOOLS_ = { query_manifest_insights: 1, query_bookings_get: 1, list_availability_crew: 1 };
+const FHM_TOOLS_ = { query_manifest_insights: 1, query_bookings_get: 1, list_availability_crew: 1, get_availability_crew_assignment: 1 };
 const FHM_TAB_ = 'Prueba conexión FH', FHM_HEADERS_ = ['Fecha', 'Paso', 'Resultado', 'Detalle', 'ms'];
 
 /** Pure: the JSON-RPC message with this id from a plain JSON or an event-stream (SSE) body; null when there is none. */
@@ -55,6 +55,23 @@ function fhmBooking_(b) {
   });
   return out;
 }
+/** Pure (round 127): one full booking → the same overlay fhConv_ makes from the dashboard's day list. */
+function fhmConv_(b) {
+  const F = fhmIndex_(b), full = o => (o && F[o.uri]) || o || {}, a = full(b.availability), seen = {};
+  const campo = v => { const cf = full(full(v.custom_field_instance).custom_field); return { custom_field_pk: cf.pk, custom_field_uri: cf.uri, value: v.value, display_value: v.display_value }; };
+  const uses = (b.resource_uses || []).concat(b.booking_level_resource_uses || []).map(full).filter(u => { const k = u.uri || u.pk; if (!k || seen[k]) return false; seen[k] = 1; return true; });
+  return fhConv_({ pk: b.pk, availability: { pk: a.pk, uri: a.uri, start_at: a.start_at, headline: a.headline },
+    custom_field_values: Array.isArray(b.custom_field_values) ? b.custom_field_values.map(campo) : undefined,
+    customers: (b.customers || []).map(c => {
+      const t = full(full(full(c.customer_type_rate).customer_prototype).customer_type);
+      return { pk: c.pk, checkin_status: c.checkin_status || null, custom_field_values: Array.isArray(c.custom_field_values) ? c.custom_field_values.map(campo) : undefined, customer_type: { customer_type_pk: t.pk, customer_type_uri: t.uri, singular: t.singular || c.name || '' } };
+    }),
+    resource_uses: Array.isArray(b.resource_uses) ? uses.map(u => { const r = full(u.resource || full(u.resource_requirement).resource); return { resource_use_pk: u.pk, resource_pk: r.pk, resource_uri: r.uri, use_count: u.use_count }; }) : undefined }, FHL_CI_);
+}
+/** Pure: Reservas rows → the active bookings of a day (or one departure): [{pk, av, item}] */
+function fhmPedir_(resRows, fecha, soloAv) {
+  return resRows.filter(r => String(r[2]) === 'booked' && ymd_(r[9]) === fecha && (!soloAv || String(r[6]) === String(soloAv))).map(r => ({ pk: String(r[0]), av: String(r[6]), item: String(r[7]) }));
+}
 /** Pure: the day's departure with the most bookings (at most max). {av, item, nombre, hora, pks} | null */
 function fhmElegir_(salRows, resRows, fecha, max) {
   const by = {};
@@ -85,7 +102,66 @@ function fhmCall_(id, name, args) {
   return { jsonrpc: '2.0', id: id, method: 'tools/call', params: { name: name, arguments: args } };
 }
 
-function fhmEstado(pin, token) { cfgTokenOk_(pin, token); return { ok: true, key: !!PropertiesService.getScriptProperties().getProperty('FH_MCP_KEY') }; }
+/** Opens the connection with the stored key → {key, ses}. */
+function fhmAbrir_() {
+  const key = PropertiesService.getScriptProperties().getProperty('FH_MCP_KEY'), ses = {};
+  if (!key) throw new Error('Falta la clave de la conexión oficial');
+  const r = UrlFetchApp.fetch(FHM_URL_, fhmReq_(key, ses, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'adventure-lab-ops', version: '1' } } }));
+  const o = fhmOut_(r, 1), h = r.getHeaders() || {};
+  Object.keys(h).forEach(k => { if (k.toLowerCase() === 'mcp-session-id') ses.id = String(h[k]); });
+  ses.ver = o.protocolVersion || '';
+  UrlFetchApp.fetch(FHM_URL_, fhmReq_(key, ses, { jsonrpc: '2.0', method: 'notifications/initialized' }));
+  return { key: key, ses: ses };
+}
+/** Several reads, FHM_LOTE_ at a time; fn(i, data) per answer. Failed ones are tried once more. → text of the last failure ('' = all read) */
+const FHM_LOTE_ = 10;
+function fhmMuchos_(con, calls, fn) {
+  let faltan = calls.map((c, i) => i), err = '';
+  for (let v = 0; v < 2 && faltan.length; v++) {
+    if (v) Utilities.sleep(1500);
+    const mal = []; err = '';
+    for (let k = 0; k < faltan.length; k += FHM_LOTE_) {
+      const ix = faltan.slice(k, k + FHM_LOTE_);
+      const rs = UrlFetchApp.fetchAll(ix.map(i => fhmReq_(con.key, con.ses, fhmCall_(10 + i, calls[i][0], calls[i][1]))));
+      rs.forEach((r, j) => { try { fn(ix[j], fhmData_(fhmOut_(r, 10 + ix[j]))); } catch (e) { mal.push(ix[j]); err = String(e.message || e); } });
+    }
+    faltan = mal;
+  }
+  return faltan.length ? err : '';
+}
+/** Round 127: overlays (with crew) of a day or one departure through the official connection. Throws when anything is missing. */
+function fhmLeer_(ss, fecha, soloAv) {
+  const ped = fhmPedir_(readTab_(ss, 'Reservas', RES_HEADERS), fecha, soloAv);
+  if (!ped.length) return [];
+  const con = fhmAbrir_(), ovs = [];
+  const e1 = fhmMuchos_(con, ped.map(x => ['query_bookings_get', { booking_id: x.pk }]), (i, d) => {
+    if (!d.booking || String(d.booking.pk) !== ped[i].pk) throw new Error('reserva sin datos');
+    if (!d.booking.is_cancelled) ovs.push(fhmConv_(d.booking));
+  });
+  if (e1) throw new Error(e1);
+  const avs = {}; ped.forEach(x => { avs[x.av] = x.item; });
+  const lista = Object.keys(avs), crew = {}, uno = [];
+  const arg = av => ({ item_pk: Number(avs[av]), availability_pk: Number(av) });
+  const e2 = fhmMuchos_(con, lista.map(av => ['list_availability_crew', arg(av)]), (i, d) => {
+    if (!Array.isArray(d.crew_assignments)) throw new Error('tripulación sin datos');
+    crew[lista[i]] = d.crew_assignments;
+    // the list only fills role / user the FIRST time each appears (repeats come as null): read those members one by one
+    d.crew_assignments.forEach((m, k) => { if (!m.role || !m.user) uno.push([lista[i], k, m.pk]); });
+  });
+  if (e2) throw new Error(e2);
+  const e3 = fhmMuchos_(con, uno.map(u => ['get_availability_crew_assignment', Object.assign(arg(u[0]), { crew_member_pk: u[2] })]), (i, d) => {
+    if (!d.crew_assignment) throw new Error('tripulación sin datos');
+    crew[uno[i][0]][uno[i][1]] = d.crew_assignment;
+  });
+  if (e3) throw new Error(e3);
+  ovs.forEach(o => { o.crew = crew[o.av] ? fhCrewConv_({ crew_members: crew[o.av] }) : null; });
+  return ovs;
+}
+function fhmOn_() { try { return !!PropertiesService.getScriptProperties().getProperty('FH_MCP_KEY'); } catch (e) { return false; } }
+/** Which connection the last reading used, for Más and the tab Sistema (never the key). */
+function fhmAnota_(o) { try { PropertiesService.getScriptProperties().setProperty('FHM_ULT', JSON.stringify(Object.assign({ at: new Date().toISOString() }, o))); } catch (e) {} }
+
+function fhmEstado(pin, token) { cfgTokenOk_(pin, token); const p = PropertiesService.getScriptProperties(); let u = null; try { u = JSON.parse(p.getProperty('FHM_ULT') || 'null'); } catch (e) {} return { ok: true, key: !!p.getProperty('FH_MCP_KEY'), ult: u }; }
 function fhmQuitar(pin, token) { cfgTokenOk_(pin, token); PropertiesService.getScriptProperties().deleteProperty('FH_MCP_KEY'); return { ok: true, key: false }; }
 
 /** Runs the whole read-only test. A new key is stored only after FareHarbor accepted it. → {ok, key, pasos: [{t, ok, d, ms}]} */
@@ -158,4 +234,4 @@ function fhmProbar(pin, token, clave) {
   return { ok: true, key: !!p.getProperty('FH_MCP_KEY'), pasos: pasos };
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmConv_, fhmPedir_, fhmLeer_, fhmMuchos_, fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });

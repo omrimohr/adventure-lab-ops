@@ -163,6 +163,10 @@ function fhOverlaySave_(ss, ovs, leidoIso) {
 }
 
 function fhReaderOn_() {
+  if (typeof fhmOn_ === 'function' && fhmOn_()) return true; // round 127: official connection
+  return fhLectorOn_();
+}
+function fhLectorOn_() {
   try { const p = PropertiesService.getScriptProperties(); return !!(p.getProperty('FH_READER_URL') && p.getProperty('FH_READER_KEY')); } catch (e) { return false; }
 }
 /** One read through FH lector → data (throws a Spanish message on failure). */
@@ -184,12 +188,8 @@ function fhReaderCallMany_(paths) {
   return rs.map(r => { let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {} return j && j.ok ? j.data : null; });
 }
 
-/**
- * Reads the manifest of one date, stores the overlays, patches Reservas (check-in + Recursos columns) and
- * recomputes the Salidas of that date. → {ok, reservas, cambios, salidas}. Caller holds the script lock.
- */
-function fhRefrescarFecha_(ss, fecha, io, soloAv) {
-  io = io || {};
+/** FH lector: the dashboard's day list → overlays with crew. */
+function fhLectorLeer_(io, fecha, soloAv) {
   const call = io.call || fhReaderCall_;
   const many = io.callMany || (io.call ? (ps => ps.map(x => { try { return call(x); } catch (e) { return null; } })) : fhReaderCallMany_);
   const data = call('manifest/v2/availabilities/date/' + fecha + '/');
@@ -202,6 +202,27 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
   const avList = Object.keys(crewBy), crewData = many(avList.map(av => crewBy[av])); // round 110: all crews at once
   avList.forEach((av, i) => { try { crewBy[av] = crewData[i] ? fhCrewConv_(crewData[i]) : null; } catch (e) { crewBy[av] = null; } });
   ovs.forEach(o => { o.crew = Array.isArray(crewBy[o.av]) ? crewBy[o.av] : null; });
+  return ovs;
+}
+
+/**
+ * Reads the manifest of one date, stores the overlays, patches Reservas (check-in + Recursos columns) and
+ * recomputes the Salidas of that date. → {ok, reservas, cambios, salidas}. Caller holds the script lock.
+ */
+function fhRefrescarFecha_(ss, fecha, io, soloAv) {
+  io = io || {};
+  // round 127: FareHarbor's official connection first; FH lector when it fails (or has no key)
+  let ovs = null;
+  if (!io.call && typeof fhmOn_ === 'function' && fhmOn_()) {
+    const t0 = Date.now();
+    try { ovs = fhmLeer_(ss, fecha, soloAv); fhmAnota_({ via: 'oficial', n: ovs.length, dia: !soloAv, ms: Date.now() - t0 }); }
+    catch (e) {
+      const m = String(e.message || e).slice(0, 200), otra = fhLectorOn_();
+      fhmAnota_({ via: otra ? 'respaldo' : 'ninguna', dia: !soloAv, ms: Date.now() - t0, err: m });
+      if (!otra) throw e;
+    }
+  }
+  if (!ovs) ovs = fhLectorLeer_(io, fecha, soloAv);
   const leido = new Date(io.nowMs || Date.now());
   fhOverlaySave_(ss, ovs, leido.toISOString());
   // patch Reservas rows of these bookings and collect their availabilities
@@ -256,7 +277,7 @@ function fhLectorUrlOk_(url) { return /^https:\/\/script\.google\.com\/macros\/s
 function fhLectorEstado(pin, token) {
   cfgTokenOk_(pin, token);
   const p = PropertiesService.getScriptProperties(), url = p.getProperty('FH_READER_URL') || '';
-  return { ok: true, on: fhReaderOn_(), url: url, key: !!p.getProperty('FH_READER_KEY'), ultima: p.getProperty('FHL_ULTIMA') || '' };
+  return { ok: true, on: fhLectorOn_(), url: url, key: !!p.getProperty('FH_READER_KEY'), ultima: p.getProperty('FHL_ULTIMA') || '' };
 }
 /** Save (or clear with both empty) and test with one read. key '' on edit = keep the stored key. */
 function fhLectorGuardar(pin, token, url, key) {
