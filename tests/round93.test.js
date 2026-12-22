@@ -4,7 +4,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), '
 const sw = fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8');
 test('version check fetches sw.js past every cache and compares with APP_VER', () => {
   assert.ok(/fetch\('sw\.js\?t='\+Date\.now\(\),\{cache:'no-store'\}\)/.test(html));
-  assert.ok(/m\[1\]===APP_VER/.test(html) && /sessionStorage/.test(html) && /unregister/.test(html));
+  assert.ok(/m\[1\]===window\.APP_VER/.test(html) && /sessionStorage/.test(html) && /unregister/.test(html));
   assert.ok(/updateViaCache:'none'/.test(html));
 });
 test('sw install busts the CDN, activate keeps the sellers cache, fetch skips vendedores and sw.js', () => {

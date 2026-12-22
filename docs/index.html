@@ -813,10 +813,13 @@ try{if('serviceWorker' in navigator&&location.protocol!=='file:'){
   var swReg=null,lastChk=0;
   function verCheck(){if(Date.now()-lastChk<60000)return;lastChk=Date.now();
     fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
-      var m=/const CACHE = 'al-ops-(v\d+)'/.exec(t||'');if(!m||m[1]===APP_VER)return;var srv=m[1],gk='adv_ops_upd:'+srv;
+      var m=/const CACHE = 'al-ops-(v\d+)'/.exec(t||'');if(!m||!window.APP_VER||m[1]===window.APP_VER)return;var srv=m[1],gk='adv_ops_upd:'+srv;
       try{if(sessionStorage.getItem(gk))return;sessionStorage.setItem(gk,'1')}catch(e){}
       try{if(swReg)swReg.update()}catch(e){}
-      setTimeout(function(){if(reloaded)return;reloaded=true;
+      setTimeout(function go(){if(reloaded)return;
+        var a=document.activeElement,k=document.querySelector('.scrim'); // never while someone is typing or has a form open
+        if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||k){setTimeout(go,15000);return}
+        reloaded=true;
         Promise.resolve().then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return /^al-ops-v\d+$/.test(k)}).map(function(k){return caches.delete(k)}))})
           .then(function(){return swReg?swReg.unregister():null}).catch(function(){}).then(function(){location.reload()})},15000);
     }).catch(function(){})}
@@ -846,7 +849,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v114';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v115';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
