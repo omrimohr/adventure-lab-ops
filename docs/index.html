@@ -842,7 +842,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v110';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v111';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2585,7 +2585,7 @@ op(){
 dep(id){
   const d=S.deps.find(x=>x.id===id);
   const bk=depBack(S.depFrom);
-  if(!d)return topBar('Salida',bk)+'<div class="group"><div class="list"><div class="empty">No encontré esta salida.</div></div></div>';
+  if(!d)return topBar('Salida',bk)+'<div class="group"><div class="list"><div class="empty">'+(S.loadingRange?'Cargando la salida…':'No encontré esta salida.')+'</div></div></div>';
   const st=status(d),c=cost(d),n=netOf(d),miss=missingRole(d),fut=st==='prog',est=d.netSource==='estimado';
   const avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   let h=topBar(d.item,{sub:d.hl||'',back:bk.back,backTo:bk.backTo,backView:bk.backView,backArg:bk.backArg,snav:snavHtml(seqInfo(depSeqIds(S.deps,d,{canc:S.canc,filter:S.filter,today:TODAY,now:NOW,nowKey:nowKey()}),d.id),'Salida'),lede:[d.time,d.boat?esc(d.boat):'',fd(d.date),d.label?esc(d.label):'',d.sg?'<span class="sgp">Santiago</span>':'',avUrl?fhA(avUrl,'#'+d.id,{label:'Abrir la salida '+d.id+' en FareHarbor'}):''].filter(Boolean).join(' · ')});
@@ -2659,10 +2659,22 @@ evrange(){
   if(!d)return h+'<div class="empty">Calculando…</div>';
   if(!d.rows.length)return h+'<div class="group"><div class="list"><div class="empty">Sin salidas ni pagos en este periodo.</div></div></div>';
   const t=d.totals,pend=n=>n>0?`<span style="color:var(--orange)">Pendiente ${fmt(n)}</span>`:n<0?`<span style="color:var(--orange)">Pagado de más ${fmt(-n)}</span>`:'<span style="color:var(--green)">Al corriente</span>';
-  return h+evSumLine(evSummary('range',{ganado:t.ganado,pagado:t.pagado,pendiente:t.pendiente,fmt}),true)+`<div class="group"><div class="list evl">${d.rows.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${esc(x.roles.join(', ')||'Sin rol')} · ${evCount(x.dias,x.salidas)}</div><div class="s">Pagado ${fmt(x.pagado)} · ${pend(x.pendiente)}</div></span><span class="big">${fmt(x.ganado)}</span></div>`).join('')}
+  return h+evSumLine(evSummary('range',{ganado:t.ganado,pagado:t.pagado,pendiente:t.pendiente,fmt}),true)+`<div class="group"><div class="list evl">${d.rows.map(x=>`<button type="button" class="cell" data-person="${esc(x.n)}"><span class="main"><span class="t">${esc(x.n)}</span><div class="s">${esc(x.roles.join(', ')||'Sin rol')} · ${evCount(x.dias,x.salidas)}</div><div class="s">Pagado ${fmt(x.pagado)} · ${pend(x.pendiente)}</div></span><span class="big">${fmt(x.ganado)}</span>${chev}</button>`).join('')}
     <div class="cell"><span class="main"><span class="t"><b>Total</b></span><div class="s">${t.personas} ${t.personas===1?'persona':'personas'} · ${t.salidas} ${t.salidas===1?'salida':'salidas'}</div><div class="s">Pagado ${fmt(t.pagado)} · ${pend(t.pendiente)}</div></span><span class="big">${fmt(t.ganado)}</span></div></div></div>`;
 },
+// ronda 118: detalle de una persona en un periodo libre (los renglones vienen en el mismo reporte)
+personRange(name){
+  const r=S.evp,x=r.data&&r.data.rows.find(y=>y.n===name),lb=evMode(r)==='month'?dbLabel('month',dbYm(r.desde)):dbLabel('range',{a:r.desde,b:r.hasta});
+  const top=topBar(name,{back:'Eventuales',backTo:'ev',lede:lb});
+  if(!x)return top+`<div class="empty">${r.data||r.err?'Sin salidas en este periodo.':'Calculando…'}</div>`;
+  const ln=x.lines||[],pg=x.pagos||[],naj=ln.filter(l=>l.aj).length;
+  return top+`<div class="hero"><div class="n">${fmt(x.ganado)}</div><div class="u">${evCount(x.dias,x.salidas)}${naj?' · '+pl(naj,'ajuste','ajustes'):''}</div></div>
+  <div class="group"><div class="list evp">${ln.map(l=>`<button type="button" class="cell" data-evdep="${esc(l.d)}|${esc(l.av)}" aria-label="Abrir la salida del ${esc(sd(l.d))} a las ${esc(l.h)}"><span class="main"><span class="t">${l.aj?'Ajuste · '+esc(l.aj):wdd(l.d)+' · '+esc(l.h)+' '+esc(l.item)}</span><div class="s">${l.aj?wdd(l.d)+' · '+esc(l.item):'#'+esc(l.av)+' · '+(l.rol?esc(l.rol):WI+'Falta rol')+(l.dur?' · '+num(l.dur)+' h':'')+(l.hx?' · Hora extra '+fmt(l.hx):'')+(l.tr?' · Traslado '+fmt(l.tr):'')}</div></span><span class="v"${l.aj?` style="color:${ajClr(l.tot)}"`:''}>${l.aj?ajMoney(l.tot):fmt(l.tot)}</span>${chev}</button>`).join('')}
+    <div class="cell"><span class="main t"><b>Total</b></span><span class="big">${fmt(x.ganado)}</span></div></div></div>
+  ${pg.length?`<div class="group">${gh('costos','Pagos en este periodo')}<div class="list">${pg.map(p=>`<div class="cell"><span class="main t">Pagado el ${wdd(p.d)}</span><span class="v">${fmt(p.m)}</span></div>`).join('')}</div></div>`:''}`;
+},
 person(name){
+  if(S.evp)return V.personRange(name);
   const ws=S.wk,p=weekPeople(ws).find(x=>x.n===name);
   if(!p)return topBar(name,{back:'Eventuales',backTo:'ev'})+'<div class="empty">Sin salidas.</div>';
   const pg=S.paid[ws+'|'+name];
@@ -4174,7 +4186,7 @@ async function evFetch(){
   render();
   try{const d=await srvC('eventualesReport',ra);if(tk!==r.tk)return;r.data=d}
   catch(e){if(tk!==r.tk)return;if(!hadC)r.err=errMsg(e)}
-  if(S.evp===r&&tab==='ev'&&!stackView)softRender()
+  if(S.evp===r&&tab==='ev'&&(!stackView||stackView.name==='person'))softRender()
 }
 // ===== Mantenimiento (ronda 85) =====
 function mntEnter(){S.mnt=S.mnt||{data:null,err:'',tk:0,open:false};mntFetch()}
@@ -5736,7 +5748,7 @@ document.addEventListener('click',e=>{
   const rbo=on('[data-rbo]');if(rbo){const a=rbo.dataset.rbo.split('|');openRb(a[0],Number(a[1]));return}
   const ajn=on('[data-ajnew]');if(ajn){const a=ajn.dataset.ajnew.split('|');openAj(a[0],a[1],a[2]||'',a[3]==='nota');return}
   const exd=on('[data-extdep]');if(exd){S.depFrom='evx';stackView={name:'dep',arg:exd.dataset.extdep};render();goTop();return}
-  const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};render();goTop();return}
+  const evd=on('[data-evdep]');if(evd){const a=evd.dataset.evdep.split('|');S.depFrom='ev|'+(stackView&&stackView.arg||'');stackView={name:'dep',arg:a[1]};const p=(a[0]<S.win.from||a[0]>S.win.to)?ensureRange(a[0],a[0]):null;render();goTop();if(p)p.then(softRender);return}
   const cnc=on('[data-conc]');if(cnc){const a=cnc.dataset.conc.split('|');openConc(a[0],a.slice(1).join('|'));return}
   const shr=on('[data-share]');if(shr){shareSlip(shr.dataset.share);return}
   const cis=on('[data-cisheet]');if(cis){openCiSheet(cis.dataset.cisheet);return}

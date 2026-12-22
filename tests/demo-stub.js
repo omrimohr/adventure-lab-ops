@@ -274,12 +274,12 @@ const usersOut=()=>D.users.map(u=>({nombre:u.nombre,rol:u.rol,activo:u.activo,pu
 })();
 function evReport(desde,hasta){
   if(hasta<desde){const t=desde;desde=hasta;hasta=t}
-  const R=n=>Math.round(n*100)/100,by={},get=n=>by[n]||(by[n]={n:n,roles:{},dates:{},av:{},ganado:0,pagado:0});
+  const R=n=>Math.round(n*100)/100,by={},get=n=>by[n]||(by[n]={n:n,roles:{},dates:{},av:{},ganado:0,pagado:0,lines:[],pagos:[]});
   const rows=D.evHist.slice();
-  D.deps.forEach(dep=>{if(dep.date>addDays(0))return;dep.crew.forEach(c=>{if(c.ext||!c.pay.tot)return;rows.push({d:dep.date,av:dep.id,n:c.n,r:c.r,tot:c.pay.tot})});(dep.aj||[]).forEach(a=>{if(a.tipo==='pago')rows.push({d:dep.date,av:dep.id,n:a.persona,r:'',tot:a.monto,adj:true})})});
-  rows.forEach(e=>{if(e.d<desde||e.d>hasta)return;const o=get(e.n);if(!e.adj){o.dates[e.d]=1;o.av[e.av]=1;if(e.r)o.roles[e.r]=1}o.ganado+=e.tot});
-  D.pagos.forEach(p=>{if(p.d<desde||p.d>hasta)return;get(p.n).pagado+=p.m});
-  const out=Object.keys(by).map(n=>{const o=by[n];return {n:n,roles:Object.keys(o.roles),dias:Object.keys(o.dates).length,salidas:Object.keys(o.av).length,ganado:R(o.ganado),pagado:R(o.pagado),pendiente:R(o.ganado-o.pagado)}}).sort((a,b)=>b.ganado-a.ganado||a.n.localeCompare(b.n));
+  D.deps.forEach(dep=>{if(dep.date>addDays(0))return;dep.crew.forEach(c=>{if(c.ext||!c.pay.tot)return;rows.push({d:dep.date,av:dep.id,n:c.n,r:c.r,tot:c.pay.tot,h:dep.time,item:dep.item})});(dep.aj||[]).forEach(a=>{if(a.tipo==='pago')rows.push({d:dep.date,av:dep.id,n:a.persona,r:'',tot:a.monto,adj:true,h:dep.time,item:dep.item,aj:a.concepto})})});
+  rows.forEach(e=>{if(e.d<desde||e.d>hasta)return;const o=get(e.n);if(!e.adj){o.dates[e.d]=1;o.av[e.av]=1;if(e.r)o.roles[e.r]=1}o.ganado+=e.tot;o.lines.push({d:e.d,h:e.h||'09:00',item:e.item||'Bacalar Lagoon Boat Tour',av:e.av,rol:e.adj?'':e.r,dur:0,hx:0,tr:0,tot:e.tot,aj:e.adj?e.aj:''})});
+  D.pagos.forEach(p=>{if(p.d<desde||p.d>hasta)return;const o=get(p.n);o.pagado+=p.m;o.pagos.push({d:p.d,m:p.m})});
+  const out=Object.keys(by).map(n=>{const o=by[n];return {n:n,roles:Object.keys(o.roles),dias:Object.keys(o.dates).length,salidas:Object.keys(o.av).length,ganado:R(o.ganado),pagado:R(o.pagado),pendiente:R(o.ganado-o.pagado),lines:o.lines.sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h)),pagos:o.pagos}}).sort((a,b)=>b.ganado-a.ganado||a.n.localeCompare(b.n));
   const t={personas:out.length,salidas:0,ganado:0,pagado:0,pendiente:0};out.forEach(r=>{t.salidas+=r.salidas;t.ganado+=r.ganado;t.pagado+=r.pagado;t.pendiente+=r.pendiente});
   ['ganado','pagado','pendiente'].forEach(k=>{t[k]=R(t[k])});
   return {ok:true,desde:desde,hasta:hasta,rows:out,totals:t};

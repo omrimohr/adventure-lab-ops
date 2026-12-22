@@ -1751,21 +1751,26 @@ function stockReport(pin, desde, hasta, opts) {
 function eventualesReport_(evRows, pagoRows, desde, hasta) {
   if (hasta < desde) { const t = desde; desde = hasta; hasta = t; }
   const R = n => Math.round(n * 100) / 100, by = {}, order = [];
-  const get = n => { if (!by[n]) { by[n] = { n: n, roles: {}, dates: {}, av: {}, ganado: 0, pagado: 0 }; order.push(n); } return by[n]; };
+  const get = n => { if (!by[n]) { by[n] = { n: n, roles: {}, dates: {}, av: {}, ganado: 0, pagado: 0, lines: [], pagos: [] }; order.push(n); } return by[n]; };
   (evRows || []).forEach(r => {
     const n = String(r[5] === undefined || r[5] === null ? '' : r[5]).trim(), d = ymd_(r[1]);
     if (!n || !d || d < desde || d > hasta) return;
     const o = get(n);
     if (!r[17]) { o.dates[d] = 1; o.av[String(r[4]) || (d + ' ' + String(r[2]))] = 1; if (r[7]) o.roles[String(r[7])] = 1; } // r[17] = manual adjustment: earns money, is not a day/departure worked
     o.ganado += Number(r[14]) || 0;
+    // round 118: detail of the person in the period (same rows as the total), so the app can open it without loading those departures
+    o.lines.push({ d: d, h: hhmmCell_(r[2]), item: String(r[3] || ''), av: String(r[4] === undefined || r[4] === null ? '' : r[4]), rol: r[17] ? '' : String(r[7] || ''), dur: Number(r[9]) || 0,
+      hx: Number(r[13]) || 0, tr: Number(r[18]) || 0, tot: R(Number(r[14]) || 0), aj: r[17] ? (String(r[15] || '').replace(/^Ajuste:\s*/, '') || 'Ajuste') : '' });
   });
   (pagoRows || []).forEach(r => {
     const n = String(r[1] === undefined || r[1] === null ? '' : r[1]).trim(), d = ymd_(r[3]);
     if (!n || !d || d < desde || d > hasta) return;
-    get(n).pagado += Number(r[2]) || 0;
+    const o = get(n);
+    o.pagado += Number(r[2]) || 0; o.pagos.push({ d: d, m: R(Number(r[2]) || 0) });
   });
   const rows = order.map(n => { const o = by[n]; return { n: n, roles: Object.keys(o.roles), dias: Object.keys(o.dates).length, salidas: Object.keys(o.av).length,
-    ganado: R(o.ganado), pagado: R(o.pagado), pendiente: R(o.ganado - o.pagado) }; })
+    ganado: R(o.ganado), pagado: R(o.pagado), pendiente: R(o.ganado - o.pagado),
+    lines: o.lines.sort((a, b) => (a.d + a.h).localeCompare(b.d + b.h)), pagos: o.pagos.sort((a, b) => a.d.localeCompare(b.d)) }; })
     .sort((a, b) => b.ganado - a.ganado || a.n.localeCompare(b.n));
   const tot = { personas: rows.length, salidas: 0, ganado: 0, pagado: 0, pendiente: 0 };
   rows.forEach(r => { tot.salidas += r.salidas; tot.ganado += r.ganado; tot.pagado += r.pagado; tot.pendiente += r.pendiente; });

@@ -24,7 +24,7 @@ test('round 17: eventualesReport_ — días, salidas, ganado, pagado por fecha d
   const evs = [ev('2026-11-01', 'a1', 'Juan', 'Capitán', 450), ev('2026-11-01', 'a2', 'Juan', 'Capitán', 450), ev('2026-11-02', 'a3', 'Juan', 'Capitán', 450),
     ev('2026-11-30', 'a4', 'Luis', 'Marinero', 300), ev('2026-10-31', 'a0', 'Luis', 'Marinero', 300), ev('2026-12-01', 'a5', 'Luis', 'Marinero', 300), ev('2026-11-15', 'a6', 'Ana', 'Guía', 250)];
   const pg = [pago('Juan', 500, '2026-11-02'), pago('Juan', 400, '2026-11-30'), pago('Juan', 999, '2026-12-01'), pago('Pedro', 100, '2026-11-05')];
-  const r = J(E.eventualesReport_(evs, pg, '2026-11-01', '2026-11-30'));
+  const r = J(E.eventualesReport_(evs, pg, '2026-11-01', '2026-11-30')); r.rows.forEach(x => { delete x.lines; delete x.pagos; }); // detail: round 118
   const by = {}; r.rows.forEach(x => { by[x.n] = x; });
   assert.deepStrictEqual(by.Juan, { n: 'Juan', roles: ['Capitán'], dias: 2, salidas: 3, ganado: 1350, pagado: 900, pendiente: 450 });
   assert.strictEqual(by.Luis.salidas, 1, '30 nov in, 31 oct and 1 dic out'); assert.strictEqual(by.Luis.ganado, 300); assert.strictEqual(by.Luis.pendiente, 300);
@@ -70,7 +70,7 @@ test('round 17: UI wiring — week view stays the default; Pagar only in week mo
   assert.ok(/if\(S\.evp\)return V\.evrange\(\)/.test(evFn), 'range mode only when a period is picked');
   assert.ok(evFn.indexOf('evHead()') > 0 && evFn.indexOf('data-person') > 0 && /dbBar\('ev'/.test(html), 'week view still lists people (header moved to evHead in round 18)');
   const rng = /\nevrange\(\)\{[\s\S]*?\n\},\nperson/.exec(html)[0];
-  assert.ok(rng.indexOf('data-pay') < 0 && rng.indexOf('data-person') < 0, 'no pay buttons in a period view');
+  assert.ok(rng.indexOf('data-pay') < 0 && rng.indexOf('data-person') > 0, 'no pay buttons in a period view; people open (round 118)');
   assert.ok(/dsOpen\(/.test(html) && /srvC\('eventualesReport'/.test(html) && /dbPick\(/.test(html) && /function evApply/.test(html));
   assert.ok(/S\.sr=null;/.test(html), 'stock report state untouched');
 });
