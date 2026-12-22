@@ -867,3 +867,7 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Date-range / month mode: each person row is now a button (`data-person`) → `V.personRange(name)` (used by `V.person` while `S.evp` is set): total, one row per departure / adjustment (tap → departure detail, ‹ returns to the person and the same dates) and "Pagos en este periodo". No "Marcar pagado" there (only in pay-week mode).
 - `eventualesReport_` rows carry `lines` [{d, h, item, av, rol, dur, hx, tr, tot, aj}] (same Eventuales rows as Ganado, so they add up to it) and `pagos` [{d, m}]. A departure outside the loaded window is fetched with `ensureRange` when tapped ("Cargando la salida…").
 - `APP_VER` = 'v111', CACHE `al-ops-v111`. Tests: `tests/round118.test.js` (round 17 expectations updated).
+
+## Round 119 (22 Dec 2026): prueba de lectura de reviews (una sola vez)
+- Goal (owner): collect all reviews daily with a dashboard + the crew bonus. First: which OTA pages can our own server read? `apps-script/reviews.gs` › `reviewsPrueba20261222_` (from `rebuildPrep_`, guard `MIG_R119_RV` set BEFORE reading: never repeats) reads 7 public pages (GetYourGuide, Civitatis, BoatBooker, Viator), respecting robots.txt, plain identity, no retries. Result in tab `Reviews prueba` + HTML in Drive folder "Adventure Lab Ops – Reviews prueba". Nothing in the app uses it; delete after the decision. No way around a block is ever built (no disguise, no CAPTCHA solving).
+- Tests: `tests/round119.test.js`. No `docs/` change.
