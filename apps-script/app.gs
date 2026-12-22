@@ -1249,7 +1249,8 @@ function getData(pin, desde, hasta, opts) {
     nowMs: Date.now(), today: today, hhmm: now, dow: new Date(today + 'T00:00:00Z').getUTCDay(), lastRawMs: sh.lastRawMs,
     salidas: sh.salSlim, control: sh.ctrlSlim, pendMs: sh.pendMs, erroresHoy: sh.fh.errores, alertaComercial: sh.cfg.alerta_reporte_comercial
   });
-  const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); // round 43: the automatic rebuild stopped (admin only: rol 'admin')
+  const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); if (typeof fhmAvisosConteo_ === 'function') fhmAvisosConteo_(sist.FHM_CONTEO, today).forEach(a => saludAll.push(a)); // round 128: bookings that never reached us
+  // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
   // round 99: estimate variations (sh.estAv) are no longer notifications (owner: clutter); they stay in Más › Estimados (orange Δ) and the weekly report's Variaciones
   const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision

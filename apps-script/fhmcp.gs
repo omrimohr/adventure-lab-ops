@@ -3,7 +3,7 @@
 // The access key (Bearer Token, created by the owner on FareHarbor's setup page) lives in Script Property FH_MCP_KEY; it is
 // never returned to the app, written to a sheet or put in an error text.
 const FHM_URL_ = 'https://mcp.fareharbor.com/mcp';
-const FHM_TOOLS_ = { query_manifest_insights: 1, query_bookings_get: 1, list_availability_crew: 1, get_availability_crew_assignment: 1 };
+const FHM_TOOLS_ = { query_manifest_insights: 1, query_bookings_get: 1, list_availability_crew: 1, get_availability_crew_assignment: 1, query_daily_booking: 1 };
 const FHM_TAB_ = 'Prueba conexión FH', FHM_HEADERS_ = ['Fecha', 'Paso', 'Resultado', 'Detalle', 'ms'];
 
 /** Pure: the JSON-RPC message with this id from a plain JSON or an event-stream (SSE) body; null when there is none. */
@@ -157,6 +157,40 @@ function fhmLeer_(ss, fecha, soloAv) {
   ovs.forEach(o => { o.crew = crew[o.av] ? fhCrewConv_({ crew_members: crew[o.av] }) : null; });
   return ovs;
 }
+/** Pure (round 128): FareHarbor's active bookings per day vs ours (Reservas 'booked') → [[date, fh, app]] of the days that differ. */
+function fhmComparar_(rows, resRows, desde, hasta) {
+  const fh = {}, app = {}, out = [];
+  rows.forEach(r => { fh[String(r.availability_start_date)] = Number(r.booking_count) || 0; });
+  resRows.forEach(r => { if (String(r[2]) === 'booked') { const d = ymd_(r[9]); app[d] = (app[d] || 0) + 1; } });
+  for (let d = desde; d <= hasta; d = addDays_(d, 1)) if ((fh[d] || 0) !== (app[d] || 0)) out.push([d, fh[d] || 0, app[d] || 0]);
+  return out;
+}
+/** Pure: warnings (admin) of the last comparison, only for days that still matter (yesterday on). */
+function fhmAvisosConteo_(prop, today) {
+  let o = null; try { o = JSON.parse(prop || 'null'); } catch (e) {}
+  return ((o && o.dif) || []).filter(x => x[0] >= addDays_(today, -1)).map(x => {
+    const n = x[1] - x[2], k = Math.abs(n), f = Number(x[0].slice(8, 10)) + ' ' + EST_MESES_[Number(x[0].slice(5, 7)) - 1];
+    return { nivel: 'warn', tipo: 'recalculo', rol: 'admin', texto: (n > 0 ? (k === 1 ? 'Falta 1 reserva' : 'Faltan ' + k + ' reservas') + ' en la app: ' : (k === 1 ? 'Hay 1 reserva' : 'Hay ' + k + ' reservas') + ' de más en la app: ') + f + ' (FareHarbor ' + x[1] + ' · app ' + x[2] + ')' };
+  });
+}
+/** Round 128: with the last reading of the day (22 h) and the first one (07 h): did every booking of yesterday … +7 days reach us? */
+function fhmConteo_(ss, nowMs) {
+  const p = PropertiesService.getScriptProperties();
+  if (!fhmOn_()) return { omitido: true };
+  if (p.getProperty('REBUILD_PENDING') === '1') return { omitido: true }; // webhooks still waiting in Raw: the numbers would not be fair
+  const hoy = fmtDate_(new Date(nowMs), 'yyyy-MM-dd'), desde = addDays_(hoy, -1), hasta = addDays_(hoy, 7), con = fhmAbrir_();
+  let dif = null;
+  for (let v = 0; v < 2; v++) { // a booking made in this very moment: look twice before warning
+    if (v) Utilities.sleep(20000);
+    let rows = null;
+    const e = fhmMuchos_(con, [['query_daily_booking', { start_date: desde, end_date: hasta, cancelled_status: ['uncancelled'] }]], (i, d) => { if (!Array.isArray(d.rows)) throw new Error('conteo sin datos'); rows = d.rows; });
+    if (e) throw new Error(e);
+    dif = fhmComparar_(rows, readTab_(ss, 'Reservas', RES_HEADERS), desde, hasta);
+    if (!dif.length) break;
+  }
+  p.setProperty('FHM_CONTEO', JSON.stringify({ at: new Date(nowMs).toISOString(), desde: desde, hasta: hasta, dif: dif }));
+  return { ok: true, dif: dif };
+}
 function fhmOn_() { try { return !!PropertiesService.getScriptProperties().getProperty('FH_MCP_KEY'); } catch (e) { return false; } }
 /** Which connection the last reading used, for Más and the tab Sistema (never the key). */
 function fhmAnota_(o) { try { PropertiesService.getScriptProperties().setProperty('FHM_ULT', JSON.stringify(Object.assign({ at: new Date().toISOString() }, o))); } catch (e) {} }
@@ -234,4 +268,4 @@ function fhmProbar(pin, token, clave) {
   return { ok: true, key: !!p.getProperty('FH_MCP_KEY'), pasos: pasos };
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmConv_, fhmPedir_, fhmLeer_, fhmMuchos_, fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmComparar_, fhmAvisosConteo_, fhmConteo_, fhmConv_, fhmPedir_, fhmLeer_, fhmMuchos_, fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });

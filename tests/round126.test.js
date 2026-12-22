@@ -18,7 +18,7 @@ test('round126: check-in, boats and fields by FareHarbor pk (repeats are only a 
   assert.deepStrictEqual(b,{pk:'5',n:2,ci:1,ns:1,res:{309960:['El Cormoran',2]},campos:[['2036403','Barco','Flaca']]});
 });
 test('round126: only the reading tools can be called',()=>{
-  const {ex}=loadNew(); assert.deepStrictEqual(Object.keys(ex.FHM_TOOLS_).sort(),['get_availability_crew_assignment','list_availability_crew','query_bookings_get','query_manifest_insights']);
+  const {ex}=loadNew(); assert.deepStrictEqual(Object.keys(ex.FHM_TOOLS_).sort(),['get_availability_crew_assignment','list_availability_crew','query_bookings_get','query_daily_booking','query_manifest_insights']);
   assert.throws(()=>ex.fhmCall_(1,'cancel_booking',{}),/no permitida/);
   const s=rd('apps-script/fhmcp.gs'); assert.ok(!/logError_|cfgLog_/.test(s)); assert.ok(/fhmProbar: 1/.test(rd('apps-script/app.gs')));
 });

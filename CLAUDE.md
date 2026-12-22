@@ -916,3 +916,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Trap:** `list_availability_crew` fills role / user only the FIRST time each appears; repeats come as null. Those members are read one by one with `get_availability_crew_assignment`.
 - Open: watch the whole-day readings (rate limit unknown; `FHM_ULT.dia` true). After ~3 good days remove FH lector and its stored password.
 - `APP_VER` = 'v117', CACHE `al-ops-v117`. Tests: `tests/round127.test.js`.
+
+## Round 128 (22 Dec 2026): ¿llegaron todas las reservas?
+- With the 22 h and 07 h readings `fhmConteo_` asks FareHarbor (`query_daily_booking`, ONE read) for the active bookings per day from yesterday to +7 days and compares with Reservas 'booked' (OPS bookings count on both sides; checked by hand 20–29 Dec: 10 of 10 days equal). A difference is looked at twice (20 s apart); skipped while REBUILD_PENDING. Result in Script Property / tab Sistema `FHM_CONTEO`; admin bell "Falta 1 reserva en la app: 23 dic (FareHarbor 8 · app 7)" → Conexión FareHarbor; the next check clears it.
+- Server only. Tests: `tests/round128.test.js`.
+- **Net revenue from the connection (checked, NOT built).** `query_bookings_get` → `net_charter_revenue` (cents) + `receipt.processing_fee` = our Ingreso neto (Comercial report + fee) in 7 of 8 bookings of different kinds; #392357763 Mexikoo differs (FareHarbor 1,206.40, report 1,113.60; its computed invoice is 1,113.60). It INCLUDES IVA (#393258235 Mia, #397916451 Aviomar), which answers the Round 103 IVA question for invoice / net. `query_daily_booking` also gives net, tax, fees and affiliate invoices per day.

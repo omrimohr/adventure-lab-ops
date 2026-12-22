@@ -320,6 +320,8 @@ function fhLecturaProgramada() {
   try {
     const r = fhRefrescarFecha_(ss, fmtDate_(new Date(now), 'yyyy-MM-dd'));
     SpreadsheetApp.flush();
+    const h = new Date(now - 5 * 3600000).getUTCHours(); // round 128
+    if ((h === 22 || h === 7) && typeof fhmConteo_ === 'function') { try { fhmConteo_(ss, now); } catch (e) { logError_(ss, 'fhmConteo_', esErrorTemporal_(e) ? ERROR_TEMPORAL_TXT + ': ' + String(e.message || e) : e, ''); SpreadsheetApp.flush(); } }
     return r;
   } catch (e) {
     try { logError_(ss, 'fhLecturaProgramada', esErrorTemporal_(e) ? ERROR_TEMPORAL_TXT + ': ' + String(e.message || e) : e, ''); SpreadsheetApp.flush(); } catch (e2) {}
