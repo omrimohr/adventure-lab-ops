@@ -130,12 +130,13 @@ function fhmMuchos_(con, calls, fn) {
   return faltan.length ? err : '';
 }
 /** Round 127: overlays (with crew) of a day or one departure through the official connection. Throws when anything is missing. */
-function fhmLeer_(ss, fecha, soloAv) {
+function fhmLeer_(ss, fecha, soloAv, netos) {
   const ped = fhmPedir_(readTab_(ss, 'Reservas', RES_HEADERS), fecha, soloAv);
   if (!ped.length) return [];
   const con = fhmAbrir_(), ovs = [];
   const e1 = fhmMuchos_(con, ped.map(x => ['query_bookings_get', { booking_id: x.pk }]), (i, d) => {
     if (!d.booking || String(d.booking.pk) !== ped[i].pk) throw new Error('reserva sin datos');
+    if (netos) netos.push(fhmNeto_(d.booking));
     if (!d.booking.is_cancelled) ovs.push(fhmConv_(d.booking));
   });
   if (e1) throw new Error(e1);
@@ -156,6 +157,84 @@ function fhmLeer_(ss, fecha, soloAv) {
   if (e3) throw new Error(e3);
   ovs.forEach(o => { o.crew = crew[o.av] ? fhCrewConv_({ crew_members: crew[o.av] }) : null; });
   return ovs;
+}
+// ---------- round 129: the real Ingreso neto from FareHarbor (replaces Comercial's report) ----------
+const FHM_NETO_DIAS_ = 30, FHM_NETO_MAX_ = 60, FHM_NETO_INI_ = '2026-11-01';
+/** Pure: one full booking → {pk, net, fee} (MXN, net after the fee, IVA included as FareHarbor gives it); net null = nothing to use yet (unpaid direct booking: FareHarbor says 0). */
+function fhmNeto_(b) {
+  const n = v => Number(String(v === undefined || v === null ? '' : v).replace(/,/g, '')) || 0, rc = b.receipt || {}, net = b.net_charter_revenue;
+  const hay = typeof net === 'number' && isFinite(net) && (net !== 0 || n(rc.gross) > 0);
+  return { pk: String(b.pk), net: hay ? Math.round(net) / 100 : null, fee: Math.abs(n(rc.processing_fee)) };
+}
+/** Appends to Ingresos the real numbers that are new or changed. rv = Reservas rows, idx = {pk: i}. → pks written */
+function fhmNetoGuardar_(ss, netos, rv, idx, nowMs) {
+  const sh = sheet_(ss, 'Ingresos', ING_HEADERS), ing = loadIngresos_(ss), rows = [];
+  netos.forEach(x => {
+    const r = rv[idx[x.pk]];
+    if (x.net === null || !r || r[13] || r[RES_SG] === 'sí') return; // bitácora and Santiago are never income
+    if (r[3] !== 'sí' && !(String(r[2]) === 'cancelled' && Number(r[RES_KEPT]) > 0)) return;
+    const k = montosKey_(montosDeFila_(r));
+    if (ing[x.pk] === x.net && Number(ing['fee:' + x.pk] || 0) === x.fee && ing['k:' + x.pk] === k) return;
+    rows.push([Number(x.pk), x.net, r[9], 'FareHarbor', new Date(nowMs), '', x.fee, k]);
+  });
+  if (rows.length) { ingHeaders_(sh); sh.getRange(sh.getLastRow() + 1, 1, rows.length, ING_HEADERS.length).setValues(rows); }
+  return rows.map(r => String(r[0]));
+}
+/** Pure: day list of FareHarbor's daily report → {date: signature of its money} */
+function fhmFirmas_(rows) {
+  const o = {}; rows.forEach(r => { o[String(r.availability_start_date)] = [r.booking_count, r.net_transaction_after_affiliate_invoices, r.processing_fee_amount, r.total_tax].map(x => String(x === undefined ? '' : x).replace(/[,.]/g, '')).join('/'); }); return o;
+}
+/**
+ * Pure: which past days to read now. A day is read when FareHarbor's totals for it changed since the last time (late payment, refund,
+ * price), and once for every older day that still has estimates. Newest first; whole days, up to max bookings (at least one day).
+ * → [{fecha, pks}]
+ */
+function fhmDiasNeto_(resRows, firmas, prev, desde, ayer, max) {
+  const by = {}, est = {};
+  resRows.forEach(r => {
+    const d = ymd_(r[9]); if (d < FHM_NETO_INI_ || d > ayer || r[13] || r[RES_SG] === 'sí') return;
+    const act = String(r[2]) === 'booked', canc = String(r[2]) === 'cancelled' && Number(r[RES_KEPT]) > 0;
+    if (!act && !canc) return;
+    (by[d] = by[d] || []).push(String(r[0]));
+    if (r[31] === 'estimado' || r[RES_CSRC] === 'estimado') est[d] = 1;
+  });
+  const dias = prev.dias || {}, out = []; let n = 0;
+  Object.keys(by).filter(d => d >= desde ? firmas[d] !== undefined && dias[d] !== firmas[d] : !prev.viejos && est[d] && dias[d] === undefined).sort().reverse().some(d => {
+    if (n && n + by[d].length > max) return true;
+    n += by[d].length; out.push({ fecha: d, pks: by[d] }); return n >= max;
+  });
+  return out;
+}
+/** After each scheduled reading (outside the script lock; only the writing takes it). → {ok, dias, reservas, cambios} */
+function fhmNetoPasada_(ss, nowMs) {
+  const p = PropertiesService.getScriptProperties();
+  if (!fhmOn_() || p.getProperty('REBUILD_PENDING') === '1') return { omitido: true };
+  let prev = {}; try { prev = JSON.parse(p.getProperty('FHM_NETO') || '{}') || {}; } catch (e) {}
+  const ayer = addDays_(fmtDate_(new Date(nowMs), 'yyyy-MM-dd'), -1), desde = addDays_(ayer, 1 - FHM_NETO_DIAS_), con = fhmAbrir_();
+  let firmas = null;
+  const e1 = fhmMuchos_(con, [['query_daily_booking', { start_date: desde, end_date: ayer, cancelled_status: ['uncancelled', 'unrefunded'] }]], (i, d) => { if (!Array.isArray(d.rows)) throw new Error('totales sin datos'); firmas = fhmFirmas_(d.rows); });
+  if (e1) throw new Error(e1);
+  const leer = fhmDiasNeto_(readTab_(ss, 'Reservas', RES_HEADERS), firmas, prev, desde, ayer, FHM_NETO_MAX_), netos = [];
+  const pks = leer.reduce((a, d) => a.concat(d.pks), []);
+  const e2 = pks.length ? fhmMuchos_(con, pks.map(pk => ['query_bookings_get', { booking_id: pk }]), (i, d) => { if (!d.booking || String(d.booking.pk) !== pks[i]) throw new Error('reserva sin datos'); netos.push(fhmNeto_(d.booking)); }) : '';
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ocupado: true }; // nothing marked as done: the next reading does it
+  try {
+    let cambios = [];
+    if (netos.length) {
+      const res = sheet_(ss, 'Reservas', RES_HEADERS), rv = res.getRange(2, 1, res.getLastRow() - 1, RES_HEADERS.length).getValues(), idx = {};
+      rv.forEach((r, i) => { idx[String(r[0])] = i; });
+      cambios = fhmNetoGuardar_(ss, netos, rv, idx, nowMs);
+      if (cambios.length) { ingresosAplicar_(ss, cambios, rv, idx); bumpDataVer_(); }
+    }
+    const ok = {}; netos.forEach(x => { ok[x.pk] = 1; });
+    const dias = {}; Object.keys(prev.dias || {}).forEach(d => { if (d >= desde || !prev.viejos) dias[d] = prev.dias[d]; });
+    leer.forEach(d => { if (d.pks.every(pk => ok[pk])) dias[d.fecha] = firmas[d.fecha] || '-'; });
+    const viejos = !!prev.viejos || (!e2 && !leer.some(d => d.fecha < desde) && leer.reduce((a, d) => a + d.pks.length, 0) < FHM_NETO_MAX_ && !fhmDiasNeto_(readTab_(ss, 'Reservas', RES_HEADERS), {}, { dias: dias }, desde, ayer, 1).length);
+    p.setProperty('FHM_NETO', JSON.stringify({ at: new Date(nowMs).toISOString(), leidas: netos.length, cambios: cambios.length, err: e2 || '', viejos: viejos, dias: dias }));
+    if (e2) throw new Error(e2);
+    return { ok: true, dias: leer.length, reservas: netos.length, cambios: cambios.length };
+  } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
 }
 /** Pure (round 128): FareHarbor's active bookings per day vs ours (Reservas 'booked') → [[date, fh, app]] of the days that differ. */
 function fhmComparar_(rows, resRows, desde, hasta) {
@@ -268,4 +347,4 @@ function fhmProbar(pin, token, clave) {
   return { ok: true, key: !!p.getProperty('FH_MCP_KEY'), pasos: pasos };
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmComparar_, fhmAvisosConteo_, fhmConteo_, fhmConv_, fhmPedir_, fhmLeer_, fhmMuchos_, fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmNeto_, fhmNetoGuardar_, fhmFirmas_, fhmDiasNeto_, fhmNetoPasada_, fhmComparar_, fhmAvisosConteo_, fhmConteo_, fhmConv_, fhmPedir_, fhmLeer_, fhmMuchos_, fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });

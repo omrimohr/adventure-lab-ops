@@ -849,7 +849,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v117';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v118';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1254,7 +1254,7 @@ function moneyRows(b){
   if(k(b.refund)&&Number(b.refund)>0)R.push({l:'Reembolsado',v:fmt(b.refund)});
   if(k(b.saldo)&&Math.abs(Number(b.saldo))>=0.005)R.push({l:'Saldo',v:fmt(b.saldo),cls:'warn'});
   if(k(b.fee))R.push({l:'Comisión procesamiento',v:fmt(b.fee)});
-  if(k(b.net))R.push({l:'Neto',v:fmt(b.net)+' <span class="est">'+(b.est?'est.':'reporte')+'</span>',cls:'pos'});
+  if(k(b.net))R.push({l:'Neto',v:fmt(b.net)+' <span class="est">'+(b.est?'est.':'real')+(b.iva>0?' · sin IVA':'')+'</span>',cls:'pos'});
   return R;
 }
 // Caché local de getData (stale-while-revalidate): una clave por usuario (hash del PIN) y rango
@@ -3057,7 +3057,7 @@ fh(){
   ${recalcBlock()}
   <div class="group"><div class="ghead">Últimos eventos</div><div class="list">${(f.eventos||[]).map(e=>`<div class="cell"><span class="main"><span class="t">${esc(e.t)}</span><div class="s">${esc(e.s.replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g,fdt))}</div></span><span class="v" style="white-space:normal;text-align:right">${esc(fdt(e.at))}</span></div>`).join('')||'<div class="empty">Sin eventos.</div>'}</div></div>
   <div class="group"><div class="ghead">Control de días</div><div class="list">${ctl.map(c=>`<div class="cell ${/⚠/.test(c.estado)?'w-orange':''}"><span class="main"><span class="t">${sd(c.d)}</span><div class="s">${c.res} reservas · ${c.sal} salidas</div></span><span class="v" style="white-space:normal;text-align:right;max-width:55%">${esc(c.estado)}</span></div>`).join('')||'<div class="empty">Sin datos.</div>'}</div>
-  <div class="gfoot">El ingreso exacto llega con el reporte diario de Comercial.</div></div>`;
+  <div class="gfoot">El ingreso real llega de FareHarbor con las lecturas del día (sin IVA y con la comisión de la tarjeta sumada). «est.» = todavía estimado.</div></div>`;
 },
 feedback(){
   const adm=S.role==='admin',all=S.feedback||[],fk=S.fbf||'nuevo',l=adm?fbFilter(all,fk):all;

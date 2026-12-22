@@ -71,17 +71,17 @@ test('end to end: webhook fills the money columns; report fee lands in Reservas 
   const out = e.G.ex.importReport_(e.ss, '#,Net Revenue Collected,Processing Fees\n8001,800.64,33.60', 'a.csv');
   assert.strictEqual(out.ok, true);
   r = e.rows('Reservas').find(x => x[0] === 8001);
-  assert.strictEqual(r[col('Comisión procesamiento (MXN)')], 33.6); assert.strictEqual(r[col('Ingreso neto (MXN)')], 834.24, 'neto = Net Revenue Collected + fee');
+  assert.strictEqual(r[col('Comisión procesamiento (MXN)')], 33.6); assert.strictEqual(r[col('Ingreso neto (MXN)')], 719.17, 'neto = (Net Revenue Collected + fee) without its IVA (round 129)');
   const ing = e.rows('Ingresos'); assert.strictEqual(ing[0][6], 33.6);
   assert.strictEqual(e.ss.getSheetByName('Ingresos')._d.rows[0][6], 'Comisión procesamiento');
   e.G.ex.rebuildAll();
   r = e.rows('Reservas').find(x => x[0] === 8001);
   assert.strictEqual(r[col('Comisión procesamiento (MXN)')], 33.6, 'fee read back from Ingresos on a full rebuild');
-  assert.strictEqual(r[col('Ingreso neto (MXN)')], 834.24);
+  assert.strictEqual(r[col('Ingreso neto (MXN)')], 719.17);
   const out2 = e.G.ex.importReport_(e.ss, '#,Net Revenue Collected\n8001,801', 'b.csv');
   assert.strictEqual(out2.ok, true);
   r = e.rows('Reservas').find(x => x[0] === 8001);
-  assert.strictEqual(r[col('Ingreso neto (MXN)')], 834.6); assert.strictEqual(r[col('Comisión procesamiento (MXN)')], 33.6, 'no fee column in the new report: previous fee stays');
+  assert.strictEqual(Math.round(r[col('Ingreso neto (MXN)')]), 719); assert.strictEqual(r[col('Comisión procesamiento (MXN)')], 33.6, 'no fee column in the new report: previous fee stays');
   assert.notStrictEqual(net0, 801);
 });
 
@@ -105,7 +105,7 @@ test('UI moneyRows: full booking — Subtotal · Descuento · Cargo · IVA · To
   assert.deepStrictEqual(txt(U.moneyRows(b)), [
     ['Subtotal', '$724.14', '', false], ['Descuento · Promo Last minute (TheYak10)', '−$85', '', false], ['Cargo · Card processing fee (4%)', '$33.6', '', false],
     ['IVA', '$115.86', '', false], ['Total', '$840', '', true], ['Invoice amount', '$840', '', false], ['Pagado · tarjeta / afiliado', '$583', '', false],
-    ['Reembolsado', '$100', '', false], ['Saldo', '$257', 'warn', false], ['Comisión procesamiento', '$33.6', '', false], ['Neto', '$800.64 reporte', 'pos', false]]);
+    ['Reembolsado', '$100', '', false], ['Saldo', '$257', 'warn', false], ['Comisión procesamiento', '$33.6', '', false], ['Neto', '$800.64 real · sin IVA', 'pos', false]]);
   assert.ok(U.moneyRows(Object.assign({}, b, { est: true })).pop().v.indexOf('est.') > 0);
 });
 test('UI moneyRows: short-form / unknown values — "—" only for Subtotal and IVA; saldo 0, no refund, unknown fee hidden', () => {

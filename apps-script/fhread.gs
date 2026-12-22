@@ -212,10 +212,10 @@ function fhLectorLeer_(io, fecha, soloAv) {
 function fhRefrescarFecha_(ss, fecha, io, soloAv) {
   io = io || {};
   // round 127: FareHarbor's official connection first; FH lector when it fails (or has no key)
-  let ovs = null;
+  let ovs = null; const netos = [];
   if (!io.call && typeof fhmOn_ === 'function' && fhmOn_()) {
     const t0 = Date.now();
-    try { ovs = fhmLeer_(ss, fecha, soloAv); fhmAnota_({ via: 'oficial', n: ovs.length, dia: !soloAv, ms: Date.now() - t0 }); }
+    try { ovs = fhmLeer_(ss, fecha, soloAv, netos); fhmAnota_({ via: 'oficial', n: ovs.length, dia: !soloAv, ms: Date.now() - t0 }); }
     catch (e) {
       const m = String(e.message || e).slice(0, 200), otra = fhLectorOn_();
       fhmAnota_({ via: otra ? 'respaldo' : 'ninguna', dia: !soloAv, ms: Date.now() - t0, err: m });
@@ -233,6 +233,8 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
     const M = loadMapeos_(ss), tours = loadTours_(ss), raw = sheet_(ss, 'Raw', RAW_HEADERS), byPk = {};
     ovs.forEach(o => { byPk[o.pk] = o; });
     const rows = res.getRange(2, 1, last - 1, RES_HEADERS.length).getValues();
+    if (netos.length && ovs.length) { const idx = {}; rows.forEach((r, i) => { idx[String(r[0])] = i; }); try { fhmNetoGuardar_(ss, netos, rows, idx, leido.getTime()); } catch (e) { logError_(ss, 'fhmNetoGuardar_', e, ''); } } // round 129: the same reading brings the real net
+    const ing = loadIngresos_(ss);
     rows.forEach((r, i) => {
       const o = byPk[String(r[0])];
       if (!o || !r[29]) return;
@@ -242,18 +244,19 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
       if (!b) return;
       const ops = opsType_(b, M);
       fhApply_(b, o, leido.getTime(), 0, fhNombres_(M));
-      const nuevo = r.slice();
+      const nuevo = r.slice(), inc = incomeCells_(b, String(r[2]), ops, ing, M); nuevo[30] = inc[0]; nuevo[31] = inc[1];
+      if (!ops && ing['fee:' + r[0]] !== undefined) nuevo[RES_FEE_COL - 1] = ing['fee:' + r[0]];
       if (!ops) { const k = checkinSummary_(b, M); nuevo[33] = checkinText_(k.in, k.n); nuevo[34] = k.n ? k.ns : ''; nuevo[35] = k.det;
         // round 123: what the guest fields decide (people of a private tour, transport…)
         const p = bookingPax_(b, tours[String(r[7])], M); nuevo[14] = p.pax; nuevo[15] = p.unidades; nuevo[28] = p.alerta; nuevo[36] = camposText_(b, M);
         nuevo[RES_TR] = String(r[2]) === 'booked' && transporteMarcado_(b, M) ? 'sí' : ''; }
       nuevo[RES_REC] = bookingResText_(b, ops);
-      if ([14, 15, 28, 33, 34, 35, 36, RES_TR, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
+      if ([14, 15, 28, 30, 31, RES_FEE_COL - 1, 33, 34, 35, 36, RES_TR, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
     });
-    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), tours, loadIngresos_(ss), M);
+    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), tours, ing, M);
     Object.keys(avs).forEach(av => { try { finAvEncolar_(av); } catch (e) {} });
   }
-  try { PropertiesService.getScriptProperties().setProperty('FHL_ULTIMA', leido.toISOString()); } catch (e) {}
+  if (!soloAv) try { PropertiesService.getScriptProperties().setProperty('FHL_ULTIMA', leido.toISOString()); } catch (e) {}
   bumpDataVer_();
   return { ok: true, reservas: ovs.length, cambios: cambios, salidas: Object.keys(avs).length };
 }
@@ -311,7 +314,16 @@ function fhToca_(ms, lastIso) {
 }
 /** Hourly time trigger (installed by migrateFhLectorTrigger_): reads today's manifest at 07, 10, 13, 16, 19, 22 h. */
 function fhLecturaProgramada() {
-  const now = Date.now();
+  const now = Date.now(), r = fhLecturaDia_(now);
+  // round 129: the real net of the past days, outside the lock and only with time left (6 min limit)
+  if (r && (r.ok || r.error) && Date.now() - now < 150000 && typeof fhmNetoPasada_ === 'function' && fhmOn_()) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    try { r.neto = fhmNetoPasada_(ss, now); }
+    catch (e) { try { logError_(ss, 'fhmNetoPasada_', esErrorTemporal_(e) ? ERROR_TEMPORAL_TXT + ': ' + String(e.message || e) : e, ''); SpreadsheetApp.flush(); } catch (e2) {} }
+  }
+  return r;
+}
+function fhLecturaDia_(now) {
   let last = ''; try { last = PropertiesService.getScriptProperties().getProperty('FHL_ULTIMA') || ''; } catch (e) { return { omitido: true }; }
   if (!fhToca_(now, last) || !fhReaderOn_()) return { omitido: true };
   const lock = LockService.getScriptLock();

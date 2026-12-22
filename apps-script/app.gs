@@ -2618,16 +2618,16 @@ function rptDepNums_(d) {
     transporte: k.tr ? Number(k.tr.mxn) || 0 : 0, ajustes: Number(k.aj) || 0 };
   const known = Object.keys(con).reduce((a, x) => a + con[x], 0), tot = Number(k.tot) || 0;
   con.otros = r2_(tot - known); if (Math.abs(con.otros) < 0.01) con.otros = 0;
-  return { bruto: r2_((Number(d.gross) || 0) + (c ? Number(c.kept) || 0 : 0)), neto: r2_(bk.reduce((a, b) => a + (Number(b.net) || 0), 0) + (c ? Number(c.net) || 0 : 0)), costo: r2_(tot),
+  return { bruto: r2_((Number(d.gross) || 0) + (c ? Number(c.kept) || 0 : 0)), neto: r2_(bk.reduce((a, b) => a + (Number(b.net) || 0), 0) + (c ? Number(c.net) || 0 : 0)), iva: r2_(bk.reduce((a, b) => a + (b.sg ? 0 : Number(b.iva) || 0), 0)), costo: r2_(tot),
     pax: canc ? 0 : bk.reduce((a, b) => a + (b.sg ? 0 : Number(b.pax) || 0), 0), tours: !canc && bk.length && !d.sg ? 1 : 0, // round 68: Santiago's guests / Santiago-only departures are not counted
     con: con };
 }
 /** Pure: totals of a list of rptDepNums_ (+ item info) → {tours, pax, bruto, neto, costo, comision %, costoPct, costoPax} (ratios null when the base is 0) */
 function rptAgg_(list) {
-  const o = { tours: 0, pax: 0, bruto: 0, neto: 0, costo: 0 };
-  list.forEach(x => { o.tours += x.tours; o.pax += x.pax; o.bruto += x.bruto; o.neto += x.neto; o.costo += x.costo; });
+  const o = { tours: 0, pax: 0, bruto: 0, neto: 0, costo: 0, iva: 0 };
+  list.forEach(x => { o.iva += Number(x.iva) || 0; o.tours += x.tours; o.pax += x.pax; o.bruto += x.bruto; o.neto += x.neto; o.costo += x.costo; });
   ['bruto', 'neto', 'costo'].forEach(k => { o[k] = r2_(o[k]); });
-  o.comision = o.bruto > 0 ? rptR1_((o.bruto - o.neto) / o.bruto * 100) : null;
+  const bs = o.bruto - o.iva; o.comision = bs > 0 ? rptR1_(Math.max(0, bs - o.neto) / bs * 100) : null; delete o.iva; // round 129: IVA is not a commission
   o.costoPct = o.neto > 0 ? rptR1_(o.costo / o.neto * 100) : null;
   o.costoPax = o.pax > 0 ? r2_(o.costo / o.pax) : null;
   return o;
