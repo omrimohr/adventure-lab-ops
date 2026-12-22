@@ -15,6 +15,8 @@ var READ_PATHS = [
   /^manifest\/v2\/availabilities\/date\/\d{4}-\d{2}-\d{2}\/$/,
   /^availabilities\/\d+\/$/,
   /^bookings\/\d+\/$/,
+  /^bookings\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\/$/, // one booking by uuid (read-only)
+  /^availabilities\/-?\d+\/bookings\/$/, // all bookings of one availability, with custom fields (read-only)
   /^items\/\d+\/$/,
   /^items\/\d+\/availabilities\/-?\d+\/crew-members\/$/ // crew of one availability (read-only list)
 ];
