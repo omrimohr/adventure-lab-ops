@@ -420,6 +420,8 @@ const API={
    let i=p.original?D.conceptos.findIndex(c=>c.t===p.original.tipo&&low(c.n)===low(p.original.concepto)):-1;const same=D.conceptos.findIndex(c=>c.t===p.tipo&&low(c.n)===low(n));if(same>=0&&same!==i){if(i>=0||!p.original)throw new Error('Ya existe ese concepto');i=same}
    const row={n:n,t:p.tipo,m:p.monto===''||p.monto==null?null:Number(p.monto),a:p.activo!==false};if(i>=0)D.conceptos[i]=row;else D.conceptos.push(row);return {ok:true}},
  // ---- Configuración avanzada (round 27): demo code 123456 ----
+ fhmEstado:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,key:false}}, fhmQuitar:(pin,tok)=>({ok:true,key:false}),
+ fhmProbar:(pin,tok)=>({ok:true,key:true,pasos:[{t:'Conexión',ok:true,d:'FareHarbor aceptó la clave',ms:820},{t:'Resumen de hoy',ok:true,d:'50 reservas · 170 personas',ms:1900},{t:'Elegir una salida',ok:true,d:'Shared Sailing Tour · 14:30 · 9 reservas',ms:640},{t:'Tripulación',ok:true,d:'3 asignaciones · 3 con rol · 1 con nota',ms:700},{t:'Reservas de esa salida',ok:true,d:'Leídas 9 de 9',ms:3100},{t:'Check-in',ok:true,d:'14 con check-in · 0 no show · 18 en total (con bitácora)',ms:0},{t:'Barcos',ok:true,d:'Huracán 8 · Barracuda 6',ms:0},{t:'Campos (bitácora y reservas)',ok:true,d:'17 de 17 reconocidos',ms:210}]}),
  fhLectorEstado:(pin,tok)=>{cfgChk(pin,tok);return {ok:true,on:true,url:'https://script.google.com/macros/s/AKfycbxON1zk8paoSOdzak_b98b8Cs_LQCsVCnsL478-vDiM9FgtF4lKtwp3PEAeghCnKYdSpQ/exec',key:true,ultima:''}},
  fhLectorGuardar:(pin,tok,url,key)=>{cfgChk(pin,tok);return {ok:true,on:!!url,prueba:''}},
  cfgAvEstado:(pin)=>{if(!isOwner(pin))throw new Error('No disponible para tu usuario');return {ok:true,set:CFG.set,bloqueado:CFG.lock}},

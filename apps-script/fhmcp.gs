@@ -1,0 +1,161 @@
+// Round 126: TEST of FareHarbor's official AI connection (MCP) from our own server, without Claude. READ ONLY: only the
+// three tools in FHM_TOOLS_ can ever be called. Nothing in the app uses it yet; the result decides whether it replaces FH lector.
+// The access key (Bearer Token, created by the owner on FareHarbor's setup page) lives in Script Property FH_MCP_KEY; it is
+// never returned to the app, written to a sheet or put in an error text.
+const FHM_URL_ = 'https://mcp.fareharbor.com/mcp';
+const FHM_TOOLS_ = { query_manifest_insights: 1, query_bookings_get: 1, list_availability_crew: 1 };
+const FHM_TAB_ = 'Prueba conexión FH', FHM_HEADERS_ = ['Fecha', 'Paso', 'Resultado', 'Detalle', 'ms'];
+
+/** Pure: the JSON-RPC message with this id from a plain JSON or an event-stream (SSE) body; null when there is none. */
+function fhmParse_(body, id) {
+  const t = String(body || ''), pick = o => (Array.isArray(o) ? o : [o]).filter(m => m && m.id === id && (m.result || m.error))[0] || null;
+  try { return pick(JSON.parse(t)); } catch (e) {}
+  const ev = t.replace(/\r/g, '').split('\n\n');
+  for (let i = 0; i < ev.length; i++) {
+    const d = ev[i].split('\n').filter(l => l.indexOf('data:') === 0).map(l => l.slice(5).replace(/^ /, '')).join('\n');
+    if (!d) continue;
+    try { const m = pick(JSON.parse(d)); if (m) return m; } catch (e) {}
+  }
+  return null;
+}
+/** Pure: data of a tools/call result (structured, else the first text block that is JSON; FareHarbor adds notices as extra blocks). */
+function fhmData_(result) {
+  const c = (result && result.content) || [], txt = c.map(x => String((x && x.text) || ''));
+  if (result && result.isError) throw new Error(txt.join(' ').slice(0, 200) || 'error de FareHarbor');
+  for (let i = 0; i < txt.length; i++) { try { const o = JSON.parse(txt[i]); if (o && typeof o === 'object') return o; } catch (e) {} }
+  if (result && result.structuredContent) return result.structuredContent;
+  throw new Error('respuesta sin datos');
+}
+/** Pure: FareHarbor sends each object in full once and later only {cls, uri} → {uri: fullest copy}. */
+function fhmIndex_(o, F) {
+  F = F || {};
+  if (Array.isArray(o)) o.forEach(v => fhmIndex_(v, F));
+  else if (o && typeof o === 'object') {
+    if (o.uri && Object.keys(o).length > Object.keys(F[o.uri] || {}).length) F[o.uri] = o;
+    Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === 'object') fhmIndex_(o[k], F); });
+  }
+  return F;
+}
+/** Pure: what the app needs of one booking: check-in, boats ({pk: [name, n]}) and fields [[field pk, name, shown value]] (no guest data). */
+function fhmBooking_(b) {
+  const F = fhmIndex_(b), full = o => (o && F[o.uri]) || o || {}, out = { pk: String(b.pk), n: 0, ci: 0, ns: 0, res: {}, campos: [] };
+  const campo = v => { const cf = full(full(v.custom_field_instance).custom_field), pk = cf.pk || fhPkUri_(cf.uri); out.campos.push([String(pk || ''), String(cf.name || cf.unicode || ''), String(v.display_value === null || v.display_value === undefined ? '' : v.display_value)]); };
+  (b.custom_field_values || []).forEach(campo);
+  (b.customers || []).forEach(c => {
+    out.n++;
+    const k = c.checkin_status ? String(c.checkin_status.pk || fhPkUri_(c.checkin_status.uri)) : '';
+    if (k === '97162') out.ns++; else if (k) out.ci++;
+    (c.custom_field_values || []).forEach(campo);
+  });
+  const uses = (b.resource_uses || []).concat(b.booking_level_resource_uses || []), seen = {};
+  uses.forEach(x => {
+    const u = full(x), r = full(u.resource || full(u.resource_requirement).resource), pk = String(r.pk || fhPkUri_(r.uri) || ''), id = x.uri || u.uri;
+    if (!pk || (id && seen[id])) return; seen[id] = 1;
+    out.res[pk] = [r.name || r.unicode || '', ((out.res[pk] || [])[1] || 0) + (Number(u.use_count) || 0)];
+  });
+  return out;
+}
+/** Pure: the day's departure with the most bookings (at most max). {av, item, nombre, hora, pks} | null */
+function fhmElegir_(salRows, resRows, fecha, max) {
+  const by = {};
+  resRows.forEach(r => { if (String(r[2]) === 'booked') (by[String(r[6])] = by[String(r[6])] || []).push(String(r[0])); });
+  return salRows.filter(s => ymd_(s[4]) === fecha && by[String(s[0])]).map(s => ({ av: String(s[0]), item: String(s[1]), nombre: String(s[2]), hora: hhmmCell_(s[5]), pks: by[String(s[0])] }))
+    .filter(x => x.pks.length <= max).sort((a, b) => b.pks.length - a.pks.length)[0] || null;
+}
+
+function fhmReq_(key, ses, msg) {
+  const h = { Authorization: 'Bearer ' + key, Accept: 'application/json, text/event-stream' };
+  if (ses.id) h['Mcp-Session-Id'] = ses.id;
+  if (ses.ver) h['MCP-Protocol-Version'] = ses.ver;
+  return { url: FHM_URL_, method: 'post', contentType: 'application/json', headers: h, payload: JSON.stringify(msg), muteHttpExceptions: true, followRedirects: false };
+}
+function fhmErr_(r) {
+  const c = r.getResponseCode();
+  return new Error(c === 401 || c === 403 ? 'FareHarbor no aceptó la clave (' + c + ')' : c === 429 ? 'FareHarbor pide esperar: demasiadas lecturas (429)' : 'FareHarbor no respondió bien (' + c + ')');
+}
+function fhmOut_(r, id) {
+  if (r.getResponseCode() !== 200) throw fhmErr_(r);
+  const m = fhmParse_(r.getContentText(), id);
+  if (!m) throw new Error('respuesta que no se entiende');
+  if (m.error) throw new Error(String(m.error.message || 'error').slice(0, 200));
+  return m.result;
+}
+function fhmCall_(id, name, args) {
+  if (!FHM_TOOLS_[name]) throw new Error('Herramienta no permitida');
+  return { jsonrpc: '2.0', id: id, method: 'tools/call', params: { name: name, arguments: args } };
+}
+
+function fhmEstado(pin, token) { cfgTokenOk_(pin, token); return { ok: true, key: !!PropertiesService.getScriptProperties().getProperty('FH_MCP_KEY') }; }
+function fhmQuitar(pin, token) { cfgTokenOk_(pin, token); PropertiesService.getScriptProperties().deleteProperty('FH_MCP_KEY'); return { ok: true, key: false }; }
+
+/** Runs the whole read-only test. A new key is stored only after FareHarbor accepted it. → {ok, key, pasos: [{t, ok, d, ms}]} */
+function fhmProbar(pin, token, clave) {
+  cfgTokenOk_(pin, token);
+  const p = PropertiesService.getScriptProperties(), nueva = String(clave || '').trim().replace(/^Bearer\s+/i, ''), key = nueva || p.getProperty('FH_MCP_KEY') || '';
+  if (!key) throw new Error('Falta la clave');
+  if (/\s/.test(key) || key.length < 12) throw new Error('Esa clave no parece completa');
+  const pasos = [], ses = {}, ss = ss_(), hoy = fmtDate_(new Date(), 'yyyy-MM-dd');
+  const paso = (t, fn) => {
+    const t0 = Date.now(); let ok = true, d = '';
+    try { d = fn(); } catch (e) { ok = false; d = String(e.message || e).split(key).join('•••'); }
+    pasos.push({ t: t, ok: ok, d: d, ms: Date.now() - t0 }); return ok;
+  };
+  const uno = msg => fhmOut_(UrlFetchApp.fetch(FHM_URL_, fhmReq_(key, ses, msg)), msg.id);
+  let sal = null;
+  const con = paso('Conexión', () => {
+    const r = UrlFetchApp.fetch(FHM_URL_, fhmReq_(key, ses, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'adventure-lab-ops', version: '1' } } }));
+    const o = fhmOut_(r, 1), h = r.getHeaders() || {};
+    Object.keys(h).forEach(k => { if (k.toLowerCase() === 'mcp-session-id') ses.id = String(h[k]); });
+    ses.ver = o.protocolVersion || '';
+    UrlFetchApp.fetch(FHM_URL_, fhmReq_(key, ses, { jsonrpc: '2.0', method: 'notifications/initialized' }));
+    if (nueva) p.setProperty('FH_MCP_KEY', nueva);
+    return 'FareHarbor aceptó la clave';
+  });
+  if (con) {
+    paso('Resumen de hoy', () => {
+      const t = ((fhmData_(uno(fhmCall_(2, 'query_manifest_insights', { date: hoy })))._meta) || {}).totals || {};
+      return t.active_bookings + ' reservas · ' + t.total_pax + ' personas';
+    });
+    paso('Elegir una salida', () => {
+      const S = readTab_(ss, 'Salidas', SAL_HEADERS), R = readTab_(ss, 'Reservas', RES_HEADERS);
+      for (let i = 0; i < 4 && !sal; i++) sal = fhmElegir_(S, R, fmtDate_(new Date(Date.now() - i * 86400000), 'yyyy-MM-dd'), 25);
+      if (!sal) throw new Error('No hay salidas en los últimos días');
+      return sal.nombre + ' · ' + sal.hora + ' · ' + sal.pks.length + ' reservas';
+    });
+  }
+  if (sal) {
+    paso('Tripulación', () => {
+      const l = fhmData_(uno(fhmCall_(3, 'list_availability_crew', { item_pk: Number(sal.item), availability_pk: Number(sal.av) }))).crew_assignments || [];
+      return l.length + ' asignaciones · ' + l.filter(x => x.role).length + ' con rol · ' + l.filter(x => x.note).length + ' con nota';
+    });
+    let bs = [];
+    paso('Reservas de esa salida', () => {
+      const rs = UrlFetchApp.fetchAll(sal.pks.map((b, i) => fhmReq_(key, ses, fhmCall_(100 + i, 'query_bookings_get', { booking_id: b }))));
+      let mal = '';
+      rs.forEach((r, i) => { try { bs.push(fhmBooking_(fhmData_(fhmOut_(r, 100 + i)).booking)); } catch (e) { mal = String(e.message || e); } });
+      if (bs.length < sal.pks.length) throw new Error('Leídas ' + bs.length + ' de ' + sal.pks.length + ' · ' + mal);
+      return 'Leídas ' + bs.length + ' de ' + sal.pks.length;
+    });
+    if (bs.length) {
+      paso('Check-in', () => bs.reduce((a, b) => a + b.ci, 0) + ' con check-in · ' + bs.reduce((a, b) => a + b.ns, 0) + ' no show · ' + bs.reduce((a, b) => a + b.n, 0) + ' en total (con bitácora)');
+      paso('Barcos', () => {
+        const r = {}; bs.forEach(b => Object.keys(b.res).forEach(k => { r[k] = [b.res[k][0] || (r[k] || [])[0] || '#' + k, ((r[k] || [])[1] || 0) + b.res[k][1]]; }));
+        return Object.keys(r).map(k => r[k][0] + ' ' + r[k][1]).join(' · ') || 'Sin barcos asignados';
+      });
+      paso('Campos (bitácora y reservas)', () => {
+        const con = {}; readTab_(ss, 'Campos', CF_HEADERS).forEach(r => { con[String(r[0])] = 1; });
+        const u = {}; bs.forEach(b => b.campos.forEach(c => { u[c[0] || '?' + c[1]] = c[1]; }));
+        const ks = Object.keys(u), fal = ks.filter(k => !con[k]);
+        if (!ks.length) throw new Error('No llegó ningún campo');
+        return (ks.length - fal.length) + ' de ' + ks.length + ' reconocidos' + (fal.length ? ' · nuevos: ' + fal.map(k => u[k] + ' #' + k).join(', ').slice(0, 300) : '');
+      });
+    }
+  }
+  try {
+    const sh = sheet_(ss, FHM_TAB_, FHM_HEADERS_), at = fmtDate_(new Date(), 'yyyy-MM-dd HH:mm');
+    sh.getRange(sh.getLastRow() + 1, 1, pasos.length, FHM_HEADERS_.length).setNumberFormat('@').setValues(pasos.map(x => [at, x.t, x.ok ? 'OK' : 'Falló', String(x.d), String(x.ms)]));
+  } catch (e) {}
+  return { ok: true, key: !!p.getProperty('FH_MCP_KEY'), pasos: pasos };
+}
+
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhmParse_, fhmData_, fhmIndex_, fhmBooking_, fhmElegir_, fhmCall_, fhmProbar, fhmEstado, fhmQuitar, FHM_TOOLS_, FHM_URL_ });

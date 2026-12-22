@@ -902,3 +902,10 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - `gasPorBarco_`: unnamed litres (and the hours of an unnamed slot next to external boats) are split evenly between the departure's own boats; no boat at all = shared by the group as before.
 - One-time recalculation again (guard `MIG_R125_EST`, replaces `MIG_R120_EST`), same 1–21 Dec window. Expected (checked on the real tabs): La Flaca 4.00, El Rey 3.76, El Cormorán 4.87; catamaranes / Tiamat unchanged. Barracuda has no litres anywhere in December (9 departures): pooled with Huracán (0.25 L/h).
 - Server only, no `docs/` change. Tests: `tests/round125.test.js`.
+
+## Round 126 (22 Dec 2026): prueba de la conexión oficial de FareHarbor (MCP) desde nuestro servidor
+- FareHarbor's official AI connection (`https://mcp.fareharbor.com/mcp`; the older `fareharbor.com/api/assistant/mcp` stops after 31 Jan 2027) is a standard MCP server: Bearer Token + JSON-RPC, no AI needed. `apps-script/fhmcp.gs` (prefix `fhm`) only TESTS it; nothing else uses it yet. Decision pending: replace FH lector (which needs the stored FareHarbor password).
+- Más › Configuración avanzada › "Conexión oficial de FareHarbor" (owner + code): paste the key, "Probar". `fhmProbar(pin, token, key)`: connect, today's summary, then the busiest departure of today (or the last 3 days, ≤ 25 bookings) with crew, all its bookings at once (`fetchAll`), check-in, boats and fields matched by pk against Campos. Results on screen and in tab "Prueba conexión FH" (no guest data, no key).
+- Key in Script Property `FH_MCP_KEY`, saved only after FareHarbor accepted it; never returned, logged or written. `fhmCall_` refuses any tool outside `FHM_TOOLS_` (3 reading tools).
+- Answer format: objects come in full once, then only `{cls, uri}` → `fhmIndex_`. Boats: `resource_uses[].resource_requirement.resource`; field pk: `custom_field_instance.custom_field.pk`. A booking is 200–300 KB.
+- `APP_VER` = 'v116', CACHE `al-ops-v116`. Tests: `tests/round126.test.js`.

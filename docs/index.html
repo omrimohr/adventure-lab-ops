@@ -849,7 +849,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v115';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v116';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1275,7 +1275,7 @@ const RC_READS={cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,repo
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
-const RC_WRITES={fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
+const RC_WRITES={fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -2986,6 +2986,7 @@ cfgav(){
    +(d?`<div class="group"><div class="list">${CFG_SECS.map(row).join('')}</div></div>
    <div class="group"><div class="list">
     <button class="cell" data-fhlec><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Lectura de FareHarbor</span><div class="s">${S.fhRead?'Activa':'Sin configurar'}</div></span>${chev}</button>
+    <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Prueba, solo lectura</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
@@ -4071,6 +4072,19 @@ async function fhLecSheet(){
   sheet('Lectura de FareHarbor','<div class="empty">Cargando…</div>');
   try{st=await srv('fhLectorEstado',tok)}catch(e){st={}}
   sheet('Lectura de FareHarbor',body(''),{ok:save,okLabel:'Guardar'});
+}
+// Round 126: read-only test of FareHarbor's official AI connection from our server (the key goes straight to Script Properties)
+async function fhmSheet(){
+  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='';
+  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». La prueba solo lee: no cambia nada en FareHarbor ni en la app.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div></div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Probar'})};
+  const run=async()=>{const k=$('fhmKey').value.trim(),b=$('sheetOk');if(!k&&!has){er='Falta la clave';show();return}
+    b.disabled=true;b.textContent='Probando…';er='';
+    try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos}catch(e){er=errMsg(e)}
+    if($('fhmKey'))show()};
+  fhmSheet.del=async()=>{try{await srv('fhmQuitar',tok);has=false;ps=null;er='';show();toast('Clave quitada')}catch(e){er=errMsg(e);show()}};
+  sheet(T,'<div class="empty">Cargando…</div>');
+  try{has=!!(await srv('fhmEstado',tok)).key}catch(e){er=errMsg(e)}
+  show();
 }
 function cfgCodeSheet(){
   CPAD=null;const st={a:'',n:'',step:1};
@@ -5780,6 +5794,8 @@ document.addEventListener('click',e=>{
   if(on('[data-cfgretry]')){cfgEnter();return}
   if(on('[data-cfglockn]')){cfgLockClear();S.cfg.est={set:true};S.cfg.pad=null;render();toast('Bloqueado');return}
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
+  if(on('[data-fhmcp]')){fhmSheet();return} // round 126
+  if(on('[data-fhmdel]')){fhmSheet.del();return}
   if(on('[data-fhlec]')){fhLecSheet();return} // round 108
   if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   const csc=on('[data-cfgsec]');if(csc){stackView={name:'cfgsec',arg:csc.dataset.cfgsec};render();goTop();return}
