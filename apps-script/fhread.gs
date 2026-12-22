@@ -265,4 +265,37 @@ function migrateFhLectorTrigger_(ss) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhReaderCallMany_, fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
+/**
+ * Round 122, one time (guard MIG_R122_FC set BEFORE reading): how does the dashboard send custom fields? Reads the 3 bitácora bookings of
+ * 22 Dec 09:30 (-66234931 Bacalar Lagoon Boat Tour) through FH lector and writes their raw answer to tab "FH prueba campos".
+ * Only those bitácora bookings are stored (contact = boat name), never a guest's. Nothing else reads the tab; delete both once the overlay is built.
+ */
+const FHC_AV = '-66234931', FHC_BKS = ['397893436', '397893677', '397893819'], FHC_TAB = 'FH prueba campos';
+/** Pure: the booking objects with one of these pks anywhere in an answer. */
+function fhcBuscar_(data, pks) {
+  const out = [], ver = (o, n) => { if (!o || typeof o !== 'object' || n > 6) return; if (!Array.isArray(o) && pks.indexOf(String(o.pk)) >= 0 && (o.customers || o.availability || o.uuid)) { out.push(o); return; } Object.keys(o).forEach(k => ver(o[k], n + 1)); };
+  ver(data, 0); return out;
+}
+function fhPruebaCampos20261222_(ss, io) {
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty('MIG_R122_FC') === '1' || !fhReaderOn_()) return { skipped: true };
+  if (RUN_T0_ && Date.now() - RUN_T0_ > 40000) return { aplazado: true };
+  p.setProperty('MIG_R122_FC', '1');
+  const call = (io && io.call) || fhReaderCall_, rows = [], uuids = {};
+  const leer = path => {
+    try {
+      const bs = fhcBuscar_(call(path), FHC_BKS);
+      if (!bs.length) rows.push([path, '', 'sin la reserva', '']);
+      bs.forEach(b => { if (b.uuid) uuids[b.uuid] = 1; const j = JSON.stringify(b); for (let i = 0, n = 1; i < j.length; i += 45000, n++) rows.push([path, String(b.pk), 'parte ' + n, j.slice(i, i + 45000)]); });
+    } catch (e) { rows.push([path, '', 'error', String(e && e.message || e).slice(0, 300)]); }
+  };
+  leer('manifest/v2/availabilities/date/2026-12-22/');
+  leer('availabilities/' + FHC_AV + '/bookings/');
+  leer('bookings/' + FHC_BKS[0] + '/');
+  Object.keys(uuids).slice(0, 1).forEach(u => leer('bookings/' + u + '/'));
+  const sh = sheet_(ss, FHC_TAB, ['Ruta', 'Booking pk', 'Parte', 'JSON']);
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
+  return { rows: rows.length };
+}
+
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhcBuscar_, fhPruebaCampos20261222_, fhReaderCallMany_, fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
