@@ -678,6 +678,10 @@ button.chk{cursor:pointer}
 .fab svg{width:22px;height:22px}
 .tkpad{padding-bottom:84px}
 .tkseg{margin:0 0 20px}
+.seg.n button{padding:0 3px;white-space:nowrap;letter-spacing:-.1px}
+.tkn{display:inline-block;font-style:normal;font-size:12px;line-height:18px;min-width:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;margin-left:4px;text-align:center;vertical-align:1px;font-variant-numeric:tabular-nums;color:var(--orange);background:color-mix(in srgb,var(--orange) 18%,transparent)}
+.tkn.late{background:var(--red);color:#fff}
+@media (max-width:375px){.seg.n button{font-size:13px;padding:0}.tkn{margin-left:3px}}
 .ghead.red{color:var(--red);font-weight:500}.ghead.red .gi{color:var(--red)}
 .ghead.or{color:var(--orange);font-weight:500}.ghead.or .gi{color:var(--orange)}
 .ghead.grn{color:var(--green);font-weight:500}.ghead.grn .gi{color:var(--green)}
@@ -842,7 +846,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v112';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v113';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2271,6 +2275,12 @@ function tkResGrupos(items,me,team){
   (items||[]).forEach(t=>{if(t.tipo!=='responsabilidad'||(lowC(t.persona)!==m&&tm.indexOf(lowC(t.persona))<0))return;const k=repGrupo(t.repetir);if(G[k])G[k].push(t)});
   Object.keys(G).forEach(k=>G[k].sort((a,b)=>String(a.due||'').localeCompare(String(b.due||''))));
   return G;
+}
+// ronda 121: números de las pestañas = solo lo de hoy y lo atrasado (sin hacer) de lo que se ve en la lista. isDone(t) = hecha en su periodo
+function tkNums(items,me,today,team,isDone){
+  const L=tkGrupos(items,me,today,team),G=tkResGrupos(items,me,team),n={pen:{hoy:L.hoy.length,late:L.late.length},res:{hoy:0,late:0}};
+  Object.keys(G).forEach(k=>G[k].forEach(t=>{if(isDone(t))return;if(t.vencida)n.res.late++;else if(String(t.due||'').slice(0,10)===today)n.res.hoy++}));
+  return n;
 }
 const TK_DOW=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
 // ronda 112: repeticiones. Igual que repetirParse_ del servidor: 'diario' · 'semanal:domingo' · 'mensual:15' · 'cada:<n>:<dia|semana|mes|anio>[:<det>][|desde:…][|hasta:…][|veces:n]'
@@ -4970,12 +4980,13 @@ function tkCalHtml(){
     cols+=`<div class="col${d===TODAY?' tdy':''}">${(it[d]||[]).map(e=>`<button type="button" class="tkev ${e.cls}${e.cls.indexOf('tm')>=0?' hb':''}" data-${e.t.tipo==='responsabilidad'?'tkro':'tko'}="${esc(e.t.id)}">${e.cls.indexOf('tm')>=0?`<i class="tkb pc${tkPc(e.t.persona)}" aria-label="De ${esc(e.t.persona)}">${esc(tkIni(e.t.persona))}</i>`:''}<span>${esc(e.t.nombre)}</span></button>`).join('')}</div>`}
   return seg+dbBar('tkw',{unit:'week',value:ws,dia:'lunes',onPick:v=>{tkS().wk=v;render()}})+`<div class="tkwk">${hd}${cols}</div>`+lg;
 }
-function tkPendCount(){const L=tkGrupos(S.tareas,S.user,TODAY);return L.late.length+L.hoy.length+L.prox.length+L.sin.length}
+const tkNumHtml=n=>(n.hoy?`<i class="tkn" aria-label="${n.hoy} para hoy">${n.hoy}</i>`:'')+(n.late?`<i class="tkn late" aria-label="${n.late} atrasados">${n.late}</i>`:'');
 Object.assign(V,{
 tareas(){
   const k=tkS();let h=tkHead();
   if(k.vista==='cal')return `<div class="tkpad">${h+tkCalHtml()}</div>`+tkFab();
-  h+=`<div class="tkseg"><div class="seg" role="group" aria-label="Ver">${[['pen','Pendientes · '+tkPendCount()],['res','Responsabilidades']].map(([v,l])=>`<button type="button" data-tkseg="${v}" aria-pressed="${k.seg===v}">${l}</button>`).join('')}</div></div>`;
+  const nm=tkNums(S.tareas,S.user,TODAY,tkTeam(),tkDone);
+  h+=`<div class="tkseg"><div class="seg n" role="group" aria-label="Ver">${[['pen','Pendientes'+tkNumHtml(nm.pen)],['res','Responsabilidades'+tkNumHtml(nm.res)]].map(([v,l])=>`<button type="button" data-tkseg="${v}" aria-pressed="${k.seg===v}">${l}</button>`).join('')}</div></div>`;
   h+=k.seg==='res'?tkResHtml(S.user):tkPendHtml(S.user);
   return `<div class="tkpad">${h}</div>`+tkFab();
 },
