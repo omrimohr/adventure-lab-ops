@@ -117,7 +117,7 @@ test('Por configurar wiring: "Ahora" pill, new header, no footer, option descrip
   const list = (name) => eval(grab(name));
   list('USO_T').forEach(([k]) => assert.ok(T[k], 'tipo ' + k)); list('USO_C').forEach(([k]) => assert.ok(C[k], 'campo ' + k));
   list('ROL_O').concat([['otro']]).forEach(([k]) => assert.ok(R[k], 'rol ' + k)); list('TIPOS_T').forEach(([k]) => assert.ok(TP[k], 'item ' + k));
-  assert.ok(/pcOpts\('main',USO_T/.test(html) && /pcOpts\('main',prods\.concat\(USO_C\)/.test(html) && /pcOpts\('main',ROL_O/.test(html) && /pcOpts\('tipo',TIPOS_T/.test(html));
+  assert.ok(/pcOpts\('main',USO_T/.test(html) && /pcOpts\('main',USO_C\.concat\(prods\)/.test(html) && /pcOpts\('main',ROL_O/.test(html) && /pcOpts\('tipo',TIPOS_T/.test(html));
   assert.ok(/visto por primera vez el/.test(html) && /Ahora se usa:/.test(html));
   assert.ok(/setMapeo/.test(html) && /enqueue\('setMapeo',\[p\.kind,p\.clave,val\]\)/.test(html), 'API untouched');
   assert.ok(!/Customer types|Custom fields|Crew roles/.test(html.slice(html.indexOf('const PEND_GROUPS'), html.indexOf('const PEND_GROUPS') + 300)));
