@@ -230,6 +230,7 @@ function init(){
   const d0=D.deps.find(x=>x.id==='9000'),d3=D.deps.find(x=>x.id==='9003'),mkAj=(id,tipo,persona,concepto,monto,motivo,por,at)=>({id:id,tipo:tipo,persona:persona,concepto:concepto,monto:monto,motivo:motivo,por:por,creado:addDays(-1)+' '+at,cid:id});
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));
+  D.deps.forEach(d=>{if(d.costs&&d.costs.f&&!d.fp)d.fp=d.costs.f/18});  // round 120: personas con fruta (18 por persona en el demo)
   D.deps.forEach(d=>{const t=sumAj(d.aj);if(d.costs&&t){d.costs.tot=Math.round((d.costs.tot+t)*100)/100;d.costs.aj=t}else if(d.costs)d.costs.aj=0});
   D.deps.forEach(d=>{if(d.costs){d.costs.ext=d.crew.filter(c=>c.ext).map(c=>({barco:c.bc||'',empresa:c.emp||'',persona:c.who||'',monto:c.monto==null?null:c.monto,src:c.src||'',clave:'capitan externo',id:c.rid||'',cid:'',pend:c.monto==null}));d.costs.adic=Math.round((d.costs.ca-d.costs.ext.reduce((a,x)=>a+(x.monto||0),0))*100)/100}});
   D.calls=0;D.staleOnce=true;D.config={semana_inicio:'lunes',semana_pago:'lunes',dia_pago:'martes'};

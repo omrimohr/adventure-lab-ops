@@ -842,7 +842,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v111';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v112';   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -3460,6 +3460,12 @@ function bitRowsHtml(d,out,back,hasO,hasB,barco){
 }
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 // Round 85: una línea tranquila por barco con el horómetro (naranja si hay aviso)
+// Round 120: fruta dentro de la bitácora = personas marcadas y su costo estimado (el mismo que en Costos)
+function frutaBit(d){
+  if(!['ponton','catamaran','monocasco','hobie','sup'].includes(d.barco))return '';
+  const n=Number(d.fp)||0,c=d.costs&&d.costs.f;
+  return `<div class="cell c"><span class="main t">Fruta${n?' · '+num(n)+' pers.':''}</span><span class="v">${!n?'No':c?fmt(c)+' <span class="est">est.</span>':'Sí'}</span></div>`;
+}
 const hmRow=(d,x)=>{const w=hmWarn(d,x),neg=x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s,hrs=x.r===null||x.r===undefined?'…':(x.h===null||x.h===undefined?'':(neg?'−':'')+hmN(Math.abs(x.h))+' h'),
   line=(x.r===null||x.r===undefined)?'Salida '+hmN(x.s)+' h → Regreso pendiente':'Salida '+hmN(x.s)+' h → Regreso '+hmN(x.r)+' h',
   why=!w?'':neg?'Regreso &lt; salida · corregir en FareHarbor':'Salida menor que el regreso anterior · corregir en FareHarbor';
@@ -3471,7 +3477,7 @@ function bitSection(d,fut){
   const lnk=(url,l)=>url?fhA(fhBookUrl(url,d.date),'',{label:'Abrir la bitácora de '+l.toLowerCase()+' en FareHarbor'}):avUrl?fhA(avUrl,'',{gray:true,label:'Falta la reserva de '+l.toLowerCase()+': abrir la salida en FareHarbor'}):'';
   const part=(l,k,url)=>`<span class="bpart"><i class="bdot ${BIT_T[k][0]}"></i><span><b>${l}</b><small>${BIT_T[k][1]}</small></span>${url===null?'':lnk(url,l)}</span>`;
   const has=!!(d.out||d.back),open=has&&bitOpen===d.id;
-  const extra=`<div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
+  const extra=frutaBit(d)+`<div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;
   const bx=`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`;
   let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
