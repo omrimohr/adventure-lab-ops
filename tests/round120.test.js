@@ -40,7 +40,17 @@ test('r120: with real fruit purchases the price per person is recalculated too',
 test('r120: wiring', () => {
   assert.ok(/MIG_R120_EST/.test(code) && /own: p\.ext\.length/.test(code));
   assert.ok(/const extra=frutaBit\(d\)\+/.test(html));
-  const f = new Function('num', 'fmt', html.match(/function frutaBit\(d\)\{[\s\S]*?\n\}/)[0] + ';return frutaBit')(n => n, n => '$' + n);
+  const f = new Function('num', 'fmt', html.match(/function frutaBit\(d,fp\)\{[\s\S]*?\n\}/)[0] + ';return frutaBit')(n => n, n => '$' + n);
   assert.ok(/Fruta · 6 pers\./.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })) && /\$120/.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })));
   assert.ok(/>No</.test(f({ barco: 'ponton', fp: 0 }))); assert.strictEqual(f({ barco: 'kayak', fp: 0 }), '');
+});
+test('r120: real case 22 Dec: external boats show the typed name, fruta per bitácora, each Capitan Externo his own boat', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'apps-script/app.gs'), 'utf8');
+  assert.ok(/nom: nom, fp: frutaPersonas_\(mine/.test(app));
+  const src = app.match(/const xi = xs \?[^\n]*/)[0], pick = new Function('xs', 'c', src + ' return x;');
+  const xs = [['', '', '', '', '', '', 'San Arcangel (Alianza) 3000'], ['', '', '', '', '', '', 'Elizabeth (Alianza) 2700']];
+  const c = n => ['', '', '', '', '', '', '', n];
+  const list = xs.slice(); assert.strictEqual(pick(list, c('Elizabeth (Alianza) 2700')), xs[1]); assert.strictEqual(pick(list, c('San Arcangel (Alianza) 3000')), xs[0]);
+  assert.strictEqual(pick(undefined, c('')), undefined);
+  assert.ok(/x\.barco\|\|x\.nom\|\|'#'\+x\.pk/.test(html) && /Barco externo<\/span>/.test(html));
 });

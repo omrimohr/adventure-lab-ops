@@ -474,7 +474,7 @@ function buildDeps_(inp) {
   const crewBy = group(inp.crew, 0), bitBy = group(inp.bit, 0), evBy = {}, extBy = {};
   inp.ev.forEach(r => { if (!r[17]) evBy[String(r[4]) + '|' + String(r[5])] = r; }); // r[17] = Ajuste ID: manual adjustment lines are not the crew member's tour pay
   const extAv = {}; // round 71: all Externos rows of a departure (crew externals + extra rentals added in the app)
-  inp.ext.forEach(r => { extBy[String(r[3]) + '|' + String(r[5])] = r; (extAv[String(r[3])] = extAv[String(r[3])] || []).push(r); });
+  inp.ext.forEach(r => { const kx = String(r[3]) + '|' + String(r[5]); (extBy[kx] = extBy[kx] || []).push(r); (extAv[String(r[3])] = extAv[String(r[3])] || []).push(r); });
   const rentaBy = rentasPorSalida_(inp.rentas || []);
   const costBy = {}; inp.costos.forEach(r => { costBy[String(r[0])] = r; });
   const ajBy = {}; (inp.ajs || []).forEach(a => { (ajBy[String(a.av)] = ajBy[String(a.av)] || []).push(a); }); // round 20: active manual adjustments per departure
@@ -488,11 +488,13 @@ function buildDeps_(inp) {
     // round 42: one entry per bitácora BOOKING (assigned or not) + boats without a bitácora ({none}); [] = one bitácora for the whole departure (legacy / single boat)
     const bbT = boatsFromText_(s[SAL_BOATS]), nBoats = Object.keys(bbT.reduce((m, x) => { if (x.barco) m[x.barco] = 1; return m; }, {})).length;
     // round 44: a bitácora split in two bookings (one with only Ida, one with only Regreso, no boat on one or both) is ONE bitácora (pairBits_)
-    const bb = nBoats > 1 ? pairBits_(bbT).map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const pks = x.pks || [x.pk]; const named = bbT.reduce((m, y) => { if (y.barco) m[y.barco] = 1; return m; }, {}); const q = bitQty_(bits.filter(r => pks.indexOf(String(r[4])) >= 0 && (!r[BIT_BARCO] || r[BIT_BARCO] === x.barco || (!x.barco && !named[r[BIT_BARCO]]))), inp.productos, inp.M); /* round 73: only rows of this boat (customers may type different boats in one booking) */ return { barco: x.barco, pk: x.pk, pks: pks, ida: x.ida, reg: x.reg, si: x.si || 1, ri: x.ri || 1, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
+    const bb = nBoats > 1 ? pairBits_(bbT).map(x => { if (x.none) return { barco: x.barco, ida: false, reg: false, none: true }; const pks = x.pks || [x.pk]; const named = bbT.reduce((m, y) => { if (y.barco) m[y.barco] = 1; return m; }, {}); const mine = bits.filter(r => pks.indexOf(String(r[4])) >= 0 && (!r[BIT_BARCO] || r[BIT_BARCO] === x.barco || (!x.barco && !named[r[BIT_BARCO]]))), q = bitQty_(mine, inp.productos, inp.M); /* round 120: nom = boat typed by the crew that is not one of the departure's (external); fp = fruta personas of this bitácora */ const nom = x.barco ? '' : Object.keys(mine.reduce((m, r) => { if (r[BIT_BARCO]) m[r[BIT_BARCO]] = 1; return m; }, {})).join(' · '); /* round 73: only rows of this boat (customers may type different boats in one booking) */ return { barco: x.barco, nom: nom, fp: frutaPersonas_(mine, inp.M, inp.productos), pk: x.pk, pks: pks, ida: x.ida, reg: x.reg, si: x.si || 1, ri: x.ri || 1, out: x.ida ? q.out : null, back: x.reg ? q.back : null }; }) : [];
     const hasOut = bb.length ? bb.some(x => x.ida) : /^(Completa|Falta regreso)$/.test(st), hasBack = bb.length ? bb.some(x => x.reg) : /^(Completa|Falta salida)$/.test(st);
     let hx = 0; bits.forEach(b => { if (bitUso_(b, inp.M).uso === 'hora extra') hx += horaExtraQty_(b); }); // hours or a checkbox (= 1 h)
     const crew = (crewBy[pk] || []).map(c => {
-      const n = String(c[5] || c[6] || ''), e = evBy[pk + '|' + String(c[5])], x = extBy[pk + '|' + String(c[5])];
+      const n = String(c[5] || c[6] || ''), e = evBy[pk + '|' + String(c[5])], xs = extBy[pk + '|' + String(c[5])];
+      // round 120: several externals share the user "Capitan Externo": each crew row takes the Externos row of ITS note
+      const xi = xs ? Math.max(0, xs.findIndex(r => String(r[6] || '') === String(c[7] || ''))) : -1, x = xs ? (xs.length > 1 ? xs.splice(xi, 1)[0] : xs[0]) : undefined;
       const nt = String(c[7] || ''); // crew Note in FareHarbor, e.g. "Barco: El Cormoran" (externo: "San Ángel – Juan Pérez")
       if (e) return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: barcoNota_(nt), pay: { base: r2_(Number(e[10]) * Number(e[11])), rate: r2_(e[10]), hx: r2_(e[13]), tot: r2_(e[14]), tr: trFrom_(e) }, alert: String(e[16] || '') };
       if (x) return { n: n, r: roleLabel_(roleName_(c, inp.M)), nt: nt, bc: String(x[9] || '') || barcoNota_(nt), who: String(x[10] || ''), emp: String(x[11] || ''), src: String(x[12] || ''), ext: true, note: String(x[6] || ''), monto: x[8] === '' || x[8] === undefined ? null : r2_(x[8]), pay: { base: 0, hx: 0, tot: 0 }, alert: String(x[7] || '') };

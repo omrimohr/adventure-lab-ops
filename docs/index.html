@@ -1200,7 +1200,7 @@ function bitParts(d,nowKey){
     r.miss={ida:miss('ida',idaN),reg:miss('reg',regN)};
     // bloques: uno por bitácora; barcos sin bitácora solo mientras falten bitácoras (con bitácoras sin barco no se sabe cuál barco falta → bloque anónimo)
     const st=(ok,s0)=>ok?'done':s0==='wait'?'wait':'late',falta=Math.max(0,E-bits.length),unB=bits.some(x=>!x.barco);
-    r.blocks=bits.map(x=>({barco:x.barco,pk:x.pk,ida:st(x.ida,ida),reg:st(x.reg,reg)}));
+    r.blocks=bits.map(x=>({barco:x.barco,nom:x.nom||'',pk:x.pk,ida:st(x.ida,ida),reg:st(x.reg,reg)}));
     (unB?Array.from({length:falta},()=>({barco:'',none:true})):bb.filter(x=>x.none).slice(0,falta)).forEach(x=>r.blocks.push({barco:x.barco,none:true,ida:st(false,ida),reg:st(false,reg)}));
   }
   return r;
@@ -3461,9 +3461,9 @@ function bitRowsHtml(d,out,back,hasO,hasB,barco){
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 // Round 85: una línea tranquila por barco con el horómetro (naranja si hay aviso)
 // Round 120: fruta dentro de la bitácora = personas marcadas y su costo estimado (el mismo que en Costos)
-function frutaBit(d){
+function frutaBit(d,fp){   // fp = personas de UNA bitácora (varios barcos); sin fp = toda la salida
   if(!['ponton','catamaran','monocasco','hobie','sup'].includes(d.barco))return '';
-  const n=Number(d.fp)||0,c=d.costs&&d.costs.f;
+  const tot=Number(d.fp)||0,n=fp===undefined?tot:Number(fp)||0,c=d.costs&&d.costs.f&&tot?Math.round(d.costs.f*n/tot*100)/100:0;
   return `<div class="cell c"><span class="main t">Fruta${n?' · '+num(n)+' pers.':''}</span><span class="v">${!n?'No':c?fmt(c)+' <span class="est">est.</span>':'Sí'}</span></div>`;
 }
 const hmRow=(d,x)=>{const w=hmWarn(d,x),neg=x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s,hrs=x.r===null||x.r===undefined?'…':(x.h===null||x.h===undefined?'':(neg?'−':'')+hmN(Math.abs(x.h))+' h'),
@@ -3486,11 +3486,11 @@ function bitSection(d,fut){
     const bbs=(d.bb||[]).filter(x=>!x.none),q=quietAlerts(d);
     bp.blocks.forEach((x,k)=>{
       if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,'')}${part('Regreso',x.reg,'')}</div>`;return}
-      const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||'#'+x.pk;
+      const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||x.nom||'#'+x.pk;
       const bu=g.url||'';  // round 57: ↗ de cada bitácora (misma reserva OPS para ida y regreso); sin link → gris a la salida
-      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco?esc(x.barco):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:''}</div>`;
+      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco||x.nom?esc(x.barco||x.nom):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':x.nom?'<span class="sn nobarco">Barco externo</span>':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:''}</div>`;
       const hx0=hmL.filter(y=>!hmUsed[y.barco]&&(y.barco===(x.barco||'')||(!x.barco&&!y.barco)))[0];if(hx0){hmUsed[hx0.barco]=1;h+=hmRow(d,hx0)}
-      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>');
+      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>')+(g.fp===undefined?'':frutaBit(d,g.fp));
     });
     hmL.filter(y=>!hmUsed[y.barco]).forEach(y=>{hmUsed[y.barco]=1;h+=hmRow(d,y)});   // lecturas de un barco sin bloque propio
     q.forEach(a=>{h+=`<div class="cell"><span class="main"><span class="sn nobarco">${esc(a)}</span></span></div>`});
