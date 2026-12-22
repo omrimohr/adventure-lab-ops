@@ -4082,7 +4082,7 @@ function openPend(i){
   else if(p.kind==='campo'){
     const prods=S.items.filter(x=>x.active).map(x=>['p:'+x.id,x.icon+' '+x.name]);
     const nowK=a.uso==='producto'?'p:'+a.prod:a.uso,pd=Object.assign({},USO_C_D);prods.forEach(x=>{pd[x[0]]=PROD_D});
-    body=`<div class="group"><div class="ghead">¿Para qué sirve este campo?</div>${pcOpts('main',prods.concat(USO_C),v.main,nowK,pd)}</div>`}
+    body=`<div class="group"><div class="ghead">¿Para qué sirve este campo?</div>${pcOpts('main',USO_C.concat(prods).sort((x,y)=>(y[0]===nowK)-(x[0]===nowK)),v.main,nowK,pd)}</div>`}
   else if(p.kind==='rol')
     body=`<div class="group"><div class="ghead">¿Cómo se paga este rol?</div>${pcOpts('main',ROL_O.concat([['otro','Otro…']]),v.main,ROL_O.some(x=>x[0]===a.tarifa)?a.tarifa:'otro',ROL_D)}</div>
       <div class="group" id="pcOtroBox" ${v.main==='otro'?'':'hidden'}><div class="list"><div class="field"><label for="pcOtro">Rol en Tarifas</label><input id="pcOtro" placeholder="Ej. instructor" value="${esc(v.otro)}"></div></div><div class="gfoot">Debe coincidir con la columna Rol de la hoja Tarifas.</div></div>`;
