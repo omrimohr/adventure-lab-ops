@@ -195,11 +195,11 @@ test('end to end: week closed on the first rebuild after it ends — Estimados w
   assert.deepStrictEqual([row(W, 'gas_ponton')[2], row(W, 'gas_ponton')[3], row(W, 'gas_ponton')[4], row(W, 'gas_ponton')[5]], [6.1, 6.67, 9.3, 6.1]);
   assert.strictEqual(row('2026-12-07', 'gas_ponton')[2], 6.67, "next week's estimate");
   assert.ok(/^2026-12-08 /.test(String(row(W, 'gas_ponton')[6])), 'Calculado = Cancún time of the close');
-  assert.strictEqual(est.length, 14, '7 conceptos × 2 weeks');
+  assert.strictEqual(est.length, 16, '7 conceptos + 1 boat (round 120b) × 2 weeks');
   const c = e.rows('Costos salida'), by = pk => c.find(r => String(r[0]) === pk);
   assert.deepStrictEqual([by('9100')[CH.indexOf('Gasolina (L)')], by('9100')[CH.indexOf('Gasolina (MXN)')], by('9100')[CH.indexOf('Gasolina fuente')]], [18.3, 457.5, 'estimado'], 'the week of 30 nov keeps ITS estimate (seed), not the new one');
   const before = JSON.stringify(est); e.G.ex.rebuildAll(); assert.strictEqual(JSON.stringify(e.rows('Estimados')), before, 'idempotent');
-  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 14);
+  assert.strictEqual(e.G.ex.loadEstimados_(e.ss).length, 16);
   const d = J(e.G.ex.getData('0000', '2026-11-25', '2026-12-10'));
   assert.ok(!d.salud.some(a => a.tipo === 'estimado'), 'round 99: estimate variations are not notifications');
   assert.ok(e.G.ex.estAvisos_(e.G.ex.loadEstimados_(e.ss), 5, '2026-12-10').some(a => /Gasolina pontón: \+9% vs promedio \(sem 30 nov\)/.test(a.texto)), 'still computed (Estimados / report)');

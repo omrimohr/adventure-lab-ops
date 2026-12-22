@@ -2673,11 +2673,12 @@ function rptMantenimientoRango_(compras, items, desde, hasta) {
  */
 function rptEstimados_(rows, seed, lunes, umbral, grupos) {
   const out = [];
-  EST_CONCEPTOS.forEach(c => {
+  estConceptosDe_(rows, lunes).forEach(c => {
     const g = /^gas_(ponton|catamaran|monocasco|hobie)$/.exec(c[0]);
     if (g && grupos && !(Number(grupos[g[1]]) > 0)) return; // no tour hours of that boat group this week
     const r = (rows || []).filter(x => x.semana === lunes && x.concepto === c[0])[0], varp = r && r.varp !== null ? r.varp : null, est = estimadoDe_(rows, c[0], lunes, seed).v, real = r && r.real !== null ? r.real : null;
     if (!(Number(est) > 0) && real === null) return;
+    if (/^gasb_/.test(c[0]) && real === null) return; // round 120b: only the boats that refuelled that week
     out.push({ concepto: c[0], label: c[1], unidad: c[2], est: est, real: real, varp: varp, alerta: varp !== null && Math.abs(varp) > umbral });
   });
   return out;

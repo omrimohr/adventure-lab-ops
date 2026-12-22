@@ -54,3 +54,21 @@ test('r120: real case 22 Dec: external boats show the typed name, fruta per bit�
   assert.strictEqual(pick(undefined, c('')), undefined);
   assert.ok(/x\.barco\|\|x\.nom\|\|'#'\+x\.pk/.test(html) && /Barco externo<\/span>/.test(html));
 });
+test('r120b: gasoline per boat: every litre counted once, boat without refuel pooled, unnamed litres shared', () => {
+  const D = (pk, gl, l, o) => dep(pk, '2026-12-08', Object.assign({ gl, gb: gl.map(() => 'ponton'), bitB: l, bitG: { ponton: Object.values(l).reduce((a, x) => a + x, 0) } }, o));
+  const d = [D('a', ['La Flaca'], { 'La Flaca': 12 }), D('b', ['El Rey'], { 'El Rey': 6 }), D('c', ['La Flaca', 'El Rey'], { '': 6 }), dep('u', '2026-12-08', { gl: [], gb: [], bitB: {} })];
+  d.forEach(x => { x.h = 3; });
+  const r = J(ex.gasPorBarco_(d, '2026-12-01', '2026-12-21'));
+  assert.ok(r['La Flaca'].r > r['El Rey'].r);
+  const G = 24 / 15; assert.ok(Math.abs(r['La Flaca'].r * 6 + r['El Rey'].r * 6 + G * 3 - 24) < 0.1, 'total litres');
+  const h = [dep('h', '2026-12-08', { barco: 'catamaran', gl: ['Huracán'], bitB: { 'Huracán': 6 }, h: 3 }), dep('k', '2026-12-08', { barco: 'catamaran', gl: ['Barracuda'], bitB: {}, h: 3 }), dep('h2', '2026-12-09', { barco: 'catamaran', gl: ['Huracán'], bitB: {}, h: 3 }), dep('r', '2026-12-08', { barco: 'catamaran', gl: ['La Ramona'], bitB: { 'La Ramona': 12 }, h: 3 })];
+  const c = J(ex.gasPorBarco_(h, '2026-12-01', '2026-12-21')); assert.strictEqual(c['Huracán'].r, 0.67); assert.strictEqual(c.Barracuda.r, 0.67); assert.strictEqual(c['La Ramona'].r, 4);
+});
+test('r120b: a departure costs the rate of ITS boats; unknown boat = the type rate; next to an external only the named own boat', () => {
+  const rows = [['gasb_la_flaca', 4], ['gasb_el_rey', 2]].map(x => ({ semana: '2026-12-07', concepto: x[0], est: x[1], real: null, varp: null, prom: null, calc: '', nota: '' })), seed = { gas_ponton: 3, gas_precio: 10 };
+  const l = o => J(ex.gasolinaEstimada_({ deps: [dep('a', '2026-12-08', o)], rows, seed })).a.l;
+  assert.strictEqual(l({ gl: ['La Flaca', 'El Rey'] }), 18); assert.strictEqual(l({ gl: [], gb: [] }), 9);
+  assert.strictEqual(l({ ext: true, own: 1, gl: ['La Flaca', 'El Rey'], glb: ['La Flaca'] }), 12); assert.strictEqual(l({ ext: true, own: 1, gl: ['La Flaca', 'El Rey'], glb: [] }), 9);
+  assert.ok(ex.estConceptosDe_(rows, '2026-12-07').some(c => c[1] === 'Gasolina La Flaca') && !ex.estConceptosDe_(rows, '2026-12-07').some(c => c[0] === 'gas_ponton'));
+  assert.ok(ex.estConceptosDe_([], '2026-12-07').some(c => c[0] === 'gas_ponton'));
+});

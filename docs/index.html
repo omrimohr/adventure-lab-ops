@@ -1934,7 +1934,7 @@ const cfgSecOf=kind=>({tipo:'tipos',campo:'campos',rol:'roles',item:'items'}[kin
 // --- Gasolina por salida (ronda 31) ---
 const gasEst=g=>!!(g&&(g.src==='estimado'||g.src==='monday-est'||g.pe));   // estimado: ronda 37 = estimado semanal (L/h × horas × precio); antes: reparto de cargas o precio de referencia
 // --- Estimados semanales (ronda 37) ---
-const estNum=(v,u)=>v===null||v===undefined?'—':(u==='L/h'?num(v):u==='g'?num(v)+' g':'$'+num(v));
+const estNum=(v,u)=>v===null||v===undefined?'—':(u==='L/h'?String(Math.round(Number(v)*100)/100):u==='g'?num(v)+' g':'$'+num(v));
 const estPct=v=>v===null||v===undefined?'—':(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v))+'%';
 const estFecha=t=>{const x=String(t||'');return x.length>=10?Number(x.slice(8,10))+' '+GAS_MES[Number(x.slice(5,7))-1]+(x.length>=16?' '+x.slice(11,16):''):''};
 const GAS_MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];

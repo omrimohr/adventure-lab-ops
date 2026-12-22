@@ -2330,6 +2330,10 @@ const EST_CONCEPTOS = [['gas_ponton', 'Gasolina pontón', 'L/h'], ['gas_catamara
 const EST_IDS = EST_CONCEPTOS.map(c => c[0]);
 const EST_MESES_ = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const EST_CFG_KEYS = { gasolina_precio: 'gas_precio', fruta_persona: 'fruta_persona', cafe_gramos_salida: 'cafe_g' }; // Config key → concepto
+// Round 120b (owner): gasoline per BOAT. Extra conceptos 'gasb_<boat>' (L/h); the four group conceptos stay as the fallback for a departure whose boat is unknown
+const EST_BARCOS_ = GAS_BARCOS_.filter(b => GAS_GRUPOS_.indexOf(b[1]) >= 0).map(b => ({ id: 'gasb_' + gasNorm_(b[0]).replace(/ /g, '_'), barco: b[0], grupo: b[1] }));
+const EST_ORDEN_ = EST_IDS.slice(0, 4).concat(EST_BARCOS_.map(b => b.id), EST_IDS.slice(4)); // order of the rows in the tab
+function gasbId_(barco) { const b = EST_BARCOS_.filter(x => x.barco === barco)[0]; return b ? b.id : ''; }
 function estLabel_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[1] : id; }
 function estUnidad_(id) { const c = EST_CONCEPTOS.filter(x => x[0] === id)[0]; return c ? c[2] : ''; }
 /** Pure: Monday (yyyy-MM-dd) of the week that contains `d` (weeks run Monday–Sunday) */
@@ -2357,6 +2361,7 @@ function estimadoDe_(rows, concepto, semana, seed) {
 function estimadosDe_(rows, fecha, seed) {
   const w = estLunes_(fecha), o = {};
   EST_IDS.forEach(id => { o[id] = estimadoDe_(rows, id, w, seed).v; });
+  EST_BARCOS_.forEach(b => { const e = estimadoDe_(rows, b.id, w, {}); if (e.fuente === 'fila') o[b.id] = e.v; }); // no row = the group's rate is used
   return o;
 }
 function estUpsert_(list, semana, concepto, patch) {
@@ -2382,12 +2387,42 @@ function gasLH_(deps, cargas, cut, g, desde, hasta) {
   (cargas || []).forEach(c => { if (inR(c.fecha) && c.fecha < cut && c.grupo === g) l += Number(c.litros) || 0; });
   return { l: l, h: h };
 }
+/** Pure (round 120b): the boats of ours that burned fuel → [{b (label, '' = unknown), g (group)}]; same number of boats as gasGrupos_ */
+function gasSlots_(d) {
+  const L = (d.gl || []).map(b => ({ b: b, g: gasGrupo_(b) })).filter(x => GAS_GRUPOS_.indexOf(x.g) >= 0);
+  if (d.ext) return Array.from({ length: Number(d.own) || 0 }, (x, i) => (d.glb || [])[i] && L.some(y => y.b === d.glb[i]) ? { b: d.glb[i], g: d.barco } : { b: '', g: d.barco }); // next to an external boat only the boats named in a bitácora are sure
+  return L.length ? L : gasGrupos_(d).map(g => ({ b: '', g: g }));
+}
+/**
+ * Pure (round 120b): L/h per boat between two dates → {label: {l, h, r}}. Every litre of the group counts once:
+ *  - a boat without a refuel is pooled with the group's most used boat (e.g. Barracuda with Huracán);
+ *  - litres of bitácoras without a boat name: hours without a boat take the group's rate, the rest goes to the boats in proportion to their own litres.
+ * Groups without litres or hours in the range give nothing (the estimate in force is kept).
+ */
+function gasPorBarco_(deps, desde, hasta) {
+  const out = {}, wk = (deps || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
+  GAS_GRUPOS_.forEach(g => {
+    const B = {}; let hu = 0, lu = 0;
+    const o = b => (B[b] = B[b] || { l: 0, h: 0 });
+    wk.forEach(d => {
+      const sl = gasSlots_(d), mine = sl.filter(x => x.g === g); mine.forEach(x => { if (x.b) o(x.b).h += d.h; else hu += d.h; });
+      const bb = d.bitB || {}; Object.keys(bb).forEach(b => { if (b) { if (gasGrupo_(b) === g) o(b).l += bb[b]; } else if (d.barco === g) { if (sl.length === 1 && sl[0].b) o(sl[0].b).l += bb[b]; else lu += bb[b]; } });
+    });
+    const ks = Object.keys(B).filter(b => B[b].h > 0); Object.keys(B).forEach(b => { if (!(B[b].h > 0)) lu += B[b].l; });
+    const hk = ks.reduce((a, b) => a + B[b].h, 0), lk = ks.reduce((a, b) => a + B[b].l, 0), tot = lk + lu;
+    if (!(tot > 0) || !(hk > 0)) return;
+    const G = tot / (hk + hu), f = lk > 0 ? (tot - hu * G) / lk : 0, main = ks.slice().sort((a, b) => B[b].h - B[a].h || a.localeCompare(b))[0];
+    const pool = ks.filter(b => b === main || !(B[b].l > 0)), pr = pool.reduce((a, b) => a + B[b].l, 0) / pool.reduce((a, b) => a + B[b].h, 0);
+    ks.forEach(b => { out[b] = { l: B[b].l, h: B[b].h, r: Math.round((lk > 0 ? (pool.indexOf(b) >= 0 ? pr : B[b].l / B[b].h) * f : G) * 100) / 100 }; });
+  });
+  return out;
+}
 function gasolinaEstimada_(inp) {
   const el = (inp.deps || []).filter(gasPropia_).map(d => Object.assign({}, d));
   gasHoras_(el);
   const out = {};
   el.forEach(d => {
-    const e = estimadosDe_(inp.rows, d.fecha, inp.seed), l = gasGrupos_(d).reduce((a, g) => a + d.h * (Number(e['gas_' + g]) || 0), 0); // round 41: Σ over the departure's boats
+    const e = estimadosDe_(inp.rows, d.fecha, inp.seed), l = gasSlots_(d).reduce((a, x) => { const id = gasbId_(x.b); return a + d.h * (id && e[id] !== undefined ? e[id] : Number(e['gas_' + x.g]) || 0); }, 0); // round 120b: per boat // round 41: Σ over the departure's boats
     out[d.pk] = { l: Math.round(l * 100) / 100, mxn: Math.round(l * e.gas_precio * 100) / 100, src: 'estimado', pe: false, h: Math.round(d.h * 100) / 100, sem: estLunes_(d.fecha) };
   });
   return out;
@@ -2429,6 +2464,14 @@ function cierreSemana_(inp) {
   const fpers = all.filter(d => inW(d.fecha)).reduce((a, d) => a + (Number(d.fp) || 0), 0);
   real.fruta_persona = spent('fru') > 0 && fpers > 0 ? R2(spent('fru') / fpers) : null;
   const avisos = [], ahora = String(inp.ahora || '');
+  // round 120b: per boat: Real = its own litres ÷ hours of the week (no refuel → empty); next week = the last 4 weeks together
+  const bW = gasPorBarco_(gas, lunes, dom), b4 = gasPorBarco_(gas, desde4, dom);
+  EST_BARCOS_.forEach(b => {
+    const w = bW[b.barco], p = b4[b.barco], mine = list.filter(r => r.semana === lunes && r.concepto === b.id)[0];
+    if (w || mine) { const rl = w && w.l > 0 ? R2(w.l / w.h) : null, e = mine && mine.est !== null ? mine.est : null; estUpsert_(list, lunes, b.id, { est: e, real: rl, varp: rl !== null && e > 0 ? Math.round((rl - e) / e * 1000) / 10 : null, prom: e, calc: ahora, nota: mine && /^manual/i.test(mine.nota) ? mine.nota : (rl === null ? 'sin carga' : '') }); }
+    const nx = list.filter(r => r.semana === sig && r.concepto === b.id)[0];
+    if (p && !(nx && (/^manual/i.test(nx.nota) || nx.calc))) estUpsert_(list, sig, b.id, { est: p.r, nota: 'litros ÷ horas 4 sem' });
+  });
   EST_IDS.forEach(id => {
     const prior = list.filter(r => r.concepto === id && r.semana < lunes && r.real !== null).sort((a, b) => b.semana.localeCompare(a.semana)).slice(0, 4).map(r => r.real);
     const base = prior.length ? prior.reduce((a, x) => a + x, 0) / prior.length : Number(seed[id]) || 0, rl = real[id];
@@ -2445,7 +2488,7 @@ function cierreSemana_(inp) {
     const next = pl ? pool[id] : last.length ? R2(last.reduce((a, x) => a + x, 0) / last.length) : inForce;
     estUpsert_(list, sig, id, { est: next, nota: nxt && nxt.nota ? nxt.nota : (pl ? 'litros ÷ horas 4 sem' : last.length ? 'promedio ' + last.length + ' sem' : 'se mantiene') });
   });
-  list.sort((a, b) => a.semana.localeCompare(b.semana) || EST_IDS.indexOf(a.concepto) - EST_IDS.indexOf(b.concepto));
+  list.sort((a, b) => a.semana.localeCompare(b.semana) || EST_ORDEN_.indexOf(a.concepto) - EST_ORDEN_.indexOf(b.concepto));
   return { lunes: lunes, rows: list, real: real, avisos: avisos, prox: estimadosDe_(list, sig, seed) };
 }
 /**
@@ -2457,6 +2500,7 @@ function estRecalculo_(inp) {
   const R2 = n => Math.round(n * 100) / 100, list = (inp.rows || []).map(r => Object.assign({}, r)), vals = {}, det = {};
   const gas = (inp.deps || []).filter(gasPropia_).map(d => Object.assign({}, d)); gasHoras_(gas);
   GAS_GRUPOS_.forEach(g => { const x = gasLH_(gas, inp.cargas, String(inp.cut || ''), g, inp.desde, inp.hasta); det['gas_' + g] = x; if (x.h > 0 && x.l > 0) vals['gas_' + g] = R2(x.l / x.h); });
+  const pb = gasPorBarco_(gas, inp.desde, inp.hasta); Object.keys(pb).forEach(b => { const id = gasbId_(b); if (id) { vals[id] = pb[b].r; det[id] = pb[b]; } }); // round 120b
   const buy = id => (inp.compras || []).filter(c => c.id === id && c.fecha >= inp.desde && c.fecha <= inp.hasta && c.cant > 0);
   const mx = a => a.reduce((t, c) => t + (c.total > 0 ? c.total : c.cant * c.precio), 0), gp = buy('gas');
   if (mx(gp) > 0) vals.gas_precio = R2(mx(gp) / gp.reduce((t, c) => t + c.cant, 0));
@@ -2465,7 +2509,7 @@ function estRecalculo_(inp) {
   const caf = list.filter(r => r.concepto === 'cafe_g' && r.real !== null).sort((a, b) => b.semana.localeCompare(a.semana))[0];
   if (caf) vals.cafe_g = caf.real;
   for (let w = EST_PRIMERA; w <= estLunes_(inp.hasta); w = addDays_(w, 7)) Object.keys(vals).forEach(id => estUpsert_(list, w, id, { est: vals[id], nota: 'recalculado con datos reales' }));
-  list.sort((a, b) => a.semana.localeCompare(b.semana) || EST_IDS.indexOf(a.concepto) - EST_IDS.indexOf(b.concepto));
+  list.sort((a, b) => a.semana.localeCompare(b.semana) || EST_ORDEN_.indexOf(a.concepto) - EST_ORDEN_.indexOf(b.concepto));
   return { rows: list, vals: vals, det: det };
 }
 /** Pure: Mondays (from EST_PRIMERA) of weeks that already ended and were not closed after they ended (no row with Calculado on/after the week's end, Cancún) */
@@ -2506,6 +2550,12 @@ function estAvisos_(rows, umbral, today) {
   });
   return out.sort((a, b) => b.semana.localeCompare(a.semana) || a.texto.localeCompare(b.texto));
 }
+/** Pure (round 120b): conceptos to show for a week: one line per boat with an estimate instead of the four boat types (the types stay when no boat has one yet) */
+function estConceptosDe_(rows, lunes) {
+  const bs = EST_BARCOS_.filter(b => estimadoDe_(rows, b.id, lunes, {}).fuente === 'fila').map(b => [b.id, 'Gasolina ' + b.barco, 'L/h']);
+  if (!bs.length) return EST_CONCEPTOS;
+  return bs.concat(EST_CONCEPTOS.filter(c => !/^gas_(ponton|catamaran|monocasco|hobie)$/.test(c[0])));
+}
 /** Pure: report for the app: last `n` weeks up to the current one (from EST_PRIMERA), per concepto Estimado / Real / Δ% / next estimate */
 function estimadosReport_(inp) {
   const rows = inp.rows || [], seed = inp.seed || {}, today = inp.today, umbral = Number(inp.umbral) >= 0 ? Number(inp.umbral) : EST_UMBRAL_DEFAULT, n = inp.n || 8;
@@ -2514,7 +2564,7 @@ function estimadosReport_(inp) {
   if (!weeks.length) weeks.push(cur);
   return { umbral: umbral, actual: cur, semanas: weeks.map(l => {
     const cerrada = rows.some(r => r.semana === l && r.calc && r.calc.slice(0, 10) >= addDays_(l, 7)), calc = (rows.filter(r => r.semana === l && r.calc)[0] || {}).calc || '';
-    return { lunes: l, label: estSemLabel_(l), cerrada: cerrada, calculado: calc, filas: EST_CONCEPTOS.map(c => {
+    return { lunes: l, label: estSemLabel_(l), cerrada: cerrada, calculado: calc, filas: estConceptosDe_(rows, l).map(c => {
       const r = rows.filter(x => x.semana === l && x.concepto === c[0])[0], est = estimadoDe_(rows, c[0], l, seed).v, pr = estimadoDe_(rows, c[0], addDays_(l, 7), seed).v;
       const real = r && r.real !== null ? r.real : null, varp = r && r.varp !== null ? r.varp : null;
       return { concepto: c[0], label: c[1], unidad: c[2], est: est, real: real, varp: varp, alerta: !!(cerrada && varp !== null && Math.abs(varp) > umbral), prox: pr, nota: r ? r.nota : '' };
@@ -4205,9 +4255,10 @@ function finPieza_(ss, opts) {
     const p = w1 || w2 ? payForSalida_(s, crewBy[pk] || [], b, rules, barco, M, nowD, payDow, sg, rentasBy[pk] || { by: {}, extra: [] }) : { pay: [], ext: [], extMonto: 0 }; // round 78: piece 3 (stock) needs no pay
     if (P === 1) { p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x)); return; } // piece 1 = pay only
     let gasBit = 0; // round 31: litres of product 'gas' in the bitácora (refuels) — only used to ALLOCATE the cost; stock consumption below is unchanged
+    const bitB = {}; // round 120b: litres per boat ('' = bitácora without a known boat)
     const bitG = {}; // round 41: litres per boat group (the bitácora's boat; no known boat → the Tours Barco group)
-    b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) { gasBit += Number(x[8]); const gg = gasGrupo_(x[BIT_BARCO]), g2 = GAS_GRUPOS_.indexOf(gg) >= 0 ? gg : barco; bitG[g2] = (bitG[g2] || 0) + Number(x[8]); } });
-    const gbBit = boatLabels_(b.map(x => x[BIT_BARCO]).filter(Boolean)), gbRes = gasBoatsOf_(applyResNames_(resFromText_(s[20]), M).map(r => r.name)), gb = ((gbBit.length && !b.some(x => !x[BIT_BARCO])) || !gbRes.length ? gbBit.length ? gbBit : gbRes : gbRes).map(gasGrupo_); // round 42: an unassigned bitácora → the boat resources decide (it still counts as a boat) // boats with a bitácora, else the boat resources
+    b.forEach(x => { const u = bitUso_(x, M, productos); if (u.uso === 'producto' && u.prod === 'gas' && Number(x[8]) > 0) { gasBit += Number(x[8]); const gg = gasGrupo_(x[BIT_BARCO]), g2 = GAS_GRUPOS_.indexOf(gg) >= 0 ? gg : barco; bitG[g2] = (bitG[g2] || 0) + Number(x[8]); const kb = gasBarco_(x[BIT_BARCO]), bl = kb ? kb.barco : ''; bitB[bl] = (bitB[bl] || 0) + Number(x[8]); } });
+    const gbBit = boatLabels_(b.map(x => x[BIT_BARCO]).filter(Boolean)), gbRes = gasBoatsOf_(applyResNames_(resFromText_(s[20]), M).map(r => r.name)), glA = (gbBit.length && !b.some(x => !x[BIT_BARCO])) || !gbRes.length ? gbBit.length ? gbBit : gbRes : gbRes, gl = !glA.length && RAMONA_ITEMS_.indexOf(String(s[1])) >= 0 ? ['La Ramona'] : glA, gb = gl.map(gasGrupo_); // round 42: an unassigned bitácora → the boat resources decide (it still counts as a boat) // boats with a bitácora, else the boat resources
     p.pay.forEach(x => { x.length = EV_HEADERS.length; x[17] = ''; ev.push(x); }); p.ext.forEach(x => ext.push(x));
     const cons = consumoSalida_(b, productos, M);
     Object.keys(cons).forEach(id => { consumoTot[id] = (consumoTot[id] || 0) + cons[id]; });
@@ -4226,7 +4277,7 @@ function finPieza_(ss, opts) {
     // round 37: gasolina / fruta / café are costed LATER with the estimate of the departure's week (patched below); `base` = everything else
     gasDeps.push({ pk: pk, fecha: fechaS, ini: s[6] ? new Date(s[6]).getTime() : null, fin: s[7] ? new Date(s[7]).getTime() : null, item: String(s[1]), barco: barco,
       activas: sg ? 0 : Number(s[8]) || 0, ext: p.ext.length > 0, sal: !sg && b.some(x => String(x[5]) === 'Salida'),
-      own: p.ext.length ? (crewBy[pk] || []).filter(c => !/extern/i.test(c[5] + ' ' + c[6]) && norm_(crewTarifa_(c, M)) === 'capitan').length : 0, bit: gasBit, bitG: bitG, gb: gb, fp: fruP, cafe: cafeOn ? 1 : 0 });
+      own: p.ext.length ? (crewBy[pk] || []).filter(c => !/extern/i.test(c[5] + ' ' + c[6]) && norm_(crewTarifa_(c, M)) === 'capitan').length : 0, bit: gasBit, bitG: bitG, gb: gb, gl: gl, glb: gbBit.filter(x => gasBarco_(x)), bitB: bitB, fp: fruP, cafe: cafeOn ? 1 : 0 });
     const trip = p.pay.reduce((a, x) => a + (Number(x[14]) || 0), 0);
     // round 36: Costos adicionales = ONLY the external boat cost (crew note, or the "barco externo" fallback inside payForSalida_). The bitácora notes are shown in the app, never costed.
     const costoAd = Math.round((p.extMonto || 0) * 100) / 100;
@@ -5046,5 +5097,5 @@ function incidenciasFhSync_(ss, bit, M, now) {
 if (typeof module !== 'undefined') module.exports = { esNoche_: esNoche_, msSinNoche_: msSinNoche_, RAMONA_ITEMS_, ramonaItemPax_, CONTEOS_TAB, CONTEOS_HEADERS, EST_TAB, EST_HEADERS, EST_PRIMERA, EST_CONCEPTOS, EST_GAS_SEED, EST_CFG_KEYS, estLunes_, estSemLabel_, estSeed_, estRowsFrom_, planMantProducto_, migrateMantProducto20261201_, MANT_PROD_ROW, estRowsTo_, estimadoDe_, estimadosDe_, gasolinaEstimada_, cierreSemana_, estSemanasPendientes_, estRecierres_, estAvisos_, estimadosReport_, planCafeProducto_, migrateCafeProducto20261130_, loadEstimados_, saveEstimados_, estManual_, CAFE_PROD_ROW, GAS_TAB, GAS_HEADERS, GAS_BARCOS_, gasNorm_, gasBarco_, gasGrupo_, gasolinaPlan_, appendGasolina_, loadGasCargas_, gasBoatsOf_, gasPrecio_, allocateGasolina_, gasHoras_, gasFuenteText_, gasFuenteParse_, ctKey_, cfKey_, roleKey_, guessCtype_, guessFieldUso_, guessRolTarifa_, camposMap_, typeUso_, fieldUso_, bitUso_, crewTarifa_,
   reportFileName_, archiveReport_, mapeosFromRows_, observe_, collectUnknowns_, seedMapeos_, validateMapeo_, toursFromRows_, tourEstado_, TOURS_SEED_ROWS: TOURS_SEED, USOS_CT, USOS_CF,
   CT_HEADERS, CF_HEADERS, ROL_HEADERS, CREW_HEADERS, BIT_HEADERS, ESTADO_NUEVO, ESTADO_OK, rawRowFor_, doPost, rebuildFinanzas, rebuildAll, ensureMapeos_, loadMapeos_,
-  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, estRecalculo_, gasPropia_, gasLH_, estSemanasCerradas_, rawdGet_, rawdPut_, rawdPrefetch_, rawdFaltan_, rawGrupos_, rawDriveIds_, rawPrewarm_, rawDriveFetch_, rebuildPrewarm_, errTempRegistrar_, bcStart_, PREWARM_MAX_RUNS, RAWD_MAX_CHUNKS, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, MIG_R84C_RAM, migrateRamonaTramos20261217_, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migratePagoSemana20261218_, MIG_R100_PAY, MIG_R100_INI, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
+  bumpDataVer_, bumpMapVer_, rebuildEstado_, rebuildPuedeIniciar_, rebuildFase2_, estRecalculo_, gasPorBarco_, gasSlots_, EST_BARCOS_, estConceptosDe_, gasPropia_, gasLH_, estSemanasCerradas_, rawdGet_, rawdPut_, rawdPrefetch_, rawdFaltan_, rawGrupos_, rawDriveIds_, rawPrewarm_, rawDriveFetch_, rebuildPrewarm_, errTempRegistrar_, bcStart_, PREWARM_MAX_RUNS, RAWD_MAX_CHUNKS, rebuildEnCurso_, finEstado_, finPuedeIniciar_, finEnCurso_, finCiclo_, finPieza_, finCierre_, finLimpiarCiclo_, finMarks_, FIN_RESERVE_MS, FIN_BUDGET_MS, prepAgotado_, esSantiago_, precioCero_, SANTIAGO_NOMBRE_, RAMONA_DEFAULTS, MIG_R84C_RAM, migrateRamonaTramos20261217_, ramonaCfg_, ramonaRenta_, ramonaPax_, ramonaPorSalida_, RES_SG, SAL_SG, esErrorTemporal_, ERROR_TEMPORAL_TXT, REBUILD_BUDGET_MS, rebuildFinanzasCuerpo_, registerUnknowns_, prepararMapeos, isoOf_, keptAmount_, cancelNetEstimate_, cancelIncome_, cancelAtOf_, cancelCells_, RES_KEPT, RES_CNET, RES_CSRC, RES_CTC, SAL_CANC, SAL_CCOBRO, SAL_CHORA, SAL_CMIN, parseCostos_, externoNota_, barcoNota_, rentaClave_, hhmmCell_, rentasActivas_, rentasPorSalida_, normRentaExterna_, RENTAS_TAB, RENTAS_HEADERS, exactNet_, costoAdicionalText_, EXT_HEADERS, COSTO_HEADERS, observeNames_, mergeResNames_, applyResNames_, registerNames_, resName_, RECURSOS_HEADERS, RECURSOS_TAB, bitacoraNoAplica_, bitNoAplicaAv_, BIT_NO_APLICA_AV, bitacoraRuleStale_, markBitacoraSi_, BITACORA_RULE_V, checkinOf_, checkinSummary_, checkinText_, parseCheckin_, camposText_, phoneOf_, reservaRow_, importReport_, horaExtraQty_, planHoraExtraMigration_, checkTicked_, trasladoWays_, trasladoRate_, planTrasladoCampos_, planTrasladoTarifas_, migrateTrasladoCampos20261126_, migrateTrasladoTarifas20261126_, planTarifas4h_, migrateTarifas4h20261202_, planArceoTarifas_, migrateArceoTarifas20261211_, planTarifasR84_, migrateTarifasR84_, MIG_R84_TAR, finAvCola_, finAvEncolar_, finRapido, rapidoDia_, rapidoSumar_, RAPIDO_BUDGET_MS, reemplazarFilas_, migrateTriggerRapido20261217_, ARCEO_TARIFAS_, ARCEO_HX_ROW_, MIG_R74_IGN, horaExtraRate_, TAR4H_SEED, netEstimate_, AFIL_TAB, AFIL_HEADERS, AFIL_TIPOS, afilKey_, afilTipo_, afilObserve_, afilNuevos_, cfvTicked_, transporteMarcado_, hotelKey_, transporteAsignar_, transporteBookings_, planTransporteCampo_, migrateTransporteCampo20261204_, planCamposR58_, migrateCamposR58_, R58_CAMPOS, AJUSTE_HEADERS, ajusteNcEstado_, ajusteCuentaCosto_, ajRowPad_, AJ_NC, planCamposR85_, migrateCamposR85_, R85_CAMPOS, parseHorometro_, horometroLecturas_, horometroText_, horometroFromText_, horometroAlertas_, horometroCruce_, SAL_HM, HM_TOL, planAfiliadosFH_, migrateAfiliadosFH20261206_, AFIL_FH_20261206, TRANSPORTE_RE, RES_TR, RES_REC, bookingResText_, CF_PK_TRANSPORTE, TRANSPORTE_HOTEL_DEFAULT, migratePagoSemana20261207_, migratePagoSemana20261218_, MIG_R100_PAY, MIG_R100_INI, migrateCafeGramos20261207_, migrateConceptoBarraYak20261207_, planPagoSemanaR63_, planConceptoR63_, MIG_R63_PAY, MIG_R63_CAF, MIG_R63_CON, migrateConteoInicial20261201_, conteoInicialPlan_, conteoInicialSistema_, CI_COMPRAS, finDebeCorrer_, sistemaInfo_, sistemaRows_, SISTEMA_KEYS, tiempoUpd_, sizeUpd_, tiemposInfo_, tiempoRec_, tamanoRec_, tiempoPost_, recalcAviso_, rebuildPrep_, prepSnap_, setFinDirty_, TRASLADO_FIELDS, TRASLADO_TAR_SEED, migrateHoraExtra20261126_, migratePersonasPrivado20261127_, planPersonasPrivado_, PERSONAS_PRIVADO_PKS, ajustesActivos_, ajustesPorSalida_, ajusteEvRows_, AJS_HEADERS, CONC_HEADERS, CONC_SEED, EV_HEADERS, loadIngresos_, moneyCells_, pricedFields_, descuentosText_, cargosText_, pagosText_, reembolsadoTotal_, frutaSalida_, bookingPax_, computeSalida_, opsType_, cfvNumber_, parseCsv_, parseReport_, parseMoney_, controlRows_, incomeCells_, findRate_, weekStart_, payDow_, payForSalida_, consumoSalida_, bitErrores_, bitErrorTexto_, allocateFruta_, esSunrise_, cafeCost_, cafePrecioKg_, cafeConteoFechas_, cafeNivel_, cafeRealG_, CAFE_CONTEO_MAX_DIAS, planCafeUnidad_, migrateCafeUnidad20261202_, cafeSalidaAplica_, cafeKg_, CAFE_GRAMOS_DEFAULT, CAFE_PRECIO_KG_DEFAULT, desayunoMarcado_, desayunoAplica_, desayunoCosto_, desayunoDetalle_, frutaElegible_, cafeMarcado_, cafeAplica_, frutaPersonas_, frutaCost_, regresoEnCero_, bitBarco_, bitBarcos_, custBarcoValue_, bitBarcoTyped_, BARCO_CAMPO_RE, opsSideCount_, boatsText_, boatLabels_, boatKey_, bitGrupos_, bitErroresBarcos_, regresoCeroBarcos_, regresoCeroTexto_, boatsFromText_, gasGrupos_, BIT_BARCO, BIT_BARCO_DESDE, SAL_BOATS, SAL_TITULAR, titularDe_, notasBitacora_, REGRESO_CERO_TXT, TAR_SEED, PROD_SEED, hoursBetween_, resourcesFrom_, resFromText_, salHeaderStale_, resHeaderStale_, planStaffMeals_, ensureStaffMeals_, RES_HEADERS, SAL_HEADERS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { hmNA_, bitFaltantes_, bitFaltantesAlertas_, INC_TAB, INC_HEADERS, INC_FOLDER, incidenciasFhItems_, incidenciasFhPlan_, incidenciasFhSync_, incTab_ });
