@@ -79,7 +79,7 @@ test('rebuildFinanzas: Errores row of a transient error is flushed inside the gu
 test('app: Santiago-only departure is a gray quiet card, banner in the detail, no bitácora section, no alerts; versions', () => {
   assert.ok(/function sgCard\(d,sec\)/.test(html) && /Reserva de Santiago · sin costo ni ingreso/.test(html) && /if\(d\.sg\)return sgCard\(d,sec\)/.test(html));
   assert.ok(/Reserva de Santiago: no cuenta \(sin costo, sin bitácora, sin pax\)/.test(html));
-  assert.ok(/if\(!pase&&!d\.sg\)h\+=bitSection/.test(html));
+  assert.ok(/if\(!pase&&!d\.sg\)\{let bs=bitSection/.test(html));
   assert.ok(/depAlerts=\(d,nowKey\)=>d&&d\.sg\?\[\]/.test(html));
   assert.ok(/if \(d && d\.sg\) return \[\];/.test(app));
   assert.ok(/const APP_VER='v\d+'/.test(html)); assert.ok(/const CACHE = 'al-ops-v\d+'/.test(sw));

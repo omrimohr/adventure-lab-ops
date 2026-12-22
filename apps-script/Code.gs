@@ -1706,7 +1706,7 @@ function recomputeSalidas_(ss, avPks, tours, ing, M) {
         const b = JSON.parse(json).booking;
         if (r[2] === 'rebooked') b.status = 'rebooked';
         const ov = ovs[String(b.pk)];
-        if (ov) { const rc = raw.getRange(Number(r[29]), 1).getValue(); const rt = rc instanceof Date ? rc.getTime() : Date.parse(String(rc)); fhApply_(b, ov.ov, ov.ms, isNaN(rt) ? 0 : rt); } // round 107
+        if (ov) { const rc = raw.getRange(Number(r[29]), 1).getValue(); const rt = rc instanceof Date ? rc.getTime() : Date.parse(String(rc)); fhApply_(b, ov.ov, ov.ms, isNaN(rt) ? 0 : rt, fhNombres_(M)); } // round 107
         list.push({ b: b, row: Number(r[29]), tc: r[RES_CTC] });
       } catch (err) { logError_(ss, 'recompute ' + avPk, err, json); }
     });
@@ -3941,7 +3941,6 @@ function rebuildPrep_(ss) {
   bc_('prep migrateActivosIdent20261212_'); try { if (!prepAgotado_()) migrateActivosIdent20261212_(ss); } catch (e) { logError_(ss, 'migrateActivosIdent20261212_', e, ''); } // round 77: Activos placa / VIN / matrícula / motores (constant empty until approved)
   bc_('prep migratePreventivoSeed20261218_'); try { if (!prepAgotado_()) migratePreventivoSeed20261218_(ss); } catch (e) { logError_(ss, 'migratePreventivoSeed20261218_', e, ''); } // round 101: Servicio de motor cada 100 h on every boat
   bc_('prep migrateFhLectorTrigger_'); try { if (!prepAgotado_() && typeof migrateFhLectorTrigger_ === 'function') migrateFhLectorTrigger_(ss); } catch (e) { logError_(ss, 'migrateFhLectorTrigger_', e, ''); } // round 107: hourly FareHarbor read trigger (only once FH_READER_URL is set)
-  bc_('prep fhPruebaCampos20261222_'); try { if (!prepAgotado_() && typeof fhPruebaCampos20261222_ === 'function') fhPruebaCampos20261222_(ss); } catch (e) { logError_(ss, 'fhPruebaCampos20261222_', e, ''); } // round 122: one-time look at how the dashboard sends custom fields
   bc_('prep reviewsPrueba20261222_'); try { if (!prepAgotado_() && typeof reviewsPrueba20261222_ === 'function') reviewsPrueba20261222_(ss); } catch (e) { logError_(ss, 'reviewsPrueba20261222_', e, ''); } // round 119: one-time test of reading the public review pages
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
   bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users

@@ -22,6 +22,35 @@ function fhPkUri_(uri) { const m = /\/(-?\d+)\/?$/.exec(String(uri || '')); retu
 function fhAvOf_(mb) { const a = (mb && mb.availability) || {}; return String(a.pk || fhPkUri_(a.uri) || ''); }
 
 /**
+ * Pure (round 123): manifest custom_field_values → [[custom field pk, value, display_value]] in webhook shape. The manifest sends the
+ * dropdown option pk in value and the shown text ("18") in display_value, exactly like the webhook; checkboxes are true / false there and
+ * 'True' / '' in the webhook. null when the key is missing (unknown → the payload's fields stay).
+ */
+function fhCampos_(list) {
+  if (!Array.isArray(list)) return null;
+  return list.map(v => {
+    const pk = v && (v.custom_field_pk || fhPkUri_(v.custom_field_uri));
+    if (!pk) return null;
+    const x = v.value && typeof v.value === 'object' ? v.display_value : v.value;
+    return [Number(pk), x === true ? 'True' : x === false || x === null || x === undefined ? '' : String(x), v.display_value === null || v.display_value === undefined ? '' : String(v.display_value)];
+  }).filter(Boolean);
+}
+/**
+ * Pure (round 123): lays [[pk, value, display]] over a payload's custom_field_values. Same field pk = same entry (the n-th one when it repeats):
+ * only value / display_value change, so names and prices stay the webhook's. A filled field the payload doesn't have is added (names {pk: name}).
+ */
+function fhPonerCampos_(cfvs, campos, names) {
+  const out = (cfvs || []).slice(), usados = {};
+  campos.forEach(c => {
+    const pk = String(c[0]), n = usados[pk] = (usados[pk] || 0) + 1; let k = 0;
+    const e = out.filter(v => String(((v && v.custom_field) || {}).pk) === pk && ++k === n)[0];
+    if (e) { e.value = c[1]; e.display_value = c[2]; }
+    else if (c[2] !== '') out.push({ name: (names || {})[pk] || '', value: c[1], display_value: c[2], custom_field: { pk: c[0], name: (names || {})[pk] || '' } });
+  });
+  return out;
+}
+
+/**
  * Pure: one manifest booking (dashboard shape) → overlay in webhook shape.
  * {pk, av, fecha, cust:{cpk: {type,name}|null}, res:[{pk, resource:{pk, name:''}, use_count}] | null, hl}
  * res null = the manifest carried no resource_uses key (unknown, keep the payload's).
@@ -42,7 +71,15 @@ function fhConv_(mb, ciMap) {
     const rp = String(u.resource_pk || fhPkUri_(u.resource_uri) || '');
     return rp ? { pk: u.resource_use_pk || null, resource: { pk: Number(rp), name: '' }, use_count: Number(u.use_count) || 0 } : null;
   }).filter(Boolean);
-  return { pk: String(mb.pk), av: fhAvOf_(mb), fecha: String(a.start_at || '').slice(0, 10), cust: cust, res: res, hl: a.headline === undefined ? null : String(a.headline || '') };
+  // round 123: every custom field, booking level (cf) and per customer (cfc); ops = type of the bitácora customers, so one that was added without a webhook can be created
+  const cfc = {}, opsC = {};
+  (mb.customers || []).forEach(c => {
+    if (!c || c.pk === undefined || c.pk === null) return;
+    const f = fhCampos_(c.custom_field_values), t = c.customer_type || {}, tp = t.customer_type_pk || fhPkUri_(t.customer_type_uri);
+    if (f) cfc[String(c.pk)] = f;
+    if (tp && isOps_(t.singular || '')) opsC[String(c.pk)] = [Number(tp), String(t.singular)];
+  });
+  return { cf: fhCampos_(mb.custom_field_values), cfc: cfc, ops: opsC, pk: String(mb.pk), av: fhAvOf_(mb), fecha: String(a.start_at || '').slice(0, 10), cust: cust, res: res, hl: a.headline === undefined ? null : String(a.headline || '') };
 }
 
 /** Pure (round 108): crew path of a manifest availability uri ('/api/v1/companies/x/items/274513/availabilities/-50044994/' → 'items/274513/availabilities/-50044994/crew-members/'), '' when none. */
@@ -68,9 +105,19 @@ function fhCrewConv_(data) {
  * is newer than the payload (receivedMs). Customers are matched by pk; resource names are kept from the payload
  * when the same resource pk is there (else '' → the Recursos tab names it at read time).
  */
-function fhApply_(b, ov, leidoMs, receivedMs) {
+function fhApply_(b, ov, leidoMs, receivedMs, names) {
   if (!b || !ov || !(leidoMs > (receivedMs || 0))) return b;
   (b.customers || []).forEach(c => { const k = String(c && c.pk); if (Object.prototype.hasOwnProperty.call(ov.cust || {}, k)) c.checkin_status = ov.cust[k]; });
+  // round 123: custom fields (bitácora and guest fields)
+  if (ov.cfc) {
+    const hay = {};
+    (b.customers || []).forEach(c => { const k = String(c && c.pk); hay[k] = 1; if (ov.cfc[k]) c.custom_field_values = fhPonerCampos_(c.custom_field_values, ov.cfc[k], names); });
+    Object.keys(ov.ops || {}).forEach(k => { // a bitácora customer (e.g. OPS · Regreso) that no webhook announced
+      if (hay[k] || !ov.cfc[k]) return;
+      (b.customers = b.customers || []).push({ pk: Number(k), checkin_status: (ov.cust || {})[k] || null, customer_type_rate: { customer_type: { pk: ov.ops[k][0], singular: ov.ops[k][1] } }, custom_field_values: fhPonerCampos_([], ov.cfc[k], names) });
+    });
+  }
+  if (Array.isArray(ov.cf)) b.custom_field_values = fhPonerCampos_(b.custom_field_values, ov.cf, names);
   if (Array.isArray(ov.res)) {
     const names = {};
     (b.resource_uses || []).forEach(u => { const r = (u && u.resource) || {}; if (r.pk !== undefined && r.pk !== null) names[String(r.pk)] = r; });
@@ -81,6 +128,8 @@ function fhApply_(b, ov, leidoMs, receivedMs) {
   return b;
 }
 
+/** Pure (round 123): {custom field pk: name} from the Campos tab. */
+function fhNombres_(M) { const n = {}, f = (M && M.field) || {}; Object.keys(f).forEach(k => { n[k] = f[k].nombre; }); return n; }
 /** Overlays by booking pk {pk: {ov, ms}} (empty when the tab doesn't exist). */
 function fhOverlayLoad_(ss) {
   const out = {};
@@ -96,16 +145,19 @@ function fhOverlayLoad_(ss) {
 }
 /** Applies the stored overlays to a latestFromRaw_ result ({pk: {b, t, row, tc}}); t = Raw 'Recibido'. */
 function fhOverlayLatest_(ss, latest) {
+  let names = {}; try { names = fhNombres_(loadMapeos_(ss)); } catch (e) {}
   const ovs = fhOverlayLoad_(ss);
-  Object.keys(ovs).forEach(pk => { const x = latest[pk]; if (!x || !x.b) return; const t = x.t instanceof Date ? x.t.getTime() : Date.parse(String(x.t)); fhApply_(x.b, ovs[pk].ov, ovs[pk].ms, isNaN(t) ? 0 : t); });
+  Object.keys(ovs).forEach(pk => { const x = latest[pk]; if (!x || !x.b) return; const t = x.t instanceof Date ? x.t.getTime() : Date.parse(String(x.t)); fhApply_(x.b, ovs[pk].ov, ovs[pk].ms, isNaN(t) ? 0 : t, names); });
   return latest;
 }
+/** Pure (round 123): overlay → cell text. A cell holds 50,000 characters: a huge booking is stored without its custom fields (the webhook's stay). */
+function fhOvTxt_(o) { const t = JSON.stringify(o); return t.length <= 49000 ? t : JSON.stringify(Object.assign({}, o, { cf: null, cfc: null, ops: null })); }
 /** Writes / replaces the overlay rows of these bookings (one write). */
 function fhOverlaySave_(ss, ovs, leidoIso) {
   const sh = sheet_(ss, FHL_TAB, FHL_HEADERS), last = sh.getLastRow(), byPk = {};
   ovs.forEach(o => { byPk[o.pk] = o; });
   const keep = last >= 2 ? sh.getRange(2, 1, last - 1, FHL_HEADERS.length).getValues().filter(r => r[0] !== '' && !byPk[String(r[0])]) : [];
-  const rows = keep.concat(ovs.map(o => [o.pk, o.av, o.fecha, leidoIso, JSON.stringify(o)]));
+  const rows = keep.concat(ovs.map(o => [o.pk, o.av, o.fecha, leidoIso, fhOvTxt_(o)]));
   if (last >= 2) sh.getRange(2, 1, last - 1, FHL_HEADERS.length).clearContent();
   if (rows.length) sh.getRange(2, 1, rows.length, FHL_HEADERS.length).setNumberFormat('@').setValues(rows.map(r => r.map(String)));
 }
@@ -157,7 +209,7 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
   const avs = {}; let cambios = 0;
   ovs.forEach(o => { if (o.av) avs[o.av] = 1; });
   if (last >= 2 && ovs.length) {
-    const M = loadMapeos_(ss), raw = sheet_(ss, 'Raw', RAW_HEADERS), byPk = {};
+    const M = loadMapeos_(ss), tours = loadTours_(ss), raw = sheet_(ss, 'Raw', RAW_HEADERS), byPk = {};
     ovs.forEach(o => { byPk[o.pk] = o; });
     const rows = res.getRange(2, 1, last - 1, RES_HEADERS.length).getValues();
     rows.forEach((r, i) => {
@@ -168,13 +220,16 @@ function fhRefrescarFecha_(ss, fecha, io, soloAv) {
       let b; try { b = JSON.parse(json).booking; } catch (e) { return; }
       if (!b) return;
       const ops = opsType_(b, M);
-      fhApply_(b, o, leido.getTime(), 0);
+      fhApply_(b, o, leido.getTime(), 0, fhNombres_(M));
       const nuevo = r.slice();
-      if (!ops) { const k = checkinSummary_(b, M); nuevo[33] = checkinText_(k.in, k.n); nuevo[34] = k.n ? k.ns : ''; nuevo[35] = k.det; }
+      if (!ops) { const k = checkinSummary_(b, M); nuevo[33] = checkinText_(k.in, k.n); nuevo[34] = k.n ? k.ns : ''; nuevo[35] = k.det;
+        // round 123: what the guest fields decide (people of a private tour, transport…)
+        const p = bookingPax_(b, tours[String(r[7])], M); nuevo[14] = p.pax; nuevo[15] = p.unidades; nuevo[28] = p.alerta; nuevo[36] = camposText_(b, M);
+        nuevo[RES_TR] = String(r[2]) === 'booked' && transporteMarcado_(b, M) ? 'sí' : ''; }
       nuevo[RES_REC] = bookingResText_(b, ops);
-      if ([33, 34, 35, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
+      if ([14, 15, 28, 33, 34, 35, 36, RES_TR, RES_REC].some(c => String(nuevo[c]) !== String(r[c]))) { cambios++; res.getRange(i + 2, 1, 1, RES_HEADERS.length).setValues([nuevo]); }
     });
-    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), loadTours_(ss), loadIngresos_(ss), M);
+    if (ovs.length) recomputeSalidas_(ss, Object.keys(avs), tours, loadIngresos_(ss), M);
     Object.keys(avs).forEach(av => { try { finAvEncolar_(av); } catch (e) {} });
   }
   try { PropertiesService.getScriptProperties().setProperty('FHL_ULTIMA', leido.toISOString()); } catch (e) {}
@@ -265,37 +320,4 @@ function migrateFhLectorTrigger_(ss) {
   }
 }
 
-/**
- * Round 122, one time (guard MIG_R122_FC set BEFORE reading): how does the dashboard send custom fields? Reads the 3 bitácora bookings of
- * 22 Dec 09:30 (-66234931 Bacalar Lagoon Boat Tour) through FH lector and writes their raw answer to tab "FH prueba campos".
- * Only those bitácora bookings are stored (contact = boat name), never a guest's. Nothing else reads the tab; delete both once the overlay is built.
- */
-const FHC_AV = '-66234931', FHC_BKS = ['397893436', '397893677', '397893819'], FHC_TAB = 'FH prueba campos';
-/** Pure: the booking objects with one of these pks anywhere in an answer. */
-function fhcBuscar_(data, pks) {
-  const out = [], ver = (o, n) => { if (!o || typeof o !== 'object' || n > 6) return; if (!Array.isArray(o) && pks.indexOf(String(o.pk)) >= 0 && (o.customers || o.availability || o.uuid)) { out.push(o); return; } Object.keys(o).forEach(k => ver(o[k], n + 1)); };
-  ver(data, 0); return out;
-}
-function fhPruebaCampos20261222_(ss, io) {
-  const p = PropertiesService.getScriptProperties();
-  if (p.getProperty('MIG_R122_FC') === '1' || !fhReaderOn_()) return { skipped: true };
-  if (RUN_T0_ && Date.now() - RUN_T0_ > 40000) return { aplazado: true };
-  p.setProperty('MIG_R122_FC', '1');
-  const call = (io && io.call) || fhReaderCall_, rows = [], uuids = {};
-  const leer = path => {
-    try {
-      const bs = fhcBuscar_(call(path), FHC_BKS);
-      if (!bs.length) rows.push([path, '', 'sin la reserva', '']);
-      bs.forEach(b => { if (b.uuid) uuids[b.uuid] = 1; const j = JSON.stringify(b); for (let i = 0, n = 1; i < j.length; i += 45000, n++) rows.push([path, String(b.pk), 'parte ' + n, j.slice(i, i + 45000)]); });
-    } catch (e) { rows.push([path, '', 'error', String(e && e.message || e).slice(0, 300)]); }
-  };
-  leer('manifest/v2/availabilities/date/2026-12-22/');
-  leer('availabilities/' + FHC_AV + '/bookings/');
-  leer('bookings/' + FHC_BKS[0] + '/');
-  Object.keys(uuids).slice(0, 1).forEach(u => leer('bookings/' + u + '/'));
-  const sh = sheet_(ss, FHC_TAB, ['Ruta', 'Booking pk', 'Parte', 'JSON']);
-  sh.getRange(sh.getLastRow() + 1, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
-  return { rows: rows.length };
-}
-
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhcBuscar_, fhPruebaCampos20261222_, fhReaderCallMany_, fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { fhCampos_, fhPonerCampos_, fhOvTxt_, fhReaderCallMany_, fhLectorUrlOk_, fhLectorEstado, fhLectorGuardar, fhCrewPath_, fhCrewConv_, fhPkUri_, fhAvOf_, fhConv_, fhApply_, fhToca_, FHL_CI_, FHL_HEADERS });
