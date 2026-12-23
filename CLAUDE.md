@@ -951,3 +951,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - `HM_MARGEN` 1 → 0.5 h (owner: 3.6 h in a 3 h tour must warn).
 - Fruta is a row of the product table (`frutaBit` → `bitRowsHtml(…, fila)`), also in the total; "…" while the cost is not calculated.
 - `APP_VER` = 'v121', CACHE `al-ops-v121`. Tests: `tests/round132.test.js`.
+
+## Round 133 (22 Dec 2026): el reporte diario de FareHarbor llega tarde
+- Real case 22 Dec 22:42: bell "Hay 1 reserva de más en la app" for 23 and 24 Dec. The app was right: FareHarbor's daily report did not have #398029631 (created 22:20) and #398030710 (created 22:29) yet, although both existed. `fhmComparar_(…, nowMs)` treats bookings created / changed in the last 3 h (`FHM_RETRASO_MS_`) as "may or may not be counted"; the next check (07 h / 22 h) looks at them again. Server only. Tests: `tests/round133.test.js`.

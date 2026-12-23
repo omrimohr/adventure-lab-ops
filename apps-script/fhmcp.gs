@@ -236,12 +236,19 @@ function fhmNetoPasada_(ss, nowMs) {
     return { ok: true, dias: leer.length, reservas: netos.length, cambios: cambios.length };
   } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
 }
-/** Pure (round 128): FareHarbor's active bookings per day vs ours (Reservas 'booked') → [[date, fh, app]] of the days that differ. */
-function fhmComparar_(rows, resRows, desde, hasta) {
-  const fh = {}, app = {}, out = [];
+const FHM_RETRASO_MS_ = 3 * 3600000; // round 133: FareHarbor's daily report is late (22 Dec: bookings of 41 min before were not in it)
+/** Pure (round 128): FareHarbor's active bookings per day vs ours (Reservas 'booked') → [[date, fh, app]] of the days that differ.
+ *  Round 133: a booking created / moved / cancelled in the last 3 h may or may not be in FareHarbor's report yet, so it never makes a difference by itself; the next check looks at it again. */
+function fhmComparar_(rows, resRows, desde, hasta, nowMs) {
+  const fh = {}, app = {}, rec = {}, act = {}, out = [];
+  const ms = v => v instanceof Date || Object.prototype.toString.call(v) === '[object Date]' ? v.getTime() : Date.parse(String(v || ''));
   rows.forEach(r => { fh[String(r.availability_start_date)] = Number(r.booking_count) || 0; });
-  resRows.forEach(r => { if (String(r[2]) === 'booked') { const d = ymd_(r[9]); app[d] = (app[d] || 0) + 1; } });
-  for (let d = desde; d <= hasta; d = addDays_(d, 1)) if ((fh[d] || 0) !== (app[d] || 0)) out.push([d, fh[d] || 0, app[d] || 0]);
+  resRows.forEach(r => {
+    const d = ymd_(r[9]), ok = String(r[2]) === 'booked', nuevo = nowMs && [r[25], r[26]].some(v => nowMs - ms(v) < FHM_RETRASO_MS_);
+    if (ok) act[d] = (act[d] || 0) + 1;
+    if (nuevo) rec[d] = (rec[d] || 0) + 1; else if (ok) app[d] = (app[d] || 0) + 1;
+  });
+  for (let d = desde; d <= hasta; d = addDays_(d, 1)) { const f = fh[d] || 0, m = app[d] || 0; if (f < m || f > m + (rec[d] || 0)) out.push([d, f, act[d] || 0]); }
   return out;
 }
 /** Pure: warnings (admin) of the last comparison, only for days that still matter (yesterday on). */
@@ -264,7 +271,7 @@ function fhmConteo_(ss, nowMs) {
     let rows = null;
     const e = fhmMuchos_(con, [['query_daily_booking', { start_date: desde, end_date: hasta, cancelled_status: ['uncancelled'] }]], (i, d) => { if (!Array.isArray(d.rows)) throw new Error('conteo sin datos'); rows = d.rows; });
     if (e) throw new Error(e);
-    dif = fhmComparar_(rows, readTab_(ss, 'Reservas', RES_HEADERS), desde, hasta);
+    dif = fhmComparar_(rows, readTab_(ss, 'Reservas', RES_HEADERS), desde, hasta, nowMs);
     if (!dif.length) break;
   }
   p.setProperty('FHM_CONTEO', JSON.stringify({ at: new Date(nowMs).toISOString(), desde: desde, hasta: hasta, dif: dif }));
