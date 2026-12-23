@@ -343,7 +343,7 @@ const API={
  reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
  getActivos:()=>JSON.parse(JSON.stringify(window.__DEMO_ACT)),
  getMantenimiento:()=>JSON.parse(JSON.stringify(window.__DEMO_MANT)),
- addCorrectivo:(pin,p)=>{if(!(Number(p.costo)>0))throw new Error('Falta el costo');return {ok:true}},costoCorrectivo:()=>({ok:true}),cerrarCorrectivo:()=>({ok:true}),anularCorrectivo:()=>({ok:true}),savePreventivo:()=>({ok:true,id:'PVnew'}),quitarPreventivo:()=>({ok:true}),hechoPreventivo:()=>({ok:true,id:'PHnew'}),
+ addCorrectivo:(pin,p)=>{if(!(Number(p.costo)>0))throw new Error('Falta el costo');return {ok:true}},costoCorrectivo:()=>({ok:true}),cerrarCorrectivo:()=>({ok:true}),anularCorrectivo:()=>({ok:true}),deshacerPreventivo:()=>({ok:true}),savePreventivo:()=>({ok:true,id:'PVnew'}),quitarPreventivo:()=>({ok:true}),hechoPreventivo:()=>({ok:true,id:'PHnew'}),
  pedirAjusteNC:(pin,k)=>{const m=D.moves.find(x=>x.k===k.k);if(m&&!m.nc)m.nc='solicitado';return {ok:true}},
  autorizarAjusteNC:(pin,k,dec)=>{const m=D.moves.find(x=>x.k===k.k);if(m)m.nc=dec;return {ok:true}},
  saveActivo:()=>({ok:true}),addDocumentoActivo:()=>({ok:true,sinArchivo:true}),anularDocumentoActivo:()=>({ok:true}),getArchivoActivo:()=>({ok:true,name:'documento.png',mime:'image/png',b64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='}),

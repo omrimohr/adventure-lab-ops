@@ -46,7 +46,7 @@ test('prevEstado_: engine hours (base from Último, then from the latest service
   let s = E.prevEstado_(rule({ ultimo: 1150 }), [], 1242.4, 2, T);
   assert.strictEqual(s.next, 1250); assert.strictEqual(s.faltan, 7.6); assert.strictEqual(s.dias, 4); assert.strictEqual(s.eta, '2026-12-22'); assert.strictEqual(s.estado, 'pronto');
   assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150 }), [], 1200, 2, T).estado, 'ok');              // 50 h left at 2 h/day = 25 days
-  assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150 }), [], 1255, 2, T).estado, 'vencido');
+  assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150 }), [], 1255, 2, T).estado, 'toca');
   assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150 }), [], 1245, null, T).estado, 'pronto');      // no rate: 10 h or less
   assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150 }), [], 1230, null, T).estado, 'ok');
   assert.strictEqual(E.prevEstado_(rule({ ultimo: 1150, avisar: 0 }), [], 1245, 2, T).estado, 'ok');  // "Al llegar": only when due
@@ -121,7 +121,7 @@ test('wiring: writers in ACT_WRITERS_ and the router, seed from rebuildPrep_, ge
   assert.ok(/prepAgotado_\(\)\) migratePreventivoSeed20261218_\(ss\)/.test(code));
   assert.ok(/prev: T\('preventivo', \(\) => \{ try \{ return prevAvisosShared_\(ss, today\)/.test(app));
   ['savePreventivo', 'quitarPreventivo', 'hechoPreventivo'].forEach(f => assert.ok(new RegExp('function ' + f + '[\\s\\S]*?bumpDataVer_\\(\\)').test(act), f));
-  assert.ok(/function prevGroup\(a\)/.test(html) && /\+ Agregar mantenimiento preventivo/.test(html) && /data-prevhecho/.test(html) && /Quitar este mantenimiento/.test(html));
+  assert.ok(/function prevGroup\(a\)/.test(html) && /Agregar mantenimiento preventivo/.test(html) && /data-prevhecho/.test(html) && /Quitar este mantenimiento/.test(html));
   assert.ok(/<select id="pvR"/.test(html) && /<select id="pvU"/.test(html) && /<select id="pvA"/.test(html)); // dropdowns, not pills
   assert.ok(/savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT/.test(html));
   assert.ok(/a\.tipo==='preventivo'\?\{t:'prev'/.test(html) && /g\.t==='prev'\)\{prevGo\(g\.aid,g\.rid,true\)/.test(html));

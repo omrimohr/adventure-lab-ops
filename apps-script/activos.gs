@@ -661,6 +661,7 @@ function mantResumen_(inp) {
   const ing = boatIngreso_(inp.assets, inp.salidas, today);
   const pc = prevCostos_(inp.prevH || []);
   const hm = (inp.salidas || []).filter(s => s.hm && s.hm.length).slice().sort((a, b) => (a.t - b.t) || String(a.av).localeCompare(String(b.av)));
+  const conDur = (inp.salidas || []).filter(s => s.dur > 0 && s.fecha <= today), primera = conDur.reduce((a, s) => !a || s.fecha < a ? s.fecha : a, '');
   const out = (inp.assets || []).map(a => {
     const k = { mes: { pre: 0, cor: 0, sin: 0 }, anio: { pre: 0, cor: 0, sin: 0 } };
     const add = (d, tipo, v) => { const t = tipo === 'preventivo' ? 'pre' : tipo === 'correctivo' ? 'cor' : 'sin'; if (d.slice(0, 4) === anio) k.anio[t] += v; if (d.slice(0, 7) === mes) k.mes[t] += v; };
@@ -688,15 +689,17 @@ function mantResumen_(inp) {
     (pc[a.id] || []).forEach(x => { if (x.d > d12 && x.d <= today) m12 += x.v; });
     const ult = cs.length ? cs[0].desde : '', faltan = cs.filter(c => c.faltaCosto).length;
     return { id: a.id, nombre: a.nombre, tipo: a.tipo, barco: boat, m12: Math.round(m12 * 100) / 100, ultimoCorr: ult, faltaCosto: faltan, ingreso12: boat ? Math.round((ing[a.id] || 0) * 100) / 100 : null, mes: sum(k.mes), anio: sum(k.anio), split: { mes: rnd(k.mes), anio: rnd(k.anio) }, corrAnio: Math.round(corrAnio * 100) / 100,
-      fuera: cs.some(c => c.fuera && c.estado === 'abierto'), horas: horas, lecturasAll: lects.slice(), lecturas: lects.reverse().slice(0, 60),
+      fuera: cs.some(c => c.fuera && c.estado === 'abierto'), horas: horas, turs: boat ? { first: primera, list: conDur.filter(s => (s.names || []).some(n => mantCoincide_(a, n))).map(s => ({ f: s.fecha, h: s.dur })) } : null, lecturasAll: lects.slice(), lecturas: lects.reverse().slice(0, 60),
       correctivos: cs.map(c => ({ id: c.id, texto: c.texto, fuera: c.fuera, desde: c.desde, hasta: c.hasta, costo: c.costo, faltaCosto: c.faltaCosto, incId: c.incId, resolucion: c.resolucion, estado: c.estado, por: c.por, cerradoPor: c.cerradoPor })) };
   });
   // round 101: preventive plan per asset (each boat has its own list) + the upcoming items
   const plan = prevPlan_(out, inp.prev || [], inp.prevH || [], inp.usuarios || [], today);
-  out.forEach(x => { x.prev = plan.porActivo[x.id] || []; delete x.lecturasAll; });
+  out.forEach(x => { x.prev = plan.porActivo[x.id] || []; delete x.lecturasAll; delete x.turs; });
   return { boats: out.filter(x => x.barco), otros: out.filter(x => !x.barco), proximos: plan.proximos };
 }
 /** Pure (round 88): boat / resource names of a departure = resources (Recursos pk text, current names when M is known) + boats named by its bitácoras (Salidas 'Bitácora barcos') */
+/** Tour hours of a Salidas row with active bookings (0 = none / unknown) */
+function salDur_(x) { const h = Number(x[8]) > 0 ? hoursBetween_(x[6], x[7]) : 0; return h > 0 && h <= 12 ? h : 0; }
 function salBoatNames_(recursosPk, bitBarcos, M) {
   const out = [];
   try { (M ? applyResNames_(resFromText_(recursosPk), M) : resFromText_(recursosPk)).forEach(r => { if (r && r.name) out.push(String(r.name)); }); } catch (e) {}
@@ -714,7 +717,7 @@ function getMantenimientoBuild_() {
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
   let M = null; try { M = loadMapeos_(ss); } catch (e) { M = null; }
   const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
-    neto: Number(x[17]) || 0, names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(r => ({ name: r.name, n: r.n })) }));
+    neto: Number(x[17]) || 0, dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(r => ({ name: r.name, n: r.n })) }));
   const pr = prevRead_(ss); let usuarios = []; try { usuarios = prevUsuarios_(ss); } catch (e) { usuarios = []; }
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: compras, items: items, salidas: sal, today: today, prev: pr.rules, prevH: pr.hechos, usuarios: usuarios });
   return { ok: true, today: today, anio: today.slice(0, 4), boats: res.boats, otros: res.otros, proximos: res.proximos, usuarios: usuarios, tiposBarco: MANT_BOAT_TIPOS };
@@ -912,8 +915,10 @@ function importarArchivosMondayMenu() { const ss = SpreadsheetApp.getActiveSprea
 
 // ---------------- Round 101: Mantenimiento preventivo (per asset; each boat has its own list) ----------------
 const PREV_TAB = 'Preventivo';
-const PREV_HEADERS = ['ID', 'Creado', 'Activo ID', 'Qué hay que hacer', 'Cada', 'Unidad', 'Avisar (días antes)', 'Responsable', 'Último', 'Activo', 'Por', 'ID cliente'];
+const PREV_HEADERS = ['ID', 'Creado', 'Activo ID', 'Qué hay que hacer', 'Cada', 'Unidad', 'Avisar (días antes)', 'Responsable', 'Último', 'Activo', 'Por', 'ID cliente', 'O cada (meses)', 'Qué incluye'];
 const PREV_CID_COL = 12;
+const PREV_GRACIA = 4;         // round 130: days between "toca" and "vencido" (owner)
+const PREV_GRACIA_H = 10;      // same margin for an hours item when the boat's hours per day are unknown
 const PREVH_TAB = 'Preventivo hechos';
 const PREVH_HEADERS = ['ID', 'Creado', 'Regla ID', 'Activo ID', 'Fecha', 'Horómetro', 'Costo (MXN)', 'Nota', 'Por', 'Anulado', 'ID cliente'];
 const PREVH_CID_COL = 11;
@@ -929,7 +934,7 @@ function prevFromRows_(rows) {
     const cada = prevNum_(r[4]), av = r[6] === '' || r[6] === null || r[6] === undefined ? 7 : Number(r[6]);
     const ul = u === 'horas' ? prevNum_(r[8]) : ymd_(r[8]);
     return { id: String(r[0]), creado: actMs_(r[1]), activoId: String(r[2] || ''), nombre: String(r[3] || ''), cada: cada !== null && cada > 0 ? cada : null, unidad: u,
-      avisar: PREV_AVISAR.indexOf(av) >= 0 ? av : 7, resp: String(r[7] || '').trim(), ultimo: ul === null || ul === undefined ? '' : ul, activo: notNo_(r[9]), por: String(r[10] || ''), cid: String(r[11] || '') };
+      avisar: PREV_AVISAR.indexOf(av) >= 0 ? av : 7, resp: String(r[7] || '').trim(), ultimo: ul === null || ul === undefined ? '' : ul, activo: notNo_(r[9]), por: String(r[10] || ''), cid: String(r[11] || ''), meses: u === 'horas' && prevNum_(r[12]) > 0 ? prevNum_(r[12]) : null, incluye: String(r[13] || '') };
   });
 }
 /** Pure: Preventivo hechos rows → [{id, creado, reglaId, activoId, fecha, horometro|null, costo|null, nota, por, anulado, cid}] */
@@ -953,38 +958,68 @@ function prevRitmo_(lecturas, today) {
   const dias = Math.max(1, prevDias_(pts[0].f, today)), h = pts[pts.length - 1].v - pts[0].v;
   return h > 0 ? h / dias : null;
 }
+/** Pure (round 130): tour hours of a boat since `desde` (for boats without hour meter, or a service logged without its reading). turs = {first: first day with data, list: [{f, h}]}. Days before the first day with data count at the known rate. → {h, ritmo} | null */
+function prevHorasTour_(turs, desde, today) {
+  if (!turs || !turs.first || !desde || desde > today) return null;
+  const d0 = desde > turs.first ? desde : turs.first, dias = Math.max(1, prevDias_(d0, today)), h = turs.list.filter(x => x.f > d0 && x.f <= today).reduce((a, x) => a + x.h, 0);
+  const rFrom = ymdAdd_(today, -PREV_RITMO_DIAS) > turs.first ? ymdAdd_(today, -PREV_RITMO_DIAS) : turs.first;
+  const ritmo = turs.list.filter(x => x.f > rFrom && x.f <= today).reduce((a, x) => a + x.h, 0) / Math.max(1, prevDias_(rFrom, today));
+  return { h: prevR1_(desde < turs.first ? h * prevDias_(desde, today) / dias : h), ritmo: ritmo > 0 ? ritmo : null };
+}
+const PREV_SEV_ = { sindato: -1, ok: 0, pronto: 1, toca: 2, vencido: 3 };
 /**
- * Pure: state of one preventive item. hechos = all hechos (any rule); horas = current hour meter of the boat (null = unknown); ritmo = hours/day (null = unknown).
- * Base = latest service done (its hour meter / date), else the rule's "Último". Hours: next = base + cada; faltan = next − horas; eta ≈ today + faltan / ritmo.
- * estado: 'sindato' (no base) | 'vencido' (due passed) | 'pronto' (within the warning: eta ≤ avisar days; without a rate ≤ 10 h; avisar 0 = only when due) | 'ok'.
- * Days / months: next = base + cada; dias = days left; < 0 vencido, ≤ avisar pronto (0 = today).
+ * Pure: state of one preventive item. hechos = all hechos (any rule); horas = current hour meter of the boat (null = unknown); ritmo = hours/day (null = unknown); turs = tour hours (prevHorasTour_).
+ * Base = latest service done (its hour meter / date), else the rule's "Último".
+ * estado: 'sindato' (no base) | 'ok' | 'pronto' (within `avisar`; 0 = no early warning) | 'toca' (due, PREV_GRACIA days to do it) | 'vencido' (those days passed).
+ * dias = days until due (negative = passed). pct = how much of the interval is used (the bar). Hours items: faltan = hours left (aprox = from tours);
+ * with `meses` whichever comes first wins and via = 'f' (then next / dias are the date).
  */
-function prevEstado_(rule, hechos, horas, ritmo, today) {
+function prevEstado_(rule, hechos, horas, ritmo, today, turs) {
   const hs = (hechos || []).filter(h => h.reglaId === rule.id && !h.anulado).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.creado - a.creado);
-  const ult = hs[0] || null, out = { estado: 'sindato', base: null, next: null, faltan: null, eta: '', dias: null, ultFecha: ult ? ult.fecha : '',
-    hechos: hs.slice(0, 20).map(h => ({ id: h.id, fecha: h.fecha, horometro: h.horometro, costo: h.costo, nota: h.nota, por: h.por })) };
+  const ult = hs[0] || null, out = { estado: 'sindato', base: null, next: null, faltan: null, eta: '', dias: null, pct: null, ultFecha: ult ? ult.fecha : '',
+    hechos: hs.slice(0, 20).map(h => ({ id: h.id, cid: h.cid || '', fecha: h.fecha, horometro: h.horometro, costo: h.costo, nota: h.nota, por: h.por })) };
   if (!rule.cada) return out;
+  const pc = x => Math.max(0, Math.min(100, Math.round(x * 100)));
+  const porFecha = (o, db, next) => {
+    o.base = db; o.next = next; o.dias = prevDias_(today, next); o.pct = pc(prevDias_(db, today) / Math.max(1, prevDias_(db, next)));
+    o.estado = o.dias < -PREV_GRACIA ? 'vencido' : o.dias <= 0 ? 'toca' : o.dias <= rule.avisar ? 'pronto' : 'ok';
+    return o;
+  };
   if (rule.unidad === 'horas') {
     const hb = ult && ult.horometro !== null ? ult.horometro : (rule.ultimo === '' ? null : Number(rule.ultimo));
-    if (hb === null || !isFinite(hb)) return out;
-    out.base = hb; out.next = prevR1_(hb + rule.cada);
-    if (horas === null || horas === undefined) { out.estado = 'ok'; return out; }
-    out.faltan = prevR1_(out.next - horas);
-    if (out.faltan > 0 && ritmo > 0) { out.dias = Math.ceil(out.faltan / ritmo); out.eta = ymdAdd_(today, out.dias); }
-    out.estado = out.faltan <= 0 ? 'vencido' : rule.avisar === 0 ? 'ok' : (out.eta ? out.dias <= rule.avisar : out.faltan <= PREV_SIN_RITMO_H) ? 'pronto' : 'ok';
+    if (hb !== null && isFinite(hb)) { out.base = hb; out.next = prevR1_(hb + rule.cada); out.estado = 'ok'; if (horas !== null && horas !== undefined) out.faltan = prevR1_(out.next - horas); }
+    if (out.faltan === null && ult && ult.fecha) { const e = prevHorasTour_(turs, ult.fecha, today); if (e) { out.faltan = prevR1_(rule.cada - e.h); ritmo = e.ritmo; out.aprox = true; } }
+    if (out.faltan !== null) {
+      out.pct = pc((rule.cada - out.faltan) / rule.cada);
+      if (ritmo > 0) { out.dias = out.faltan > 0 ? Math.ceil(out.faltan / ritmo) : -Math.floor(-out.faltan / ritmo) || 0; if (out.faltan > 0) out.eta = ymdAdd_(today, out.dias); }
+      out.estado = out.faltan <= 0 ? ((ritmo > 0 ? out.dias < -PREV_GRACIA : -out.faltan > PREV_GRACIA_H) ? 'vencido' : 'toca') : rule.avisar === 0 ? 'ok' : (out.eta ? out.dias <= rule.avisar : out.faltan <= PREV_SIN_RITMO_H) ? 'pronto' : 'ok';
+    }
+    if (rule.meses && ult && ult.fecha) { // whichever comes first
+      const f = porFecha({}, ult.fecha, prevAddMeses_(ult.fecha, Math.round(rule.meses))), d = PREV_SEV_[f.estado] - PREV_SEV_[out.estado];
+      if (d > 0 || (d === 0 && (out.pct === null || f.pct > out.pct))) return Object.assign(out, f, { via: 'f', eta: '' });
+    }
     return out;
   }
   const db = ult ? ult.fecha : rule.ultimo; if (!db) return out;
-  out.base = db; out.next = rule.unidad === 'dias' ? ymdAdd_(db, Math.round(rule.cada)) : prevAddMeses_(db, Math.round(rule.cada));
-  out.dias = prevDias_(today, out.next);
-  out.estado = out.dias < 0 ? 'vencido' : out.dias <= rule.avisar ? 'pronto' : 'ok';
-  return out;
+  return porFecha(out, db, rule.unidad === 'dias' ? ymdAdd_(db, Math.round(rule.cada)) : prevAddMeses_(db, Math.round(rule.cada)));
 }
 /** Pure: bell text "Servicio de motor · Huracán: faltan 8 h" */
 function prevAvisoTexto_(p) {
   const n = String(p.nombre || '') + ' · ' + String(p.boat || '') + ': ', h = x => (Math.round(x * 10) / 10).toLocaleString('en-US');
-  if (p.unidad === 'horas') return n + (p.faltan <= 0 ? 'se pasó por ' + h(-p.faltan) + ' h (tocaba a ' + h(p.next) + ' h)' : 'faltan ' + h(p.faltan) + ' h');
+  if (p.estado === 'toca') { const q = p.dias === null || p.dias === undefined ? null : PREV_GRACIA + p.dias; return n + 'ya toca' + (q === null ? '' : q <= 0 ? ' · último día' : ' · ' + (q === 1 ? 'queda 1 día' : 'quedan ' + q + ' días')); }
+  if (p.unidad === 'horas' && p.via !== 'f') return n + (p.faltan <= 0 ? 'se pasó por ' + h(-p.faltan) + ' h (tocaba a ' + h(p.next) + ' h)' : 'faltan ' + h(p.faltan) + ' h');
   return n + (p.dias < 0 ? 'venció hace ' + (-p.dias) + (p.dias === -1 ? ' día' : ' días') : p.dias === 0 ? 'toca hoy' : 'en ' + p.dias + (p.dias === 1 ? ' día' : ' días'));
+}
+/** Pure (round 130): bell entries: one per boat and responsable when there are several, so the list never fills the bell */
+function prevAgrupa_(prox) {
+  const by = {}, out = [];
+  (prox || []).forEach(p => { const k = p.aid + '|' + (p.respOk ? p.resp : ''); (by[k] = by[k] || []).push(p); });
+  Object.keys(by).forEach(k => {
+    const l = by[k]; if (l.length === 1) { out.push(l[0]); return; }
+    const v = l.filter(x => x.estado === 'vencido').length;
+    out.push(Object.assign({}, l[0], { rid: '', texto: l[0].boat + ': ' + l.length + ' mantenimientos por hacer' + (v ? ' · ' + v + (v === 1 ? ' vencido' : ' vencidos') : '') }));
+  });
+  return out;
 }
 /** Pure: matches a stored responsable with the active users (accents / case ignored) → canonical name or '' */
 function prevResp_(resp, usuarios) {
@@ -1000,16 +1035,16 @@ function prevPlan_(assets, rules, hechos, usuarios, today) {
   (assets || []).forEach(a => {
     const ritmo = prevRitmo_(a.lecturasAll || [], today);
     por[a.id] = (rules || []).filter(r => r.activo && r.activoId === a.id).sort((x, y) => x.creado - y.creado).map(r => {
-      const st = prevEstado_(r, hechos, a.horas, ritmo, today), rc = prevResp_(r.resp, usuarios);
-      const it = Object.assign({ id: r.id, cid: r.cid, nombre: r.nombre, cada: r.cada, unidad: r.unidad, avisar: r.avisar, resp: rc || r.resp, respOk: !!rc, ultimo: r.ultimo }, st);
-      if (st.estado === 'pronto' || st.estado === 'vencido') {
-        const x = { aid: a.id, rid: r.id, nombre: r.nombre, boat: a.nombre, unidad: r.unidad, estado: st.estado, next: st.next, faltan: st.faltan, eta: st.eta, dias: st.dias, resp: it.resp, respOk: it.respOk };
+      const st = prevEstado_(r, hechos, a.horas, ritmo, today, a.turs), rc = prevResp_(r.resp, usuarios);
+      const it = Object.assign({ id: r.id, cid: r.cid, nombre: r.nombre, cada: r.cada, unidad: r.unidad, avisar: r.avisar, resp: rc || r.resp, respOk: !!rc, ultimo: r.ultimo, meses: r.meses, incluye: r.incluye }, st);
+      if (PREV_SEV_[st.estado] > 0) {
+        const x = { aid: a.id, rid: r.id, nombre: r.nombre, boat: a.nombre, unidad: r.unidad, estado: st.estado, next: st.next, faltan: st.faltan, eta: st.eta, dias: st.dias, via: st.via, resp: it.resp, respOk: it.respOk };
         x.texto = prevAvisoTexto_(x); prox.push(x);
       }
       return it;
     });
   });
-  const ord = x => (x.estado === 'vencido' ? 0 : 1) * 100000 + (x.dias === null ? 0 : x.dias);
+  const ord = x => (3 - PREV_SEV_[x.estado]) * 100000 + (x.dias === null ? 0 : x.dias);
   prox.sort((a, b) => ord(a) - ord(b) || a.boat.localeCompare(b.boat));
   return { porActivo: por, proximos: prox };
 }
@@ -1033,10 +1068,14 @@ function normPreventivo_(p, usuarios, isBoat) {
     if (unidad === 'horas') { const n = prevNum_(p.ultimo); if (n === null || n < 0) throw new Error('El último servicio debe ser un número de horas'); ultimo = n; }
     else { ultimo = validYmd_(p.ultimo); if (!ultimo) throw new Error('Fecha inválida'); }
   }
-  return { nombre: nombre, cada: cada, unidad: unidad, avisar: avisar, resp: resp, ultimo: ultimo };
+  const out = { nombre: nombre, cada: cada, unidad: unidad, avisar: avisar, resp: resp, ultimo: ultimo };
+  if (p.meses !== undefined) { const m = prevNum_(p.meses); if (m !== null && !(m > 0)) throw new Error('Los meses deben ser un número mayor que 0'); out.meses = unidad === 'horas' ? m : null; }
+  if (p.incluye !== undefined) out.incluye = clean_(p.incluye, 400);
+  return out;
 }
 function prevEnsureTabs_(ss) {
   const f1 = !sheetByName_(ss, PREV_TAB), t = sheet_(ss, PREV_TAB, PREV_HEADERS);
+  if (!f1) for (let c = 13; c <= PREV_HEADERS.length; c++) if (t.getMaxColumns() < c || t.getRange(1, c).getValue() !== PREV_HEADERS[c - 1]) t.getRange(1, c).setValue(PREV_HEADERS[c - 1]).setFontWeight('bold'); // round 130
   if (f1) { try { t.getRange(2, 9, Math.max(t.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} } // Último stays text (hours or 'yyyy-MM-dd')
   const f2 = !sheetByName_(ss, PREVH_TAB), h = sheet_(ss, PREVH_TAB, PREVH_HEADERS);
   if (f2) { try { h.getRange(2, 5, Math.max(h.getMaxRows() - 1, 1), 1).setNumberFormat('@'); } catch (e) {} }
@@ -1059,11 +1098,13 @@ function savePreventivo(pin, p) {
     if (p.id) {
       const r = cidRow_(t, 1, String(p.id)); if (!r) throw new Error('No encontré el mantenimiento preventivo');
       t.getRange(r, 3, 1, 7).setValues([vals]);
+      if (f.meses !== undefined) t.getRange(r, 13).setValue(f.meses === null ? '' : f.meses);
+      if (f.incluye !== undefined) t.getRange(r, 14).setValue(f.incluye);
       bumpDataVer_(); return { ok: true, id: String(p.id) };
     }
     const r0 = cid ? cidRow_(t, PREV_CID_COL, cid) : 0; if (r0) return { ok: true, id: String(t.getRange(r0, 1).getValue()), dup: true };
     const now = new Date(), id = 'PV' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
-    t.appendRow([id, now].concat(vals).concat(['sí', u.nombre, cid]));
+    t.appendRow([id, now].concat(vals).concat(['sí', u.nombre, cid, f.meses || '', f.incluye || '']));
     bumpDataVer_(); return { ok: true, id: id };
   });
 }
@@ -1087,7 +1128,7 @@ function hechoPreventivo(pin, p) {
     const ss = ss_(), rule = prevRead_(ss).rules.find(r => r.id === String(p.reglaId || ''));
     if (!rule || !rule.activo) throw new Error('No encontré el mantenimiento preventivo');
     const hm = prevNum_(p.horometro);
-    if (rule.unidad === 'horas' && (hm === null || hm < 0)) throw new Error('Falta el horómetro');
+    if (rule.unidad === 'horas' && (hm === null || hm < 0) && !(hm === null && (p.sinHm || rule.meses))) throw new Error('Falta el horómetro');
     const h = prevEnsureTabs_(ss).h, r0 = cid ? cidRow_(h, PREVH_CID_COL, cid) : 0;
     if (r0) return { ok: true, id: String(h.getRange(r0, 1).getValue()), dup: true };
     const now = new Date(), id = 'PH' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -1096,14 +1137,25 @@ function hechoPreventivo(pin, p) {
   });
 }
 /** getData (shared part, cached under DATA_VER + day): upcoming preventive items with their bell text; null when there is no plan yet. Cheap: no Compras, no income. */
+/** Round 130: undo of a service marked by mistake (p.cid or p.id): the row stays, annulled. */
+function deshacerPreventivo(pin, p) {
+  auth_(pin, 'activos'); p = p || {};
+  return withLock_(() => {
+    const h = prevEnsureTabs_(ss_()).h, r = p.cid ? cidRow_(h, PREVH_CID_COL, String(p.cid)) : cidRow_(h, 1, String(p.id || ''));
+    if (!r) throw new Error('No encontré ese servicio');
+    h.getRange(r, 10).setValue('sí');
+    bumpDataVer_(); return { ok: true };
+  });
+}
 function prevAvisosShared_(ss, today) {
   if (!tabHas_(ss, PREV_TAB)) return null;
   const pr = prevRead_(ss); if (!pr.rules.some(r => r.activo)) return [];
   const r = actRead_(ss), M = null;
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
-  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && x[SAL_HM]).map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: horometroFromText_(x[SAL_HM]) }));
+  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
+    dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], null) }));
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: [], items: [], salidas: sal, today: today, prev: pr.rules, prevH: pr.hechos, usuarios: prevUsuarios_(ss) });
-  return res.proximos;
+  return prevAgrupa_(res.proximos);
 }
 /** Round 101 seed (guard MIG_R101_PREV, from rebuildPrep_): every active boat (velero / catamarán / pontón / hobie) gets "Servicio de motor" every 100 engine hours, warning 1 week before, responsable Jesús (if active). Last service left empty (filled on each boat's page). */
 function migratePreventivoSeed20261218_(ss) {
@@ -1121,4 +1173,58 @@ function migratePreventivoSeed20261218_(ss) {
   return { added: rows.length };
 }
 
-if (typeof module !== 'undefined') module.exports = { PREV_TAB, PREV_HEADERS, PREVH_TAB, PREVH_HEADERS, prevFromRows_, prevHechosFromRows_, prevAddMeses_, prevRitmo_, prevEstado_, prevAvisoTexto_, prevResp_, prevPlan_, prevCostos_, normPreventivo_, prevRead_, savePreventivo, quitarPreventivo, hechoPreventivo, prevAvisosShared_, migratePreventivoSeed20261218_, boatShares_, CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
+// ---------------- Round 130: the preventive plan of 21 Dec 2026 (PDF of the owner), one rule per task and boat ----------------
+const PLAN_R130_ = {
+  ponton: [
+    ['Limpieza de viniles', 7, 'dias', null, 'Limpieza ligera en el agua para que no se forme moho, idealmente 2 veces por semana. Poco cloro, para que no termine en la laguna.'],
+    ['Limpieza de flotadores', 7, 'dias', null, 'Limpiar los flotadores de aluminio dentro de la laguna, para que no acumulen verdín.'],
+    ['Lavado a presión de pisos', 15, 'dias', null, 'Todo el piso del pontón.'],
+    ['Lavado y UV de toldos', 3, 'meses', null, 'Retirar los toldos, lavarlos y, ya secos, aplicar 303 Fabric Guard en dos capas delgadas.'],
+    ['Tornillería oxidada', 6, 'meses', null, 'Revisar y reemplazar los tornillos oxidados, incluidos los del motor.'],
+    ['Remolque', 6, 'meses', null, 'Llantas, baleros y camas.'],
+    ['Engrase del motor', 100, 'horas', 6, 'Bisagras, soporte de giro, mecanismo de inclinación y dirección.']],
+  vela: [
+    ['Jarcia completa', 1, 'meses', null, 'Toda la jarcia, incluida la parte alta: terminales del tope, crucetas y pasadores. En catamaranes se sube a alguien al mástil; en monocascos se baja el mástil. Repetir después de un norte o vientos fuertes.'],
+    ['Velas y trampolines', 1, 'meses', null, 'Revisar costuras y que nada se esté rompiendo.'],
+    ['Timones y orza', 1, 'meses', null, 'Revisar pernos y bisagras, y que no tengan juego.'],
+    ['Poleas, mordazas y winches', 1, 'meses', null, 'Enjuagar y lubricar, para que el sarro no los trabe.'],
+    ['Lavado y UV de velas', 4, 'meses', null, 'Retirar las velas, lavarlas y, ya secas, aplicar 303 Fabric Guard en dos capas delgadas. Cuando no se usen, dejarlas cubiertas.'],
+    ['Tornillería oxidada', 6, 'meses', null, 'Revisar y reemplazar los tornillos oxidados, incluidos los del motor.'],
+    ['Remolque', 6, 'meses', null, 'Llantas, baleros y camas.'],
+    ['Engrase del motor', 100, 'horas', 6, 'Bisagras, soporte de giro, mecanismo de inclinación y dirección.']],
+  baloo: [
+    ['Servicio de motor', 6, 'meses', null, 'Servicio completo, con revisión del aceite, el impulsor de la bomba de agua y la gasolina del carburador. El plan dice 50 horas o 6 meses, lo que llegue primero.'],
+    ['Engrase del motor', 6, 'meses', null, 'Bisagras, soporte de giro, mecanismo de inclinación y dirección.']]
+};
+const PLAN_R130_MOTOR_ = { chico: 'Servicio completo, con revisión del aceite, el impulsor de la bomba de agua y la gasolina del carburador.', ponton: 'Servicio completo. Al sacar el pontón: drenar los tanques y limpieza profunda de viniles.', grande: 'Servicio completo del motor.' };
+/** Pure: what to add / change. assets, rules parsed → {add: [[activoId, nombre, cada, unidad, meses|'', incluye]], motor: [{id, cada, meses, incluye}]}. Never touches a task that already exists, nor a motor rule somebody changed. */
+function planPreventivoR130_(assets, rules) {
+  const add = [], motor = [], act = rules.filter(r => r.activo);
+  assets.filter(a => a.activo).forEach(a => {
+    const k = gasNorm_(a.nombre), mias = act.filter(r => r.activoId === a.id), fuera = /ramona|katana/.test(k);
+    const l = fuera ? null : a.tipo === 'ponton' ? 'ponton' : a.tipo === 'velero' || a.tipo === 'hobie' || a.tipo === 'catamaran' ? 'vela' : /^(baloo|balu)$/.test(k) ? 'baloo' : null; // La Ramona and Katana are not in the owner's plan: they keep only what they had
+    if (!l) return;
+    PLAN_R130_[l].forEach(t => { if (!mias.some(r => gasNorm_(r.nombre) === gasNorm_(t[0]))) add.push([a.id, t[0], t[1], t[2], t[3] || '', t[4]]); });
+    if (l === 'baloo') return;
+    const m = mias.find(r => gasNorm_(r.nombre) === 'servicio de motor' && r.unidad === 'horas' && r.cada === 100); if (!m) return;
+    const chico = a.tipo === 'hobie' || /tiamat|barracuda/.test(k);
+    motor.push({ id: m.id, cada: chico ? 50 : 100, meses: chico ? 6 : null, incluye: PLAN_R130_MOTOR_[chico ? 'chico' : l === 'ponton' ? 'ponton' : 'grande'] });
+  });
+  return { add: add, motor: motor };
+}
+/** One-time (guard MIG_R130_PLAN, after the round 101 seed). */
+function migratePreventivoR130_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MIG_R130_PLAN') === '1') return { skipped: true };
+  if (props.getProperty('MIG_R101_PREV') !== '1' || !tabHas_(ss, ACT_TAB)) return { waiting: true };
+  const t = prevEnsureTabs_(ss).t, rules = prevFromRows_(readTab_(ss, PREV_TAB, PREV_HEADERS));
+  const plan = planPreventivoR130_(actFromRows_(readTab_(ss, ACT_TAB, ACT_HEADERS)), rules), resp = prevResp_('Jesus', prevUsuarios_(ss)), now = new Date();
+  plan.motor.forEach(m => { const r = cidRow_(t, 1, m.id); if (!r) return; t.getRange(r, 5).setValue(m.cada); t.getRange(r, 13, 1, 2).setValues([[m.meses || '', m.incluye]]); });
+  const rows = plan.add.map((x, i) => ['PV130' + now.getTime().toString(36) + i.toString(36), now, x[0], x[1], x[2], x[3], x[3] === 'horas' ? 7 : 0, resp, '', 'sí', 'Plan 21 dic', 'r130-' + x[0] + '-' + gasNorm_(x[1]).replace(/\W+/g, '-'), x[4], x[5]]);
+  if (rows.length) t.getRange(t.getLastRow() + 1, 1, rows.length, PREV_HEADERS.length).setValues(rows);
+  props.setProperty('MIG_R130_PLAN', '1');
+  bumpDataVer_();
+  return { added: rows.length, motor: plan.motor.length };
+}
+
+if (typeof module !== 'undefined') module.exports = { PREV_GRACIA, prevHorasTour_, prevAgrupa_, deshacerPreventivo, planPreventivoR130_, migratePreventivoR130_, PLAN_R130_, PREV_TAB, PREV_HEADERS, PREVH_TAB, PREVH_HEADERS, prevFromRows_, prevHechosFromRows_, prevAddMeses_, prevRitmo_, prevEstado_, prevAvisoTexto_, prevResp_, prevPlan_, prevCostos_, normPreventivo_, prevRead_, savePreventivo, quitarPreventivo, hechoPreventivo, prevAvisosShared_, migratePreventivoSeed20261218_, boatShares_, CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };
