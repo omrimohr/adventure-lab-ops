@@ -46,7 +46,7 @@ test('end to end: webhook with availability.headline → Salidas Titular → get
 test('app: headline under the serif name (detail), after the name on the card (ellipsis, same height), quiet rows, hidden when empty', () => {
   assert.ok(/sub:d\.hl\|\|''/.test(html) && /\(sub\?`<div class="hlt">/.test(html), 'detail: topBar sub');
   assert.ok(/\$\{d\.hl\?`<span class="hl2">\$\{esc\(d\.hl\)\}<\/span>`:''\}/.test(html), 'headline on its own line under the name');
-  assert.ok(/\$\{d\.hl\?`<span class="hl2 hlq">\$\{esc\(d\.hl\)\}<\/span>`:''\}<\/button>/.test(html), 'rentals / day pass: headline on its own line');
+  assert.ok(/class="hl2 hlq">\$\{\[pax\?personasTxt\(pax\):'',esc\(d\.hl/.test(html), 'rentals / day pass: pax + headline on its own line (round 131)');
   assert.ok(/\.hlt\{font-size:12px;color:var\(--ink3\)/.test(html) && /\.drow \.hl2\{[^}]*color:var\(--ink3\)/.test(html));
   assert.ok(/\.drow \.hl2\{display:block;[^}]*text-overflow:ellipsis/.test(html), 'own line, ellipsis');
 });

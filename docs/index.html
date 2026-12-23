@@ -403,7 +403,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .drow .bds{display:inline-flex;gap:12px;color:var(--ink2)}
 .drow .bd{display:inline-flex;align-items:center;gap:4px}
 .drow .rt{display:inline-flex;align-items:center;gap:8px;flex:none}
-.drow .pxc{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:-4px}.drow .pxc.q,.pq{color:var(--orange);font-weight:500}
+.drow .pxc{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto;flex:none}.drow .pxc.q,.pq{color:var(--orange);font-weight:500}
 .drow .wn{display:inline-flex;align-items:center;gap:2px;color:var(--orange);font-weight:500;font-variant-numeric:tabular-nums}
 .drow .wn svg{width:16px;height:16px}
 .ri{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--orange)}
@@ -438,7 +438,8 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .ci.s-ok{color:var(--green)}.ci.s-warn{color:var(--orange)}.ci.s-bad{color:var(--red)}
 .ci svg{flex:none;width:18px;height:18px}
 .cell .v.ci{font-size:14px}
-.bkx{display:flex;align-items:center;gap:8px}
+.bkx{display:flex;align-items:center;gap:12px}.bkx .bkr{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink3);min-width:0}
+.dlist .cell.bkrow{align-items:flex-start}.dlist .cell.bkrow .t,.dlist .cell.bkrow .v .mg{line-height:20px}.dlist .cell.bkrow .v{align-self:flex-start}
 .ni{display:inline-flex;color:var(--ink2)}
 .bkh{padding:0 0 12px}
 .bkn a.fhl{font-size:22px;font-weight:500;color:var(--acc);min-height:44px;padding:0}
@@ -852,7 +853,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v119';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v120';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1383,7 +1384,7 @@ const rpFlotaTxt=f=>!f||!f.dias?'':f.fuera?'Flota: '+f.fuera+(f.fuera===1?' día
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
-const RCERO_RE=/^(Regreso en cero|Falta horómetro|Bitácora sin nombre del barco)/;const HM_RE=/^Falta horómetro/; // round 109: also cleared by Revisada (horómetro asks first)   // ronda 97: como No show, se quita al marcar la salida revisada
+const RCERO_RE=/^(Regreso en cero|Falta horómetro|Bitácora sin nombre del barco|Horómetro: (salió en|[\d.,]+ h de motor))/;const HM_RE=/^(Falta horómetro|Horómetro:)/; // round 109: also cleared by Revisada (horómetro asks first)   // ronda 97: como No show, se quita al marcar la salida revisada
 // Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
@@ -1708,6 +1709,9 @@ const notifSplit=(l,nd,nowMs)=>{const d=notifPrune(nd,nowMs),v=[],h=[];(l||[]).f
 // Ronda 62: ¿el recurso es un barco? (nombre que contiene uno de los barcos conocidos; mayúsculas, acentos y signos no importan)
 const resNorm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Round 64: recursos de UNA reserva (b.res [{pk,n,c}]) → "El Cormoran · Tablas de SUP [Yak] · 2 tablas"; barcos solo el nombre; '' sin recursos
+// ronda 131: canal o afiliado de la reserva, sin las colas técnicas de FareHarbor («GetYourGuide - MXN - API» → «GetYourGuide»)
+const bkCanal=b=>{const a=String((b&&b.aff)||'').replace(/\s*-\s*(MXN|USD|EUR)(\s*-\s*API)?\s*$/i,'').trim(),by=String((b&&b.by)||'').trim(),s=String((b&&b.src)||'').toLowerCase();if(a)return a;if(s==='online')return 'Página web';if(s==='direct')return 'Directo'+(by?' · '+by:'');return by.replace(/-API$/i,'')||String((b&&b.src)||'')};
+const tipoDe=d=>{const t=String((d&&d.tipo)||'').toLowerCase();return t==='privado'?'priv':t==='compartido'?'col':''};
 const bkResTxt=b=>(b&&b.res||[]).map(r=>{const nm=String(r.c||'').trim()||('Recurso '+r.pk),tb=tablasDe(nm,r.n);return tb===null?nm:nm+' · '+tablasTxt(tb)}).join(' · ');
 const esBarcoRes=(name,boats)=>{const n=' '+resNorm(name)+' ';return (boats||[]).some(b=>{const k=resNorm(b);return k&&k!=='general'&&n.indexOf(' '+k+' ')>=0})};
 // --- Reportar (errores y sugerencias) ---
@@ -2053,7 +2057,9 @@ const rpVarTxt=vs=>(vs||[]).map(v=>v.label+' '+rpPct(v.d)).join(' · ');
 // Round 85: horómetro (horas del motor) y ajustes que no cuentan como costo
 const hmN=n=>n===null||n===undefined||isNaN(n)?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 // ¿La lectura del barco tiene un aviso? (regreso < salida en la misma salida, o salida < regreso anterior: texto «Horómetro: …» en d.alerts)
-const hmWarn=(d,x)=>{if(!x)return false;if(x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s)return true;const a=String((d&&d.alerts)||'');return a.indexOf('Horómetro: salida menor que el regreso anterior'+(x.barco?' ('+x.barco+')':''))>=0};
+const hmWarn=(d,x)=>{if(!x)return false;if(x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s)return true;const a=String((d&&d.alerts)||'');return a.indexOf('Horómetro: salida menor que el regreso anterior'+(x.barco?' ('+x.barco+')':''))>=0||hmAvisos(d,x).length>0};
+// ronda 131: avisos nuevos de este barco (salida que no sigue al último regreso · más horas que el tour)
+const hmAvisos=(d,x)=>String((d&&d.alerts)||'').split(' | ').filter(a=>/^Horómetro: (salió en|[\d.,]+ h de motor)/.test(a)&&(!x.barco||a.indexOf('('+x.barco+')')>0));
 // «Salida 1,236.2 h · Regreso 1,239.8 h (3.6 h)» (regreso pendiente si falta)
 const hmTxt=x=>'Salida '+hmN(x.s)+' h · '+(x.r===null||x.r===undefined?'Regreso pendiente':'Regreso '+hmN(x.r)+' h'+(x.h===null||x.h===undefined?'':' ('+hmN(x.h)+' h)'));
 // Ajuste «no cuenta como costo»: texto y color del estado; ¿puede pedirlo este usuario?
@@ -2627,7 +2633,7 @@ dep(id){
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
-    return `<div class="cell tap" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkResTxt(b)?`<div class="s bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></div>`:''}${bst||b.note?`<div class="s bkx">${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}${sinPagar(b)?'<div class="snp">sin pagar</div>':''}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
+    return `<div class="cell tap bkrow" role="button" tabindex="0" data-bk="${esc(d.id)}|${esc(b.pk)}" aria-label="Ver detalle de la reserva ${esc(hid(b.id))}"><span class="main"><span class="t">${esc(b.name||hid(b.id))}</span><div class="s">${b.url?fhA(fhBookUrl(b.url,d.date),hid(b.id),{label:'Abrir la reserva '+hid(b.id)+' en FareHarbor'}):avUrl?fhA(avUrl,hid(b.id),{gray:true,label:'Abrir la salida en FareHarbor (la reserva no tiene enlace)'}):esc(hid(b.id))} · ${b.paxQ?`<span class="pq">${personasTxt(b.pax,true)}</span>`:personasTxt(b.pax)}${tl?' · '+esc(tl):''}</div>${bkCanal(b)?`<div class="s bkr">${svgI('tag',14)}<span class="bkrt">${esc(bkCanal(b))}</span></div>`:''}${bkResTxt(b)||bst||b.note?`<div class="s bkx">${bkResTxt(b)?`<span class="bkr">${svgI('sailboat',14)}<span class="bkrt">${esc(bkResTxt(b))}</span></span>`:''}${ciChip(b.ci,bst,b.ci&&b.ci.ns?' · No show':'')}${b.note?`<span class="ni" role="img" aria-label="Tiene nota">${svgI('note',16)}</span>`:''}</div>`:''}</span><span class="v">${b.sg?sgQ():money2(b.gross,fut?undefined:b.net,b.est)}${sinPagar(b)?'<div class="snp">sin pagar</div>':''}</span></div>`}).join('')||'<div class="empty">Sin reservas activas.</div>'}
     ${d.bookings.length?`<div class="cell tot"><span class="main t"><b>Total · ${personasTxt(paxOf(d),depPax(d).q)}</b></span><span class="v">${d.sg?sgQ('no es ingreso'):money2(d.gross,fut?undefined:n,est)}</span></div>`:''}</div>${hintOk&&d.bookings.length?fhHint(d,'¿Hiciste check-in o no show en FareHarbor?','¿Hiciste check-in o no show en FareHarbor? Agrega una nota a una reserva para actualizar.'):''}</div>`;
   h+=cancBooks(d);
   const pase=isPase(d);
@@ -3493,7 +3499,7 @@ function frutaBit(d,fp){   // fp = personas de UNA bitácora (varios barcos); si
 }
 const hmRow=(d,x)=>{const w=hmWarn(d,x),neg=x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s,hrs=x.r===null||x.r===undefined?'…':(x.h===null||x.h===undefined?'':(neg?'−':'')+hmN(Math.abs(x.h))+' h'),
   line=(x.r===null||x.r===undefined)?'Salida '+hmN(x.s)+' h → Regreso pendiente':'Salida '+hmN(x.s)+' h → Regreso '+hmN(x.r)+' h',
-  why=!w?'':neg?'Regreso &lt; salida · corregir en FareHarbor':'Salida menor que el regreso anterior · corregir en FareHarbor';
+  why=!w?'':neg?'Regreso &lt; salida · corregir en FareHarbor':hmAvisos(d,x).length?hmAvisos(d,x).map(a=>esc(a.replace(/^Horómetro: /,'').replace(' ('+x.barco+')','').replace(/^s/,'S'))).join('<br>'):'Salida menor que el regreso anterior · corregir en FareHarbor';
   return `<div class="cell hmrow${w?' warnc':''}"><span class="ic">${svgI('gauge',20)}</span><span class="main"><span class="t">Horómetro</span><div class="s">${esc(line)}</div>${why?`<div class="s">${why}</div>`:''}</span><span class="v hmh${neg?' neg':''}">${hrs}</span></div>`};
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
@@ -3607,7 +3613,7 @@ function depCard(d,sec){
   const bits=bp.na?'<span class="bd">No aplica</span>':`<span class="bds">${dot('Ida'+(bp.n?` ${bp.idaN}/${bp.n}`:''),bp.ida)}${dot('Regreso'+(bp.n?` ${bp.regN}/${bp.n}`:''),bp.reg)}</span>`;
   const an=depAlertN(d,nowKey());
   const ciH=ciChip(d.ci,ciState(d.ci,depStarted(d,nowKey())));
-  let rt=paxChip(d,!!ciH)+ciH;
+  let rt=ciH;const pxT=paxChip(d,false);   // ronda 131: pax siempre en el mismo lugar (línea 4, a la derecha)
   if(an)rt+=`<span class="wn" aria-label="${an} ${an===1?'aviso':'avisos'}">${svgI('alert',16)}${an}</span>`;
   // Revisión: solo un ícono. Pendiente = el día ya terminó y nadie la marcó; verde = revisada. Hoy y días futuros: nada.
   if(d.rev)rt+=`<span class="ri ok" role="img" aria-label="Revisado">${svgI('check',18)}</span>`;
@@ -3624,13 +3630,13 @@ function depCard(d,sec){
     const pax=(d.bookings||[]).reduce((a,b)=>a+bkPax(b),0);
     const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span>${pax?`<span class="px">· ${personasTxt(pax)}</span>`:''}</span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${d.hl?`<span class="hl2 hlq">${esc(d.hl)}</span>`:''}</button>`;
+    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span></span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${pax||d.hl?`<span class="hl2 hlq">${[pax?personasTxt(pax):'',esc(d.hl||'')].filter(Boolean).join(' · ')}</span>`:''}</button>`;
   }
   return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span></span><span class="mg">${bigM}</span></span>
+    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span><!--T:${tipoDe(d)}--></span><span class="mg">${bigM}</span></span>
     <span class="l2"><span class="tn">${esc(d.item)}${d.sg?' <span class="sgp">Santiago</span>':''}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>${d.hl?`<span class="hl2">${esc(d.hl)}</span>`:''}
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
-    <span class="l3 l3b">${lnB?svgI('users',16)+lnB:''}</span>
+    <span class="l3 l3b">${lnB?svgI('users',16)+lnB:'<span class="lt"></span>'}${pxT}</span>
     <span class="l4">${bits}<span class="rt">${rt}</span></span></button>`;
 }
 
@@ -3765,7 +3771,7 @@ function dfDisable(id,on){const inp=$(id),b=document.querySelector('[data-dfield
 function doRev(id,force){
   const d=S.deps.find(x=>x.id===id);if(!d||!can('revisar')||!okish(d)||missingRole(d).length||d.rev)return;
   const hm=String(d.alerts||'').split(' | ').filter(a=>HM_RE.test(a)); // round 109: owner wants the hour meter, so ask before
-  if(hm.length&&!force){sheet('Falta el horómetro',`<div class="group"><div class="list">${hm.map(a=>`<div class="cell w-orange"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div><div class="gfoot">El horómetro es muy importante. Lo mejor es pedir que lo pongan en FareHarbor antes de marcar revisado.</div></div><div class="stack"><button type="button" class="btn plain" data-revforce="${esc(id)}">Marcar revisado de todas formas</button></div>`,{closeLabel:'Volver'});return}
+  if(hm.length&&!force){sheet(hm.some(a=>/^Horómetro:/.test(a))?'Revisa el horómetro':'Falta el horómetro',`<div class="group"><div class="list">${hm.map(a=>`<div class="cell w-orange"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div><div class="gfoot">${hm.some(a=>/^Horómetro:/.test(a))?'Compara con el horómetro del barco y corrige la bitácora en FareHarbor; después toca Actualizar en la bitácora. Si el número es correcto, márcala revisada.':'El horómetro es muy importante. Lo mejor es pedir que lo pongan en FareHarbor antes de marcar revisado.'}</div></div><div class="stack"><button type="button" class="btn plain" data-revforce="${esc(id)}">Marcar revisado de todas formas</button></div>`,{closeLabel:'Volver'});return}
   enqueue('markRev',[id]);toast('Marcado como revisado');
 }
 function doPaid(name){

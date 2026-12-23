@@ -481,7 +481,7 @@ function buildDeps_(inp) {
   const ids = list => String(list || '').split(',').map(x => x.trim()).filter(String);
   // round 85: hour meter readings across ALL departures (a salida lower than the previous regreso of the same boat is an alert on the later departure)
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
-  const hmCruce = horometroCruce_(inp.salidas.filter(r => r[SAL_HM]).map(r => ({ av: String(r[0]), t: tms(r[6]), lects: horometroFromText_(r[SAL_HM]) })));
+  const hmCruce = horometroCruce_(inp.salidas.filter(r => r[SAL_HM]).map(r => ({ av: String(r[0]), t: tms(r[6]), dur: hoursBetween_(r[6], r[7]) || 0, lects: horometroFromText_(r[SAL_HM]) })));
   return wins.map(s => {
     const pk = String(s[0]), bits = bitBy[pk] || [], bq = bitQty_(bits, inp.productos, inp.M), st = String(s[11] || '');
     // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
@@ -2763,7 +2763,7 @@ function depAvisos_(d, nowKey) {
   if (rptPase_(d)) a = st.filter(x => !/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/.test(x) && !/^Costo adicional sin monto/.test(x));
   else if (rptCanc_(d)) a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptCancPend_(d) ? ['Cancelada con tripulación: ¿se paga?' + (d.cn.min !== null && d.cn.min !== undefined ? ' · ' + cancelAntesTxt_(d.cn.min) : '')] : []);
   else a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptNoRes_(d) ? ['Sin recurso asignado'] : []).concat(rptBitAlert_(d, nowKey) || []);
-  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero|Falta horómetro|Bitácora sin nombre del barco)/.test(x))); // round 109: horómetro / boat name too (revisada with confirmation) // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
+  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero|Falta horómetro|Bitácora sin nombre del barco|Horómetro: (salió en|[\d.,]+ h de motor))/.test(x))); // round 109: horómetro / boat name too (revisada with confirmation) // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
   const nb = d && d.nb;
   if (nb && (nb.ida || nb.reg) && !d.rev && !(d.aj || []).some(x => x.tipo === 'costo')) a = a.concat(['Nota en bitácora: revisar costo']);
   if (!rptPase_(d)) (d.crew || []).forEach(c => { const ca = crewAlert_(c, d); if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (ca) a.push(ca); });

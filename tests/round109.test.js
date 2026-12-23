@@ -32,6 +32,6 @@ test('round109: wiring — stored alert, cleared by Revisada on both sides, hor�
   const html = fs.readFileSync(__dirname + '/../docs/index.html', 'utf8');
   assert.ok(/bitFaltantesAlertas_\(bitFaltantes_\(opsBk, M, tour\.barco, fecha\)\)/.test(code) && /BITACORA_RULE_V = '(39|[4-9]\d)'/.test(code));
   assert.ok(/No show\|Regreso en cero\|Falta horómetro\|Bitácora sin nombre del barco/.test(app));
-  assert.ok(/const RCERO_RE=\/\^\(Regreso en cero\|Falta horómetro\|Bitácora sin nombre del barco\)\//.test(html));
+  assert.ok(/const RCERO_RE=\/\^\(Regreso en cero\|Falta horómetro\|Bitácora sin nombre del barco/.test(html));
   assert.ok(/function doRev\(id,force\)/.test(html) && /HM_RE\.test\(a\)/.test(html) && /data-revforce/.test(html) && /Marcar revisado de todas formas/.test(html));
 });

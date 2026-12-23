@@ -121,8 +121,8 @@ function decorate(deps){
       b.ci=c;dn+=c.in;dt+=c.n;dns+=c.ns;
       b.pk=String(393004100+i*10+k);b.paid=(i%5===0&&k===0)?Math.round(b.gross/2):b.gross;
       b.note=(k===0&&i%3===0)?'Cumpleaños de la abuela. Llegan en 2 carros, pedir estacionamiento. Sin gluten en la fruta.':'';
-      b.aff=(i%6===2&&k===0)?'Hotel Magic Bacalar':'';b.src=b.aff?'':(i%2?'Sitio web':'Mostrador');b.by=b.aff?'Hotel Magic Bacalar':'Omri';
-      b.created=addDays(-3-(i%4))+' 1'+(k+1)+':2'+(i%6);
+      b.aff=['The Yak Lake House','GetYourGuide - MXN - API','','Che Bacalar','TripAdvisor Experiences/Viator - MXN - API',''][(i+k)%6];b.src=b.aff?'direct':((i+k)%6===2?'online':'direct');b.by=b.aff?'theyak':((i+k)%6===2?'':'Valentin');
+      b.res=[{pk:'1',n:b.pax||2,c:'Huracán'}];b.created=addDays(-3-(i%4))+' 1'+(k+1)+':2'+(i%6);
       b.tel=(i%7===3)?'':'+52 983 '+(100+i*13)+' '+(2000+i*37+k);
       b.campos=(k===0&&i%2===0)?'Hotel: Magic Bacalar | Alergias: nueces | Talla chaleco: M ×2':'';
       // round 16: money detail (as FareHarbor shows it). Defaults: IVA 16% included; i%7===1 (k===0) gets a discount + card fee, i%7===4 a surcharge + partial payment.
@@ -226,7 +226,7 @@ function init(){
   D.deps.forEach(d=>{d.aj=[]});
   // round 85: horómetro de dos salidas de ayer (la segunda con aviso: salida menor que el regreso anterior)
   {const h0=D.deps.find(x=>x.id==='9000'),h1=D.deps.find(x=>x.id==='9001');if(h0)h0.hm=[{barco:'Huracán',s:1236.2,r:1239.8,h:3.6}];if(h1){h1.hm=[{barco:'Huracán',s:1239.1,r:1242.4,h:3.3}];h1.alerts=(h1.alerts?h1.alerts+' | ':'')+'Horómetro: salida menor que el regreso anterior (Huracán)'}}
-  {const h9=D.deps.find(x=>x.id==='9000');if(h9){h9.rev=null;h9.alerts=(h9.alerts?h9.alerts+' | ':'')+'Falta horómetro de regreso (Huracán) | Bitácora sin nombre del barco'}} // round 109 demo
+  {const h9=D.deps.find(x=>x.id==='9000');if(h9){h9.rev=null;h9.alerts=(h9.alerts?h9.alerts+' | ':'')+'Horómetro: 16 h de motor en un tour de 3 h (Huracán) · ¿faltó el punto? 138.1 → 139.7 | Horómetro: salió en 1,239 h y el último regreso fue 1,236.2 h (Huracán)'}} // round 109 demo
   const d0=D.deps.find(x=>x.id==='9000'),d3=D.deps.find(x=>x.id==='9003'),mkAj=(id,tipo,persona,concepto,monto,motivo,por,at)=>({id:id,tipo:tipo,persona:persona,concepto:concepto,monto:monto,motivo:motivo,por:por,creado:addDays(-1)+' '+at,cid:id});
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));

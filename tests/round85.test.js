@@ -100,7 +100,7 @@ test('horometroCruce_: next salida below the previous regreso (per boat, date or
   const out = J(E.horometroCruce_([{ av: 'a', t: 1, lects: L('Huracán', 100, 103.6) }, { av: 'b', t: 2, lects: L('Huracán', 103.6, 107) }, { av: 'c', t: 3, lects: L('Huracán', 106, 109) }, { av: 'd', t: 3, lects: L('Barracuda', 5, 8) }]));
   assert.ok(!out.a && !out.b && !out.d); assert.ok(out.c && /Horómetro: salida menor que el regreso anterior \(Huracán\)/.test(out.c[0]));
   const gap = J(E.horometroCruce_([{ av: 'a', t: 1, lects: L('Huracán', 100, 103) }, { av: 'b', t: 2, lects: L('Huracán', 110, 112) }]));
-  assert.deepStrictEqual(gap, {}, 'a gap (missing hours) is not flagged');
+  assert.deepStrictEqual(gap, { b: ['Horómetro: salió en 110 h y el último regreso fue 103 h (Huracán)'] }, 'round 131: a gap is flagged');
   assert.deepStrictEqual(J(E.horometroCruce_([{ av: 'a', t: 1, lects: L('', 100, 90) }, { av: 'b', t: 2, lects: L('', 50, 60) }])), {}, 'unknown boat never crosses');
 });
 test('horometroLecturas_: Bitácora rows of fields with Uso horometro salida / regreso → per boat readings', () => {

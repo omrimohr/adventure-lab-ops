@@ -125,7 +125,7 @@ test('depPax / paxChip: sum of the bookings, "? pax" in orange, separator only w
   assert.strictEqual(U.paxChip({ bookings: [] }, false), '');
 });
 test('card wiring: pax sits in the last line (.rt) before the check-in chip; booking line + total use personasTxt with paxQ; APP_VER = CACHE = v22', () => {
-  assert.ok(/let rt=paxChip\(d,!!ciH\)\+ciH;/.test(html));
+  assert.ok(/const pxT=paxChip\(d,false\)/.test(html));
   assert.ok(/b\.paxQ\?`<span class="pq">/.test(html) && /Total · \$\{personasTxt\(paxOf\(d\),depPax\(d\)\.q\)\}/.test(html));
   assert.ok(/const APP_VER='v\d+'/.test(html) && /const CACHE = 'al-ops-v\d+'/.test(sw));
 });

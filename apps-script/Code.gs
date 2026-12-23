@@ -934,6 +934,8 @@ function parseHorometro_(v) {
   const n = Number(t); return isFinite(n) && n >= 0 && t !== '' && t !== '.' ? n : null;
 }
 const HM_TOL = 0.05; // hours of tolerance when comparing readings
+const HM_SALTO = 0.2;  // round 131: a salida more than this above the last regreso = hours nobody wrote down
+const HM_MARGEN = 1;   // round 131: engine hours allowed above the tour's duration (warm-up, picking up guests)
 const hmR1_ = n => Math.round(n * 10) / 10;
 /** Pure: Bitácora rows → [{barco, s, r, h}] (one per boat; s / r = reading or null; h = r − s rounded to 0.1, null when one is missing). Boat = row Barco; empty → defaultBoat (the departure's only boat) → ''. Last value wins when several rows of a boat carry the same reading. */
 function horometroLecturas_(bitRows, M, defaultBoat) {
@@ -1007,14 +1009,23 @@ function horometroAlertas_(lects) {
   return (lects || []).filter(x => x.s !== null && x.r !== null && x.r < x.s - HM_TOL).map(x => 'Horómetro: regreso menor que salida' + (x.barco ? ' (' + x.barco + ')' : ''));
 }
 /** Pure: across departures, per boat in date / time order: a salida lower than the previous known regreso (more than HM_TOL) → alert on the LATER departure.
- *  deps = [{av, t (start ms), lects: [{barco, s, r}]}] → {av: ['Horómetro: salida menor que el regreso anterior (Huracán)']}. Boats without a name are skipped (cannot be chained). */
+ *  Round 131: also a salida above the last regreso (gap) and more engine hours than the tour (needs dur = hours).
+ *  deps = [{av, t (start ms), dur, lects: [{barco, s, r}]}] → {av: ['Horómetro: salida menor que el regreso anterior (Huracán)']}. Boats without a name are skipped (cannot be chained). */
 function horometroCruce_(deps) {
   const out = {}, last = {};
   (deps || []).filter(d => d && d.lects && d.lects.length).slice().sort((a, b) => (a.t - b.t) || String(a.av).localeCompare(String(b.av))).forEach(d => {
     d.lects.forEach(x => {
       if (!x.barco) return; const k = boatKey_(x.barco), p = last[k];
-      if (x.s !== null && x.s !== undefined && p !== undefined && x.s < p - HM_TOL) (out[d.av] = out[d.av] || []).push('Horómetro: salida menor que el regreso anterior (' + x.barco + ')');
-      if (x.r !== null && x.r !== undefined) last[k] = x.r; else if (x.s !== null && x.s !== undefined) last[k] = p === undefined ? x.s : Math.max(p, x.s);
+      const hay = v => v !== null && v !== undefined, add = t => { (out[d.av] = out[d.av] || []).push(t); }, n = v => (Math.round(v * 10) / 10).toLocaleString('en-US');
+      if (hay(x.s) && p !== undefined && x.s < p - HM_TOL) add('Horómetro: salida menor que el regreso anterior (' + x.barco + ')');
+      else if (hay(x.s) && p !== undefined && x.s > p + HM_SALTO + 1e-9) add('Horómetro: salió en ' + n(x.s) + ' h y el último regreso fue ' + n(p) + ' h (' + x.barco + ')');
+      // round 131: more engine hours than the tour lasts; whole numbers that fit when divided by 10 = the decimal point was left out
+      if (d.dur > 0 && hay(x.s) && hay(x.r) && x.r - x.s > d.dur + HM_MARGEN + 1e-9) {
+        const pt = Number.isInteger(x.s) && Number.isInteger(x.r) && (x.r - x.s) / 10 <= d.dur + HM_MARGEN;
+        add('Horómetro: ' + n(x.r - x.s) + ' h de motor en un tour de ' + n(d.dur) + ' h (' + x.barco + ')' + (pt ? ' · ¿faltó el punto? ' + n(x.s / 10) + ' → ' + n(x.r / 10) : ''));
+      }
+      if (hay(x.r) && hay(x.s) && x.r < x.s - HM_TOL) last[k] = x.s; // an impossible regreso never becomes the reference of the next departure
+      else if (x.r !== null && x.r !== undefined) last[k] = x.r; else if (x.s !== null && x.s !== undefined) last[k] = p === undefined ? x.s : Math.max(p, x.s);
     });
   });
   return out;

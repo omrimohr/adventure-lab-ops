@@ -60,7 +60,7 @@ test('client wiring: bkResTxt, quiet line in Bookings rows, CSS, versions bumped
   assert.strictEqual(g({ res: [{ pk: '1', n: 1, c: 'El Cormoran' }] }), 'El Cormoran');
   assert.strictEqual(g({ res: [{ pk: '1', n: 1, c: 'El Rey' }, { pk: '2', n: 10, c: 'Tablas de SUP [Yak]' }] }), 'El Rey · Tablas de SUP [Yak] · 2 tablas');
   assert.strictEqual(g({ res: [] }), ''); assert.strictEqual(g({}), '');
-  assert.ok(/bkResTxt\(b\)\?`<div class="s bkr">\$\{svgI\('sailboat',14\)\}/.test(html));
+  assert.ok(/bkResTxt\(b\)\?`<span class="bkr">\$\{svgI\('sailboat',14\)\}/.test(html));
   assert.ok(/\.s\.bkr\{[^}]*font-size:12px;color:var\(--ink3\)/.test(html));
   const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(Number(v.slice(1)) >= 56); assert.ok(sw.indexOf("const CACHE = 'al-ops-" + v + "'") >= 0);
 });
