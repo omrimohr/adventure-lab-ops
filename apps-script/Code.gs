@@ -935,7 +935,7 @@ function parseHorometro_(v) {
 }
 const HM_TOL = 0.05; // hours of tolerance when comparing readings
 const HM_SALTO = 0.2;  // round 131: a salida more than this above the last regreso = hours nobody wrote down
-const HM_MARGEN = 1;   // round 131: engine hours allowed above the tour's duration (warm-up, picking up guests)
+const HM_MARGEN = 0.5; // round 132 (owner: 3.6 h in a 3 h tour needs a warning; was 1): engine hours allowed above the tour's duration
 const hmR1_ = n => Math.round(n * 10) / 10;
 /** Pure: Bitácora rows → [{barco, s, r, h}] (one per boat; s / r = reading or null; h = r − s rounded to 0.1, null when one is missing). Boat = row Barco; empty → defaultBoat (the departure's only boat) → ''. Last value wins when several rows of a boat carry the same reading. */
 function horometroLecturas_(bitRows, M, defaultBoat) {

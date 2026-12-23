@@ -208,7 +208,7 @@ test('app: bitParts / bitAlert per boat — "Ida 1/2", "Falta bitácora de ida: 
   assert.strictEqual(U.bitParts(Object.assign({}, d, { bb: [d.bb[0]] }), '2026-12-03 10:00').boats, undefined);
 });
 test('app wiring: grouped Bitácora section with "Total de la salida", card "Ida 1/2 · Regreso 2/2", Incompleta state, versions together', () => {
-  assert.ok(/Total de la salida/.test(html) && /class="cell bhd"/.test(html) && /bitRowsHtml\(d,d\.out\|\|\{\},d\.back\|\|\{\},!!d\.out,!!d\.back,null\)/.test(html));
+  assert.ok(/Total de la salida/.test(html) && /class="cell bhd"/.test(html) && /bitRowsHtml\(d,d\.out\|\|\{\},d\.back\|\|\{\},!!d\.out,!!d\.back,null,frutaBit\(d\)\)/.test(html));
   assert.ok(/dot\('Ida'\+\(bp\.n\?` \$\{bp\.idaN\}\/\$\{bp\.n\}`:''\),bp\.ida\)/.test(html) && /dot\('Regreso'\+\(bp\.n\?` \$\{bp\.regN\}\/\$\{bp\.n\}`:''\),bp\.reg\)/.test(html));
   assert.ok(/d\.bit==='Incompleta'\)return 'inc'/.test(html) && /s==='inc'\}/.test(html));
   const v = /const APP_VER='(v\d+)'/.exec(html)[1];

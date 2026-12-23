@@ -160,7 +160,7 @@ a.alink{color:var(--acc);font-size:14px;font-weight:500;padding:8px 6px;text-dec
 /* Buttons: min 44px; ONE filled (accent) per screen, the rest soft or plain accent text */
 .btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:0;font:inherit;font-weight:500;cursor:pointer;background:var(--acc);color:var(--acc-ink)}
 .btn.plain{background:var(--acc-soft);color:var(--acc)}
-.hmrow .ic{color:var(--ink3);display:grid;place-items:center;width:24px;flex:none}.hmrow .s{font-size:14px;color:var(--ink2)}.hmrow .hmh{font-size:16px;font-weight:500;color:var(--ink)}.hmrow .hmh.neg{color:var(--red)}.hmrow.warnc .s{color:var(--orange)}.hmrow.warnc{box-shadow:inset 3px 0 0 var(--orange)}
+.cell.hmrow{display:block;padding-top:0;padding-bottom:12px;border-top:0;font-size:12px;line-height:16px;color:var(--ink2)}.hmrow .hml{display:flex;align-items:center;gap:6px}.hmrow .gi{flex:none;color:var(--ink3)}.hmrow b{font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}.hmrow .hmh{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}.hmrow .hmh.o{color:var(--orange)}.hmrow .hmw{display:flex;gap:6px;margin-top:4px;color:var(--orange)}.hmrow .hmw .gi{color:var(--orange);margin:1px 1px 0}.hmrow .hmw.k{color:var(--ink3);padding-left:22px}
 .sumrow{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--paper);margin:0 calc(-1*var(--px)) 28px;padding:12px var(--px);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}.sumrow .k{font-size:12px;color:var(--ink3)}.sumrow.bt{grid-template-columns:1fr 1fr;gap:12px}.sumrow.bt.b3{grid-template-columns:1fr 1fr 1fr;gap:8px}.sumrow.bt .c+.c{padding-left:8px}.bk3{font-size:16px;line-height:22px;margin-top:2px}.sumrow.bt .k{min-height:30px;line-height:15px}.sumrow .c+.c{border-left:1px solid var(--sep2);padding-left:16px}.bigk{font-size:22px;font-weight:500;line-height:28px;font-variant-numeric:tabular-nums}.sub2{font-size:12px;color:var(--ink2)}.quiet{font-size:14px;color:var(--ink2);margin:20px 0 0}.cell.open .chev{transform:rotate(90deg)}.mntsp{height:24px}.dot.mnt{margin-left:8px;display:inline-block;vertical-align:middle}.cell .ncs{color:var(--ink3)}.cell .ncs.ok{color:var(--green)}.cell .ncs.wait{color:var(--orange)}
 .delact{text-align:center;margin:28px 0 8px}.delact .link{color:var(--red);padding:12px 16px}
 .btn:disabled{opacity:.4;cursor:default}
@@ -482,6 +482,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .bitrow .chev{transition:transform .2s}
 .bitrow .bx[aria-expanded="true"] .chev{transform:rotate(90deg)}
 .bitrow .bx{background:none;border:0;color:var(--ink2);min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer;padding:0;margin:-12px -12px -12px 0}
+.bitrow .bxs{flex:none;width:32px}
 .bitrow .fhl{margin-left:-4px}
 .trow{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:4px;padding:12px var(--px);position:relative;font-variant-numeric:tabular-nums;align-items:center}
 .trow>span:not(:first-child){text-align:right}
@@ -854,7 +855,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v120';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v121';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2062,6 +2063,25 @@ const hmN=n=>n===null||n===undefined||isNaN(n)?'—':Number(n).toLocaleString('e
 const hmWarn=(d,x)=>{if(!x)return false;if(x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s)return true;const a=String((d&&d.alerts)||'');return a.indexOf('Horómetro: salida menor que el regreso anterior'+(x.barco?' ('+x.barco+')':''))>=0||hmAvisos(d,x).length>0};
 // ronda 131: avisos nuevos de este barco (salida que no sigue al último regreso · más horas que el tour)
 const hmAvisos=(d,x)=>String((d&&d.alerts)||'').split(' | ').filter(a=>/^Horómetro: (salió en|[\d.,]+ h de motor)/.test(a)&&(!x.barco||a.indexOf('('+x.barco+')')>0));
+// ronda 132: qué dice la línea del horómetro de una bitácora → {txt, hrs, warn:[…], ok:[…]} | null (no aplica). Sin lectura: «Falta…» (alerta del servidor) · «NA» (lo escribió la tripulación) · «pendiente»
+const HM_DESDE='2026-12-20';
+function hmEstado(d,barco,x,ida,reg){
+  const nn=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),hay=v=>v!==null&&v!==undefined,al=String((d&&d.alerts)||'').split(' | ');
+  if(!hay(x&&x.s)&&!hay(x&&x.r)&&(!['ponton','catamaran','monocasco'].includes(d.barco)||/hob+ie/.test(nn(barco))||String(d.date)<HM_DESDE))return null;
+  const s=x&&hay(x.s)?x.s:null,r=x&&hay(x.r)?x.r:null,b=barco||(x&&x.barco)||'',fal={},warn=[],ok=[];
+  al.forEach(a=>{const m=/^Falta horómetro de (salida y regreso|salida|regreso)(?: \((.+)\))?$/.exec(a);if(!m||(m[2]&&b&&nn(m[2])!==nn(b)))return;if(/salida/.test(m[1])&&s===null)fal.s=1;if(/regreso/.test(m[1])&&r===null)fal.r=1});
+  if(s===null&&r===null&&!fal.s&&!fal.r){
+    if((d.crew||[]).some(c=>c.ext))return null;                                  // barco externo: no lleva horómetro
+    if(ida==='done'&&reg==='done')return {txt:'NA',hrs:'',warn:[],ok:[]};
+    return {txt:'pendiente',hrs:'',warn:[],ok:[]}}
+  if(s!==null&&r===null&&reg!=='done')delete fal.r;
+  if(fal.s||fal.r)(d.rev?ok:warn).push('Falta la lectura de '+(fal.s&&fal.r?'salida y regreso':fal.s?'salida':'regreso'));
+  if(s!==null&&r!==null&&r<s)warn.push('Regreso menor que la salida · corregir en FareHarbor');
+  if(al.some(a=>a.indexOf('Horómetro: salida menor que el regreso anterior'+(b?' ('+b+')':''))===0))warn.push('Salida menor que el regreso anterior · corregir en FareHarbor');
+  if(x)hmAvisos(d,x).forEach(a=>(d.rev?ok:warn).push(a.replace(/^Horómetro: /,'').replace(' ('+x.barco+')','').replace(/^s/,'S')));
+  const h=s!==null&&r!==null?r-s:null;
+  return {txt:s===null&&r===null?'':(s===null?'—':hmN(s))+' → '+(r===null?(reg==='done'?'—':'pendiente'):hmN(r)),hrs:h===null?'':(h<0?'−':'')+hmN(Math.abs(h))+' h',warn,ok};
+}
 // «Salida 1,236.2 h · Regreso 1,239.8 h (3.6 h)» (regreso pendiente si falta)
 const hmTxt=x=>'Salida '+hmN(x.s)+' h · '+(x.r===null||x.r===undefined?'Regreso pendiente':'Regreso '+hmN(x.r)+' h'+(x.h===null||x.h===undefined?'':' ('+hmN(x.h)+' h)'));
 // Ajuste «no cuenta como costo»: texto y color del estado; ¿puede pedirlo este usuario?
@@ -3481,28 +3501,29 @@ function rbAnular(av,id){
 function ramRow(c){return c&&c.ram&&c.ram.mxn>0?`<div class="cell"><span class="main"><span class="t">Renta de barco</span><div class="sn">La Ramona · ${personasTxt(c.ram.pax)}</div></span><span class="v">${fmt(c.ram.mxn)}</span></div>`:''}
 const bitErr=(d,id,barco)=>((d&&d.be)||[]).some(e=>e.prod===id&&(barco===undefined||(e.barco||'')===barco));
 // Filas de producto de una bitácora (out/back = {prodId: cantidad}). barco: solo marca errores de ese barco (null = ninguno, p. ej. en el total).
-function bitRowsHtml(d,out,back,hasO,hasB,barco){
-  const ids=S.items.filter(i=>out[i.id]!==undefined||back[i.id]!==undefined);
+function bitRowsHtml(d,out,back,hasO,hasB,barco,fila){   // fila = fila extra de la tabla (fruta)
+  const ids=S.items.filter(i=>i.id!=='fru'&&(out[i.id]!==undefined||back[i.id]!==undefined));
   let anyPend=false; // ronda 48: sin regreso todavía = todo lo que salió cuenta como consumido (igual que el servidor), en gris
   const html=ids.map(it=>{const i=it.id,o=out[i]||0,bev=it.group==='Bebidas',bk=bev?(hasB?(back[i]||0):null):0;
     const pend=bev&&hasO&&!hasB&&o>0; if(pend)anyPend=true;
     const used=!hasO?null:bev?(hasB?Math.max(0,o-bk):o):o;
     const er=barco===null?false:bitErr(d,i,barco);  // ronda 34: regreso > salida = error de conteo (no suma al consumo)
     return `<div class="trow c"><span>${esc(it.name)}</span><span>${hasO&&o?num(o):'—'}</span><span${er?' class="berr"':''}>${bev?(bk===null?'…':num(bk)):'—'}</span><span${pend?' class="pend"':''}>${used===null?'…':(used?num(used):'—')}</span><span${pend?' class="pend"':''}>${used===null?'…':(used?fmt(used*it.price):'—')}</span></div>${er?'<div class="berrn">Regreso &gt; salida · corregir en FareHarbor</div>':''}`}).join('');
-  return html+(anyPend?'<div class="pendn">Sin regreso todavía: se cuenta como consumido todo lo que salió.</div>':'');
+  return html+(fila||'')+(anyPend?'<div class="pendn">Sin regreso todavía: se cuenta como consumido todo lo que salió.</div>':'');
 }
 const BIT_TH='<div class="trow c th"><span>Producto</span><span>Salió</span><span>Regresó</span><span>Usado</span><span>Costo</span></div>';
 // Round 85: una línea tranquila por barco con el horómetro (naranja si hay aviso)
 // Round 120: fruta dentro de la bitácora = personas marcadas y su costo estimado (el mismo que en Costos)
-function frutaBit(d,fp){   // fp = personas de UNA bitácora (varios barcos); sin fp = toda la salida
+function frutaBit(d,fp){   // fp = personas de UNA bitácora (varios barcos); sin fp = toda la salida. Round 132: una fila más de la tabla
   if(!['ponton','catamaran','monocasco','hobie','sup'].includes(d.barco))return '';
   const tot=Number(d.fp)||0,n=fp===undefined?tot:Number(fp)||0,c=d.costs&&d.costs.f&&tot?Math.round(d.costs.f*n/tot*100)/100:0;
-  return `<div class="cell c"><span class="main t">Fruta${n?' · '+num(n)+' pers.':''}</span><span class="v">${!n?'No':c?fmt(c)+' <span class="est">est.</span>':'Sí'}</span></div>`;
+  return `<div class="trow c"><span>Fruta <small class="est">pers.</small></span><span>${n?num(n):'0'}</span><span>—</span><span>${n?num(n):'—'}</span><span>${!n?'—':c?fmt(c):'…'}</span></div>`;
 }
-const hmRow=(d,x)=>{const w=hmWarn(d,x),neg=x.s!==null&&x.s!==undefined&&x.r!==null&&x.r!==undefined&&x.r<x.s,hrs=x.r===null||x.r===undefined?'…':(x.h===null||x.h===undefined?'':(neg?'−':'')+hmN(Math.abs(x.h))+' h'),
-  line=(x.r===null||x.r===undefined)?'Salida '+hmN(x.s)+' h → Regreso pendiente':'Salida '+hmN(x.s)+' h → Regreso '+hmN(x.r)+' h',
-  why=!w?'':neg?'Regreso &lt; salida · corregir en FareHarbor':hmAvisos(d,x).length?hmAvisos(d,x).map(a=>esc(a.replace(/^Horómetro: /,'').replace(' ('+x.barco+')','').replace(/^s/,'S'))).join('<br>'):'Salida menor que el regreso anterior · corregir en FareHarbor';
-  return `<div class="cell hmrow${w?' warnc':''}"><span class="ic">${svgI('gauge',20)}</span><span class="main"><span class="t">Horómetro</span><div class="s">${esc(line)}</div>${why?`<div class="s">${why}</div>`:''}</span><span class="v hmh${neg?' neg':''}">${hrs}</span></div>`};
+// Round 132: una línea pequeña SIEMPRE justo debajo de Ida / Regreso (bitácora abierta o cerrada), con su aviso ahí mismo; sin lectura = «Falta…»
+function hmRow(d,barco,x,ida,reg){
+  const st=hmEstado(d,barco,x,ida,reg);if(!st)return '';
+  const warn=st.warn.map(t=>`<div class="hmw">${svgI('alert',14)}<span>${esc(t).replace(/ → /g,'\u00a0→\u00a0')}</span></div>`).join('');
+  return `<div class="cell hmrow"><div class="hml">${svgI('gauge',16)}<span class="main">Horómetro${st.txt?' <b>'+esc(st.txt)+'</b>':''}</span>${st.hrs?`<span class="hmh${st.warn.length?' o':''}">${st.hrs}</span>`:''}</div>${warn}${st.ok.map(t=>`<div class="hmw k"><span>${esc(t)} · confirmado</span></div>`).join('')}</div>`}
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
@@ -3510,7 +3531,7 @@ function bitSection(d,fut){
   const lnk=(url,l)=>url?fhA(fhBookUrl(url,d.date),'',{label:'Abrir la bitácora de '+l.toLowerCase()+' en FareHarbor'}):avUrl?fhA(avUrl,'',{gray:true,label:'Falta la reserva de '+l.toLowerCase()+': abrir la salida en FareHarbor'}):'';
   const part=(l,k,url)=>`<span class="bpart"><i class="bdot ${BIT_T[k][0]}"></i><span><b>${l}</b><small>${BIT_T[k][1]}</small></span>${url===null?'':lnk(url,l)}</span>`;
   const has=!!(d.out||d.back),open=has&&bitOpen===d.id;
-  const extra=frutaBit(d)+`<div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
+  const extra=`<div class="cell c"><span class="main t">Extras a bordo</span><span class="v" style="white-space:normal;max-width:55%">${d.extras?esc(d.extras):'Ninguno'}</span></div>
       <div class="cell c"><span class="main t">Hora extra</span><span class="v">${d.hx} ${d.hx===1?'hora':'horas'}</span></div>`;
   const bx=`<button type="button" class="bx" data-bitx="${d.id}" aria-expanded="${open}" aria-label="Ver productos de la bitácora">${chev}</button>`;
   let h=`<div class="group">${gh('bitacora','Bitácora')}<div class="list">`;
@@ -3518,23 +3539,23 @@ function bitSection(d,fut){
   if(bp.blocks){ // Round 42: un bloque por reserva de bitácora (sus puntos Ida / Regreso arriba y su tabla debajo); luego el total de la salida
     const bbs=(d.bb||[]).filter(x=>!x.none),q=quietAlerts(d);
     bp.blocks.forEach((x,k)=>{
-      if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,'')}${part('Regreso',x.reg,'')}</div>`;return}
+      if(x.none){h+=`<div class="cell bhd"><span class="main t mut"><b>${x.barco?esc(x.barco)+' · sin bitácora':'Falta una bitácora'}</b></span></div><div class="cell bitrow">${part('Ida',x.ida,'')}${part('Regreso',x.reg,'')}<span class="bxs"></span></div>`;return}
       const g=bbs.filter(y=>y.pk===x.pk)[0]||{},lbl=x.barco||x.nom||'#'+x.pk;
       const bu=g.url||'';  // round 57: ↗ de cada bitácora (misma reserva OPS para ida y regreso); sin link → gris a la salida
-      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco||x.nom?esc(x.barco||x.nom):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':x.nom?'<span class="sn nobarco">Barco externo</span>':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:''}</div>`;
-      const hx0=hmL.filter(y=>!hmUsed[y.barco]&&(y.barco===(x.barco||'')||(!x.barco&&!y.barco)))[0];if(hx0){hmUsed[hx0.barco]=1;h+=hmRow(d,hx0)}
-      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl)||'<div class="empty">Sin productos anotados.</div>')+(g.fp===undefined?'':frutaBit(d,g.fp));
+      h+=`<div class="cell bhd"><span class="main t"><b>${x.barco||x.nom?esc(x.barco||x.nom):'Bitácora #'+esc(x.pk)}</b>${x.barco?'':x.nom?'<span class="sn nobarco">Barco externo</span>':'<span class="sn nobarco">Sin barco · pon el nombre del barco en FareHarbor (contacto)</span>'}</span></div><div class="cell bitrow">${part('Ida',x.ida,bu)}${part('Regreso',x.reg,bu)}${k===0&&has?bx:'<span class="bxs"></span>'}</div>`;
+      const hx0=hmL.filter(y=>y.barco===(x.barco||''))[0];if(!hmUsed[x.barco||'']&&(hx0||x.barco||!x.nom)){hmUsed[x.barco||'']=1;h+=hmRow(d,x.barco||'',hx0,x.ida,x.reg)}
+      if(open)h+=BIT_TH+(bitRowsHtml(d,g.out||{},g.back||{},!!g.ida,!!g.reg,lbl,g.fp===undefined?'':frutaBit(d,g.fp))||'<div class="empty">Sin productos anotados.</div>');
     });
-    hmL.filter(y=>!hmUsed[y.barco]).forEach(y=>{hmUsed[y.barco]=1;h+=hmRow(d,y)});   // lecturas de un barco sin bloque propio
+    hmL.filter(y=>!hmUsed[y.barco]).forEach(y=>{hmUsed[y.barco]=1;h+=hmRow(d,y.barco,y,'done','done')});   // lecturas de un barco sin bloque propio
     q.forEach(a=>{h+=`<div class="cell"><span class="main"><span class="sn nobarco">${esc(a)}</span></span></div>`});
-    if(open&&bp.blocks.filter(x=>!x.none).length>1)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null)||'<div class="empty">Sin productos anotados.</div>')+extra;
+    if(open&&bp.blocks.filter(x=>!x.none).length>1)h+=`<div class="cell bhd tot"><span class="main t"><b>Total de la salida</b></span></div>`+BIT_TH+(bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,null,frutaBit(d))||'<div class="empty">Sin productos anotados.</div>')+extra;
     else if(open)h+=extra;
     return h+'</div></div>';
   }
   h+=`<div class="cell bitrow">${part('Ida',bp.ida,d.salidaUrl)}${part('Regreso',bp.reg,d.regresoUrl)}${has?bx:''}</div>`;
-  hmL.forEach(y=>{h+=hmRow(d,y)});
+  if(hmL.length)hmL.forEach(y=>{h+=hmRow(d,y.barco,y,bp.ida,bp.reg)});else h+=hmRow(d,'',null,bp.ida,bp.reg);
   if(open){
-    const rows=bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back);
+    const rows=bitRowsHtml(d,d.out||{},d.back||{},!!d.out,!!d.back,undefined,frutaBit(d));
     h+=BIT_TH+(rows||'<div class="empty">Sin productos anotados.</div>')+extra;
   }
   return h+'</div></div>';

@@ -945,3 +945,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Card**: pax always at the right end of the crew line; rentals / day passes on their second line.
 - Colectivo / privado mark on the card (owner chose 6A): `.drow.tp-col` (soft blue) / `.tp-priv` (soft purple) = 3 px rounded line 8 px left of the text + soft background + coloured word after the status (`tpW(d)`, `tipoDe(d)`: Tours tipo compartido / privado). Tokens `--col/--colt/--colb`, `--prv/--prvt/--prvb` (light + dark). Rentals, passes and cancelled cards have no mark.
 - `APP_VER` = 'v120', CACHE `al-ops-v120`. Tests: `tests/round131.test.js`.
+
+## Round 132 (22 Dec 2026): horómetro siempre en su lugar, fruta en la tabla
+- Hour meter = ONE small line right under Ida / Regreso of each bitácora, same place open or closed (`hmRow`, PURE `hmEstado(d, barco, x, ida, reg)`), with its warning under it: missing reading ("Falta la lectura de…", from the server alert "Falta horómetro…"), more hours than the tour, gap, impossible readings. «NA» = the crew wrote NA; «pendiente» = bitácora not finished. Hidden for tablas / kayak / Hobie / external boats and before 2026-12-20 without reading. After Revisada the confirmable ones turn grey "· confirmado"; impossible readings stay orange.
+- `HM_MARGEN` 1 → 0.5 h (owner: 3.6 h in a 3 h tour must warn).
+- Fruta is a row of the product table (`frutaBit` → `bitRowsHtml(…, fila)`), also in the total; "…" while the cost is not calculated.
+- `APP_VER` = 'v121', CACHE `al-ops-v121`. Tests: `tests/round132.test.js`.

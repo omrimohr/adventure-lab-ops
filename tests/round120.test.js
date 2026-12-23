@@ -39,10 +39,10 @@ test('r120: with real fruit purchases the price per person is recalculated too',
 });
 test('r120: wiring', () => {
   assert.ok(/MIG_R125_EST/.test(code) && /own: p\.ext\.length/.test(code));
-  assert.ok(/const extra=frutaBit\(d\)\+/.test(html));
+  assert.ok(/undefined,frutaBit\(d\)\)/.test(html));   // round 132: a row of the table
   const f = new Function('num', 'fmt', html.match(/function frutaBit\(d,fp\)\{[\s\S]*?\n\}/)[0] + ';return frutaBit')(n => n, n => '$' + n);
-  assert.ok(/Fruta · 6 pers\./.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })) && /\$120/.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })));
-  assert.ok(/>No</.test(f({ barco: 'ponton', fp: 0 }))); assert.strictEqual(f({ barco: 'kayak', fp: 0 }), '');
+  assert.ok(/Fruta <small.*<span>6<\/span>/.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })) && /\$120/.test(f({ barco: 'ponton', fp: 6, costs: { f: 120 } })));
+  assert.ok(/<span>0<\/span>/.test(f({ barco: 'ponton', fp: 0 }))); assert.strictEqual(f({ barco: 'kayak', fp: 0 }), '');
 });
 test('r120: real case 22 Dec: external boats show the typed name, fruta per bitácora, each Capitan Externo his own boat', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'apps-script/app.gs'), 'utf8');
