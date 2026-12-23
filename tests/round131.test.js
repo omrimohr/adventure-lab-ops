@@ -22,3 +22,8 @@ test('client: Revisada asks first and clears only the confirmable ones; channel 
   assert.strictEqual(c({ aff: 'GetYourGuide - MXN - API' }), 'GetYourGuide'); assert.strictEqual(c({ aff: 'Adventure Lab - PDV Yak' }), 'Adventure Lab - PDV Yak'); assert.strictEqual(c({ aff: 'Valentin - MX' }), 'Valentin - MX');
   assert.strictEqual(c({ src: 'online' }), 'Página web'); assert.strictEqual(c({ src: 'direct', by: 'Valentin' }), 'Directo · Valentin'); assert.strictEqual(c({ src: 'reseller', by: 'Viator-API' }), 'Viator');
 });
+test('card mark 6A: colectivo / privado word and class, none for rentals', () => {
+  const f = new Function(/const tipoDe=.*\nconst tpW=.*\n/.exec(html)[0] + ';return {tipoDe,tpW}')();
+  assert.ok(/tpw"> · Privado/.test(f.tpW({ tipo: 'privado' }))); assert.ok(/tpw"> · Colectivo/.test(f.tpW({ tipo: 'compartido' }))); assert.strictEqual(f.tpW({ tipo: 'renta' }), '');
+  assert.ok(html.includes("' tp-'+tipoDe(d)") && !html.includes('<!--T:'));
+});

@@ -52,7 +52,7 @@ img{max-width:100%}
 :root{
   --sand:#F7F3EC; --paper:#FFFDF8; --paper2:#FBF8F2; --hair:#EAE2D4; --sep2:#F0E9DC; --rule:#DCD2C0;
   --ink:#2B2620; --ink2:#7A6F60; --ink3:#9C9183;
-  --acc:#3E4A3D; --acc-ink:#F7F3EC; --acc-soft:#E6ECE2; --tm-bg:#F8EFD4; --fill:#EFE9DD;
+  --acc:#3E4A3D; --acc-ink:#F7F3EC; --acc-soft:#E6ECE2; --tm-bg:#F8EFD4; --col:#86ABC9; --colt:#3F7CAC; --colb:#F0F3F2; --prv:#AC8FB8; --prvt:#7A4E8A; --prvb:#F4EFF0; --fill:#EFE9DD;
   --green:#3E6B48; --dotg:#5C8A5F; --orange:#A8742A; --red:#B5532F; --neutral:#D6CCBB; --badge:#B5532F;
   --scrim:rgba(43,38,32,.34);
   --serif:'Lora',Georgia,'Times New Roman',serif;
@@ -63,14 +63,14 @@ img{max-width:100%}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --sand:#1E1C18; --paper:#2A2722; --paper2:#25221E; --hair:#3A352E; --sep2:#322E28; --rule:#4A443A;
   --ink:#E8E0D2; --ink2:#B3A895; --ink3:#8C826F;
-  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --fill:#34302A;
+  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --col:#7C9FBA; --colt:#8DB4D3; --colb:#323230; --prv:#A48BB0; --prvt:#BD9CCB; --prvb:#363030; --fill:#34302A;
   --green:#7FB08A; --dotg:#7FB08A; --orange:#D4A257; --red:#E0805F; --neutral:#4A443A;
   --scrim:rgba(0,0,0,.55); color-scheme:dark}}
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{
   --sand:#1E1C18; --paper:#2A2722; --paper2:#25221E; --hair:#3A352E; --sep2:#322E28; --rule:#4A443A;
   --ink:#E8E0D2; --ink2:#B3A895; --ink3:#8C826F;
-  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --fill:#34302A;
+  --acc:#8FAF8C; --acc-ink:#1E1C18; --acc-soft:#2F3A2E; --tm-bg:#3A3324; --col:#7C9FBA; --colt:#8DB4D3; --colb:#323230; --prv:#A48BB0; --prvt:#BD9CCB; --prvb:#363030; --fill:#34302A;
   --green:#7FB08A; --dotg:#7FB08A; --orange:#D4A257; --red:#E0805F; --neutral:#4A443A;
   --scrim:rgba(0,0,0,.55); color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -130,6 +130,7 @@ h1+.group{margin-top:24px}
 .list>*+*{border-top:1px solid var(--sep2)}
 .list.fin{background:var(--paper2)}
 .list.deps{background:none;border:0}.list.deps>*+*{border-top:0}.list.deps>.drow{background:var(--paper);margin-bottom:8px}.list.deps>.drow:last-child{margin-bottom:0}.list.deps.fin>.drow,.list.deps>.drow.dquiet{background:var(--paper2)}
+.drow.tp-col{--tl:var(--col);--tt:var(--colt);--tb:var(--colb)}.drow.tp-priv{--tl:var(--prv);--tt:var(--prvt);--tb:var(--prvb)}.list.deps>.drow.tp-col,.list.deps>.drow.tp-priv{position:relative;background:var(--tb)}.drow.tp-col::before,.drow.tp-priv::before{content:'';position:absolute;left:calc(var(--px) - 8px);top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--tl)}.drow .tpw{color:var(--tt);font-weight:500}
 .cell{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px var(--px);position:relative;width:100%;background:none;border:0;font:inherit;color:inherit;text-align:left}
 button.cell{cursor:pointer}
 button.cell:active,.cell.tap:active,.drow:active{background:var(--fill)}
@@ -1712,6 +1713,7 @@ const resNorm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 // ronda 131: canal o afiliado de la reserva, sin las colas técnicas de FareHarbor («GetYourGuide - MXN - API» → «GetYourGuide»)
 const bkCanal=b=>{const a=String((b&&b.aff)||'').replace(/\s*-\s*(MXN|USD|EUR)(\s*-\s*API)?\s*$/i,'').trim(),by=String((b&&b.by)||'').trim(),s=String((b&&b.src)||'').toLowerCase();if(a)return a;if(s==='online')return 'Página web';if(s==='direct')return 'Directo'+(by?' · '+by:'');return by.replace(/-API$/i,'')||String((b&&b.src)||'')};
 const tipoDe=d=>{const t=String((d&&d.tipo)||'').toLowerCase();return t==='privado'?'priv':t==='compartido'?'col':''};
+const tpW=d=>{const t=tipoDe(d);return t?`<span class="tpw"> · ${t==='priv'?'Privado':'Colectivo'}</span>`:''};
 const bkResTxt=b=>(b&&b.res||[]).map(r=>{const nm=String(r.c||'').trim()||('Recurso '+r.pk),tb=tablasDe(nm,r.n);return tb===null?nm:nm+' · '+tablasTxt(tb)}).join(' · ');
 const esBarcoRes=(name,boats)=>{const n=' '+resNorm(name)+' ';return (boats||[]).some(b=>{const k=resNorm(b);return k&&k!=='general'&&n.indexOf(' '+k+' ')>=0})};
 // --- Reportar (errores y sugerencias) ---
@@ -3632,8 +3634,8 @@ function depCard(d,sec){
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span></span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${pax||d.hl?`<span class="hl2 hlq">${[pax?personasTxt(pax):'',esc(d.hl||'')].filter(Boolean).join(' · ')}</span>`:''}</button>`;
   }
-  return `<button class="drow dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span><!--T:${tipoDe(d)}--></span><span class="mg">${bigM}</span></span>
+  return `<button class="drow dcard${tipoDe(d)?' tp-'+tipoDe(d):''} s-${sec||'x'}" data-dep="${d.id}">
+    <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span>${tpW(d)}</span><span class="mg">${bigM}</span></span>
     <span class="l2"><span class="tn">${esc(d.item)}${d.sg?' <span class="sgp">Santiago</span>':''}${d.label?` <span class="lbl">· ${esc(d.label)}</span>`:''}</span>${netT}</span>${d.hl?`<span class="hl2">${esc(d.hl)}</span>`:''}
     <span class="l3 l3a">${lnA?svgI('sailboat',16)+lnA:'<span class="lt"></span>'}${cpT}</span>
     <span class="l3 l3b">${lnB?svgI('users',16)+lnB:'<span class="lt"></span>'}${pxT}</span>
