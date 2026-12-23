@@ -1,4 +1,4 @@
-# Reviews lector: separate standalone Apps Script project (NOT the ops project). Read-only on Gmail. Runs only on branch reviews-lector.
+# Reviews lector: separate standalone Apps Script project (NOT the ops project). Read-only on Gmail. Runs only on branch reviews-lector. (first run 23 Dec 2026)
 # No web app and no deployment: the owner opens the editor once and runs instalar().
 name: Reviews lector
 on:
