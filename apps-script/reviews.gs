@@ -378,11 +378,13 @@ function rvCorreo_(ss, st) {
   nuevas.forEach(({ r, i }) => {
     const x = { s: String(r[3]), f: rvText_(r[2]).slice(0, 10), to: rvText_(r[4]), ti: rvText_(r[5]), st: rvText_(r[6]), au: rvText_(r[7]), tx: rvText_(r[8]), ref: rvText_(r[9]) };
     if (!RVW_SITIOS[x.s] || !/^\d{4}-\d\d-\d\d$/.test(x.f)) return;
-    if ((x.s === 'TA' || x.s === 'GO') && (!st.pend[x.s] || x.f < st.pend[x.s])) st.pend[x.s] = x.f;
-    if (x.s === 'GO' && x.ti === 'varias') return; // "you got N reviews": no data in the e-mail
+    // ask Apify only for recent mails whose review we do not have complete (an old mail must not block the new ones)
+    const pedir = () => { if ((x.s === 'TA' || x.s === 'GO') && rvDias_(st.ahora.slice(0, 10), x.f) <= 10 && (!st.pend[x.s] || x.f < st.pend[x.s])) st.pend[x.s] = x.f; };
+    if (x.s === 'GO' && x.ti === 'varias') { pedir(); return; } // "you got N reviews": no data in the e-mail
     if (x.s === 'GO') x.ti = '';
     const o = rvBuscar_(st.rows, x, claimed);
-    if (o) { claimed[o.id] = 1; if (rvFusionar_(o, x)) st.tocada(o, true); return; }
+    if (o) { claimed[o.id] = 1; if (rvProvisional_(o)) pedir(); if (rvFusionar_(o, x)) st.tocada(o, true); return; }
+    pedir();
     const k = rvNuevo_(x, rvId_(++st.n), 'correo', st.ahora);
     claimed[k.id] = 1; st.rows.push(k); st.tocada(k, true);
   });

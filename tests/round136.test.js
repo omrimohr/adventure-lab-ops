@@ -230,3 +230,11 @@ test('round136: client wiring — Más row, screens, bell, queue, Eventuales, ke
   const sw = fs.readFileSync(path.join(__dirname, '..', 'docs/sw.js'), 'utf8');
   assert.strictEqual(/al-ops-(v\d+)/.exec(sw)[1], /APP_VER='(v\d+)'/.exec(html)[1]);
 });
+test('round136: an old mail does not block the search for the recent ones', () => {
+  const v = env(() => null);
+  v.fe.props.APIFY_TOKEN = 'invented_token_not_real_123456';
+  v.correo([['m1', 1, '2026-11-05 12:00', 'TA', '', 'An old title here', '5', '', '', '', ''], ['m2', 1, '2026-12-09 12:00', 'TA', '', 'A recent title', '5', '', '', '', '']]);
+  v.G.ex.reviewsTick_(v.ss, 40000, at('2026-12-10T14:00:00'));
+  assert.strictEqual(JSON.parse(v.fe.props.RVW_PEND).TA, '2026-12-09'); assert.strictEqual(v.calls.length, 1);
+  assert.strictEqual(JSON.parse(v.calls[0].opt.payload).lastReviewDate, '2026-12-08');
+});
