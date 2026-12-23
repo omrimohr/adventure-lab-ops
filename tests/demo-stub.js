@@ -214,7 +214,34 @@ function init(){
            op:{compras:true,revisar:true,pagar:false,inventario:false,ajuste:false,editar:false,comida:true,ajustes:true,activos:true,config:false}};
   // round 94: permisos por puesto (copiados de admin / op; una clave vieja 'obsoleta' para comprobar que no se cuenta)
   ['director','administracion','comercial'].forEach(k=>{D.perms[k]=Object.assign({},D.perms.admin)});['coordinador','asistente'].forEach(k=>{D.perms[k]=Object.assign({},D.perms.op)});
+  ['admin','director','administracion','comercial','coordinador','asistente','op'].forEach(k=>{D.perms[k].reviews=k!=='op'&&k!=='asistente'});
   D.perms.director.obsoleta=true;D.perms.coordinador.obsoleta=true;D.perms.asistente.pagar=false;D.perms.asistente.activos=false;
+  // round 136: reviews — INVENTED (no real guest or review); dates relative to today
+  {
+    const T0=addDays(0),C=['Juan Pérez','Luis Martínez','Pedro Chan','Ignacio Arceo'];
+    const tour=(av,item,off,h,crew,nb)=>({av:String(av),item:item,f:addDays(off),h:h,crew:crew,nb:nb});
+    const t1=tour(9000,'Bacalar Lagoon Boat Tour',-1,'09:00',['Juan Pérez','Luis Martínez'],3),t2=tour(9001,'Shared Sailing Tour',-1,'10:30',['Pedro Chan','Ignacio Arceo'],4),
+      t3=tour(9101,'Sunrise Paddleboard Tour',-2,'06:10',['Pedro Chan'],4),t4=tour(9102,'Sunrise Paddleboard Tour',-3,'06:10',['Pedro Chan'],8);
+    let n=0;const R=(off,s,au,tx,per,o)=>Object.assign({id:'RV'+String(++n).padStart(6,'0'),s:s,f:addDays(off),st:'5',au:au,ti:'',tx:tx,to:'',per:per,du:[],c:per.length?'auto':'',av:'',como:'',tour:null,pos:[]},o||{},o&&o.tour?{av:o.tour.av,como:'auto'}:{});
+    D.reviews=[
+      R(0,'TA','Traveler 204','Excelente tour, Pedro es buenísimo',['Pedro Chan'],{pos:[t3,t4,t2]}),
+      R(-1,'TA','Marta L','Such great guides! A relaxing afternoon, we would do it again. Thank you Juan and Luis!',['Juan Pérez','Luis Martínez'],{tour:t1}),
+      R(-1,'TA','Sam R','Ignacio was our tour guide, very friendly and experienced. Highly recommended.',['Ignacio Arceo'],{pos:[t2,t4]}),
+      R(-1,'TA','Dana','Juan and Luiz are the best <3',['Juan Pérez'],{du:[{p:'luiz',sug:'Luis Martínez'}],c:'',tour:t1}),
+      R(-2,'VI','Kim B','This was really fun! Pedro and Ignacio were excellent guides, skilled sailors and very knowledgeable on the history. Very kind people.',['Pedro Chan','Ignacio Arceo'],{tour:t2}),
+      R(-2,'GY','Lea','',[],{to:'Shared Sailing Tour'}),
+      R(-3,'GO','Chris M','Would highly recommend Adventure Lab. We did the sailing boat tour with Luis and it was wonderful.',['Luis Martínez'],{}),
+      R(-3,'TA','Robin','What a beautiful experience! Thanks Pedrito for making it a memory of a lifetime.',[],{du:[{p:'pedrito',sug:'Pedro Chan'}]}),
+      R(-3,'TA','Alex','Juan me dio muy buenos consejos para mejorar mi técnica.',['Juan Pérez'],{tour:t3}),
+      R(-4,'GY','Noa','The boat was late and there was no shade.',[],{st:'2',to:'Private Boat Tour'}),
+      R(-5,'TA','Traveler 88','Luis made the morning. Beautiful lagoon.',['Luis Martínez'],{tour:t1}),
+      R(-6,'GY','Ines','Great crew, Juan explained everything.',['Juan Pérez'],{st:'4',tour:t1}),
+      R(-7,'TA','Pat','Amazing colours of the water, Ignacio was lovely.',['Ignacio Arceo'],{tour:t2}),
+      R(-8,'GO','Lou','Muy recomendable.',[],{}),
+      R(-35,'TA','Old guest','Pedro was great.',['Pedro Chan'],{})
+    ];
+    D.reviewCrew=C.slice().sort();
+  }
   D.feedback=[
    {id:'F1',cid:'d1',fecha:addDays(-1)+' 18:42',usuario:'Jesús',tipo:'Error',texto:'Al abrir la bitácora de la salida de las 14:00 la lista de tripulación aparece vacía hasta que actualizo la pantalla dos veces.',pantalla:'Detalle de salida',fechaApp:addDays(-1),version:'v12',url:'https://drive.google.com/demo-captura',estado:'Nuevo',notas:''},
    {id:'F2',cid:'d2',fecha:addDays(-2)+' 09:15',usuario:'Jesús',tipo:'Sugerencia',texto:'Sería útil poder filtrar las salidas por barco.',pantalla:'Operación',fechaApp:addDays(-2),version:'v12',url:'',estado:'En curso',notas:'Lo vemos en la próxima ronda'}];
@@ -343,7 +370,7 @@ const API={
    const stale=D.staleOnce;D.staleOnce=false;
    return JSON.parse(JSON.stringify({ok:true,user:{nombre:me.nombre,rol:me.rol,cfgAv:me.rol==='admin'&&me.nombre==='Omri',puesto:me.puesto||''},equipo:D.users.filter(u=>u.activo).map(u=>({nombre:u.nombre,puesto:u.puesto||'',reporta:u.reporta||''})),tareas:D.tareas.filter(t=>[me.nombre].concat(D.subs(me.nombre)).map(D.low).indexOf(D.low(t.persona))>=0||D.low(t.revisor)===D.low(me.nombre)),incidencias:(['director','comercial','coordinador','administracion'].indexOf(me.puesto)>=0?D.incs.map(x=>{const d=D.deps.find(z=>z.id===x.av);const o=Object.assign({},x,{fecha:d?d.date:addDays(x.creada||0),item:d?d.item:'',resuelta:x.estado==='resuelta'?addDays(x.resuelta||0)+' 10:15':'',resueltaPor:x.resueltaPor||'',foto:'',cid:x.cid||''});o.creada=addDays(x.creada||0)+' 09:30';return o}):[]),perms:D.perms,today:today,now:hm(),desde:from||addDays(-21),hasta:to||addDays(7),
      items:D.items,purchases:D.purchases,moves:D.moves,priceLog:D.priceLog,deps:D.deps,rates:D.rates,paid:D.paid,weekly:D.weekly,externos:D.externos,control:D.control,
-     fhRead:true,boats:['Huracán','Barracuda','El Rey','La Flaca','General'],tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(D.t86(me),window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar ajuste: Cerveza −60',rol:'admin',k:'seed-aj-2',rw:12,rg:1,aj:{i:'cer',nombre:'Cerveza',q:-60,units:'latas',valor:1050,mot:'Merma',nota:'Se rompió una caja en el muelle y se perdieron 60 latas',por:'Jesús',d:addDays(-5)}}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,fhOk:true,config:D.config,stale:stale,rebuildPending:false,fhRead:true}));
+     fhRead:true,boats:['Huracán','Barracuda','El Rey','La Flaca','General'],tours:D.tours,conceptos:me.rol==='admin'?D.conceptos:D.conceptos.filter(c=>c.a),staff:D.staff,rentasSug:D.rentasSug,comidas:D.comidas,fh:D.fh,pend:D.pend,salud:D.salud.concat(D.perms[me.puesto||me.rol]&&D.perms[me.puesto||me.rol].reviews?[{nivel:'warn',tipo:'reviews',rol:'todos',texto:'2 reviews por marcar'}]:[],D.t86(me),window.__DEMO_AVISOS||[],(me.nombre==='Omri'&&D.moves.some(m=>m.nc==='solicitado'))?[{nivel:'warn',tipo:'ajnc',texto:'Autorizar ajuste: Cerveza −60',rol:'admin',k:'seed-aj-2',rw:12,rg:1,aj:{i:'cer',nombre:'Cerveza',q:-60,units:'latas',valor:1050,mot:'Merma',nota:'Se rompió una caja en el muelle y se perdieron 60 latas',por:'Jesús',d:addDays(-5)}}]:[]),activos:window.__DEMO_ND||null,feedback:D.feedback,rvMes:D.perms[me.puesto||me.rol]&&D.perms[me.puesto||me.rol].reviews&&me.puesto!=='comercial'?{[addDays(0).slice(0,7)]:{'Juan Pérez':{n:4,mxn:125},'Pedro Chan':{n:2,mxn:75},'Luis Martínez':{n:3,mxn:125},'Ignacio Arceo':{n:3,mxn:125}}}:null,fhOk:true,config:D.config,stale:stale,rebuildPending:false,fhRead:true}));
  },
  reporteMensual:(pin,mes)=>{const R=window.__DEMO_REPMES||{},ks=Object.keys(R);return R[mes]||R[ks[0]]},
  reporteSemanal:(pin,l)=>Object.assign(RPT.view(who(pin),l),{flota:window.__DEMO_FLOTA||null}),
@@ -412,6 +439,19 @@ const API={
  saveProducto:(pin,p)=>{const i=D.items.findIndex(x=>x.id===p.id);const it=Object.assign({units:p.unit+'s',unitIcon:''},p);
    if(i>=0)D.items[i]=Object.assign(D.items[i],it);else{it.id=(p.name||'prd').toLowerCase().slice(0,3)+D.items.length;D.items.push(it)}return {ok:true}},
  saveTarifa:(pin,row,v)=>{const r=D.rates.find(x=>x.id===row);if(r){r.amt=v.amt;r.pending=false}return {ok:true}},
+getReviews:(pin,a,b)=>{const me=who(pin),money=me.puesto!=='comercial',pagos={TA:50,VI:50,GO:50,GY:50},pdesde='2026-12-01';
+   const st=l=>{const c=l.filter(r=>parseInt(r.st,10));return {n:l.length,avg:c.length?Math.round(c.reduce((t,r)=>t+parseInt(r.st,10),0)/c.length*100)/100:null,malas:l.filter(r=>parseInt(r.st,10)<=3).length}};
+   const L=D.reviews.filter(r=>r.f>=a&&r.f<=b),per={},prev={TA:59,GY:6,GO:12,VI:0};
+   L.forEach(r=>{if(r.c==='no')return;r.per.concat(r.c?[]:r.du.map(d=>d.sug).filter(p=>r.per.indexOf(p)<0)).forEach(p=>{const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=pagos[r.s]/r.per.length})});
+   const out={ok:true,desde:a,hasta:b,dinero:money,pdesde:pdesde,rows:L.slice().sort((x,y)=>(y.f+x.id).localeCompare(x.f+y.id)),sitios:['TA','VI','GO','GY'].map(s=>Object.assign({s:s},st(L.filter(r=>r.s===s)),{prev:prev[s]})).filter(x=>x.n),personas:Object.values(per),equipo:D.reviewCrew,total:st(L),sinTexto:0};
+   if(money)out.pagos=pagos;return JSON.parse(JSON.stringify(out))},
+ editReview:(pin,p)=>{const r=D.reviews.find(x=>x.id===p.id);if(!r)throw new Error('No encontré la review');
+   if(p.personas!==undefined){r.per=p.personas.slice();r.du=r.du.filter(d=>r.per.indexOf(d.sug)<0)}
+   if(p.av!==undefined){r.av=p.av;r.como=p.av?'manual':'no se sabe';r.tour=p.av?(r.pos.find(t=>t.av===p.av)||p.tour||r.tour):null}
+   (p.apodos||[]).forEach(a=>{r.du=r.du.filter(d=>d.p!==a.palabra);if(a.persona!=='-'&&r.per.indexOf(a.persona)<0&&p.personas===undefined)r.per.push(a.persona)});
+   if(p.cuenta!==undefined)r.c=p.cuenta;else if(!r.c&&r.per.length&&!r.du.length&&parseInt(r.st,10)>=4)r.c='auto';
+   return {ok:true,id:r.id,c:r.c}},
+ apifyEstado:()=>({ok:true,key:false}), apifyGuardar:(pin,tok,k)=>({ok:true,key:!!k}),
  savePerm:(pin,rol,perm,val)=>{D.perms[rol][perm]=!!val;return {ok:true}},
  saveTourBarco:(pin,pk,b)=>{const t=D.tours.find(x=>x.pk===String(pk));if(t)t.barco=b;return {ok:true}},
  setConfig:(pin,k,v)=>{const okv=k==='semana_inicio'?(v==='jueves'||v==='lunes'):k==='semana_pago'?['lunes','martes','miercoles','jueves','viernes','sabado','domingo'].includes(v):false;if(!okv)throw new Error('Ajuste inválido');D.config[k]=v;return {ok:true,config:D.config}},
@@ -449,7 +489,7 @@ const API={
  cfgAvRevertir:(pin,tok,id)=>{cfgChk(pin,tok);const h=CFG.hist.find(x=>x.id===Number(id));if(!h||!h.rev)throw new Error('No encontré ese cambio');return cfgSet(h.sec,h.clave,h.campo,h.antes)},
  setMapeo:(pin,kind,clave)=>{D.pend=D.pend.filter(x=>!(x.kind===kind&&x.clave===clave));return {ok:true,rebuildPending:false}}
 };
-const WRITES={saveActivo:1,anularDocumentoActivo:1,setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,addRentaExterna:1,anularRentaExterna:1,saveConcepto:1};
+const WRITES={editReview:1,saveActivo:1,anularDocumentoActivo:1,setConfigAvanzada:1,cfgAvRevertir:1,saveUser:1,addFeedback:1,setFeedbackEstado:1,addCompra:1,addAjuste:1,addConteo:1,markRev:1,markPaid:1,setMapeo:1,addAjusteSalida:1,anularAjusteSalida:1,addRentaExterna:1,anularRentaExterna:1,saveConcepto:1};
 window.fetch=function(url,opts){
   let delay=350,fail='';try{delay=Number(localStorage.getItem('demo_delay'))||350;fail=localStorage.getItem('demo_fail')||''}catch(e){}   // demo_delay (ms) / demo_fail ('net' | 'final') para ver "guardando…" y el error
   return new Promise((res,rej)=>setTimeout(()=>{

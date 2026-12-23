@@ -3990,7 +3990,7 @@ function rebuildPrep_(ss) {
   bc_('prep migratePreventivoSeed20261218_'); try { if (!prepAgotado_()) migratePreventivoSeed20261218_(ss); } catch (e) { logError_(ss, 'migratePreventivoSeed20261218_', e, ''); } // round 101: Servicio de motor cada 100 h on every boat
   bc_('prep migratePreventivoR130_'); try { if (!prepAgotado_()) migratePreventivoR130_(ss); } catch (e) { logError_(ss, 'migratePreventivoR130_', e, ''); } // round 130: the owner's plan, one task per row
   bc_('prep migrateFhLectorTrigger_'); try { if (!prepAgotado_() && typeof migrateFhLectorTrigger_ === 'function') migrateFhLectorTrigger_(ss); } catch (e) { logError_(ss, 'migrateFhLectorTrigger_', e, ''); } // round 107: hourly FareHarbor read trigger (only once FH_READER_URL is set)
-  bc_('prep reviewsPrueba20261222_'); try { if (!prepAgotado_() && typeof reviewsPrueba20261222_ === 'function') reviewsPrueba20261222_(ss); } catch (e) { logError_(ss, 'reviewsPrueba20261222_', e, ''); } // round 119: one-time test of reading the public review pages
+  bc_('prep migrateReviewsHistoria20261223_'); try { if (!prepAgotado_() && typeof migrateReviewsHistoria20261223_ === 'function') migrateReviewsHistoria20261223_(ss); } catch (e) { logError_(ss, 'migrateReviewsHistoria20261223_', e, ''); } // round 136: one-time import of the review history (waits for the Drive file)
   bc_('prep migrateTriggerRapido20261217_'); try { if (!prepAgotado_()) migrateTriggerRapido20261217_(ss); } catch (e) { logError_(ss, 'migrateTriggerRapido20261217_', e, ''); } // round 84: 1-minute trigger finRapido
   bc_('prep migratePuestosR86_'); try { if (!prepAgotado_()) migratePuestosR86_(ss); } catch (e) { logError_(ss, 'migratePuestosR86_', e, ''); } // round 86: Puesto / Reporta a of the first users
   bc_('prep migratePermisosR94_'); try { if (!prepAgotado_()) migratePermisosR94_(ss); } catch (e) { logError_(ss, 'migratePermisosR94_', e, ''); } // round 94: Permisos per puesto
@@ -4131,6 +4131,8 @@ function rebuildFinanzasCuerpo_() {
   const fullRebuild = seeded || isRebuildPending_();
   // Beneficios de Afiliados: sales from Raw. Skipped in a run that does a full rebuild (it catches up next run) to stay inside the 6-min limit.
   if (!fullRebuild) { bc_('vdSyncTick_'); try { if (typeof vdSyncTick_ === 'function') vdSyncTick_(ss, 50000); } catch (e) { logError_(ss, 'vdSyncTick_', e, ''); } bc_('ok vdSyncTick_'); }
+  // round 136: reviews intake (e-mails, Apify), same condition; its own 40 s cap
+  if (!fullRebuild) { bc_('reviewsTick_'); try { if (typeof reviewsTick_ === 'function') reviewsTick_(ss, 40000); } catch (e) { logError_(ss, 'reviewsTick_', e, ''); } bc_('ok reviewsTick_'); }
   if (seeded || isRebuildPending_()) {
     const enCurso = rebuildEnCurso_();
     if (!enCurso && Date.now() - RUN_T0_ > 60000) { setRebuildPending_(); return { aplazado: true }; } // too late in this run: the next trigger starts it fresh

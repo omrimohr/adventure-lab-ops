@@ -62,6 +62,24 @@ img{max-width:100%}
 .irc{flex:none;width:44px;height:44px;margin:-6px -8px -6px -9px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}.irc i{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink3);display:grid;place-items:center;color:var(--paper)}.irc.on i{background:var(--green);border-color:var(--green)}.irc.w i{background:var(--orange);border-color:var(--orange)}
 .istp{display:flex;align-items:center;gap:2px;flex:none}.istp b{min-width:30px;text-align:center;font-weight:500;font-size:16px;font-variant-numeric:tabular-nums}.istp button{width:44px;height:40px;border:0;border-radius:10px;background:var(--acc-soft);color:var(--acc);font:inherit;font-size:20px;cursor:pointer}.istp button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){.plq .rows,.stx .more,.plq .idl svg,.stx .ar svg{transition:none}}
+/* ronda 136: reviews */
+.rvw{display:grid;grid-template-columns:34px 1fr 30px;gap:12px;padding:14px 16px;border-top:1px solid var(--hair2,var(--hair));align-items:start;width:100%;cursor:pointer}.rvw:first-child{border-top:0}
+.rvw-b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;background:var(--pcb);color:var(--pci);flex:none}
+.rvw-m{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;min-width:0;cursor:pointer;display:block}
+.rvw-n{display:block;text-align:left;font-size:16px;font-weight:500;color:var(--ink);line-height:1.25}.rvw-n.nn{color:var(--ink3);font-weight:400}.rvw-n .low{font-size:12px;color:var(--orange);margin-left:6px}.rvw-n .low.r{color:var(--red)}
+.rvw-q{font-size:14px;line-height:1.4;color:var(--ink2);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rvw-t{display:block;font-size:12px;color:var(--ink3);margin-top:5px}.rvw-t.o,.rvw-o{color:var(--orange)}
+.rvw-k{width:26px;height:26px;border-radius:50%;border:1.6px solid var(--ink3);margin-top:3px;background:none;padding:0;position:relative;cursor:pointer;display:grid;place-items:center}.rvw-k::before{content:'';position:absolute;inset:-9px}.rvw-k.y{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.rvw-s{color:#C08A2B;letter-spacing:1px;font-size:13px}
+.rvw-head{display:flex;align-items:baseline;gap:10px;margin:20px 0 22px}.rvw-head b{font-family:Lora,Georgia,serif;font-weight:500;font-size:34px;line-height:1}.rvw-head span{color:var(--ink2);font-size:14px}.rvw-head .rvw-s{font-size:14px;letter-spacing:0;color:#C08A2B}
+.rvw-bar{display:block;height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}.rvw-bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.rvw-quote{font-family:Lora,Georgia,serif;font-size:19px;line-height:1.45;color:var(--ink);padding:4px 0 20px;overflow-wrap:anywhere}
+.rvw-pr{display:grid;grid-template-columns:34px 1fr minmax(30px,auto) 16px;gap:12px;align-items:center;padding:12px 16px;border:0;border-top:1px solid var(--hair);width:100%;background:none;font:inherit;color:inherit;text-align:left}.rvw-pr:first-child{border-top:0}button.rvw-pr{cursor:pointer}.rvw-pr .s{display:block;font-size:12px;color:var(--ink3)}.rvw-pr .t{display:block;font-size:16px}.rvw-pr .big{font-size:22px;text-align:right}
+.rvw-pr .x{background:none;border:0;padding:0;color:var(--ink3);font-size:18px;cursor:pointer;min-height:32px;width:16px}
+.rvw-who{display:flex;gap:12px;align-items:center;margin:14px 0 10px}.rvw-who .t{font-size:16px;font-weight:500}.rvw-who .s{font-size:12px;color:var(--ink3)}
+.rvw-sel{position:relative}.rvw-sel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.rvw-acc{color:var(--acc)}
+.rvw.rvw-r{grid-template-columns:1fr 26px;align-items:center;background:none;border:0;border-top:1px solid var(--hair);font:inherit;color:inherit;text-align:left}.rvw.rvw-r:first-child{border-top:0}.rvw.rvw-r .rvw-k{margin-top:0}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -859,7 +877,7 @@ window.addEventListener('unhandledrejection',function(e){try{var b=document.getE
 (()=>{
 // ===== Estado. Todo viene de la hoja de Google (getData). Aquí no hay datos de ejemplo. =====
 let TODAY='',NOW='',bkCtx=null; // bkCtx = reserva abierta en la hoja {dep, pk} (swipe entre reservas)
-const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['comida','Registrar comida de empleado'],['ajustes','Ajustes de pago y costos de salida'],['activos','Activos y documentos'],['config','Configuración (productos, tarifas y permisos)']];
+const PERMS=[['compras','Agregar compras'],['revisar','Marcar revisado'],['pagar','Pagar eventuales'],['inventario','Inventario completo'],['ajuste','Ajustar inventario'],['editar','Editar o anular compras'],['comida','Registrar comida de empleado'],['ajustes','Ajustes de pago y costos de salida'],['activos','Activos y documentos'],['reviews','Reviews'],['config','Configuración (productos, tarifas y permisos)']];
 const ROLES=[['director','Director'],['administracion','Administración'],['comercial','Comercial'],['coordinador','Coordinador'],['asistente','Asistente']]; // ronda 94: permisos propios por puesto
 // PURE: «N de M» cuenta solo los permisos de la lista mostrada (no claves viejas); personas = equipo activo con ese puesto
 const permCount=(perms,k)=>PERMS.filter(([p])=>!!(perms&&perms[k]&&perms[k][p])).length;
@@ -873,7 +891,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v123';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v124';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -906,7 +924,7 @@ let lastLoad=Date.now(),finBusy=false,finLast=0;
 function applyData(d,at){lastLoad=Date.now();S.dataAt=at||Date.now();S.fhOk=d.fhOk!==false;
   ['items','purchases','moves','priceLog','deps','rates','paid','weekly','externos','control','tours','comidas','fh','pend','salud','rebuildPending'].forEach(k=>{S[k]=d[k]});
   S.rebuildPending=!!(d.rebuildPending||d.finEnCurso);S.fhRead=!!d.fhRead; /* round 107 */ // round 78: a finanzas cycle half done shows the same quiet "Recalculando…" as a pending rebuild
-  S.boats=d.boats||[];S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
+  S.boats=d.boats||[];S.rvMes=d.rvMes||null;S.rentasSug=d.rentasSug||{empresas:[],barcos:[]};S.pend=d.pend||[];S.salud=d.salud||[];S.conteo=d.conteo||null;S.feedback=d.feedback||[];S.conceptos=d.conceptos||[];S.staff=d.staff||[];S.config=Object.assign({semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'},d.config||{});S.rebuildPending=!!d.rebuildPending;S.sistema=d.sistema||null;
   S.equipo=d.equipo||[];S.tareas=d.tareas||[];S.incs=d.incidencias||[];S.puesto=(d.user&&d.user.puesto)||'';
   ACT_ND=(d.activos&&d.activos.nd)||[];S.actHoy=d.activos&&d.activos.hoy||0;S.perms=d.perms;S.realRole=d.user.rol;S.user=d.user.nombre;S.cfgAv=!!d.user.cfgAv;
   if(S.realRole!=='admin'||!S.date)S.role=S.realRole;
@@ -1087,7 +1105,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(stackView&&stackView.name==='boat'){try{await bstFetch()}catch(e){}}if(stackView&&/^inv/.test(stackView.name)){try{await invFetch(stackView.arg)}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(stackView&&stackView.name==='boat'){try{await bstFetch()}catch(e){}}if(stackView&&/^inv/.test(stackView.name)){try{await invFetch(stackView.arg)}catch(e){}}if(S.rv&&S.rv.data){try{await rvFetch()}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -1297,11 +1315,11 @@ const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actuali
 // ===== Ronda 90 (PURE): pantallas con su propia llamada (no getData) abren al instante =====
 // Caché local (stale-while-revalidate) de la ÚLTIMA respuesta de cada lectura: por usuario (hash del PIN), por versión de la app, máx. 3 días, tope de tamaño por entrada y de entradas,
 // todo en try/catch y se borra al cerrar sesión (clave 'adv_ops_crc:' empieza con 'adv_ops_c'). NUNCA va aquí cfgAvGet (detrás del código de configuración: solo memoria).
-const RC_READS={activosStats:1,getInventario:1,cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
+const RC_READS={getReviews:1,activosStats:1,getInventario:1,cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=30;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','activosStats','reporteMensual','reporteSemanal'];
-const RC_WRITES={fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
+const RC_WRITES={editReview:['getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1571,10 +1589,11 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
+  if(q.fn==='editReview'){if(S.rv&&S.rv.data)rvLocal(S.rv.data,a[0]||{});return} // ronda 136
   const it=id=>S.items.find(x=>x.id===id);
   if(q.fn==='addCompra'){
     const p=a[0]||{};if(S.purchases.some(c=>c.cid===q.id))return;
@@ -1759,7 +1778,7 @@ function notifBuild(salud,pend,role,fb,stk){
   (salud||[]).filter(a=>adm||a.rol==='todos').forEach((a,i)=>{
     if(a.tipo==='config'&&pn)return; // ya sale como "N elementos por configurar"
     if(a.tipo==='tareas'&&typeof TAREAS_ON!=='undefined'&&!TAREAS_ON)return;
-    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:(a.tipo==='tarearev'||a.tipo==='tareaok'||a.tipo==='tareareg')?{t:'tarea',id:String(a.tid||'')}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.tipo==='preventivo'?{t:'prev',aid:String(a.aid||''),rid:String(a.rid||'')}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
+    const go=a.tipo==='ajnc'?{t:'ajnc',k:a.k,rw:a.rw,rg:a.rg,texto:a.texto,aj:a.aj||null}:a.tipo==='tareas'?{t:'tareas'}:(a.tipo==='tarearev'||a.tipo==='tareaok'||a.tipo==='tareareg')?{t:'tarea',id:String(a.tid||'')}:a.tipo==='incidencia'?{t:'inc',id:a.iid||''}:a.tipo==='preventivo'?{t:'prev',aid:String(a.aid||''),rid:String(a.rid||'')}:a.fecha&&a.av?{t:'dep',date:a.fecha,av:String(a.av)}:a.tipo==='reviews'||a.tipo==='reviewsTxt'?{t:'rvs'}:a.tipo==='review'?{t:'rv',id:String(a.rid||'')}:a.tipo==='config'?{t:'pend'}:a.tipo==='estimado'?{t:'est'}:a.tipo==='conteo'?{t:'conteo'}:a.tipo==='activos'?{t:'act',id:String(a.aid||'')}:(a.tipo==='webhook'||a.tipo==='reporte'||a.tipo==='errores'||a.tipo==='recalculo')?{t:'fh'}:null;
     out.push({id:'s'+i,kind:a.tipo||'aviso',text:fixDates(a.texto),go:go,late:!!a.late});
   });
   (stk||[]).forEach(a=>out.push({id:'stk'+a.id,kind:'stock',text:a.text,key:a.key,go:{t:'stock',id:a.id},late:false}));
@@ -1951,7 +1970,7 @@ function extGroups(ext){
   return g.groups.map((e,i)=>`<div class="group">${i===0?gh('crew','Barcos externos (se pagan aparte)'):''}<div class="ghead">${esc(e.name)}</div><div class="list">${e.rows.map(row).join('')}<div class="cell tot"><span class="main t"><b>Subtotal${g.groups.length>1?' · '+esc(e.name):''}</b></span><span class="big">${fmt(e.sub)}</span></div></div></div>`).join('')
     +(g.groups.length>1?`<div class="group"><div class="list"><div class="cell tot"><span class="main t"><b>Total externos</b></span><span class="big">${fmt(g.total)}</span></div></div></div>`:'');
 }
-const SCREENS={reporte:'Reporte semanal',gasolina:'Gasolina',estimados:'Estimados',cfgav:'Configuración avanzada',cfgsec:'Configuración avanzada',conceptos:'Conceptos',usuarios:'Usuarios',dep:'Detalle de salida',pend:'Por configurar',fh:'Conexión FareHarbor',feedback:'Feedback',fbd:'Reporte',productos:'Productos',tarifas:'Tarifas eventuales',tours:'Items',permisos:'Permisos',ajustes:'Ajustes',item:'Producto',purchase:'Compra',movs:'Movimientos',person:'Eventual',role:'Permisos',tareas:'Tareas',tperson:'Tareas de una persona',tequipo:'Mi equipo',tarea:'Pendiente',resp:'Responsabilidad',incs:'Incidencias',incp:'Incidencias de una persona',inc:'Incidencia'};
+const SCREENS={reviews:'Reviews',review:'Review',reporte:'Reporte semanal',gasolina:'Gasolina',estimados:'Estimados',cfgav:'Configuración avanzada',cfgsec:'Configuración avanzada',conceptos:'Conceptos',usuarios:'Usuarios',dep:'Detalle de salida',pend:'Por configurar',fh:'Conexión FareHarbor',feedback:'Feedback',fbd:'Reporte',productos:'Productos',tarifas:'Tarifas eventuales',tours:'Items',permisos:'Permisos',ajustes:'Ajustes',item:'Producto',purchase:'Compra',movs:'Movimientos',person:'Eventual',role:'Permisos',tareas:'Tareas',tperson:'Tareas de una persona',tequipo:'Mi equipo',tarea:'Pendiente',resp:'Responsabilidad',incs:'Incidencias',incp:'Incidencias de una persona',inc:'Incidencia'};
 const screenName=(tab,view,tabs)=>view?(SCREENS[view]||view):((tabs||{})[tab]||tab);
 const fbContext=(screen,date,user,ver)=>'Se envía con: pantalla '+screen+' · '+date+' · '+user+' · versión '+ver;
 function fbPayload(f,ctx){return {cid:ctx.cid,tipo:f.tipo==='Sugerencia'?'Sugerencia':'Error',texto:String(f.texto||'').trim(),pantalla:ctx.screen,fecha:ctx.date,version:ctx.ver,img:f.img||''}}
@@ -2793,7 +2812,7 @@ personRange(name){
   return top+`<div class="hero"><div class="n">${fmt(x.ganado)}</div><div class="u">${evCount(x.dias,x.salidas)}${naj?' · '+pl(naj,'ajuste','ajustes'):''}</div></div>
   <div class="group"><div class="list evp">${ln.map(l=>`<button type="button" class="cell" data-evdep="${esc(l.d)}|${esc(l.av)}" aria-label="Abrir la salida del ${esc(sd(l.d))} a las ${esc(l.h)}"><span class="main"><span class="t">${l.aj?'Ajuste · '+esc(l.aj):wdd(l.d)+' · '+esc(l.h)+' '+esc(l.item)}</span><div class="s">${l.aj?wdd(l.d)+' · '+esc(l.item):'#'+esc(l.av)+' · '+(l.rol?esc(l.rol):WI+'Falta rol')+(l.dur?' · '+num(l.dur)+' h':'')+(l.hx?' · Hora extra '+fmt(l.hx):'')+(l.tr?' · Traslado '+fmt(l.tr):'')}</div></span><span class="v"${l.aj?` style="color:${ajClr(l.tot)}"`:''}>${l.aj?ajMoney(l.tot):fmt(l.tot)}</span>${chev}</button>`).join('')}
     <div class="cell"><span class="main t"><b>Total</b></span><span class="big">${fmt(x.ganado)}</span></div></div></div>
-  ${pg.length?`<div class="group">${gh('costos','Pagos en este periodo')}<div class="list">${pg.map(p=>`<div class="cell"><span class="main t">Pagado el ${wdd(p.d)}</span><span class="v">${fmt(p.m)}</span></div>`).join('')}</div></div>`:''}`;
+  ${rvEvGroup(name)}${pg.length?`<div class="group">${gh('costos','Pagos en este periodo')}<div class="list">${pg.map(p=>`<div class="cell"><span class="main t">Pagado el ${wdd(p.d)}</span><span class="v">${fmt(p.m)}</span></div>`).join('')}</div></div>`:''}`;
 },
 person(name){
   if(S.evp)return V.personRange(name);
@@ -2808,7 +2827,7 @@ person(name){
   if(pg){const pp=(S.paidPend||{})[ws+'|'+name];h+=`<div class="group"><div class="list"><div class="cell"><span class="main t"><span class="okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Pagado · ${short(pg)}${pp?` <span class="sv${pp.pf?' bad':''}">${pp.pend}</span>`:''}</span></span></div></div></div><div class="stack"><button class="btn" data-share="${esc(name)}">Compartir</button></div>`}
   else if(can('pagar')){const blk=p.miss||p.rate;h+=`<div class="stack"><button class="btn" data-pay="${esc(name)}" ${blk?'disabled':''}>Marcar pagado</button><button class="btn plain" data-share="${esc(name)}">Compartir</button>${p.miss?'<div class="gfoot" style="margin:0">Asigna el rol faltante en FareHarbor antes de pagar.</div>':p.rate?'<div class="gfoot" style="margin:0">Falta una tarifa. Defínela en Más, Tarifas eventuales, antes de pagar.</div>':''}</div>`}
   else h+=`<div class="group"><div class="list"><div class="cell"><span class="main t mut">Tu rol no puede marcar pagos.</span></div></div></div><div class="stack"><button class="btn" data-share="${esc(name)}">Compartir</button></div>`;
-  return h;
+  return h+rvEvGroup(name);
 },
 stock(){
   const q=(S.q||'').toLowerCase();
@@ -3059,12 +3078,13 @@ mas(){
   const row=(view,ic,t,sub,extra)=>`<button class="cell" data-view="${view}"><span class="ic acc">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${sub?`<div class="s">${sub}</div>`:''}</span>${extra||''}${chev}</button>`;
   const fn=adm?fbNew(S.feedback):0,
     fbRow=row('feedback','report',adm?'Feedback':'Mis reportes',adm?(fn?'Errores y sugerencias':'Todo al día'):((S.feedback||[]).length+' enviados'),fn?`<span class="badge red">${fn}</span>`:'');
+  const rvn=can('reviews')?rvPend(S.salud):0;
   const incN=incVe()?(S.incs||[]).filter(incSinRevisar).length:0,
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos',[can('activos')&&row('activos','sailboat','Activos','Permisos, mantenimiento e inventario',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')])
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
-  +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
+  +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),can('reviews')&&row('reviews','report','Reviews','Qué dicen y a quién mencionan',rvn?`<span class="badge red">${rvn}</span>`:''),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
   +`
@@ -3089,6 +3109,7 @@ cfgav(){
    <div class="group"><div class="list">
     <button class="cell" data-fhlec><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Lectura de FareHarbor</span><div class="s">${S.fhRead?'Activa':'Sin configurar'}</div></span>${chev}</button>
     <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Actualizar y lecturas automáticas</div></span>${chev}</button>
+    <button class="cell" data-apify><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Apify (texto de las reviews)</span><div class="s">El texto que los correos no traen</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
@@ -4101,9 +4122,9 @@ function cfgEdit(sec,clave){
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
     const opts=clave==='semana_pago'||clave==='dia_pago'?PAYD:[['jueves','Jueves'],['lunes','Lunes']];
-    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)){
-      const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
-      body=`<div class="group"><div class="list">${dt?dateField('ceVal',{label:'Fecha',value:c.valor,title:'Fecha',quick:[{k:'hoy',l:'Hoy',v:TODAY},{k:'mes',l:'Inicio de mes',v:TODAY.slice(0,8)+'01'}]}):`<div class="field"><label for="ceVal">${clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':clave==='ramona_pax_base'?'Pax incluidos':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" type="text" inputmode="decimal" autocomplete="off" value="${esc(c.valor)}"></div>`}</div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga el mínimo (cubre hasta los pax incluidos) más el monto por persona por cada pax adicional, con un máximo por salida (hoy: hasta 6 pax $2,000 · 7 pax $2,300 · 8 o más $2,500). No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
+    if(/^(gasolina_|cafe_|fruta_persona|estimado_umbral|transporte_hotel|desayuno_|ramona_)/.test(clave)||/^review_/.test(clave)){
+      const dt=clave==='gasolina_desde'||clave==='desayuno_cant_desde'||clave==='ramona_desde'||clave==='review_desde',cf=clave==='fruta_persona'||clave==='ramona_persona'||clave==='desayuno_cliente'||clave==='desayuno_instructor';
+      body=`<div class="group"><div class="list">${dt?dateField('ceVal',{label:'Fecha',value:c.valor,title:'Fecha',quick:[{k:'hoy',l:'Hoy',v:TODAY},{k:'mes',l:'Inicio de mes',v:TODAY.slice(0,8)+'01'}]}):`<div class="field"><label for="ceVal">${/^review_pago_/.test(clave)?'MXN por review':clave==='estimado_umbral'?'Porcentaje':clave==='cafe_gramos_salida'?'Gramos por salida':clave==='cafe_precio_kg'?'MXN por kg':clave==='transporte_hotel'?'MXN por hotel por día':clave==='ramona_min'||clave==='ramona_max'?'MXN por salida':clave==='ramona_pax_base'?'Pax incluidos':cf?'MXN por persona':'MXN por litro'}</label><input id="ceVal" type="text" inputmode="decimal" autocomplete="off" value="${esc(c.valor)}"></div>`}</div><div class="gfoot">${clave==='estimado_umbral'?'Si el Real de una semana cerrada se aleja del promedio de las 4 semanas anteriores más que este porcentaje, el admin recibe un aviso. Solo avisa; no recalcula.':clave==='transporte_hotel'?'Transporte terrestre: se cobra una vez por hotel y por día (no por persona ni por reserva), en la primera salida del día que tenga una reserva marcada de ese hotel. Una reserva directa marcada cuenta como su propio hotel. Recalcula el historial.':clave==='fruta_persona'?'Estimado base de la fruta por persona (semilla de Estimados; cambiarlo fija la semana actual). Personas con fruta de la bitácora × estimado de la semana. Las compras reales siguen en Compras. Recalcula el historial.':clave==='cafe_gramos_salida'?'Estimado base del café por salida (semilla de Estimados «Café por salida»; cambiarlo fija la semana actual). Cada salida con café usa los gramos del estimado de su semana. El Real sale del conteo semanal de stock (conteo del domingo o lunes). Cuenta cuando la bitácora marca café; sin ese campo, solo en tours sunrise. Recalcula el historial.':clave==='cafe_precio_kg'?'Precio por kg del café cuando todavía no hay una compra de café en Compras; con compras se usa el último precio. Recalcula el historial.':/^ramona_/.test(clave)?'La Ramona (el barco de Santiago): cada salida que lo usa paga el mínimo (cubre hasta los pax incluidos) más el monto por persona por cada pax adicional, con un máximo por salida (hoy: hasta 6 pax $2,000 · 7 pax $2,300 · 8 o más $2,500). No cuenta a los clientes de Santiago; con 0 pax propios no hay renta. Solo salidas desde la fecha indicada. Recalcula el historial.':dt?'Desde esta fecha el Real semanal de gasolina (L por hora) usa las cargas de la bitácora; antes de esa fecha usa las de Monday. No cambia el costo de cada salida (usa el estimado de su semana).':'Precio base de Estimados (semilla); cambiarlo fija el precio estimado de la semana actual. Recalcula el historial.'}</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});
       ceDirty();return;
     }
@@ -5656,6 +5677,227 @@ const goTop=()=>window.scrollTo(0,0);
 // Baja suave a la lista de salidas (primera fila filtrada) tras tocar un aviso o un filtro del resumen del día
 const goList=()=>requestAnimationFrame(()=>{const el=document.querySelector('.list.deps')||document.querySelector('.dsum');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySelectorAll('.drow[data-dep]')].find(x=>x.dataset.dep===String(av));if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),2000)})}
+// --- Ronda 136: reviews ---
+// ==RVW-BEGIN==
+const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5']};
+const RVW_TOUR_DESDE='2026-11-20';
+const rvContada=r=>r.c==='auto'||r.c==='sí';
+const rvNum=st=>parseInt(st,10)||0;
+// «Jesús y Mariano»; dos con el mismo nombre → con la inicial del apellido
+function rvShort(n,equipo){const p=String(n||'').trim().split(/\s+/);const dup=(equipo||[]).some(x=>x!==n&&String(x).split(/\s+/)[0]===p[0]);return dup&&p[1]?p[0]+' '+p[1][0]+'.':(p[0]||'')}
+const rvCap=w=>String(w||'').replace(/^./,c=>c.toUpperCase());
+function rvWho(r,equipo){
+  const l=r.per.map(n=>rvShort(n,equipo)).concat((r.du||[]).map(d=>'¿'+rvCap(d.p)+'?'));
+  return l.length<2?(l[0]||''):l.slice(0,-1).join(', ')+' y '+l[l.length-1];
+}
+// Tercera línea de la fila: la pregunta abierta (naranja) o el tour
+function rvThird(r,equipo){
+  const d=(r.du||[])[0],t=r.tour,quien=r.per.length||(r.du||[]).length;
+  if(d)return {o:true,t:d.sug?'¿'+rvCap(d.p)+' es '+rvShort(d.sug,equipo)+'?':'¿Quién es '+rvCap(d.p)+'?'};
+  const name=t?t.item:(r.to||'');
+  if(!quien)return {o:false,t:[r.tx?'':'Sin texto',name].filter(Boolean).join(' · ')};
+  if(t)return {o:false,t:t.item+' · '+dmon(t.f)+' '+t.h};
+  if(r.como==='no se sabe'||r.f<RVW_TOUR_DESDE)return {o:false,t:name||(r.como?'Tour: no se sabe':'')};
+  const n=(r.pos||[]).length;return {o:true,t:'¿Qué tour fue?'+(n?' · '+pl(n,'posible','posibles'):'')};
+}
+// Por persona, con la misma regla que el servidor (rvReporte_), para que un toque en ✓ se vea al instante
+function rvPersonas(rows,pagos,pdesde,dinero){
+  const per={};
+  rows.forEach(r=>{if(r.c==='no')return;
+    r.per.concat(r.c?[]:(r.du||[]).map(d=>d.sug).filter(p=>p&&r.per.indexOf(p)<0)).forEach(p=>{
+      const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;
+      if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=((pagos||{})[r.s]||0)/r.per.length});
+  });
+  return Object.values(per).map(x=>{if(dinero)x.mxn=Math.round(x.mxn*100)/100;else delete x.mxn;return x}).sort((a,b)=>b.k-a.k||a.n.localeCompare(b.n));
+}
+const rvStats=l=>{const c=l.filter(r=>rvNum(r.st));return {n:l.length,avg:c.length?Math.round(c.reduce((a,r)=>a+rvNum(r.st),0)/c.length*100)/100:null,malas:l.filter(r=>rvNum(r.st)&&rvNum(r.st)<=3).length}};
+const rvFilter=(rows,f)=>!f?rows:f.s?rows.filter(r=>r.s===f.s):rows.filter(r=>r.per.indexOf(f.p)>=0||(!r.c&&(r.du||[]).some(d=>d.sug===f.p)));
+const rvAuto=r=>{if(!r.c&&r.per.length&&!(r.du||[]).length&&(r.st===''||rvNum(r.st)>=4)&&r.st!=='1-2')r.c='auto'};
+// Cambio optimista (mismo resultado que editReview en el servidor); idempotente
+function rvLocal(data,p){
+  if(!data||!data.rows||!p)return;
+  const low=w=>String(w||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const r=data.rows.find(x=>x.id===p.id);if(!r)return;
+  if(p.personas!==undefined){r.per=p.personas.slice();r.du=(r.du||[]).filter(d=>r.per.indexOf(d.sug)<0)}
+  if(p.av!==undefined){r.av=p.av;r.como=p.av?'manual':'no se sabe';r.tour=p.av?(p.tour||r.tour):null}
+  (p.apodos||[]).forEach(a=>{
+    data.rows.forEach(x=>{if(!(x.du||[]).some(d=>low(d.p)===low(a.palabra)))return;
+      x.du=x.du.filter(d=>low(d.p)!==low(a.palabra));
+      if((x!==r||p.personas===undefined)&&a.persona!=='-'&&x.per.indexOf(a.persona)<0)x.per=x.per.concat([a.persona]);
+      if(x!==r)rvAuto(x)});
+  });
+  if(p.cuenta!==undefined)r.c=p.cuenta;
+  else if(r.c==='auto'&&!r.per.length)r.c='';
+  else rvAuto(r);
+}
+const rvPend=salud=>(salud||[]).reduce((n,a)=>a&&a.tipo==='reviews'?n+(parseInt(a.texto,10)||0):n,0);
+// ==RVW-END==
+V.reviews=()=>rvView();V.review=id=>rvReview(id);
+const rvEst=()=>S.rv=S.rv||{a:TODAY.slice(0,8)+'01',b:TODAY,tab:'l',f:null,data:null,err:'',tk:0,n:60,all:false,tourEd:''};
+function rvEnter(){rvEst();rvFetch()}
+const rvQueued=d=>{Q.forEach(q=>{if(q.fn==='editReview')rvLocal(d,q.args[0])});return d};
+const rvOnScreen=()=>stackView&&(stackView.name==='reviews'||stackView.name==='review');
+async function rvFetch(){
+  const g=rvEst(),tk=++g.tk,a=[g.a,g.b];g.err='';
+  if(g.data&&(g.data.desde!==g.a||g.data.hasta!==g.b))g.data=null;
+  if(!g.data){const c=rcGet('getReviews',a);if(c)g.data=rvQueued(c.d)}
+  if(rvOnScreen())softRender();
+  try{const d=await srvC('getReviews',a,null);if(tk!==g.tk)return;g.data=rvQueued(d)}
+  catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(rvOnScreen())softRender();
+}
+// desde la campana: rango amplio (mes pasado → hoy) para que la review pedida esté
+async function rvOpen(id){
+  tab='mas';const g=rvEst();g.a=dbMonthRange(dbMonthShift(dbYm(TODAY),-1))[0];g.b=TODAY;g.tab='l';g.f=null;g.n=60;
+  stackView=id?{name:'review',arg:id}:{name:'reviews'};render();goTop();await rvFetch();
+}
+function rvCircle(txt,pc,extra){return `<span class="rvw-b ${pc}"${extra||''}>${esc(txt)}</span>`}
+const rvSite=s=>{const x=RVW_S[s]||[s,s,'pc0'];return rvCircle(x[1],x[2],` title="${x[0]}"`)};
+const rvIni=n=>{const p=String(n).trim().split(/\s+/);return (((p[0]||'')[0]||'')+((p[1]||'')[0]||'')).toUpperCase()};
+const rvPerson=(n,equipo)=>{let i=(equipo||[]).indexOf(n);if(i<0)i=String(n).length;return rvCircle(rvIni(n),'pc'+(i%8))};
+const RVW_OK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const rvStars=st=>{const n=rvNum(st);return n?`<span class="rvw-s">${'★'.repeat(n)}</span>`:''};
+function rvRow(r,eq){
+  const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
+  const low=n&&n<5?`<span class="low${n<=3?' r':''}">${esc(String(r.st))} ★</span>`:'';
+  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
+}
+const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
+function rvLista(g,d){
+  const rows=rvFilter(d.rows,g.f),eq=d.equipo;
+  if(!rows.length)return '<div class="empty">Sin reviews en estas fechas.</div>';
+  const show=rows.slice(0,g.n),days=[...new Set(show.map(r=>r.f))];
+  return days.map(f=>rvGroup(dbDay(f),show.filter(r=>r.f===f).map(r=>rvRow(r,eq)).join(''))).join('')
+    +(rows.length>g.n?`<div class="stack"><button type="button" class="btn plain" data-rvmore>Ver más (${rows.length-g.n})</button></div>`:'');
+}
+function rvSitios(d){
+  if(!d.sitios.length)return '<div class="empty">Sin reviews en estas fechas.</div>';
+  const mp=MON[Number(dbMonthShift(dbYm(d.desde),-1).slice(5,7))-1],tot=d.total.n||1;
+  const l=d.sitios.slice().sort((a,b)=>b.n-a.n);
+  return rvGroup('Por sitio',l.map((x,i)=>`<button type="button" class="rvw-pr" data-rvsite="${x.s}">${rvSite(x.s)}<span><span class="t">${RVW_S[x.s][0]}</span><span class="s${x.malas?' rvw-o':''}">${x.avg!==null?'<span class="rvw-s">★</span> '+x.avg.toFixed(1)+' · ':''}${x.prev} en ${i?mp:'los mismos días de '+mp}${x.malas?' · '+pl(x.malas,'mala','malas'):''}</span><span class="rvw-bar"><i style="width:${Math.round(x.n/tot*100)}%"></i></span></span><span class="big">${x.n}</span>${chev}</button>`).join(''))
+    +'<div class="crewhint" style="padding:0;margin-top:8px">Toca un sitio para ver solo sus reviews.</div>';
+}
+function rvPersonasView(g,d){
+  const l=rvPersonas(d.rows,d.pagos,d.pdesde,d.dinero);
+  if(!l.length)return '<div class="empty">Nadie mencionado en estas fechas.</div>';
+  const show=g.all||l.length<=9?l:l.slice(0,9);
+  let hint='';
+  if(d.dinero&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review';hint+=', repartidos entre los mencionados. '}
+  return rvGroup('Por persona',show.map(x=>`<button type="button" class="rvw-pr" data-rvper="${esc(x.n)}">${rvPerson(x.n,d.equipo)}<span><span class="t">${esc(x.n)}</span><span class="s">${pl(x.k,'review','reviews')}${x.pend?` · <span class="rvw-o">${x.pend} por marcar</span>`:''}</span></span><span class="big">${d.dinero?fmt0(x.mxn):x.k}</span>${chev}</button>`).join('')
+    +(show.length<l.length?`<button type="button" class="cell" data-rvall><span class="main t" style="padding-left:46px">Ver las otras ${l.length-show.length}</span>${chev}</button>`:''))
+    +`<div class="crewhint" style="padding:0;margin-top:8px">${hint}Solo suman las marcadas ✓.</div>`;
+}
+function rvView(){
+  const g=rvEst(),d=g.data;
+  let h=topBar('Reviews',{back:'Más',backTo:'mas'})+dbBar('rvw',{unit:'range',value:{a:g.a,b:g.b},max:TODAY,noHoy:true,presetKeys:['mes','mespas','sem','sempas'],
+    onPick:v=>{g.a=v.a;g.b=v.b;g.n=60;g.all=false;render();rvFetch()}});
+  if(!d)return h+(g.err?`<div class="warn">${esc(g.err)} <button class="link" data-rvretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>');
+  const st=g.tab==='l'&&g.f?rvStats(rvFilter(d.rows,g.f)):d.total;
+  h+=`<div class="seg m" role="group" aria-label="Vista" style="margin:16px 0 4px">${[['l','Lista'],['s','Por sitio'],['p','Por persona']].map(([k,t])=>`<button type="button" data-rvtab="${k}" aria-pressed="${g.tab===k}">${t}</button>`).join('')}</div>
+  <div class="rvw-head"><b>${st.n}</b><span>${st.n===1?'review':'reviews'}${st.avg!==null?' &nbsp;·&nbsp; <span class="rvw-s">★</span> '+st.avg.toFixed(2):''} &nbsp;·&nbsp; ${pl(st.malas,'mala','malas')}</span></div>`;
+  if(g.tab==='l'&&g.f)h+=`<div class="frow"><span class="fl">Filtro: <b>${esc(g.f.s?RVW_S[g.f.s][0]:g.f.p)}</b></span><button type="button" class="link" data-rvnof>quitar</button></div>`;
+  return h+(g.tab==='l'?rvLista(g,d):g.tab==='s'?rvSitios(d):rvPersonasView(g,d));
+}
+const rvDepObj=x=>({av:String(x.id),item:x.item,f:x.date,h:x.time,crew:(x.crew||[]).map(c=>c.n).filter(Boolean),nb:(x.bookings||[]).length});
+const rvCrewTxt=(t,eq)=>{const l=(t.crew||[]).map(n=>rvShort(n,eq));return l.length>1?l.slice(0,-1).join(', ')+' y '+l[l.length-1]:(l[0]||'')};
+function rvRadio(attr,on,title,sub){return `<button type="button" class="rvw rvw-r" ${attr} aria-pressed="${on}"><span class="rvw-m"><span class="rvw-n" style="font-weight:400">${title}</span>${sub?`<span class="rvw-t" style="margin-top:2px">${sub}</span>`:''}</span><span class="rvw-k${on?' y':''}">${on?RVW_OK:''}</span></button>`}
+function rvTourBlock(g,r,d){
+  const eq=d.equipo,t=r.tour,editing=g.tourEd===r.id;
+  if(t&&!editing)return rvGroup('Tour',`<button type="button" class="cell" data-rvtour="${esc(r.id)}"><span class="main"><span class="t">${esc(t.item)}</span><div class="s">${dbDay(t.f)} · ${esc(t.h)}${rvCrewTxt(t,eq)?' · '+esc(rvCrewTxt(t,eq)):''}</div></span><span class="rvw-acc">Cambiar</span></button>`);
+  const pos=(t?[t]:[]).concat((r.pos||[]).filter(p=>!t||p.av!==t.av));
+  const one=r.per.length===1?rvShort(r.per[0],eq):'';
+  return rvGroup('¿Qué tour fue?'+(one&&pos.length?' · '+esc(one)+' trabajó en estos':''),
+    pos.map(p=>rvRadio(`data-rvav="${esc(p.av)}"`,r.av===p.av,(p.f===TODAY?'Hoy':dbDay(p.f))+' · '+esc(p.h),esc(p.item)+(p.nb?' · '+pl(p.nb,'reserva','reservas'):'')+((p.crew||[]).length?' · '+(p.crew.length===1?'solo ':'')+esc(rvCrewTxt(p,eq)):''))).join('')
+    +'<button type="button" class="cell" data-rvotro><span class="main t rvw-acc">Otro tour…</span></button>'
+    +rvRadio('data-rvav=""',!r.av&&r.como==='no se sabe','No se sabe',one?esc(one)+' recibe su review igual':''));
+}
+function rvReview(id){
+  const g=rvEst(),d=g.data,top=topBar('Review',{back:'Reviews',backView:'reviews'});
+  const r=d&&d.rows.find(x=>x.id===id);
+  if(!r)return top+`<div class="empty">${d||g.err?esc(g.err||'No encontré la review en estas fechas.'):'Cargando…'}</div>`;
+  const eq=d.equipo,y=rvContada(r),sn=(RVW_S[r.s]||[r.s])[0];
+  const share=d.dinero&&d.pagos&&y&&r.f>=d.pdesde&&r.per.length?(d.pagos[r.s]||0)/r.per.length:null;
+  const sel=(attr,label)=>`<label class="cell rvw-sel"><span class="main t rvw-acc">${label}</span><select ${attr} aria-label="${esc(label)}"><option value="">Elegir…</option>${eq.filter(n=>r.per.indexOf(n)<0).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`;
+  let h=top+`<div class="rvw-who">${rvSite(r.s)}<div><div class="t">${esc(r.au||sn)}</div><div class="s">${sn} · ${dbDay(r.f).toLowerCase()} · ${rvStars(r.st)}</div></div></div>
+  <div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>`;
+  h+=rvGroup('Quién',r.per.map(n=>`<div class="rvw-pr">${rvPerson(n,eq)}<span class="t">${esc(n)}</span><span style="color:var(--ink2);text-align:right">${share!==null?fmt(share):''}</span><button type="button" class="x" data-rvdel="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></div>`).join('')+sel('data-rvadd','+ Agregar persona'));
+  h+=(r.du||[]).map(du=>{const w=rvCap(du.p);return `<div class="group"><div class="ghead rvw-o">${du.sug?'¿'+esc(w)+' es '+esc(rvShort(du.sug,eq))+'?':'¿Quién es '+esc(w)+'?'}</div><div class="list">
+    ${du.sug?`<button type="button" class="cell" data-rvsi="${esc(du.p)}|${esc(du.sug)}"><span class="main t">Sí, es ${esc(rvShort(du.sug,eq))}</span></button>`:''}
+    ${sel(`data-rvotra="${esc(du.p)}"`,'Es otra persona')}
+    <button type="button" class="cell" data-rvnadie="${esc(du.p)}"><span class="main t">No es de nuestro equipo</span></button></div><div class="gfoot">La app lo recuerda para las próximas reviews.</div></div>`}).join('');
+  h+=rvTourBlock(g,r,d);
+  if(r.per.length||(r.du||[]).length)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-rvcount>${y?'No contar esta review':'Contar esta review'}</button></div>`;
+  return h;
+}
+function rvEdit(p){
+  p.cid=uuid();
+  enqueue('editReview',[p],true);
+  if(p.cuenta!==undefined&&S.salud){const r=S.rv&&S.rv.data&&S.rv.data.rows.find(x=>x.id===p.id);if(r&&(r.du||[]).length)S.salud=S.salud.map(a=>a.tipo==='reviews'?Object.assign({},a,{texto:Math.max(0,(parseInt(a.texto,10)||0)-1)+' reviews por marcar'}):a).filter(a=>!(a.tipo==='reviews'&&parseInt(a.texto,10)===0))}
+  render();
+}
+const rvCur=()=>stackView&&stackView.name==='review'&&S.rv&&S.rv.data&&S.rv.data.rows.find(x=>x.id===stackView.arg);
+function rvClick(on){
+  if(on('[data-rvav]')){const b=on('[data-rvav]'),r=rvCur(),av=b.dataset.rvav;if(!r)return true;const t=(r.pos||[]).find(x=>x.av===av)||(r.tour&&r.tour.av===av?r.tour:null);S.rv.tourEd='';rvEdit({id:r.id,av,tour:t});return true}
+  if(on('[data-rvpick]')){const r=rvCur(),x=S.deps.find(y=>String(y.id)===on('[data-rvpick]').dataset.rvpick);if(r&&x){closeSheet();S.rv.tourEd='';rvEdit({id:r.id,av:String(x.id),tour:rvDepObj(x)})}return true}
+  const k=on('[data-rvk]');if(k){const r=S.rv.data.rows.find(x=>x.id===k.dataset.rvk);if(!r)return true;
+    if(!r.per.length&&(r.du||[]).length&&!rvContada(r)){stackView={name:'review',arg:r.id};render();goTop();return true}   // primero hay que decir quién es
+    rvEdit({id:r.id,cuenta:rvContada(r)?'no':'sí'});return true}
+  const row=on('[data-rvid]');if(row){S.rv.tourEd='';stackView={name:'review',arg:row.dataset.rvid};render();goTop();return true}
+  const tb=on('[data-rvtab]');if(tb){S.rv.tab=tb.dataset.rvtab;S.rv.f=null;S.rv.n=60;render();return true}
+  const si=on('[data-rvsite]'),pe=on('[data-rvper]');if(si||pe){S.rv.f=si?{s:si.dataset.rvsite}:{p:pe.dataset.rvper};S.rv.tab='l';S.rv.n=60;render();goTop();return true}
+  if(on('[data-rvnof]')){S.rv.f=null;render();return true}
+  if(on('[data-rvmore]')){S.rv.n+=60;render();return true}
+  if(on('[data-rvall]')){S.rv.all=true;render();return true}
+  if(on('[data-rvretry]')){rvFetch();return true}
+  const me=on('[data-rvmes]');if(me){const [m,n]=me.dataset.rvmes.split('|'),g=rvEst(),mr=dbMonthRange(m);g.a=mr[0];g.b=mr[1]>TODAY?TODAY:mr[1];g.tab='p';g.f=null;g.n=60;tab='mas';stackView={name:'reviews'};render();goTop();rvFetch();return true}
+  const r=rvCur();if(!r)return false;
+  if(on('[data-rvtour]')){S.rv.tourEd=r.id;render();return true}
+  if(on('[data-rvotro]')){rvOtro(r);return true}
+  const del=on('[data-rvdel]');if(del){rvEdit({id:r.id,personas:r.per.filter(n=>n!==del.dataset.rvdel)});return true}
+  const yes=on('[data-rvsi]');if(yes){const [w,p]=yes.dataset.rvsi.split('|');rvEdit({id:r.id,apodos:[{palabra:w,persona:p}]});return true}
+  const no=on('[data-rvnadie]');if(no){rvEdit({id:r.id,apodos:[{palabra:no.dataset.rvnadie,persona:'-'}]});return true}
+  if(on('[data-rvcount]')){rvEdit({id:r.id,cuenta:rvContada(r)?'no':'sí'});return true}
+  return false;
+}
+function rvChange(t){
+  if(!t||!t.closest)return false;
+  const add=t.closest('[data-rvadd]'),otra=t.closest('[data-rvotra]');if(!add&&!otra)return false;
+  const r=rvCur();if(!r||!t.value)return true;
+  if(add)rvEdit({id:r.id,personas:r.per.concat([t.value])});else rvEdit({id:r.id,apodos:[{palabra:otra.dataset.rvotra,persona:t.value}]});
+  return true;
+}
+// «Otro tour…»: primero la fecha, luego las salidas de ese día
+async function rvOtroList(){
+  const i=$('rvDate'),box=$('rvDeps');if(!i||!box)return;const f=i.value;if(!f)return;
+  box.innerHTML='<div class="empty">Cargando…</div>';
+  await ensureRange(f,f);
+  if(!$('rvDeps')||$('rvDate').value!==f)return;
+  const l=S.deps.filter(x=>x.date===f&&(x.bookings||[]).length).sort((a,b)=>a.time.localeCompare(b.time));
+  $('rvDeps').innerHTML=l.map(x=>`<button type="button" class="cell" data-rvpick="${esc(x.id)}"><span class="main"><span class="t">${esc(x.time)} · ${esc(x.item)}</span><div class="s">${esc(rvCrewTxt(rvDepObj(x),(S.rv.data||{}).equipo)||'Sin tripulación')}</div></span>${chev}</button>`).join('')||'<div class="empty">Sin salidas ese día.</div>';
+}
+function rvOtro(r){
+  const v=r.tour?r.tour.f:r.f>TODAY?TODAY:r.f;
+  sheet('Otro tour',`<div class="group"><div class="list">${dateField('rvDate',{label:'Fecha',value:v,title:'Fecha del tour',max:TODAY,quick:['hoy','ayer']})}</div></div><div class="group"><div class="list" id="rvDeps"></div></div>`,{input:e=>{if(e.target.id==='rvDate')rvOtroList()}});
+  rvOtroList();
+}
+// Eventuales › persona: grupo aparte, no suma al total ni a los pagos
+function rvEvGroup(name){
+  const m=S.rvMes;if(!m||!can('reviews'))return '';
+  const rows=[dbYm(TODAY),dbMonthShift(dbYm(TODAY),-1)].map(k=>{const x=(m[k]||{})[name];return x?`<button type="button" class="cell" data-rvmes="${k}|${x.n}"><span class="main t">${rvCap(MONTHS[Number(k.slice(5,7))-1])} · ${pl(x.n,'review','reviews')}</span><span class="v">${fmt0(x.mxn)}</span>${chev}</button>`:''}).join('');
+  return rows?rvGroup('Reviews',rows):'';
+}
+// Configuración avanzada › Apify
+async function apifySheet(){
+  const tok=S.cfg.tok;let key=false;
+  try{key=!!(await srv('apifyEstado',tok)).key}catch(e){toast(errMsg(e),'err');return}
+  sheet('Apify',`<div class="group"><div class="list"><div class="field"><label for="apKey">Token</label><input id="apKey" type="password" autocomplete="off" placeholder="${key?'Guardado':'Pegar aquí'}"></div></div>
+    <div class="gfoot">Con el token de Apify la app trae el texto de las reviews de TripAdvisor y Google. Se guarda en el servidor y no se vuelve a mostrar.</div></div><div id="apErr" class="ferr" role="alert" hidden></div>${key?'<div class="delact"><button type="button" class="link" data-apifydel>Quitar el token</button></div>':''}`,{okLabel:'Guardar',ok:()=>{const k=$('apKey').value.trim();if(!k){closeSheet();return}apifyGuardar(k)}});
+}
+async function apifyGuardar(k){
+  const b=$('sheetOk');if(b)b.disabled=true;
+  try{await srv('apifyGuardar',S.cfg.tok,k);closeSheet();toast(k?'Token guardado':'Token quitado')}
+  catch(e){const er=$('apErr');if(er){er.textContent=errMsg(e);er.hidden=false}else toast(errMsg(e),'err');if(b)b.disabled=false}
+}
 function openNotifs(){
   const sp=notifSplit(notifAll(),ndGet(),Date.now()),l=sp.v;
   const row=n=>{const ic=n.kind==='pend'?'inbox':n.kind==='feedback'?'report':'alert',inner=`<span class="ic acc">${svgI(ic,20)}</span><span class="main t" style="white-space:normal">${esc(n.text)}</span>`;
@@ -5690,6 +5932,7 @@ async function notifGo(id){
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='tareas'){tab='tareas';stackView=null;tkS().vista='lista';tkS().seg='pen';S.depFrom='';render();goTop();return}
   if(g.t==='tarea'){tab='tareas';stackView=g.id?{name:'tarea',arg:g.id}:null;S.depFrom='';render();goTop();return}
+  if(g.t==='rvs'||g.t==='rv'){rvOpen(g.t==='rv'?g.id:'');return}
   if(g.t==='inc'){tab='mas';incOpen(g.id,'incs');return}
   if(g.t==='prev'){prevGo(g.aid,g.rid,true);return}  // ronda 101: el responsable toca el aviso → Marcar hecho
   if(g.t==='fh'){tab='mas';stackView={name:'fh'};render();goTop()}
@@ -5706,6 +5949,7 @@ document.addEventListener('change',e=>{
   if(e.target&&e.target.closest&&(e.target.closest('[data-tped]')||e.target.closest('[data-tpsi]'))){tpChange(e.target);return} // ronda 112
   if(e.target&&e.target.id==='qaP'&&QA){QA.persona=e.target.value;qaChips();return}
   if(e.target&&e.target.closest&&e.target.closest('#rpB')){rpRead();rpPaint();return}
+  if(rvChange(e.target))return; // ronda 136
   const ifl=e.target&&e.target.closest&&e.target.closest('[data-incfil]');if(ifl){S.incF=S.incF||{p:'',b:'',c:false};S.incF[ifl.dataset.incfil||'p']=ifl.value;render();return} // round 106/108
   if(inFn)inFn(e)});
 document.addEventListener('keydown',e=>{
@@ -5744,6 +5988,8 @@ document.addEventListener('click',e=>{
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
+  if(on('[data-apifydel]')){apifyGuardar('');return} // ronda 136
+  if(rvClick(on))return;
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
@@ -5889,7 +6135,7 @@ document.addEventListener('click',e=>{
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos'){actEnter();if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true)}if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='reviews')rvEnter();if(vw.dataset.view==='activos'){actEnter();if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true)}if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
   const mbs=on('[data-mntboatsub]');if(mbs){stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
   const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
   // ronda 134: placa, estadísticas e inventario
@@ -5968,7 +6214,8 @@ document.addEventListener('click',e=>{
   if(on('[data-cfgretry]')){cfgEnter();return}
   if(on('[data-cfglockn]')){cfgLockClear();S.cfg.est={set:true};S.cfg.pad=null;render();toast('Bloqueado');return}
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
-  if(on('[data-fhmcp]')){fhmSheet();return} // round 126
+  if(on('[data-fhmcp]')){fhmSheet();return}
+  if(on('[data-apify]')){apifySheet();return} // round 126
   if(on('[data-fhmdel]')){fhmSheet.del();return}
   if(on('[data-fhlec]')){fhLecSheet();return} // round 108
   if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}

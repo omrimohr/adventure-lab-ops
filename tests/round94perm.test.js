@@ -94,9 +94,9 @@ test('round 94: login returns the puesto', () => {
   const e = env(); const r = J(e.G.ex.login('0000')); assert.strictEqual(r.ok, true); assert.ok('puesto' in r); assert.ok(r.perms.director && r.perms.asistente);
 });
 test('round 94 client: count only counts the PERMS list (no "10 de 7")', () => {
-  const perms = { director: { compras: true, revisar: true, pagar: true, inventario: true, ajuste: true, editar: true, comida: true, ajustes: true, activos: true, config: true, obsoleta: true, otra: true } };
-  assert.strictEqual(C.PERMS.length, 10);
-  assert.strictEqual(C.permCount(perms, 'director'), 10); assert.ok(C.permCount(perms, 'director') <= C.PERMS.length);
+  const perms = { director: { compras: true, revisar: true, pagar: true, inventario: true, ajuste: true, editar: true, comida: true, ajustes: true, activos: true, reviews: true, config: true, obsoleta: true, otra: true } };
+  assert.strictEqual(C.PERMS.length, 11);
+  assert.strictEqual(C.permCount(perms, 'director'), 11); assert.ok(C.permCount(perms, 'director') <= C.PERMS.length);
   assert.strictEqual(C.permCount(perms, 'nadie'), 0); assert.strictEqual(C.permCount(null, 'x'), 0);
 });
 test('round 94 client: people line, permKey (puesto column else rol), wiring', () => {

@@ -1,0 +1,34 @@
+# Reviews lector: separate standalone Apps Script project (NOT the ops project). Read-only on Gmail. Runs only on branch reviews-lector.
+# No web app and no deployment: the owner opens the editor once and runs instalar().
+name: Reviews lector
+on:
+  push:
+    branches: [reviews-lector]
+    paths: ['reviews-lector/**', '.github/workflows/reviews-lector.yml']
+concurrency: reviews-lector
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i -g @google/clasp@2.4.2
+      - name: Credentials
+        env: { CLASPRC: '${{ secrets.CLASPRC_JSON }}' }
+        run: |
+          test -n "$CLASPRC" || { echo "Missing secret CLASPRC_JSON"; exit 1; }
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+      - name: Create project (first time only; commit the printed SCRIPT_ID in reviews-lector/.clasp.json afterwards)
+        working-directory: reviews-lector
+        run: |
+          if [ ! -f .clasp.json ]; then
+            cp appsscript.json /tmp/manifest.json
+            clasp create --type standalone --title "Reviews lector" --rootDir .
+            cp /tmp/manifest.json appsscript.json
+          fi
+          echo "SCRIPT_ID=$(python3 -c 'import json;print(json.load(open(".clasp.json"))["scriptId"])')"
+          echo "EDITOR=https://script.google.com/home/projects/$(python3 -c 'import json;print(json.load(open(".clasp.json"))["scriptId"])')/edit"
+      - name: Push code
+        working-directory: reviews-lector
+        run: clasp push -f

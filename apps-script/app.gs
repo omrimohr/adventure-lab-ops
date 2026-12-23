@@ -20,7 +20,7 @@ const REV_HEADERS = ['Availability pk', 'Por', 'Fecha/hora', 'ID cliente'];
 const CID_HDR = 'ID cliente';
 const CONFIG_HEADERS = ['Clave', 'Valor', 'Actualizado', 'Por'];
 // App settings kept in tab "Config" (Clave | Valor). Add a key here + in validateConfig_ and it is validated, stored and returned by getData.
-const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01', alerta_reporte_comercial: 'no', dia_pago: 'martes' }; // round 100: dia_pago = weekday the eventuales are paid (label only) // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
+const CONFIG_DEFAULTS_ = { semana_inicio: 'jueves', semana_pago: 'jueves', gasolina_desde: '2026-12-01', gasolina_precio: '25', cafe_persona: '15', fruta_persona: '20', estimado_umbral: '5', cafe_gramos_salida: '150', cafe_precio_kg: '240', conteo_dia: 'domingo', conteo_hora: '17:00', conteo_avisar: 'Jesus, Carlos Navarro', transporte_hotel: '80', desayuno_cliente: '100', desayuno_instructor: '40', desayuno_cant_desde: '2026-12-05', ramona_persona: '300', ramona_min: '2000', ramona_max: '2500', ramona_pax_base: '6', ramona_desde: '2026-12-01', alerta_reporte_comercial: 'no', dia_pago: 'martes', review_pago_ta: '50', review_pago_vi: '50', review_pago_go: '50', review_pago_gy: '50', review_desde: '2026-12-01',  review_pago_ta: '50', review_pago_vi: '50', review_pago_go: '50', review_pago_gy: '50', review_desde: '2026-12-01' }; // round 100: dia_pago = weekday the eventuales are paid (label only) // round 68: La Ramona rental (per person / minimum / maximum per departure; date from which it applies) // round 52: SUP breakfast by quantity (MXN per client / per instructor; date from which the quantity fields rule)
 // // round 49: ground transport MXN per hotel per day // round 40: weekly full stock count reminder (weekday, hour Cancún, who is reminded) // round 39: café = fixed grams per departure × price per kg (cafe_persona is obsolete: still readable, not used)
 const CONFIG_HIDDEN_ = ['cafe_persona']; // obsolete keys: valid, kept in the Config tab, hidden from Configuración avanzada // round 37: estimado_umbral (%) // round 31: gasolina_desde = cutover Monday estimate → bitácora; gasolina_precio = placeholder MXN/L
 const PERM_SEED_BASE = [
@@ -37,7 +37,8 @@ const PERM_SEED_BASE = [
 ];
 /** Round 94 (pure): a Permisos row with the 5 puesto cells copied from the group column (director / administración / comercial ← admin, coordinador / asistente ← op) */
 function permRow_(r) { return [r[0], r[1], r[2], r[3], r[2], r[2], r[2], r[3], r[3]]; }
-const PERM_SEED = PERM_SEED_BASE.map(permRow_);
+// round 136: Reviews is not a plain admin / op copy: every puesto but Asistente
+const PERM_SEED = PERM_SEED_BASE.map(permRow_).concat([['reviews', 'Reviews', 'sí', 'no', 'sí', 'sí', 'sí', 'sí', 'no']]);
 const BARCO_LABEL = { ponton: 'Pontón', catamaran: 'Catamarán', monocasco: 'Monocasco', hobie: 'Hobie', sup: 'Tablas SUP', kayak: 'Kayaks', otro: 'Otro' };
 const ROL_LABEL = { 'capitan': 'Capitán', 'marinero': 'Marinero', 'guia': 'Guía', 'instructor lider': 'Instructor líder', 'instructor asistente': 'Instructor asistente', 'instructor': 'Instructor', 'auxiliar': 'Auxiliar' };
 const TICKETS_FOLDER = 'Adventure Lab Ops – Tickets';
@@ -50,19 +51,20 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getInventario: 1, activosStats: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1, fhLectorEstado: 1, fhLectorGuardar: 1, fhActualizar: 1, fhmEstado: 1, fhmQuitar: 1, fhmProbar: 1 };
+const API_NO_FIN_ = { getReviews: 1, apifyEstado: 1, apifyGuardar: 1, login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getInventario: 1, activosStats: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1, fhLectorEstado: 1, fhLectorGuardar: 1, fhActualizar: 1, fhmEstado: 1, fhmQuitar: 1, fhmProbar: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 // Round 102: any Google transient message (e.g. a migration's "Service Spreadsheets timed out") is a wait, not an error
 function esperaErr_(txt) { const t = String(txt || ''); return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(t) || esErrorTemporal_(t); }
 
 /** Round 54: API functions that write the mapping tabs / Usuarios (MAP_VER bump after the call, also when it throws) */
 /** Round 75: Activos writers change what getData shows (DATA_VER bump) but nothing finanzas reads, so they never set FIN_DIRTY */
-const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, revisarTarea: 1, editTarea: 1, subTarea: 1, checkResp: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, deshacerPreventivo: 1, saveActivo: 1, saveInventario: 1, quitarInventario: 1, revisarInventario: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 };
+const ACT_WRITERS_ = { addTarea: 1, completarTarea: 1, anularTarea: 1, revisarTarea: 1, editTarea: 1, subTarea: 1, checkResp: 1, addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, costoCorrectivo: 1, anularCorrectivo: 1, savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, deshacerPreventivo: 1, saveActivo: 1, saveInventario: 1, quitarInventario: 1, revisarInventario: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1, editReview: 1 };
 const MAP_WRITERS_ = { setMapeo: true, setConfigAvanzada: true, cfgAvRevertir: true, saveUser: true, saveTourBarco: true };
 function apiResponse_(p) {
   const map = { login: login, getData: getData, addCompra: addCompra, anularCompra: anularCompra, editCompra: editCompra,
     addAjuste: addAjuste, pedirAjusteNC: pedirAjusteNC, autorizarAjusteNC: autorizarAjusteNC, getMantenimiento: getMantenimiento, addCorrectivo: addCorrectivo, cerrarCorrectivo: cerrarCorrectivo, costoCorrectivo: costoCorrectivo, anularCorrectivo: anularCorrectivo, savePreventivo: savePreventivo, quitarPreventivo: quitarPreventivo, hechoPreventivo: hechoPreventivo, deshacerPreventivo: deshacerPreventivo, addConteo: addConteo, addComida: addComida, markPaid: markPaid, markRev: markRev,
     saveProducto: saveProducto, saveTarifa: saveTarifa, savePerm: savePerm, saveTourBarco: saveTourBarco, setMapeo: setMapeo, refreshFin: refreshFin, recalcular: recalcular, fhActualizar: typeof fhActualizar === 'function' ? fhActualizar : undefined, fhLectorEstado: typeof fhLectorEstado === 'function' ? fhLectorEstado : undefined, fhLectorGuardar: typeof fhLectorGuardar === 'function' ? fhLectorGuardar : undefined, fhmEstado: typeof fhmEstado === 'function' ? fhmEstado : undefined, fhmQuitar: typeof fhmQuitar === 'function' ? fhmQuitar : undefined, fhmProbar: typeof fhmProbar === 'function' ? fhmProbar : undefined, stockReport: stockReport, gasolinaReport: gasolinaReport, estimadosReport: estimadosReport, cerrarSemana: cerrarSemana, reporteSemanal: reporteSemanal, reporteMensual: reporteMensual, cerrarReporte: cerrarReporte, reabrirReporte: reabrirReporte, guardarReunion: guardarReunion,
+    getReviews: typeof getReviews === 'function' ? getReviews : undefined, editReview: typeof editReview === 'function' ? editReview : undefined, apifyEstado: typeof apifyEstado === 'function' ? apifyEstado : undefined, apifyGuardar: typeof apifyGuardar === 'function' ? apifyGuardar : undefined,
     addTarea: addTarea, completarTarea: completarTarea, anularTarea: anularTarea, revisarTarea: revisarTarea, editTarea: editTarea, subTarea: subTarea, checkResp: checkResp, addIncidencia: addIncidencia, editIncidencia: editIncidencia, resolverIncidencia: resolverIncidencia, anularIncidencia: anularIncidencia,
     addFeedback: addFeedback, setFeedbackEstado: setFeedbackEstado, eventualesReport: eventualesReport, listUsers: listUsers, saveUser: saveUser,
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
@@ -840,6 +842,16 @@ function validateConfig_(key, value) {
     if (!d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) throw new Error('Fecha inválida (aaaa-mm-dd)');
     return { key: k, value: t };
   }
+  if (/^review_pago_(ta|vi|go|gy)$/.test(k)) { // round 136: MXN per review, split between the people mentioned
+    const t = String(value === null || value === undefined ? '' : value).trim().replace(',', '.'), n = Number(t);
+    if (t === '' || !isFinite(n) || n < 0 || n > 10000) throw new Error('Monto inválido (MXN por review, 0 o más)');
+    return { key: k, value: String(Math.round(n * 100) / 100) };
+  }
+  if (k === 'review_desde') { // round 136: earlier reviews show no money
+    const t = String(value === null || value === undefined ? '' : value).trim(), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t), d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    if (!d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) throw new Error('Fecha inválida (aaaa-mm-dd)');
+    return { key: k, value: t };
+  }
   if (k === 'gasolina_precio') {
     const n = Number(String(value === null || value === undefined ? '' : value).trim().replace(',', '.'));
     if (!isFinite(n) || n <= 0 || n > 200) throw new Error('Precio inválido (MXN por litro, mayor que 0)');
@@ -1273,13 +1285,16 @@ function getData(pin, desde, hasta, opts) {
   } catch (eEq) { equipo = equipo || []; }
   let feedback = []; try { if (sh.feedbackRows) feedback = feedbackFromRows_(sh.feedbackRows, u, 100); } catch (e) { feedback = []; }
 
+  // round 136: reviews, from the small summaries the writers keep (no sheet read)
+  const rvOk = permOk_(sh.perms, u, 'reviews') && typeof rvAvisosDe_ === 'function';
+  if (rvOk) rvAvisosDe_(sist.RVW_AVISOS, today, u.rol === 'admin').forEach(a => salud.push(a));
   const out = {
     ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u), puesto: u.puesto || '' }, equipo: equipo, tareas: tareas, incidencias: incidencias, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
     items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
     rates: sh.rates, paid: sh.paid, weekly: sh.weekly, externos: sh.externos, control: sh.control,
     tours: sh.tours, conceptos: conceptosFromRows_(sh.concRows, u.rol === 'admin'), staff: sh.staff, rentasSug: sh.rentasSug || { empresas: [], barcos: [] },
     activos: sh.act ? { nd: sh.act.nd, hoy: sh.act.hoy } : null,
-    comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1', finEnCurso: finEnCurso_(sist), fhRead: !!(sist.FH_READER_URL && sist.FH_READER_KEY), // round 107: FareHarbor reader configured // round 78: a finanzas cycle is half done (per request, never cached)
+    comidas: sh.comidas, boats: mantBarcos_(), fh: sh.fh, pend: u.rol === 'admin' ? sh.pend : [], salud: salud, conteo: conteo, feedback: feedback, fhOk: fhOk, config: sh.cfg, stale: stale, rebuildPending: sist.REBUILD_PENDING === '1', finEnCurso: finEnCurso_(sist), rvMes: rvOk && u.puesto !== 'comercial' ? rvMesDe_(sist.RVW_MES, sh.cfg) : null, fhRead: !!(sist.FH_READER_URL && sist.FH_READER_KEY), // round 107: FareHarbor reader configured // round 78: a finanzas cycle is half done (per request, never cached)
     sistema: u.rol === 'admin' ? sistemaInfo_(sist) : null // round 43
   };
   const total = Date.now() - tGet0;
@@ -2187,7 +2202,7 @@ function cfgWrite_(ss, u, x) {
   if (before !== x.value && EST_CFG_KEYS[x.key]) { try { estManual_(ss, x.key, x.value); } catch (e) { logError_(ss, 'estManual_', e, x.key); } } // round 37: writes the CURRENT week's Estimados row (manual)
   return before;
 }
-const CFG_LABELS_ = { semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde', alerta_reporte_comercial: 'Avisar si falta el reporte de Comercial', dia_pago: 'Día de pago de eventuales' };
+const CFG_LABELS_ = { review_pago_ta: 'Review TripAdvisor (MXN)', review_pago_vi: 'Review Viator (MXN)', review_pago_go: 'Review Google (MXN)', review_pago_gy: 'Review GetYourGuide (MXN)', review_desde: 'Reviews: dinero desde', semana_pago: 'Semana de pago de eventuales', semana_inicio: 'Semana del reporte de stock', gasolina_desde: 'Gasolina real desde (bitácora)', gasolina_precio: 'Precio de gasolina (MXN por litro)', cafe_persona: 'Café por persona (obsoleto)', cafe_gramos_salida: 'Café por salida (g)', cafe_precio_kg: 'Café precio por kg (si no hay compra)', fruta_persona: 'Fruta por persona (estimado)' , estimado_umbral: 'Umbral de aviso de estimados (%)', conteo_dia: 'Día de conteo de stock', conteo_hora: 'Hora del recordatorio', conteo_avisar: 'Recordatorio para', transporte_hotel: 'Transporte por hotel', desayuno_cliente: 'Desayuno por cliente', desayuno_instructor: 'Desayuno por instructor', desayuno_cant_desde: 'Desayuno por cantidad desde', ramona_persona: 'La Ramona: renta por persona', ramona_min: 'La Ramona: mínimo por salida', ramona_max: 'La Ramona: máximo por salida', ramona_pax_base: 'La Ramona: pax incluidos en el mínimo', ramona_desde: 'La Ramona: renta desde', alerta_reporte_comercial: 'Avisar si falta el reporte de Comercial', dia_pago: 'Día de pago de eventuales' };
 /**
  * Applies one change of the advanced screen (also used by the revert). → {changed, antes, despues}.
  * items: tipo | barco | fields | estado · campos: uso ("producto:<id>" or plain; valor may be {uso, prod}) · tipos: uso · roles: tarifa · config: valor (clave = key) · every mapping row also: estado.

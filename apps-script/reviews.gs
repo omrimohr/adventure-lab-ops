@@ -1,76 +1,625 @@
 /**
- * Round 119 (22 Dec 2026): ONE-TIME test "can our own server read the public review pages?".
- * Reads robots.txt first and skips a page it forbids. Plain UrlFetchApp identity: no disguise, no retries, no way around a block (a block is the answer we want to know).
- * Result: tab "Reviews prueba" + the page HTML in Drive folder "Adventure Lab Ops – Reviews prueba" (to write the parsers). Nothing in the app reads this.
+ * Round 136: Reviews. Sources: tab "Reviews correo" (written by the separate read-only mail reader, folder reviews-lector/), Apify for the texts the e-mails cut (TripAdvisor, Google),
+ * and a one-time history file. Who is mentioned and which departure it was are computed here (pure rules); a person's correction ("Corregido por") is never overwritten.
+ * Tabs "Reviews" and "Reviews apodos" are never cleared by rebuilds. Everything that writes bumps DATA_VER and refreshes the small summaries RVW_AVISOS / RVW_MES read by getData.
  */
-const RV_TAB = 'Reviews prueba', RV_FOLDER = 'Adventure Lab Ops – Reviews prueba';
-const RV_HEADERS = ['Leído', 'Sitio', 'Página', 'Dirección', 'robots.txt', 'HTTP', 'Tamaño', 'Bloqueo', 'Reviews (datos)', 'Con estrellas', 'Más reciente', 'Archivo', 'Nota'];
-const RV_PAGES = [
-  ['GetYourGuide', 'Group Catamaran', 'https://www.getyourguide.com/quintana-roo-l963/bacalar-small-group-sailing-tour-with-guide-t396658/'],
-  ['GetYourGuide', 'Sunrise Paddleboard', 'https://www.getyourguide.com/bacalar-l95624/bacalar-sunrise-stand-up-paddleboard-a-unique-experience-t249302/'],
-  ['Civitatis', 'Lagoon Boat Trip', 'https://www.civitatis.com/en/bacalar/lagoon-boat-trip/'],
-  ['Civitatis', 'Lista de barcos', 'https://www.civitatis.com/mx/bacalar/paseos-barco/'],
-  ['BoatBooker', 'Adventure Lab', 'https://boatbooker.com/es/profile/view/1470278'],
-  ['Viator', 'Sunrise Paddleboard', 'https://www.viator.com/tours/Bacalar/Sunrise-SUP-Tour-Pirate-Route/d50524-71289P2'],
-  ['Viator', 'Catamaran Sailing', 'https://www.viator.com/tours/Bacalar/Catamaran-Adventure-Navigate-the-Seven-Colors/d50524-71289P15']
+const RVW_TAB = 'Reviews', RVW_APO_TAB = 'Reviews apodos', RVW_CORREO_TAB = 'Reviews correo';
+const RVW_HEADERS = ['ID', 'Sitio', 'Ref', 'Fecha', 'Estrellas', 'Autor', 'Título', 'Texto', 'Tour (sitio)', 'Fecha tour (sitio)', 'Personas', 'Dudas', 'Cuenta', 'Tour av', 'Tour cómo', 'Posibles', 'Corregido por', 'Corregido', 'Origen', 'Creado', 'ID cliente'];
+const RVW_APO_HEADERS = ['Apodo', 'Persona', 'Por', 'Fecha'];
+const RVW_SITIOS = { TA: 'TripAdvisor', GY: 'GetYourGuide', GO: 'Google', VI: 'Viator' };
+const RVW_TXT_COLS_ = [3, 4, 5, 10, 14, 18, 20]; // 1-based columns kept as plain text (refs, dates, stars, pks)
+const RVW_HIS_FILE = 'reviews_historia_20261223.json.gz';
+const RVW_TOUR_DESDE = '2026-11-20'; // history: departures are matched only from here (older ones are not in the app)
+
+// Staff nicknames (first seed of "Reviews apodos"). Misspellings that must be asked are NOT here (RVW_PREGUNTAR).
+const RVW_SEED_ = [
+  ['Mariano Javier Cuevas Suárez', 'mariano marino marian'], ['Jesús Hernández', 'jesus'], ['Ignacio Gomez', 'igna ignacio icna ijna nacho'],
+  ['Giuseppe corral Ramírez', 'giuseppe guiseppe guisepe guisseppe giueseppe'], ['Luis Navarro', 'luis uis'], ['Victoria Gerlero', 'vicky viki vicki victoria'],
+  ['Armando Jiménez Rincón', 'armando'], ['Abraham castillo buenfil', 'abraham abram'], ['Ashly Lopez', 'ashley asly ashly'], ['Daniel Chuc', 'daniel dani dany'],
+  ['Gladys', 'gladys'], ['Donovan Espinosa', 'donovan'], ['Edder Martínez', 'edder ed'], ['David', 'david'], ['Willy', 'willy']
 ];
-/** Pure: does robots.txt let a generic robot (User-agent: *) read this path? Longest matching rule wins; Allow wins a tie. */
-function rvRobotsOk_(txt, path) {
-  let mine = false, inRules = true, best = -1, ok = true;
-  String(txt || '').split(/\r?\n/).forEach(l => {
-    const m = /^\s*(user-agent|allow|disallow)\s*:\s*([^#]*)/i.exec(l); if (!m) return;
-    const k = m[1].toLowerCase(), v = m[2].trim();
-    if (k === 'user-agent') { if (inRules) { mine = false; inRules = false; } if (v === '*') mine = true; return; }
-    inRules = true;
-    if (!mine || !v) return;
-    const end = /\$$/.test(v), re = new RegExp('^' + v.replace(/\$$/, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + (end ? '$' : ''));
-    if (re.test(path) && (v.length > best || (v.length === best && k === 'allow'))) { best = v.length; ok = k === 'allow'; }
-  });
-  return ok;
+const RVW_PREGUNTAR = { hernando: 'armando', hermando: 'armando', hermano: 'armando', inga: 'ignacio', marianus: 'mariano', mariona: 'mariano' };
+const RVW_SOLO_MAYUS_ = { hermano: 1, inga: 1 }; // real words too: asked only when written like a name
+// Words that look like a nickname but are not one (kept short on purpose: a wrong question is cheap, a wrong person is not)
+const RVW_STOP_ = ('maria marie mario marina marinos marine mariana marion marisa marta martha martin marco marcos marcia marvin luisa lucia lucas louis lewis daniela daniele dania danke dando cuando ' +
+  'abrazo abrazos nachos early under dandy amanda armada armado vista visit victory abroad amazing awesome great bacalar lagoon laguna sunrise paddle capitan captain ' +
+  'gracias thanks merci danke excelente excellent increible incredible hermosa hermoso bonito manana island viator google tripadvisor adventure davis david daily diana edgar ' +
+  'gladly glad willing william would abril marzo mayor menor tiene somos fuimos estuvo nuestro muchas muchos').split(' ');
+
+// ---------------- pure helpers ----------------
+function rvNorm_(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim(); }
+function rvToks_(s) { const n = rvNorm_(s); return n ? n.split(' ') : []; }
+/** Levenshtein distance, stopping at max+1 */
+function rvDist_(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = []; for (let j = 0; j <= b.length; j++) prev.push(j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let min = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < min) min = cur[j]; }
+    if (min > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
 }
-/** Pure: what a page gave us → {bloqueo, n, stars, last}. Reviews = schema.org Review objects in the page's JSON-LD. */
-function rvInspect_(code, html) {
-  html = String(html || '');
-  const wall = /captcha-delivery|px-captcha|cf-chl|g-recaptcha|hcaptcha|Access Denied|Just a moment|unusual traffic/i.exec(html);
-  const out = { bloqueo: code === 403 || code === 429 ? 'sí (' + code + ')' : (wall && html.length < 60000 ? 'sí (' + wall[0] + ')' : ''), n: 0, stars: 0, last: '' };
-  const walk = o => {
-    if (!o || typeof o !== 'object') return;
-    if (Array.isArray(o)) { o.forEach(walk); return; }
-    if ([].concat(o['@type'] || []).indexOf('Review') >= 0) {
-      out.n++;
-      if (o.reviewRating && o.reviewRating.ratingValue !== undefined) out.stars++;
-      const d = String(o.datePublished || '').slice(0, 10); if (d > out.last) out.last = d;
-    }
-    Object.keys(o).forEach(k => walk(o[k]));
-  };
-  const re = /<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi; let m;
-  while ((m = re.exec(html))) { try { walk(JSON.parse(m[1])); } catch (e) {} }
+/** Seed rows [nickname, person]: the full crew name when it exists (accents / case ignored), else the seed text */
+function rvSeedApodos_(crewNames) {
+  const out = [];
+  RVW_SEED_.forEach(([full, keys]) => {
+    let p = (crewNames || []).find(n => rvNorm_(n) === rvNorm_(full));
+    if (!p && full === 'Gladys') p = (crewNames || []).find(n => rvToks_(n).indexOf('gladys') >= 0);
+    keys.split(' ').forEach(k => out.push([k, p || full]));
+  });
   return out;
 }
-/** One time (script property MIG_R119_RV). The guard is set BEFORE reading, so a slow or failing site is never asked again. */
-function reviewsPrueba20261222_(ss) {
-  const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('MIG_R119_RV') === '1') return { skipped: true };
-  if (RUN_T0_ && Date.now() - RUN_T0_ > 40000) return { aplazado: true };
-  props.setProperty('MIG_R119_RV', '1');
-  const get = u => { try { const r = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true }); return { code: r.getResponseCode(), txt: r.getContentText() }; } catch (e) { return { code: 0, txt: '', err: String(e).slice(0, 300) }; } };
-  const t0 = Date.now(), robots = {}, now = fmtDate_(new Date(), 'yyyy-MM-dd HH:mm'), rows = [];
-  let folder = null;
-  try { const it = DriveApp.getFoldersByName(RV_FOLDER); folder = it.hasNext() ? it.next() : DriveApp.createFolder(RV_FOLDER); } catch (e) {}
-  RV_PAGES.forEach((p, i) => {
-    const base = /^https:\/\/[^/]+/.exec(p[2])[0], path = p[2].slice(base.length);
-    if (Date.now() - t0 > 100000) { rows.push([now, p[0], p[1], p[2], '', '', '', '', '', '', '', '', 'sin tiempo']); return; }
-    if (!robots[base]) robots[base] = get(base + '/robots.txt');
-    const rb = robots[base], rOk = rb.code === 200 ? rvRobotsOk_(rb.txt, path) : null, rTxt = rOk === null ? 'no se pudo leer (' + rb.code + ')' : rOk ? 'permite' : 'no permite';
-    if (rOk === false) { rows.push([now, p[0], p[1], p[2], rTxt, '', '', '', '', '', '', '', 'no se leyó']); return; }
-    const r = get(p[2]), x = rvInspect_(r.code, r.txt);
-    let url = '', nota = r.err || '';
-    try { if (folder && r.txt) url = folder.createFile((i + 1) + '_' + p[0] + '.html', r.txt, 'text/html').getUrl(); } catch (e) { nota += ' Drive: ' + String(e).slice(0, 100); }
-    rows.push([now, p[0], p[1], p[2], rTxt, r.code, r.txt.length, x.bloqueo, x.n, x.stars, x.last, url, nota]);
+function rvApodoMap_(rows) { const m = {}; (rows || []).forEach(r => { const k = rvNorm_(r[0]); if (k) m[k] = String(r[1] || '').trim(); }); return m; }
+/** The person a nickname means, given who worked: a first name shared by two people goes to the one who was on the tour */
+function rvResolver_(tok, persona, crewNames, equipoTour) {
+  const primero = rvToks_(persona)[0], con = (crewNames || []).filter(n => rvToks_(n)[0] === primero); // "Igna" and "Ignacio" both mean the first name Ignacio
+  if (con.length < 2 || !equipoTour || !equipoTour.length) return persona;
+  const on = con.filter(n => equipoTour.indexOf(n) >= 0);
+  return on.length === 1 ? on[0] : persona;
+}
+/** → {personas: [full names], dudas: [{palabra, sugerido}]} */
+function rvPersonas_(texto, apodos, crewNames, equipoTour) {
+  const orig = String(texto || '').split(/[^A-Za-zÀ-ÖØ-öø-ÿ]+/).filter(Boolean);
+  const toks = orig.map(rvNorm_), personas = [], dudas = [], hechas = {};
+  const add = p => { if (p && p !== '-' && personas.indexOf(p) < 0) personas.push(p); };
+  const targets = Object.keys(apodos || {}).filter(k => k.length >= 5 && apodos[k] !== '-');
+  toks.forEach((t, i) => {
+    if (!t) return;
+    if (apodos[t] !== undefined) {
+      if (apodos[t] === '-') return;
+      // "Ignacio Arceo": the surname written after the name decides
+      const sig = toks[i + 1], ap = sig && (crewNames || []).find(n => { const x = rvToks_(n); return x[0] === t && x.indexOf(sig, 1) > 0; });
+      add(ap || rvResolver_(t, apodos[t], crewNames, equipoTour));
+      return;
+    }
+    if (hechas[t]) return;
+    const mayus = orig[i][0] !== orig[i][0].toLowerCase();
+    const tras = ['thanks', 'gracias', 'con', 'with', 'and', 'y'].indexOf(toks[i - 1]) >= 0 || (toks[i - 1] === 'to' && toks[i - 2] === 'thanks');
+    let sug = '';
+    if (RVW_PREGUNTAR[t] && (!RVW_SOLO_MAYUS_[t] || (mayus && i > 0))) sug = apodos[RVW_PREGUNTAR[t]] || '';
+    else if (t.length >= 5 && (mayus || tras) && RVW_STOP_.indexOf(t) < 0) {
+      const max = t.length === 5 ? 1 : 2; let best = max + 1;
+      targets.forEach(k => { if (k[0] !== t[0] && t.length < 6) return; const d = rvDist_(t, k, max); if (d < best) { best = d; sug = apodos[k]; } });
+    }
+    if (sug && sug !== '-') { hechas[t] = 1; dudas.push({ palabra: orig[i], sugerido: sug }); }
   });
-  const sh = sheet_(ss, RV_TAB, RV_HEADERS);
-  sh.getRange(sh.getLastRow() + 1, 1, rows.length, RV_HEADERS.length).setValues(rows);
-  return { rows: rows.length };
+  return { personas: personas, dudas: dudas.filter(d => personas.indexOf(d.sugerido) < 0) };
+}
+/** Guest name on a booking against the review's author: first name equal + last initial / surname */
+function rvNombre_(autor, huesped) {
+  const a = rvToks_(autor), b = rvToks_(huesped);
+  if (a.length < 2 || !b.length || a[0].length < 3) return false;
+  if (a[0] !== b[0]) return false;
+  const L = a[a.length - 1];
+  return b.slice(1).some(x => (L.length === 1 ? x[0] === L : x === L));
+}
+function rvTipo_(t) {
+  const n = rvNorm_(t), s = [];
+  if (/paddle|\bsup\b|sunrise|amanecer|alba\b|kayak/.test(n)) s.push('sup');
+  if (/sail|velero|vela|katam|catam|zeil|segel/.test(n)) s.push('vela');
+  if (/ponton|pontoon/.test(n)) s.push('ponton');
+  return s;
+}
+function rvTipoItem_(item) { const i = rvNorm_(item); return /paddle|sup|kayak/.test(i) ? 'sup' : /sail|catam|velero|mono|hobi/.test(i) ? 'vela' : 'ponton'; }
+function rvDias_(a, b) { return Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000); }
+/**
+ * Departures with customer bookings (no rentals / day passes) → {byDay: {date: [dep]}, byAv: {av: dep}}.
+ * dep = {av, date, time, item, kind, names, crew, nb, gy}
+ */
+function rvDeps_(salRows, resRows, crewRows, tours, desde) {
+  const bks = {}, crew = {}, byDay = {}, byAv = {};
+  (resRows || []).forEach(r => {
+    if (String(r[3]) !== 'sí' || String(r[2]) !== 'booked') return;
+    const k = String(r[6]); (bks[k] = bks[k] || []).push({ n: String(r[17] || ''), gy: /^getyourguide/i.test(String(r[18] || '')) });
+  });
+  (crewRows || []).forEach(r => {
+    const k = String(r[0]), n = String(r[5] || '').trim();
+    if (!n || /extern/i.test(n + ' ' + String(r[6] || ''))) return;
+    crew[k] = crew[k] || []; if (crew[k].indexOf(n) < 0) crew[k].push(n);
+  });
+  (salRows || []).forEach(s => {
+    const av = String(s[0]), date = ymd_(s[4]), item = String(s[2] || '');
+    if (!av || !date || (desde && date < desde) || !bks[av]) return;
+    const t = (tours || {})[String(s[1])] || {};
+    if (String(t.tipo || s[3] || '') === 'renta' || t.barco === 'otro' || /rental|day ?pass|renta\b/i.test(item)) return;
+    const d = { av: av, date: date, time: hhmmCell_(s[5]), item: item, kind: rvTipoItem_(item), names: bks[av].map(x => x.n), crew: crew[av] || [], nb: bks[av].length, gy: bks[av].filter(x => x.gy).map(x => x.n) };
+    (byDay[date] = byDay[date] || []).push(d); byAv[av] = d;
+  });
+  return { byDay: byDay, byAv: byAv };
+}
+/** Persons named only by a first name that somebody else in the crew also has → {person: [namesakes]} (a surname written in the text settles it) */
+function rvHomonimos_(texto, personas, crewNames) {
+  const toks = rvToks_(texto), out = {};
+  (personas || []).forEach(p => {
+    const t = rvToks_(p), otros = (crewNames || []).filter(n => n !== p && rvToks_(n)[0] === t[0]);
+    if (otros.length && !t.slice(1).some(x => toks.indexOf(x) >= 0)) out[p] = otros;
+  });
+  return out;
+}
+/** review = {s, f (date), au, txt, ft (tour date of the site), personas, homonimos} → {av, como: 'nombre'|'equipo'|'', posibles: [av]} */
+function rvTour_(review, deps) {
+  const byDay = (deps && deps.byDay) || {}, k = rvTipo_(review.txt), kindOk = d => !k.length || k.indexOf(d.kind) >= 0;
+  const orden = (a, b) => (b.date + b.time).localeCompare(a.date + a.time);
+  const uno = (d, como) => ({ av: d.av, como: como, posibles: [] });
+  const varios = L => ({ av: '', como: '', posibles: L.slice().sort(orden).slice(0, 6).map(d => d.av) });
+  if (!review.f) return { av: '', como: '', posibles: [] };
+  if (review.s === 'GY' && review.ft && byDay[review.ft]) {
+    let X = byDay[review.ft];
+    const gy = X.filter(d => d.gy.length); if (gy.length) X = gy;
+    const tk = X.filter(kindOk); if (tk.length) X = tk;
+    const a = rvToks_(review.au)[0];
+    if (a && a !== 'getyourguide') { const nx = X.filter(d => (d.gy.length ? d.gy : d.names).some(n => rvToks_(n)[0] === a)); if (nx.length) X = nx; }
+    return X.length === 1 ? uno(X[0], 'nombre') : varios(X);
+  }
+  const A = [];
+  for (let i = 0; i <= 7; i++) (byDay[addDays_(review.f, -i)] || []).forEach(d => A.push(d));
+  const porNombre = A.filter(d => d.names.some(n => rvNombre_(review.au, n)));
+  if (porNombre.length === 1) return uno(porNombre[0], 'nombre');
+  const personas = review.personas || [], homo = review.homonimos || {};
+  const esta = (d, p) => d.crew.indexOf(p) >= 0 || (homo[p] || []).some(n => d.crew.indexOf(n) >= 0); // "Jesús" can be either of the two
+  const wn = personas.filter(p => ['david', 'willy'].indexOf(rvToks_(p)[0]) < 0);
+  const cerca = wn.length ? A.filter(d => rvDias_(review.f, d.date) <= 2 && kindOk(d) && wn.every(p => esta(d, p))) : [];
+  if (cerca.length === 1) return uno(cerca[0], 'equipo');
+  if (porNombre.length) return varios(porNombre);
+  if (!personas.length) return { av: '', como: '', posibles: [] };
+  const tres = A.filter(d => rvDias_(review.f, d.date) <= 3 && kindOk(d));
+  let L = wn.length ? tres.filter(d => wn.every(p => esta(d, p))) : [];
+  if (!L.length) L = tres.filter(d => personas.some(p => esta(d, p)));
+  return varios(L);
+}
+function rvEstrellas_(st) { return st === '1-2' ? 2 : Number(st) || 0; }
+function rvMala_(st) { const n = rvEstrellas_(st); return n > 0 && n <= 3; }
+function rvCuenta_(personas, dudas, st) {
+  const n = rvEstrellas_(st);
+  return personas && personas.length && !(dudas && dudas.length) && (st === '' || n >= 4) && st !== '1-2' ? 'auto' : '';
+}
+/** Fills personas / dudas / tour / cuenta of one review. A corrected review (o.por) is left as it is. */
+function rvCalcular_(o, ctx, conTour) {
+  if (o.por) return o;
+  const txt = [o.ti, o.tx].filter(Boolean).join('. ');
+  const base = rvPersonas_(txt, ctx.apodos, ctx.crew);
+  let t = { av: '', como: '', posibles: [] };
+  if (conTour !== false && ctx.deps) t = rvTour_({ s: o.s, f: o.f, au: o.au, txt: txt + ' ' + o.to, ft: o.ft, personas: base.personas, homonimos: rvHomonimos_(txt, base.personas, ctx.crew) }, ctx.deps);
+  let p = base;
+  const avs = t.av ? [t.av] : t.posibles;
+  if (avs.length) {
+    const eq = []; avs.forEach(a => { const d = ctx.deps.byAv[a]; if (d) d.crew.forEach(n => { if (eq.indexOf(n) < 0) eq.push(n); }); });
+    p = rvPersonas_(txt, ctx.apodos, ctx.crew, eq);
+  }
+  o.per = p.personas; o.du = p.dudas; o.av = t.av; o.como = t.como; o.pos = t.posibles;
+  o.c = rvCuenta_(o.per, o.du, o.st);
+  return o;
+}
+function rvSafe_(s) { s = String(s === undefined || s === null ? '' : s).slice(0, 5000); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+function rvText_(v) { const s = v instanceof Date ? ymd_(v) : String(v === undefined || v === null ? '' : v); return /^'[=+\-@]/.test(s) ? s.slice(1) : s; }
+function rvJson_(v) { try { const x = JSON.parse(String(v || '[]')); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+function rvFromRow_(r, i) {
+  return { row: i + 2, id: String(r[0]), s: String(r[1]), ref: rvText_(r[2]), f: rvText_(r[3]).slice(0, 10), st: rvText_(r[4]), au: rvText_(r[5]), ti: rvText_(r[6]), tx: rvText_(r[7]), to: rvText_(r[8]), ft: rvText_(r[9]).slice(0, 10),
+    per: rvJson_(r[10]), du: rvJson_(r[11]), c: String(r[12] || ''), av: rvText_(r[13]), como: String(r[14] || ''), pos: rvJson_(r[15]).map(String), por: String(r[16] || ''), cor: rvText_(r[17]), orig: String(r[18] || ''), creado: rvText_(r[19]), cid: String(r[20] || '') };
+}
+function rvToRow_(o) {
+  return [o.id, o.s, o.ref, o.f, o.st, rvSafe_(o.au), rvSafe_(o.ti), rvSafe_(o.tx), rvSafe_(o.to), o.ft || '', JSON.stringify(o.per || []), JSON.stringify(o.du || []), o.c || '', o.av || '', o.como || '', JSON.stringify(o.pos || []), o.por || '', o.cor || '', o.orig || '', o.creado || '', o.cid || ''];
+}
+function rvNuevo_(x, id, orig, ahora) {
+  return { row: 0, id: id, s: x.s, ref: String(x.ref || ''), f: String(x.f || '').slice(0, 10), st: String(x.st || ''), au: x.au || '', ti: x.ti || '', tx: x.tx || '', to: x.to || '', ft: String(x.ft || '').slice(0, 10),
+    per: [], du: [], c: '', av: '', como: '', pos: [], por: '', cor: '', orig: orig, creado: ahora, cid: '' };
+}
+function rvSigId_(rows) { return rows.reduce((m, o) => Math.max(m, Number(String(o.id).replace(/^RV/, '')) || 0), 0); }
+function rvId_(n) { return 'RV' + String(n).padStart(6, '0'); }
+/** The stored review that is the same as x (same reference, else the same text / title / author within a few days); claimed = ids already taken in this pass */
+function rvBuscar_(rows, x, claimed) {
+  const fam = s => (s === 'VI' ? 'TA' : s), libre = o => !claimed || !claimed[o.id];
+  if (x.ref) { const e = rows.find(o => o.ref === x.ref && fam(o.s) === fam(x.s) && libre(o)); if (e) return e; }
+  const tx = rvNorm_(x.tx), ti = rvNorm_(x.ti), au = rvNorm_(x.au);
+  return rows.find(o => {
+    if (!libre(o) || fam(o.s) !== fam(x.s) || Math.abs(rvDias_(o.f, x.f)) > 4) return false;
+    if (fam(x.s) === 'TA' && /^\d+$/.test(o.ref) && /^\d+$/.test(x.ref)) return false; // two different TripAdvisor ids = two reviews
+    const ot = rvNorm_(o.tx);
+    if (tx.length >= 20 && ot.length >= 20) { const n = Math.min(40, tx.length, ot.length); return tx.slice(0, n) === ot.slice(0, n); }
+    if (fam(x.s) === 'TA') return ti.length >= 6 && ti === rvNorm_(o.ti);
+    if (x.s === 'GO') return !!au && au === rvNorm_(o.au) && (!o.st || !x.st || o.st === x.st);
+    if (x.s === 'GY') return (!tx || !ot) && o.st === String(x.st) && Math.abs(rvDias_(o.f, x.f)) <= 1 && (!o.to || !x.to || rvNorm_(o.to) === rvNorm_(x.to));
+    return false;
+  }) || null;
+}
+/** Text cut by the e-mail: these rows wait for Apify */
+function rvProvisional_(o) { return o.orig === 'correo' && (o.s === 'TA' || o.s === 'GO'); }
+/** Fill a stored review with a better version of itself (never touches the person's choices). → changed */
+function rvFusionar_(o, x) {
+  const antes = JSON.stringify([o.ref, o.au, o.ti, o.tx, o.to, o.ft, o.st, o.orig]);
+  const prov = rvProvisional_(o);
+  if (x.ref && (!o.ref || prov)) o.ref = String(x.ref);
+  if (x.au && (!o.au || prov)) o.au = x.au;
+  if (x.ti && (!o.ti || prov)) o.ti = x.ti;
+  if (x.tx && (!o.tx || (prov && x.tx.length >= o.tx.length))) o.tx = x.tx;
+  if (x.to && !o.to) o.to = x.to;
+  if (x.ft && !o.ft) o.ft = String(x.ft).slice(0, 10);
+  if (x.st && !o.st) o.st = String(x.st);
+  return JSON.stringify([o.ref, o.au, o.ti, o.tx, o.to, o.ft, o.st, o.orig]) !== antes;
+}
+/** One Apify dataset item → review fields (null when unusable) */
+function rvApifyItem_(site, it) {
+  if (!it) return null;
+  if (site === 'TA') {
+    const u = it.user || {}, m = String(it.url || '').match(/-r\d+-(.*?)-Bacalar/), tour = m ? m[1].replace(/_/g, ' ') : '';
+    const x = { s: 'TA', ref: String(it.id || ''), f: String(it.publishedDate || '').slice(0, 10), st: String(it.rating || ''), au: u.name || u['user.name'] || it['user.name'] || u.username || '', ti: it.title || '', tx: it.text || '', to: tour === 'Adventure Lab' ? '' : tour };
+    return x.ref && /^\d{4}-\d\d-\d\d$/.test(x.f) ? x : null;
+  }
+  const t = Date.parse(it.publishedAtDate || '');
+  if (!it.reviewId || !t) return null;
+  return { s: 'GO', ref: String(it.reviewId), f: new Date(t - 5 * 3600000).toISOString().slice(0, 10), st: String(it.stars || ''), au: it.name || '', ti: '', tx: it.text || '', to: '' };
+}
+function rvPagos_(cfg) { const n = k => { const v = Number((cfg || {})[k]); return isFinite(v) && v >= 0 ? v : 50; }; return { TA: n('review_pago_ta'), VI: n('review_pago_vi'), GO: n('review_pago_go'), GY: n('review_pago_gy') }; }
+function rvContada_(o) { return o.c === 'auto' || o.c === 'sí'; }
+function rvPorMarcar_(o, desde) { return !o.c && o.du.length > 0 && o.f >= desde; }
+/** → {avisos: {marcar, malas, sinTexto}, mes: {yyyy-MM: {person: {n, s: {site: shares}}}}} (money is shares × the price in force) */
+function rvResumen_(rows, desde, today) {
+  const d14 = addDays_(today, -14), d3 = addDays_(today, -3), mes = {};
+  const m0 = today.slice(0, 7) + '-01', m2 = addDays_(addDays_(m0, -1).slice(0, 7) + '-01', -1).slice(0, 7) + '-01';
+  const av = { marcar: 0, malas: [], sinTexto: 0 };
+  rows.forEach(o => {
+    if (rvPorMarcar_(o, desde)) av.marcar++;
+    const n = rvEstrellas_(o.st);
+    if (n && n <= 2 && !o.por && o.f >= d14) av.malas.push({ id: o.id, s: o.s, f: o.f });
+    if (o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3) av.sinTexto++;
+    if (!rvContada_(o) || !o.per.length || o.f < desde || o.f < m2) return;
+    const m = mes[o.f.slice(0, 7)] = mes[o.f.slice(0, 7)] || {};
+    o.per.forEach(p => { const x = m[p] = m[p] || { n: 0, s: {} }; x.n++; x.s[o.s] = Math.round(((x.s[o.s] || 0) + 1 / o.per.length) * 10000) / 10000; });
+  });
+  av.malas = av.malas.sort((a, b) => b.f.localeCompare(a.f)).slice(0, 10);
+  return { avisos: av, mes: mes };
+}
+/** getData: bell entries from the stored summary (no sheet read) */
+function rvAvisosDe_(json, today, admin) {
+  let a; try { a = JSON.parse(json || 'null'); } catch (e) { a = null; }
+  if (!a) return [];
+  const out = [], MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  if (a.marcar > 0) out.push({ tipo: 'reviews', rol: 'todos', texto: a.marcar === 1 ? '1 review por marcar' : a.marcar + ' reviews por marcar' });
+  (a.malas || []).forEach(m => { if (m.f >= addDays_(today, -14)) out.push({ tipo: 'review', rol: 'todos', rid: m.id, texto: 'Review mala: ' + (RVW_SITIOS[m.s] || m.s) + ' · ' + Number(m.f.slice(8, 10)) + ' ' + MES[Number(m.f.slice(5, 7)) - 1] }); });
+  if (admin && a.sinTexto > 0) out.push({ tipo: 'reviewsTxt', rol: 'admin', texto: a.sinTexto === 1 ? '1 review de TripAdvisor sin texto' : a.sinTexto + ' reviews de TripAdvisor sin texto' });
+  return out;
+}
+/** getData: {yyyy-MM: {person: {n, mxn}}} */
+function rvMesDe_(json, cfg) {
+  let m; try { m = JSON.parse(json || 'null'); } catch (e) { m = null; }
+  const pago = rvPagos_(cfg), out = {};
+  Object.keys(m || {}).forEach(mes => {
+    out[mes] = {};
+    Object.keys(m[mes]).forEach(p => { const x = m[mes][p]; out[mes][p] = { n: x.n, mxn: Math.round(Object.keys(x.s).reduce((t, s) => t + x.s[s] * pago[s], 0) * 100) / 100 }; });
+  });
+  return out;
 }
 
-if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, { rvRobotsOk_, rvInspect_, reviewsPrueba20261222_, RV_HEADERS, RV_PAGES });
+// ---------------- sheets ----------------
+function rvRows_(ss) {
+  const sh = sheetByName_(ss, RVW_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, RVW_HEADERS.length).getValues().map(rvFromRow_).filter(o => o.id);
+}
+function rvGuardar_(ss, filas, nuevas) {
+  if (!filas.length && !nuevas.length) return;
+  const sh = sheet_(ss, RVW_TAB, RVW_HEADERS);
+  const texto = (row, n) => RVW_TXT_COLS_.forEach(c => sh.getRange(row, c, n, 1).setNumberFormat('@'));
+  filas.forEach(o => { texto(o.row, 1); sh.getRange(o.row, 1, 1, RVW_HEADERS.length).setValues([rvToRow_(o)]); });
+  if (nuevas.length) {
+    const at = sh.getLastRow() + 1;
+    if (sh.getMaxRows && sh.getMaxRows() < at + nuevas.length - 1) sh.insertRowsAfter(sh.getMaxRows(), at + nuevas.length - 1 - sh.getMaxRows());
+    texto(at, nuevas.length);
+    sh.getRange(at, 1, nuevas.length, RVW_HEADERS.length).setValues(nuevas.map(rvToRow_));
+    nuevas.forEach((o, i) => { o.row = at + i; });
+  }
+}
+/** Every crew name ever seen (not external captains), and those of the last 90 days */
+function rvCrew_(crewRows, today) {
+  const all = [], rec = [], desde = addDays_(today, -90);
+  (crewRows || []).forEach(r => {
+    const n = String(r[5] || '').trim();
+    if (!n || /extern/i.test(n + ' ' + String(r[6] || ''))) return;
+    if (all.indexOf(n) < 0) all.push(n);
+    if (ymd_(r[1]) >= desde && rec.indexOf(n) < 0) rec.push(n);
+  });
+  return { all: all, recientes: rec };
+}
+function rvTabla_(ss, name, width) { const sh = sheetByName_(ss, name); return sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, width).getValues() : []; }
+/** Nicknames from the tab (seeded once when `escribir`) */
+function rvApodos_(ss, crew, escribir) {
+  let rows = rvTabla_(ss, RVW_APO_TAB, 2);
+  if (!rows.length) {
+    const seed = rvSeedApodos_(crew);
+    if (escribir) { const sh = sheet_(ss, RVW_APO_TAB, RVW_APO_HEADERS); sh.getRange(2, 1, seed.length, 4).setValues(seed.map(r => [r[0], r[1], 'inicial', ''])); }
+    rows = seed;
+  }
+  return rvApodoMap_(rows);
+}
+/** What the engine needs: nicknames, crew names, departures since `desde` */
+function rvCtx_(ss, today, desde, escribir) {
+  const crewRows = rvTabla_(ss, 'Tripulación', CREW_HEADERS.length), crew = rvCrew_(crewRows, today);
+  const tours = toursFromRows_(rvTabla_(ss, 'Tours', 9));
+  const deps = rvDeps_(rvTabla_(ss, 'Salidas', SAL_HEADERS.length), rvTabla_(ss, 'Reservas', 19), crewRows, tours, desde);
+  return { apodos: rvApodos_(ss, crew.all, escribir), crew: crew.all, recientes: crew.recientes, deps: deps };
+}
+function rvNotificar_(ss, rows, today) {
+  const cfg = readConfig_(ss), r = rvResumen_(rows, String(cfg.review_desde || '2026-12-01'), today);
+  PropertiesService.getScriptProperties().setProperties({ RVW_AVISOS: JSON.stringify(r.avisos), RVW_MES: JSON.stringify(r.mes) });
+}
+function rvProp_(props, k) { try { return JSON.parse(props.getProperty(k) || '{}') || {}; } catch (e) { return {}; } }
+function rvLock_(fn) {
+  const lock = LockService.getScriptLock(), had = lock.hasLock();
+  if (!had && !lock.tryLock(10000)) return false;
+  try { fn(); return true; } finally { if (!had) { try { lock.releaseLock(); } catch (e) {} } }
+}
+
+// ---------------- intake (15-min trigger) ----------------
+const RVW_APIFY = 'https://api.apify.com/v2/';
+const RVW_ACTOR = { TA: 'maxcopell~tripadvisor-reviews', GO: 'compass~google-maps-reviews-scraper' };
+function rvInput_(site, desde) {
+  const d = addDays_(desde, -1);
+  if (site === 'TA') return { disableMachineTranslations: true, lastReviewDate: d, maxItemsPerQuery: 60, reviewRatings: ['ALL_REVIEW_RATINGS'], reviewsLanguages: ['ALL_REVIEW_LANGUAGES'], scrapeReviewerInfo: true,
+    startUrls: [{ url: 'https://www.tripadvisor.com/Attraction_Review-g1202648-d12827377-Reviews-Adventure_Lab-Bacalar_Yucatan_Peninsula.html' }] };
+  return { language: 'es-419', maxReviews: 20, personalData: true, placeIds: ['ChIJG52W35m3W48RddxvUJzP0xY', 'ChIJ5227LjmxW48RCTsZXsqLs4M'], reviewsOrigin: 'google', reviewsSort: 'newest', reviewsStartDate: d };
+}
+function rvApi_(token, path, body) {
+  const opt = { method: body ? 'post' : 'get', headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  const r = UrlFetchApp.fetch(RVW_APIFY + path, opt), code = r.getResponseCode();
+  if (code < 200 || code > 299) throw new Error('Apify HTTP ' + code);
+  return JSON.parse(r.getContentText());
+}
+/** E-mail rows not processed yet → reviews. Cut texts mark that Apify has to be asked. */
+function rvCorreo_(ss, st) {
+  const sh = sheetByName_(ss, RVW_CORREO_TAB);
+  if (!sh || sh.getLastRow() < 2) return;
+  const n = sh.getLastRow() - 1, rows = sh.getRange(2, 1, n, 11).getValues();
+  const nuevas = rows.map((r, i) => ({ r: r, i: i })).filter(x => !String(x.r[10] || '') && String(x.r[0] || ''));
+  if (!nuevas.length) return;
+  const claimed = {};
+  nuevas.forEach(({ r, i }) => {
+    const x = { s: String(r[3]), f: rvText_(r[2]).slice(0, 10), to: rvText_(r[4]), ti: rvText_(r[5]), st: rvText_(r[6]), au: rvText_(r[7]), tx: rvText_(r[8]), ref: rvText_(r[9]) };
+    if (!RVW_SITIOS[x.s] || !/^\d{4}-\d\d-\d\d$/.test(x.f)) return;
+    if ((x.s === 'TA' || x.s === 'GO') && (!st.pend[x.s] || x.f < st.pend[x.s])) st.pend[x.s] = x.f;
+    if (x.s === 'GO' && x.ti === 'varias') return; // "you got N reviews": no data in the e-mail
+    if (x.s === 'GO') x.ti = '';
+    const o = rvBuscar_(st.rows, x, claimed);
+    if (o) { claimed[o.id] = 1; if (rvFusionar_(o, x)) st.tocada(o, true); return; }
+    const k = rvNuevo_(x, rvId_(++st.n), 'correo', st.ahora);
+    claimed[k.id] = 1; st.rows.push(k); st.tocada(k, true);
+  });
+  nuevas.forEach(({ i }) => sh.getRange(i + 2, 11).setValue(st.ahora));
+}
+function reviewsTick_(ss, maxMs, now) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+  const t0 = Date.now(), cap = maxMs || 40000, ahoraMs = now || Date.now();
+  const props = PropertiesService.getScriptProperties();
+  const today = fmtTz_(new Date(ahoraMs), 'yyyy-MM-dd'), ahora = fmtTz_(new Date(ahoraMs), 'yyyy-MM-dd HH:mm');
+  const pend = rvProp_(props, 'RVW_PEND'), runs = rvProp_(props, 'RVW_RUN'), last = rvProp_(props, 'RVW_LAST');
+  const correo = sheetByName_(ss, RVW_CORREO_TAB);
+  const hayCorreo = !!(correo && correo.getLastRow() > 1 && correo.getRange(2, 11, correo.getLastRow() - 1, 1).getValues().some(r => !String(r[0] || '')));
+  const recalc = !!sheetByName_(ss, RVW_TAB) && ahoraMs - (Number(props.getProperty('RVW_RECALC')) || 0) >= 3600000;
+  const token = props.getProperty('APIFY_TOKEN');
+  if (!hayCorreo && !recalc && !(token && (Object.keys(pend).length || Object.keys(runs).length))) return { nada: true };
+  let cambios = 0;
+  /** One pass under the lock: read, change, save, refresh the summaries */
+  const aplicar = fn => rvLock_(() => {
+    const rows = rvRows_(ss), sucias = {}, nuevas = [], calcular = {};
+    let ctx = null;
+    const st = { rows: rows, pend: pend, ahora: ahora, n: rvSigId_(rows), tocada: (o, calc) => { if (!o.row) { if (nuevas.indexOf(o) < 0) nuevas.push(o); } else sucias[o.id] = o; if (calc) calcular[o.id] = o; } };
+    fn(st);
+    const lista = Object.keys(calcular).map(k => calcular[k]);
+    if (lista.length) {
+      const min = lista.reduce((m, o) => (o.f && o.f < m ? o.f : m), today);
+      ctx = rvCtx_(ss, today, addDays_(min < RVW_TOUR_DESDE ? RVW_TOUR_DESDE : min, -8), true);
+      lista.forEach(o => {
+        const antes = JSON.stringify(rvToRow_(o));
+        rvCalcular_(o, ctx, o.f >= RVW_TOUR_DESDE);
+        if (JSON.stringify(rvToRow_(o)) !== antes) st.tocada(o);
+      });
+    }
+    const viejas = Object.keys(sucias).map(k => sucias[k]);
+    rvGuardar_(ss, viejas, nuevas);
+    cambios += viejas.length + nuevas.length;
+    rvNotificar_(ss, rows, today);
+  });
+  // 1. e-mails
+  if (hayCorreo) aplicar(st => rvCorreo_(ss, st));
+  // 2. Apify (HTTP outside the lock)
+  const recibidos = {};
+  if (token) ['TA', 'GO'].forEach(site => {
+    if (Date.now() - t0 > cap) return;
+    try {
+      const run = runs[site];
+      if (run) {
+        const d = rvApi_(token, 'actor-runs/' + run.id).data || {};
+        if (d.status === 'SUCCEEDED') { recibidos[site] = rvApi_(token, 'datasets/' + run.ds + '/items?clean=true') || []; delete runs[site]; }
+        else if (['FAILED', 'ABORTED', 'TIMED-OUT'].indexOf(d.status) >= 0 || ahoraMs - run.at > 6 * 3600000) { delete runs[site]; logError_(ss, 'reviewsTick_', 'Apify ' + site + ': la búsqueda terminó en ' + (d.status || 'sin respuesta'), ''); }
+      } else if (pend[site]) {
+        if (rvDias_(today, pend[site]) > 10) { delete pend[site]; return; }
+        if (ahoraMs - (last[site] || 0) < 20 * 3600000) return;
+        last[site] = ahoraMs; // also when it fails: one attempt per 20 h
+        const d = rvApi_(token, 'acts/' + RVW_ACTOR[site] + '/runs?maxTotalChargeUsd=0.5', rvInput_(site, pend[site])).data || {};
+        runs[site] = { id: d.id, ds: d.defaultDatasetId, at: ahoraMs };
+      }
+    } catch (e) { logError_(ss, 'reviewsTick_', 'Apify ' + site + ': ' + String((e && e.message) || e).split(token).join('•••'), ''); }
+  });
+  // 3. merge what arrived + recompute the last 10 days
+  let ok = true;
+  if ((Object.keys(recibidos).length || recalc) && Date.now() - t0 < cap) ok = aplicar(st => {
+    const claimed = {};
+    Object.keys(recibidos).forEach(site => {
+      recibidos[site].forEach(it => {
+        const x = rvApifyItem_(site, it);
+        if (!x) return;
+        const o = rvBuscar_(st.rows, x, claimed);
+        if (o) { claimed[o.id] = 1; const prov = rvProvisional_(o); const ch = rvFusionar_(o, x); if (prov && o.tx) o.orig = 'apify'; if (ch || prov) st.tocada(o, true); return; }
+        const k = rvNuevo_(x, rvId_(++st.n), 'apify', ahora);
+        claimed[k.id] = 1; st.rows.push(k); st.tocada(k, true);
+      });
+      const faltan = st.rows.filter(o => o.s === site && rvProvisional_(o) && rvDias_(today, o.f) <= 5).map(o => o.f).sort();
+      if (faltan.length) st.pend[site] = faltan[0]; else delete st.pend[site];
+    });
+    if (recalc) st.rows.filter(o => !o.por && o.f >= addDays_(today, -10)).forEach(o => st.tocada(o, true));
+  });
+  else if (Object.keys(recibidos).length) ok = false;
+  const p = { RVW_PEND: JSON.stringify(pend), RVW_LAST: JSON.stringify(last) };
+  if (ok) p.RVW_RUN = JSON.stringify(runs); // a result that could not be saved is fetched again
+  if (recalc && ok) p.RVW_RECALC = String(ahoraMs);
+  props.setProperties(p);
+  if (cambios) bumpDataVer_();
+  return { cambios: cambios };
+}
+
+// ---------------- one-time history import ----------------
+function migrateReviewsHistoria20261223_(ss, io) {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('MIG_R136_HIS')) return { ya: true };
+  let datos = io && io.datos;
+  if (!datos) {
+    const it = DriveApp.getFilesByName(RVW_HIS_FILE);
+    if (!it.hasNext()) return { falta: true };
+    const blob = it.next().getBlob(); blob.setContentType('application/x-gzip');
+    datos = JSON.parse(Utilities.ungzip(blob).getDataAsString('UTF-8'));
+  }
+  let out = { ocupado: true };
+  rvLock_(() => {
+    const now = new Date(), today = fmtTz_(now, 'yyyy-MM-dd'), ahora = fmtTz_(now, 'yyyy-MM-dd HH:mm');
+    const rows = rvRows_(ss), previas = rows.slice(), sucias = [], nuevas = [], claimed = {};
+    const ctx = rvCtx_(ss, today, addDays_(RVW_TOUR_DESDE, -8), true);
+    let n = rvSigId_(rows);
+    datos.forEach(d => {
+      const x = { s: String(d[0]), ref: String(d[1] || ''), f: String(d[2] || '').slice(0, 10), st: String(d[3] || ''), au: String(d[4] || ''), ti: String(d[5] || ''), tx: String(d[6] || ''), to: String(d[7] || ''), ft: String(d[8] || '') };
+      if (!RVW_SITIOS[x.s] || !/^\d{4}-\d\d-\d\d$/.test(x.f)) return;
+      const o = previas.length ? rvBuscar_(previas, x, claimed) : null; // e-mail rows that arrived before the history
+      if (o) {
+        claimed[o.id] = 1;
+        ['ref', 'au', 'ti', 'tx', 'to', 'ft', 'st'].forEach(k => { if (x[k] && !(o.por && k === 'st')) o[k] = x[k]; });
+        o.orig = 'historia'; rvCalcular_(o, ctx, o.f >= RVW_TOUR_DESDE); sucias.push(o); return;
+      }
+      const k = rvNuevo_(x, rvId_(++n), 'historia', ahora);
+      rvCalcular_(k, ctx, k.f >= RVW_TOUR_DESDE); nuevas.push(k);
+    });
+    rvGuardar_(ss, sucias, nuevas);
+    rvNotificar_(ss, rows.concat(nuevas), today);
+    props.setProperty('MIG_R136_HIS', ahora);
+    bumpDataVer_();
+    out = { nuevas: nuevas.length, unidas: sucias.length };
+  });
+  return out;
+}
+
+// ---------------- API ----------------
+function rvEquipo_(recientes, usuarios) {
+  const out = recientes.slice();
+  (usuarios || []).forEach(u => { const t = rvToks_(u); if (t.length && !out.some(n => { const x = rvToks_(n); return t.every(w => x.indexOf(w) >= 0); })) out.push(u); });
+  return out.sort((a, b) => a.localeCompare(b));
+}
+function rvMesAntes_(d) {
+  const [y, m, dd] = d.split('-').map(Number), ult = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 2, Math.min(dd, ult))).toISOString().slice(0, 10);
+}
+function rvStats_(L) {
+  const con = L.filter(o => rvEstrellas_(o.st) > 0);
+  return { n: L.length, avg: con.length ? Math.round(con.reduce((t, o) => t + rvEstrellas_(o.st), 0) / con.length * 100) / 100 : null, malas: L.filter(o => rvMala_(o.st)).length };
+}
+/** Pure: the answer of getReviews */
+function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
+  const L = rows.filter(o => o.f >= desde && o.f <= hasta).sort((a, b) => (b.f + b.id).localeCompare(a.f + a.id));
+  const dep = av => { const d = av && ctx.deps.byAv[av]; return d ? { av: d.av, item: d.item, f: d.date, h: d.time, crew: d.crew, nb: d.nb } : null; };
+  const pa = rvMesAntes_(desde), pb = rvMesAntes_(hasta), pago = rvPagos_(cfg), pdesde = String(cfg.review_desde || '2026-12-01');
+  const sitios = Object.keys(RVW_SITIOS).map(s => Object.assign({ s: s }, rvStats_(L.filter(o => o.s === s)), { prev: rows.filter(o => o.s === s && o.f >= pa && o.f <= pb).length })).filter(x => x.n || x.prev);
+  const per = {};
+  L.forEach(o => {
+    if (o.c === 'no') return;
+    const nombres = o.per.concat(o.c ? [] : o.du.map(d => d.sugerido).filter(p => o.per.indexOf(p) < 0));
+    nombres.forEach(p => {
+      const x = per[p] = per[p] || { n: p, k: 0, pend: 0, mxn: 0 };
+      x.k++;
+      if (!o.c) x.pend++; else if (o.f >= pdesde && o.per.length) x.mxn += pago[o.s] / o.per.length;
+    });
+  });
+  const personas = Object.keys(per).map(p => { const x = per[p]; if (dinero) x.mxn = Math.round(x.mxn * 100) / 100; else delete x.mxn; return x; }).sort((a, b) => b.k - a.k || a.n.localeCompare(b.n));
+  const d3 = addDays_(today, -3);
+  const out = {
+    ok: true, desde: desde, hasta: hasta, dinero: dinero, pdesde: pdesde,
+    rows: L.map(o => ({ id: o.id, s: o.s, f: o.f, st: o.st, au: o.au, ti: o.ti, tx: o.tx, to: o.to, per: o.per, du: o.du.map(d => ({ p: d.palabra, sug: d.sugerido })), c: o.c, av: o.av, como: o.como, tour: dep(o.av), pos: o.av ? [] : o.pos.map(dep).filter(Boolean) })),
+    sitios: sitios, personas: personas, equipo: rvEquipo_(ctx.recientes, usuarios), total: rvStats_(L),
+    sinTexto: rows.filter(o => o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3).length
+  };
+  if (dinero) out.pagos = pago;
+  return out;
+}
+function rvUsuarios_(ss) { return usersFromRows_(rvTabla_(ss, 'Usuarios', USR_HEADERS.length)).filter(u => u.activo).map(u => u.nombre); }
+function getReviews(pin, desde, hasta, opts) {
+  const u = auth_(pin, 'reviews'), dinero = u.puesto !== 'comercial', today = today_();
+  const esF = v => /^\d{4}-\d\d-\d\d$/.test(String(v || ''));
+  let a = esF(desde) ? desde : today.slice(0, 7) + '-01', b = esF(hasta) ? hasta : today;
+  if (a > b) { const t = a; a = b; b = t; }
+  return repCached_('rvw', [a, b, dinero ? 1 : 0], opts, () => {
+    const ss = ss_(), rows = rvRows_(ss), L = rows.filter(o => o.f >= a && o.f <= b);
+    const min = L.reduce((m, o) => (o.f < m ? o.f : m), b);
+    const ctx = rvCtx_(ss, today, addDays_(min, -40), false);
+    return rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss));
+  });
+}
+function editReview(pin, p) {
+  const u = auth_(pin, 'reviews');
+  p = p || {};
+  const nombre = v => String(v || '').trim().slice(0, 80);
+  if (p.cuenta !== undefined && ['sí', 'no', ''].indexOf(p.cuenta) < 0) throw new Error('Cuenta inválida');
+  return withLock_(() => {
+    const ss = ss_(), rows = rvRows_(ss), o = rows.find(x => x.id === String(p.id || ''));
+    if (!o) throw new Error('No encontré la review');
+    const today = today_(), ahora = fmtTz_(new Date(), 'yyyy-MM-dd HH:mm'), sucias = [o];
+    let ctx = null;
+    if (p.personas !== undefined) {
+      if (!Array.isArray(p.personas) || p.personas.length > 10) throw new Error('Personas inválidas');
+      o.per = p.personas.map(nombre).filter((x, i, L) => x && x !== '-' && L.indexOf(x) === i);
+      o.du = o.du.filter(d => o.per.indexOf(d.sugerido) < 0);
+    }
+    if (p.av !== undefined) {
+      const av = String(p.av || '');
+      if (av && !rvTabla_(ss, 'Salidas', 1).some(r => String(r[0]) === av)) throw new Error('No encontré la salida');
+      o.av = av; o.como = av ? 'manual' : 'no se sabe';
+    }
+    const apodos = (Array.isArray(p.apodos) ? p.apodos : []).slice(0, 10).map(a => ({ k: rvNorm_((a || {}).palabra), p: nombre((a || {}).persona) || '-' })).filter(a => a.k && a.k.indexOf(' ') < 0);
+    if (apodos.length) {
+      ctx = rvCtx_(ss, today, addDays_(today, -60), true);
+      const sh = sheet_(ss, RVW_APO_TAB, RVW_APO_HEADERS), claves = rvTabla_(ss, RVW_APO_TAB, 1).map(r => rvNorm_(r[0]));
+      apodos.forEach(a => {
+        const at = claves.indexOf(a.k), fila = [a.k, a.p, u.nombre, ahora];
+        if (at >= 0) sh.getRange(at + 2, 1, 1, 4).setValues([fila]); else { sh.appendRow(fila); claves.push(a.k); }
+        ctx.apodos[a.k] = a.p;
+        o.du = o.du.filter(d => rvNorm_(d.palabra) !== a.k);
+        if (p.personas === undefined && a.p !== '-' && o.per.indexOf(a.p) < 0) o.per.push(a.p);
+        rows.forEach(r => {
+          if (r === o || r.por || sucias.indexOf(r) >= 0 || !r.du.some(d => rvNorm_(d.palabra) === a.k)) return;
+          rvCalcular_(r, ctx, r.f >= RVW_TOUR_DESDE); sucias.push(r);
+        });
+      });
+    }
+    if (p.cuenta !== undefined) o.c = p.cuenta;
+    else if (o.c === 'auto' && !o.per.length) o.c = '';
+    else if (!o.c) o.c = rvCuenta_(o.per, o.du, o.st);
+    o.por = u.nombre; o.cor = ahora; o.cid = cidOf_(p.cid) || o.cid;
+    rvGuardar_(ss, sucias, []);
+    rvNotificar_(ss, rows, today);
+    return { ok: true, id: o.id, c: o.c };
+  });
+}
+// Apify key (owner + configuration code), stored only after Apify accepted it; never returned or logged
+function apifyEstado(pin, token) { cfgTokenOk_(pin, token); return { ok: true, key: !!PropertiesService.getScriptProperties().getProperty('APIFY_TOKEN') }; }
+function apifyGuardar(pin, token, clave) {
+  const u = cfgTokenOk_(pin, token), p = PropertiesService.getScriptProperties();
+  const key = String(clave || '').trim().replace(/^Bearer\s+/i, '');
+  const log = (antes, despues) => { try { cfgLog_(ss_(), u, 'apify', 'Apify', 'Texto de las reviews', 'clave', antes, despues); } catch (e) {} };
+  if (!key) { p.deleteProperty('APIFY_TOKEN'); log('guardada', 'quitada'); bumpDataVer_(); return { ok: true, key: false }; }
+  if (key.length < 20 || /\s/.test(key)) throw new Error('Esa no parece una clave de Apify');
+  try { rvApi_(key, 'users/me'); } catch (e) { throw new Error('Apify no aceptó la clave (' + String((e && e.message) || e).split(key).join('•••') + ')'); }
+  p.setProperty('APIFY_TOKEN', key); log('', 'guardada'); bumpDataVer_();
+  return { ok: true, key: true };
+}
+
+if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, {
+  RVW_HEADERS, RVW_APO_HEADERS, RVW_TAB, RVW_APO_TAB, RVW_CORREO_TAB, RVW_HIS_FILE, RVW_PREGUNTAR, rvNorm_, rvDist_, rvSeedApodos_, rvApodoMap_, rvPersonas_, rvNombre_, rvTipo_, rvTipoItem_, rvDeps_, rvTour_, rvCuenta_, rvCalcular_,
+  rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, apifyEstado, apifyGuardar
+});
