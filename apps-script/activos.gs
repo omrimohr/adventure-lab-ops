@@ -1331,17 +1331,18 @@ function invFoto_(ss, id) {
 
 // ---------------- Round 134: numbers of each asset per month ----------------
 /**
- * Pure. inp: {assets (active), mes 'yyyy-MM', today, deps [{fecha, activas, sg, dur, neto, costo, gasMxn, gasL, names, res [{name, n}], hm}], rate(barco, fecha) → L/h, mant [{id, d, v}]}
+ * Pure. inp: {assets (active), mes 'yyyy-MM' | 'yyyy' (Round 135: the whole year), today, deps [{fecha, activas, sg, dur, neto, gasMxn, gasL, names, res [{name, n}], hm}], rate(barco, fecha) → L/h, mant [{id, d, v}]}
  * A departure with several boats is split by the people on each boat (Round 89); its gasoline by each boat's own L/h. Days after today are not counted.
+ * Round 135 (owner): gastos = maintenance ONLY (never the cost of its tours); efic = ingreso ÷ gastos, null without maintenance.
  * → {assetId: {ingreso, gastos, mant, efic, tours, pax, paxProm, horas, motor (null = no readings), gasMxn, gasL, gasLh}} (boats) | {mant} (the rest)
  */
 function actStats_(inp) {
-  const out = {}, r2 = n => Math.round(n * 100) / 100, r1 = n => Math.round(n * 10) / 10, boats = (inp.assets || []).filter(a => MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0);
+  const out = {}, enPer = d => String(d).slice(0, String(inp.mes).length) === inp.mes, r2 = n => Math.round(n * 100) / 100, r1 = n => Math.round(n * 10) / 10, boats = (inp.assets || []).filter(a => MANT_BOAT_TIPOS.indexOf(a.tipo) >= 0);
   (inp.assets || []).forEach(a => { out[a.id] = { mant: 0 }; });
   boats.forEach(a => { Object.assign(out[a.id], { ingreso: 0, gastos: 0, tours: 0, pax: 0, horas: 0, motor: null, gasMxn: 0, gasL: 0 }); });
-  (inp.mant || []).forEach(m => { if (out[m.id] && String(m.d).slice(0, 7) === inp.mes && m.d <= inp.today) out[m.id].mant += m.v; });
+  (inp.mant || []).forEach(m => { if (out[m.id] && enPer(m.d) && m.d <= inp.today) out[m.id].mant += m.v; });
   (inp.deps || []).forEach(s => {
-    if (String(s.fecha).slice(0, 7) !== inp.mes || s.fecha > inp.today || s.sg) return;
+    if (!enPer(s.fecha) || s.fecha > inp.today || s.sg) return;
     const hit = boats.filter(a => (s.names || []).some(n => mantCoincide_(a, n)));
     (s.hm || []).forEach(x => { const a = boats.find(b => mantCoincide_(b, x.barco)); if (a && x.s !== null && x.r !== null && x.r >= x.s && x.r - x.s <= 24) out[a.id].motor = (out[a.id].motor || 0) + (x.r - x.s); });
     if (!hit.length) return;
@@ -1349,13 +1350,13 @@ function actStats_(inp) {
     const gsh = boatShares_(hit.map((a, i) => sh[i] > 0 || !pax.some(x => x > 0) ? Number(inp.rate ? inp.rate(a.barco || a.nombre, s.fecha) : 0) || 0 : 0));
     hit.forEach((a, i) => {
       const o = out[a.id], g = (Number(s.gasMxn) || 0) * gsh[i];
-      o.ingreso += (Number(s.neto) || 0) * sh[i]; o.gastos += ((Number(s.costo) || 0) - (Number(s.gasMxn) || 0)) * sh[i] + g; o.gasMxn += g; o.gasL += (Number(s.gasL) || 0) * gsh[i];
+      o.ingreso += (Number(s.neto) || 0) * sh[i]; o.gasMxn += g; o.gasL += (Number(s.gasL) || 0) * gsh[i];
       if (Number(s.activas) > 0) { o.tours++; o.pax += pax.some(x => x > 0) ? pax[i] : 0; o.horas += Number(s.dur) || 0; }
     });
   });
   boats.forEach(a => {
-    const o = out[a.id], tot = o.gastos + o.mant;
-    o.efic = tot > 0 && o.ingreso > 0 ? r2(o.ingreso / tot) : null; o.paxProm = o.tours ? r1(o.pax / o.tours) : null; o.gasLh = o.horas > 0 && o.gasL > 0 ? r1(o.gasL / o.horas) : null;
+    const o = out[a.id]; o.gastos = o.mant;
+    o.efic = o.gastos > 0 && o.ingreso > 0 ? r2(o.ingreso / o.gastos) : null; o.paxProm = o.tours ? r1(o.pax / o.tours) : null; o.gasLh = o.horas > 0 && o.gasL > 0 ? r1(o.gasL / o.horas) : null;
     ['ingreso', 'gastos', 'gasMxn'].forEach(k => { o[k] = r2(o[k]); }); o.horas = r1(o.horas); o.gasL = r1(o.gasL); if (o.motor !== null) o.motor = r1(o.motor);
   });
   Object.keys(out).forEach(k => { out[k].mant = r2(out[k].mant); });
@@ -1373,25 +1374,25 @@ function actMantLista_(assets, compras, items, corr, hechos, today) {
   });
   return out;
 }
-/** Perm "activos": numbers of every active asset in one month (Nov 2026 on), cached under DATA_VER */
+/** Perm "activos": numbers of every active asset in one month (Nov 2026 on) or one whole year ('2026'), cached under DATA_VER */
 function activosStats(pin, mes, opts) {
   auth_(pin, 'activos');
-  const today = today_(), meses = rmMeses_(today), m = /^\d{4}-\d{2}$/.test(String(mes || '')) ? String(mes) : meses[0];
-  if (meses.indexOf(m) < 0) throw new Error('Mes fuera de rango');
+  const today = today_(), meses = rmMeses_(today), m = /^\d{4}(-\d{2})?$/.test(String(mes || '')) ? String(mes) : meses[0];
+  if (!meses.some(k => k === m || k.slice(0, 4) === m)) throw new Error('Mes fuera de rango');
   return repCached_('acts', [m], opts, () => activosStatsBuild_(m, today));
 }
 function activosStatsBuild_(mes, today) {
   const ss = ss_(), r = actRead_(ss), assets = r.assets.filter(a => a.activo), compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(readProdRows_(ss), lastCostFrom_(compras));
   let M = null; try { M = loadMapeos_(ss); } catch (e) { M = null; }
   const H = k => COSTO_HEADERS.indexOf(k), cs = {}; readTab_(ss, 'Costos salida', COSTO_HEADERS).forEach(c => { if (c[0] !== '') cs[String(c[0])] = c; });
-  const deps = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && fmtDate_(x[6], 'yyyy-MM-dd').slice(0, 7) === mes).map(x => {
+  const deps = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && fmtDate_(x[6], 'yyyy-MM-dd').slice(0, mes.length) === mes).map(x => {
     const c = cs[String(x[0])] || [];
-    return { fecha: fmtDate_(x[6], 'yyyy-MM-dd'), activas: Number(x[8]) || 0, sg: String(x[SAL_SG] || '') === 'sí', dur: salDur_(x), neto: Number(x[17]) || 0, costo: Number(c[H('Costo total (MXN)')]) || 0, gasMxn: Number(c[H('Gasolina (MXN)')]) || 0, gasL: Number(c[H('Gasolina (L)')]) || 0,
+    return { fecha: fmtDate_(x[6], 'yyyy-MM-dd'), activas: Number(x[8]) || 0, sg: String(x[SAL_SG] || '') === 'sí', dur: salDur_(x), neto: Number(x[17]) || 0, gasMxn: Number(c[H('Gasolina (MXN)')]) || 0, gasL: Number(c[H('Gasolina (L)')]) || 0,
       names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(z => ({ name: z.name, n: z.n })), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [] };
   });
   const est = loadEstimados_(ss), seed = estSeed_(readConfig_(ss)), memo = {};
   const rate = (barco, f) => { const g = gasBarco_(barco), b = g && EST_BARCOS_.find(z => z.barco === g.barco); if (!b) return 0; const w = estLunes_(f), e = memo[w] || (memo[w] = estimadosDe_(est, f, seed)); return Number(e[b.id]) || Number(e['gas_' + b.grupo]) || 0; };
   const st = actStats_({ assets: assets, mes: mes, today: today, deps: deps, rate: rate, mant: actMantLista_(assets, compras, items, r.corr, prevRead_(ss).hechos, today) });
-  return { ok: true, mes: mes, hasta: today.slice(0, 7) === mes ? today : '', stats: st };
+  return { ok: true, mes: mes, hasta: today.slice(0, mes.length) === mes ? today : '', stats: st };
 }
 if (typeof module !== 'undefined') module.exports = { INVA_TAB, INVA_HEADERS, INVR_TAB, INVR_HEADERS, INV_GRUPOS, invFromRows_, invResumen_, normInventario_, getInventario, saveInventario, quitarInventario, revisarInventario, actStats_, actMantLista_, activosStats, actEsEquipo_, PREV_GRACIA, prevHorasTour_, prevAgrupa_, deshacerPreventivo, planPreventivoR130_, migratePreventivoR130_, PLAN_R130_, PREV_TAB, PREV_HEADERS, PREVH_TAB, PREVH_HEADERS, prevFromRows_, prevHechosFromRows_, prevAddMeses_, prevRitmo_, prevEstado_, prevAvisoTexto_, prevResp_, prevPlan_, prevCostos_, normPreventivo_, prevRead_, savePreventivo, quitarPreventivo, hechoPreventivo, prevAvisosShared_, migratePreventivoSeed20261218_, boatShares_, CORR_TAB, CORR_HEADERS, boatIngreso_, salBoatNames_, costoCorrectivo, corrDesdeIncidencia_, CORR_INC_COL, corrFromRows_, corrDe_, corrFueraDia_, normCorrectivo_, costoNum_, mantCoincide_, mantResumen_, getMantenimiento, addCorrectivo, cerrarCorrectivo, anularCorrectivo, MANT_BOAT_TIPOS, ACT_IDENT_20261212_, planActivosIdent_, migrateActivosIdent20261212_, actMotoresParse_, actIdent_, actRefIdent_, ACT_MAX_MOTORES, actFilesPlan_, actFilesNombre_, actFilesExt_, actFilesResultado_, actMondayAssets_, actImportarArchivos_, migrateActivosArchivos20261211_, importarArchivosMonday, ACT_TAB, ACT_HEADERS, DOCA_TAB, DOCA_HEADERS, ACTLOG_TAB, ACTLOG_HEADERS, ACT_TIPOS, actDias_, actFecha_, actDocEstado_, actCorto_, actFromRows_, actVersFromRows_, actLogFromRows_, actDocsPorActivo_, actEstadoActivo_, actDiaFueraDet_, actDiaFuera_, actDriveId_, actKpi_, actAvisoTexto_, actAvisos_, actKeys_, actResumen_, normActivo_, normDocActivo_, parseArchivo_, actArchivoNombre_, actSeedActivo_, actSeedDoc_, planActivosSeed_, migrateActivosSeed20261211_, activosResumen_, getActivos, saveActivo, addDocumentoActivo, anularDocumentoActivo, getArchivoActivo, activosReport, actFlotaSemana_, actPerfil_, actRead_, actKpiLista_ };

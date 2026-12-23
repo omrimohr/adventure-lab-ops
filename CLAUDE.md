@@ -962,3 +962,9 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Activos END columns** `Marca | Año | Número de casco | Cantidad`; motor year = `anio` inside the Motores JSON. A client that does not send them leaves the cells alone.
 - **Inventory.** Tabs `Inventario activos` (Cantidad = must be there; Hay = what the last review found, '' = complete; `Miniatura` = small photo data URL, full photo in Drive) and append-only `Inventario revisiones`. API `getInventario`, `saveInventario`, `quitarInventario`, `revisarInventario` (queued, cid, `ACT_WRITERS_`). Review: one tap = it's there, − / + = missing → orange warning on the boat until the next review, "Ya está completo" or a new Cantidad. Photo opens through `getArchivoActivo('IN…~<file>')`.
 - `APP_VER` = 'v122', CACHE `al-ops-v122`. Tests: `tests/round134.test.js`.
+
+## Round 135 (23 Dec 2026): gastos del barco = solo mantenimiento, año completo, datos sacados de los documentos
+- Owner: on the asset page "gastos" is ONLY maintenance (Compras of group Mantenimiento, correctivos, preventive services), never the cost of its tours. `actStats_`: gastos = mant, efic = ingreso ÷ gastos (null / "—" without maintenance). Permit costs may be added later.
+- `activosStats(pin, 'yyyy')` = the whole year (same function, prefix match). Date sheet of the asset page: preset chip "Todo 2026" (`dbYears`), bar unit `year` ("Año 2026", steps by year); "Hoy" returns to the current month.
+- Data (sheet, not code): Activos Marca / Año / Número de casco filled from matrículas and policies for the 9 boats; El Cormorán motor serial corrected to 3B294292 (1117F631D is Mercury's part number of the engine). Katana: matrícula says 1970, its policy 1976 (1970 kept).
+- `APP_VER` = 'v123', CACHE `al-ops-v123`. Tests: `tests/round135.test.js`.

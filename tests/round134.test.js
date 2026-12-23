@@ -12,10 +12,10 @@ test('round134: month numbers per boat — split by people, gasoline by each boa
     deps: [d({}), d({ fecha: '2026-11-30' }), d({ fecha: '2026-12-30' }), d({ sg: true }), d({ activas: 0, neto: 500, costo: 0, gasMxn: 0, gasL: 0, names: ['La Flaca'], res: [], hm: [] })] }));
   assert.strictEqual(s.F.ingreso, 2500, '3000 × 10/15 + money kept of a cancelled one'); assert.strictEqual(s.R.ingreso, 1000);
   assert.deepStrictEqual([s.F.gasMxn, s.R.gasMxn, s.F.gasL], [200, 100, 8]);
-  assert.strictEqual(Math.round((s.F.gastos + s.R.gastos) * 100) / 100, 1300, 'nothing lost or counted twice');
+  assert.deepStrictEqual([s.F.gastos, s.R.gastos], [200, 0], 'round 135: gastos = maintenance only');
   assert.deepStrictEqual([s.F.tours, s.F.pax, s.F.horas, s.F.motor, s.F.mant], [1, 10, 3, 3.5, 200]);
   assert.strictEqual(s.R.motor, null, 'an impossible reading is not counted');
-  assert.strictEqual(s.F.efic, Math.round(2500 / (s.F.gastos + 200) * 100) / 100); assert.deepStrictEqual(s.M, { mant: 90 });
+  assert.strictEqual(s.F.efic, 12.5); assert.strictEqual(s.R.efic, null); assert.deepStrictEqual(s.M, { mant: 90 });
 });
 test('round134: inventory — add, photo, edit, review with something missing, complete again, remove; retries do nothing twice', () => {
   const v = env(), aid = v.api('saveActivo', '0000', { nombre: 'La Flaca', tipo: 'ponton', barco: 'La Flaca', cid: 'a1' }).id, up = [];

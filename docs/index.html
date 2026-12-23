@@ -873,7 +873,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v122';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v123';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2275,15 +2275,16 @@ function dbRange(a,b){                                                          
 function dbLabel(unit,v,today){
   if(unit==='day')return dbDay(v)+(today&&pd(v).getFullYear()!==pd(today).getFullYear()?' '+pd(v).getFullYear():'');
   if(unit==='week')return 'Semana '+dbRange(v,addD(v,6));
+  if(unit==='year')return 'Año '+v; // ronda 135: el año completo (se elige en la hoja de meses con c.year)
   if(unit==='month')return dbMonthName(v);
   return v&&v.a?dbRange(v.a,v.b):'';
 }
 const dbMonthShift=(k,n)=>{const t=Number(String(k).slice(0,4))*12+Number(String(k).slice(5,7))-1+n;return Math.floor(t/12)+'-'+p2(t%12+1)};
 const dbMonthRange=k=>[k+'-01',k+'-'+p2(new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0).getDate())];
-const dbStep=(unit,v,n)=>unit==='day'?addD(v,n):unit==='week'?addD(v,7*n):unit==='month'?dbMonthShift(v,n):v;
+const dbStep=(unit,v,n)=>unit==='day'?addD(v,n):unit==='week'?addD(v,7*n):unit==='month'?dbMonthShift(v,n):unit==='year'?String(Number(v)+n):v;
 const dbCan=(unit,v,n,o)=>{if(unit==='range')return false;const x=dbStep(unit,v,n);return !((o&&o.min&&x<o.min)||(o&&o.max&&x>o.max))};
 const dbPeriod=(unit,v)=>unit==='day'?{a:v,b:v}:unit==='week'?{a:v,b:addD(v,6)}:unit==='month'?{a:dbMonthRange(v)[0],b:dbMonthRange(v)[1]}:{a:v.a,b:v.b||v.a};
-const dbToday=(unit,today,dia)=>unit==='day'?today:unit==='week'?wkStart(today,dia):unit==='month'?dbYm(today):null;
+const dbToday=(unit,today,dia)=>unit==='day'?today:unit==='week'?wkStart(today,dia):unit==='month'||unit==='year'?dbYm(today):null;
 const dbIsCurrent=(unit,v,today,dia)=>unit==='range'||String(v)===dbToday(unit,today,dia);                  // «Hoy» solo cuando NO estás en el día / semana / mes actual
 const dbDays=(a,b)=>Math.round((pd(b)-pd(a))/86400000)+1;
 function dbSum(unit,v,o){                                                                                    // línea de resumen de la hoja
@@ -2291,7 +2292,7 @@ function dbSum(unit,v,o){                                                       
   if(unit==='day'&&!v)return ['Sin fecha'];
   if(unit==='day'){const x=pd(v),rel=t?(v===t?'hoy':v===addD(t,-1)?'ayer':v===addD(t,1)?'mañana':''):'';return [DB_DOW[x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear(),rel].filter(Boolean)}
   if(unit==='week')return [dbLabel('week',v),o.note||''].filter(Boolean);
-  if(unit==='month')return [dbMonthName(v),o.note||''].filter(Boolean);
+  if(unit==='month')return [String(v).length===4?'Todo el año '+v:dbMonthName(v),o.note||''].filter(Boolean);
   return [dbRange(p.a,p.b),dbDays(p.a,p.b)+(dbDays(p.a,p.b)===1?' día':' días')];
 }
 // Presets (valor = dominio de la unidad). dia = día en que empieza la semana ('lunes' | 'jueves' …)
@@ -2307,6 +2308,7 @@ function dbPresets(unit,today,dia,keys){
   return (keys||{day:['hoy','ayer','manana'],week:['sem','sempas','sem2'],month:['mes','mespas'],range:['hoy','sem','sempas','mes','mespas']}[unit]).map(k=>all[k]);
 }
 const dbPresetOn=(unit,p,st)=>p.v!==undefined&&(unit==='range'?!!st.a&&p.v.a===st.a&&p.v.b===(st.b||st.a):unit==='month'?p.v===st.k:p.v===st.a);
+const dbYears=(min,max)=>{const o=[];for(let y=Number(String(max).slice(0,4));y>=Number(String(min).slice(0,4));y--)o.push({k:'y'+y,l:'Todo '+y,v:String(y)});return o}; // ronda 135
 // Un toque en el calendario → nuevo estado. day: {a, done} · week: la semana del día tocado {a, b} · range: 1.er toque = inicio, 2.º = final (si es anterior se intercambian; el mismo día dos veces = un solo día)
 function dbPick(unit,st,ds,dia){
   if(unit==='day')return {a:ds,b:ds,phase:0};
@@ -2353,7 +2355,7 @@ function dbFieldText(v,today){
 const dbAddYear=d=>{const x=pd(d);return (x.getFullYear()+1)+'-'+p2(x.getMonth()+1)+'-'+p2(Math.min(x.getDate(),new Date(x.getFullYear()+1,x.getMonth()+1,0).getDate()))};
 // HTML de la barra: línea segmentada ‹ [calendario  etiqueta] ›  (+ «Hoy» fuera de la barra). Rango libre: sin flechas y con chevron hacia abajo tras la etiqueta.
 function dbHtml(o){
-  const arr=o.unit!=='range',k=esc(o.key),nm={day:'día',week:'semana',month:'mes',range:'fechas'}[o.unit]||'fechas';
+  const arr=o.unit!=='range',k=esc(o.key),nm={day:'día',week:'semana',month:'mes',year:'año',range:'fechas'}[o.unit]||'fechas';
   const ab=(n,on,ic)=>`<button type="button" class="arr" data-dbs="${k}" data-dbn="${n}" ${on?'':'disabled'} aria-label="${n<0?'Anterior':'Siguiente'} ${nm}">${svgI(ic,18)}</button>`;
   return `<div class="db${o.cls?' '+o.cls:''}"><div class="bar">${arr?ab(-1,o.prev,'left'):''}<button type="button" class="mid" data-dbo="${k}" aria-haspopup="dialog" aria-label="Cambiar ${nm}: ${esc(o.label)}">${svgI('cal',18)}<span class="lbl">${esc(o.label)}</span>${arr?'':svgI('down',16)}</button>${arr?ab(1,o.next,'right'):''}</div>${o.hoy?`<button type="button" class="hoy" data-dbh="${k}">Hoy</button>`:''}${o.extra||''}</div>`;
 }
@@ -2973,13 +2975,13 @@ boat(id){
   const a=A,isB=!!(M&&M.barco)||(!a.vehiculo&&!a.equipo&&ACT_BOATS.indexOf(a.tipo)>=0),op=S.plOpen===id,rows=actPlaca(a),B=S.bst||{};
   const head=topBar(a.nombre,Object.assign({acts:can('activos')?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk)),k=head.indexOf('<div class="hrow');
   let h=head.slice(0,k)+`<div class="plq${op?'':' cl'}"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${head.slice(k)}<button type="button" class="idl" data-plq="${esc(id)}" aria-expanded="${op}"><span>${esc(actTop(a)||'Datos')}</span>${svgI('down',18)}</button><div class="rows"><div>${rows.map(x=>`<div class="dl">${esc(x[0])}${x[1]?`<b>${esc(x[1])}</b>`:'<u>falta</u>'}</div>`).join('')}</div></div></div><div class="plcov">`;
-  const mes=S.bm||dbYm(TODAY),st=B.data&&B.data.mes===mes?B.data.stats[id]:null;
-  h+=dbBar('bst',{unit:'month',value:mes,min:RM_MIN,max:dbYm(TODAY),hint:'Hay datos desde '+dbMonthName(RM_MIN).toLowerCase()+'.',onPick:v=>bstFetch(v)});
+  const mes=S.bm||dbYm(TODAY),yr=mes.length===4,st=B.data&&B.data.mes===mes?B.data.stats[id]:null;
+  h+=dbBar('bst',{unit:yr?'year':'month',value:mes,min:RM_MIN,max:dbYm(TODAY),stepLim:yr?{min:RM_MIN.slice(0,4),max:TODAY.slice(0,4)}:null,sheetUnit:'month',title:'Mes o año',presets:dbPresets('month',TODAY,'lunes').concat(dbYears(RM_MIN,TODAY)),hint:'Hay datos desde '+dbMonthName(RM_MIN).toLowerCase()+'.',onPick:v=>bstFetch(v)});
   const v=(x,f)=>st?(x===null||x===undefined?'—':f(x)):'…',c=(ic,t,l,cl)=>`<span class="${cl||''}">${svgI(ic,16)}<span>${t}</span><small>${l}</small></span>`,h1=n=>num(n)+' h',o=st||{};
   if(isB)h+=`<div class="stx${S.stOpen?'':' cl'}"><div class="g">${c('costos',v(o.ingreso,fmt0),'ingreso')+c('trend',v(o.efic,n=>(Math.round(n*10)/10).toFixed(1)+'×'),'eficiencia',o.efic==null?'':o.efic>=1?'ok':'bad')+c('sailboat',v(o.tours,num),'tours')+c('users',v(o.pax,num),'pax')}</div>
-    <div class="more"><div><div class="g">${c('costos',v(o.gastos,fmt0),'gastos')+c('clock',v(o.horas,h1),'de tours')+c('gauge',v(o.motor,h1),'de motor')+c('users',v(o.paxProm,num),'pax prom.')}</div><div class="g">${c('fuel',v(o.gasMxn,fmt0),'gasolina est.')+c('fuel',v(o.gasL,n=>num(Math.round(n))+' L'),'litros est.')+c('fuel',v(o.gasLh,n=>num(n)+' L/h'),'prom.')+c('wrench',v(o.mant,fmt0),'mant.')}</div></div></div>
+    <div class="more"><div><div class="g">${c('wrench',v(o.gastos,fmt0),'gastos mant.')+c('clock',v(o.horas,h1),'de tours')+c('gauge',v(o.motor,h1),'de motor')+c('users',v(o.paxProm,num),'pax prom.')}</div><div class="g" style="grid-template-columns:1.2fr 1fr 1fr">${c('fuel',v(o.gasMxn,fmt0),'gasolina est.')+c('fuel',v(o.gasL,n=>num(Math.round(n))+' L'),'litros est.')+c('fuel',v(o.gasLh,n=>num(n)+' L/h'),'prom.')}</div></div></div>
     <button type="button" class="ar" data-stx aria-expanded="${!!S.stOpen}" aria-label="Más estadísticas">${svgI('down',18)}</button></div>`;
-  else h+=`<div class="stx"><div class="g" style="grid-template-columns:1fr 1fr">${c('wrench',v(o.mant,fmt0),'mantenimiento del mes')+c('costos',M?fmt0(M.anio):'…','en '+TODAY.slice(0,4))}</div></div>`;
+  else h+=`<div class="stx"><div class="g" style="grid-template-columns:${yr?'1fr':'1fr 1fr'}">${c('wrench',v(o.mant,fmt0),yr?'mantenimiento en '+mes:'mantenimiento del mes')+(yr?'':c('costos',M?fmt0(M.anio):'…','en '+TODAY.slice(0,4)))}</div></div>`;
   if(B.err)h+=`<div class="warn">${esc(B.err)} <button class="link" data-bstgo>Reintentar</button></div>`;
   const W=actWarn(a,M),sec=(k,ic,t,attr,ok,none)=>{const w=W.filter(x=>x.k===k),n=w.some(x=>x.n==='r')?'r':w.length?'o':none?'':'g';return `<button type="button" class="cell" ${attr}="${esc(id)}"><span class="si ${n}">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${w.length?w.map(x=>`<div class="s ${x.n==='r'?'redc':'warnc'}">${esc(x.t)}</div>`).join(''):`<div class="s">${esc(ok)}</div>`}</span>${chev}</button>`};
   const nd=(a.docs||[]).length,pr=M&&M.prev||[],sd=pr.filter(x=>x.estado==='sindato').length,cr=M&&M.correctivos||[],iv=a.inv;
