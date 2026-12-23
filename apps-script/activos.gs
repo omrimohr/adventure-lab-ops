@@ -1007,7 +1007,7 @@ function prevEstado_(rule, hechos, horas, ritmo, today, turs) {
 function prevAvisoTexto_(p) {
   const n = String(p.nombre || '') + ' · ' + String(p.boat || '') + ': ', h = x => (Math.round(x * 10) / 10).toLocaleString('en-US');
   if (p.estado === 'toca') { const q = p.dias === null || p.dias === undefined ? null : PREV_GRACIA + p.dias; return n + 'ya toca' + (q === null ? '' : q <= 0 ? ' · último día' : ' · ' + (q === 1 ? 'queda 1 día' : 'quedan ' + q + ' días')); }
-  if (p.unidad === 'horas' && p.via !== 'f') return n + (p.faltan <= 0 ? 'se pasó por ' + h(-p.faltan) + ' h (tocaba a ' + h(p.next) + ' h)' : 'faltan ' + h(p.faltan) + ' h');
+  if (p.unidad === 'horas' && p.via !== 'f') return n + (p.faltan <= 0 ? 'se pasó por ' + (p.next === null ? '≈ ' : '') + h(-p.faltan) + ' h' + (p.next === null ? '' : ' (tocaba a ' + h(p.next) + ' h)') : 'faltan ' + h(p.faltan) + ' h');
   return n + (p.dias < 0 ? 'venció hace ' + (-p.dias) + (p.dias === -1 ? ' día' : ' días') : p.dias === 0 ? 'toca hoy' : 'en ' + p.dias + (p.dias === 1 ? ' día' : ' días'));
 }
 /** Pure (round 130): bell entries: one per boat and responsable when there are several, so the list never fills the bell */
