@@ -220,12 +220,12 @@ test('round 95 A: pfPlan — order, permission / role gating, fresh copies skipp
   const U = vm.runInNewContext(PURE + '\n({pfPlan, pfConnOk, rcRelated, RC_READS, PF_FRESH_MS})', {});
   const all = { activos: true, stock: true, admin: true, sr: ['2026-12-14', '2026-12-20'] };
   const names = p => J(p).map(x => x.fn + (x.args.length ? '(' + x.args.join(',') + ')' : ''));
-  assert.deepStrictEqual(names(U.pfPlan(all, 1e12, null)), ['getActivos', 'getMantenimiento', 'reporteSemanal()', 'reporteMensual()', 'stockReport(2026-12-14,2026-12-20)', 'estimadosReport']);
+  assert.deepStrictEqual(names(U.pfPlan(all, 1e12, null)), ['getActivos', 'getMantenimiento', 'activosStats()', 'reporteSemanal()', 'reporteMensual()', 'stockReport(2026-12-14,2026-12-20)', 'estimadosReport']);
   assert.deepStrictEqual(names(U.pfPlan({ activos: false, stock: false, admin: false, sr: null }, 1e12, null)), ['reporteSemanal()', 'reporteMensual()']);
   assert.deepStrictEqual(names(U.pfPlan({ activos: false, stock: true, admin: false, sr: all.sr }, 1e12, null)).filter(n => /stock|estim|Activos|Mant/.test(n)), ['stockReport(2026-12-14,2026-12-20)']);
   const peek = { getActivos: { at: 1e12 - 1000 }, getMantenimiento: { at: 1e12 - 1000, stale: true }, reporteSemanal: { at: 1e12 - 700000 }, reporteMensual: { at: 1e12 - 599000 } };
-  assert.deepStrictEqual(names(U.pfPlan(all, 1e12, k => peek[k.fn] || null)), ['getMantenimiento', 'reporteSemanal()', 'stockReport(2026-12-14,2026-12-20)', 'estimadosReport'], 'fresh skipped; stale and > 10 min fetched');
-  assert.deepStrictEqual(J(U.pfPlan(all, 1e12, null)).filter(x => x.alt).map(x => x.alt), ['lunes', 'mes']);
+  assert.deepStrictEqual(names(U.pfPlan(all, 1e12, k => peek[k.fn] || null)), ['getMantenimiento', 'activosStats()', 'reporteSemanal()', 'stockReport(2026-12-14,2026-12-20)', 'estimadosReport'], 'fresh skipped; stale and > 10 min fetched');
+  assert.deepStrictEqual(J(U.pfPlan(all, 1e12, null)).filter(x => x.alt).map(x => x.alt), ['mes', 'lunes', 'mes']);
   [[{ saveData: true }, false], [{ effectiveType: '2g' }, false], [{ effectiveType: 'slow-2g' }, false], [{ effectiveType: '4g' }, true], [{}, true], [undefined, true], [null, true]].forEach(([c, ok]) => assert.strictEqual(U.pfConnOk(c), ok, JSON.stringify(c)));
   const rp = hbody('rcPrefetch') + hbody('rcRun') + hbody('rcRefill');
   assert.ok(/S\.pref/.test(rp) && /requestIdleCallback/.test(rp) && /pfConnOk\(navigator\.connection\)/.test(rp) && /document\.hidden\|\|S\.offline/.test(rp) && /catch\(e\)\{\}/.test(rp), 'idle, online, not hidden, swallowed errors');

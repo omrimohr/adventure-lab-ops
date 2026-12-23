@@ -11,7 +11,7 @@ test('round 77: APP_VER = CACHE (v71 or later)', () => {
 });
 test('ACT_HEADERS: cid column stays 12, Round 76b columns kept, new ones appended at the END', () => {
   const h = E.ACT_HEADERS;
-  assert.strictEqual(h[11], 'ID cliente'); assert.deepStrictEqual(J(h.slice(12)), ['Motor', 'Tipo de motor', 'Número de serie', 'Placa', 'VIN / chasis', 'Número de motor', 'Matrícula', 'Motores']);
+  assert.strictEqual(h[11], 'ID cliente'); assert.deepStrictEqual(J(h.slice(12)), ['Motor', 'Tipo de motor', 'Número de serie', 'Placa', 'VIN / chasis', 'Número de motor', 'Matrícula', 'Motores', 'Marca', 'Año', 'Número de casco', 'Cantidad']);
 });
 const row = o => { const r = new Array(E.ACT_HEADERS.length).fill(''); Object.keys(o).forEach(k => { r[E.ACT_HEADERS.indexOf(k)] = o[k]; }); return r; };
 test('actFromRows_: boat with Motores JSON → motors list; empty JSON falls back to the 76b columns as motor #1', () => {
@@ -117,19 +117,14 @@ test('migration: an unknown asset id keeps the guard unset (retries) and writes 
 
 // ---- client wiring ----
 test('client: list row "Moto · placa" / "Velero · matrícula", Detalles with motors, edit sheet with "+ Motor", optimistic row carries the new fields', () => {
-  assert.ok(/ACT_TIPO_L\[a\.tipo\]\|\|esc\(a\.tipo\)\}\$\{a\.ref\?` · \$\{esc\(a\.ref\)\}`/.test(html));
-  assert.ok(/function actDetalles\(a\)/.test(html) && /data-aemadd/.test(html) && /data-aemrm/.test(html) && /id="aePl"/.test(html) && /id="aeMt"/.test(html));
+  assert.ok(/function actPlaca\(a\)/.test(html) && /data-aemadd/.test(html) && /data-aemrm/.test(html) && /id="aePl"/.test(html) && /id="aeMt"/.test(html));
   const sa = html.slice(html.indexOf('function saveActEdit'), html.indexOf('// ===== Estimados'));
   assert.ok(/motores:ae\.motores/.test(sa) && /placa:\$\('aePl'\)/.test(sa));
   assert.ok(/motores:p\.motores\|\|\[\],ref:/.test(html));
 });
-test('client pure helpers: actDetalles hides empty values, numbers motors only when there are several', () => {
-  const m = /function actDetalles\(a\)\{[\s\S]*?\n\}/.exec(html)[0], ACT_TIPO_L = { velero: 'Velero', moto: 'Moto' };
-  const f = new Function('ACT_TIPO_L', m + '; return actDetalles;')(ACT_TIPO_L);
-  const one = f({ tipo: 'velero', vehiculo: false, matricula: 'M1', motores: [{ modelo: 'Suzuki', serie: 'S', tipo: '' }] }).filter(x => x[1]).map(x => x[0]);
-  assert.deepStrictEqual(one, ['Tipo', 'Matrícula', 'Motor', 'Serie del motor']);
-  const two = f({ tipo: 'velero', vehiculo: false, matricula: '', motores: [{ modelo: 'A' }, { modelo: 'B', serie: 'x' }] }).filter(x => x[1]).map(x => x[0]);
-  assert.deepStrictEqual(two, ['Tipo', 'Motor 1', 'Motor 2', 'Serie del motor 2']);
-  const v = f({ tipo: 'moto', vehiculo: true, placa: 'P', vin: 'V', motorNum: '' }).filter(x => x[1]).map(x => x[0]);
-  assert.deepStrictEqual(v, ['Tipo', 'Placa', 'VIN / chasis']);
+test('client pure helpers: actPlaca (round 134, was actDetalles) shows «falta» for empty values, numbers motors only when there are several', () => {
+  const m = /function actPlaca\(a\)\{[\s\S]*?\n\}/.exec(html)[0], f = new Function(m + '; return actPlaca;')();
+  const one = f({ matricula: 'M1', motores: [{ modelo: 'Suzuki', serie: 'S', tipo: '' }] }); assert.deepStrictEqual(one.filter(x => x[1]).map(x => x[0]), ['Matrícula', 'Serie del motor']); assert.ok(one.some(x => x[0] === 'Tipo de motor' && !x[1]));
+  assert.deepStrictEqual(f({ motores: [{ modelo: 'A' }, { modelo: 'B', serie: 'x' }] }).filter(x => x[1]).map(x => x[0]), ['Motor 2', 'Serie del motor 2']);
+  assert.deepStrictEqual(f({ vehiculo: true, placa: 'P', vin: 'V' }).filter(x => x[1]).map(x => x[0]), ['Placa', 'VIN / chasis']);
 });

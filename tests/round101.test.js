@@ -129,3 +129,5 @@ test('wiring: writers in ACT_WRITERS_ and the router, seed from rebuildPrep_, ge
   const v = /const APP_VER='(v\d+)'/.exec(html)[1]; assert.ok(sw.indexOf("'al-ops-" + v + "'") >= 0);
   assert.ok(/UI DESIGN RULES/.test(claude) && /Round 101/.test(claude));
 });
+
+module.exports = { env };

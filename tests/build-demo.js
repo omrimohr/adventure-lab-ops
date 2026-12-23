@@ -34,6 +34,7 @@ let stub = fs.readFileSync(path.join(__dirname, 'demo-stub.js'), 'utf8');
   stub = 'window.__DEMO_AVISOS=' + JSON.stringify(avisos.map(a => ({ nivel: 'warn', tipo: 'activos', rol: 'todos', texto: a.texto, aid: a.aid }))) + ';\n' + stub;
   const res = E.actResumen_(assets, docs, [], today, win[0], add(today, 7));
   const lista = assets.map(a => J(E.actPerfil_(a, docs[a.id] || [], [], today)));
+  lista.forEach(a => { if (a.nombre === 'La Flaca') a.inv = { n: 8, faltan: [{ nombre: 'Chalecos adulto', n: 1 }], fecha: '2026-12-21', por: 'Angelica' }; });
   const L = E.estLunes_(today), k = assets.map(a => E.actKpi_(a, docs[a.id] || [], [], L, add(L, 6), today)), fuera = k.reduce((t, x) => t + x.fuera, 0);
   stub = 'window.__DEMO_ACT=' + JSON.stringify({ ok: true, today: today, activos: lista, tipos: E.ACT_TIPOS, docNombres: ['Seguro de Responsabilidad Civil', 'Permiso náutico'], resumen: {} }) + ';window.__DEMO_ND=' + JSON.stringify({ nd: J(res.nd), hoy: res.hoy }) + ';window.__DEMO_FLOTA=' + JSON.stringify({ fuera: fuera, dias: k.reduce((t, x) => t + x.dias, 0), activos: assets.map((a, i) => ({ nombre: a.nombre, fuera: k[i].fuera })).filter(x => x.fuera) }) + ';\n' + stub;
   // round 85: Mantenimiento of the demo = the real mantResumen_ over the seed assets (demo availability ids 9000/9001 exist in the demo stub)

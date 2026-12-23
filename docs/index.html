@@ -44,6 +44,24 @@ img{max-width:100%}
 .incdot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:0 0 8px;margin-left:8px}
 .incsel{border:0;background:transparent;color:var(--acc);font:inherit;text-align:right;max-width:60%}
 .fhupd{background:none;border:0;padding:0;font:inherit;color:var(--acc);font-weight:500;cursor:pointer}.fhupd[disabled]{color:var(--ink3)}
+/* ronda 134: Activos en una pantalla · placa del barco · estadísticas · inventario */
+.actl .group{margin-bottom:14px}.actl .ghead{margin-bottom:5px;padding-top:0}.actl .cell.ar{align-items:flex-start;min-height:44px;padding-top:9px;padding-bottom:9px}.actl .cell.ar .dot{margin-top:8px}.actl .cell.ar .chev{margin-top:5px}
+.actl .t small{font-size:12px;color:var(--ink3);margin-left:7px}.actl .wl{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;margin-top:2px}.actl .wl svg{flex:none}.actl .hsub{margin-bottom:14px}.actl .cell.add{min-height:40px;padding-block:8px;color:var(--acc);font-size:14px}
+.plq{position:relative;margin:2px 0 0;border:1.5px solid var(--ink3);border-radius:12px;padding:4px 16px 14px;box-shadow:inset 0 0 0 3px var(--sand),inset 0 0 0 4px var(--rule);color:var(--ink2);font-size:14px;line-height:20px}
+.plq h1{color:var(--ink)}.plq>i{position:absolute;width:6px;height:6px;border-radius:50%;border:1px solid var(--ink3)}.plq>i.a{left:9px;top:9px}.plq>i.b{right:9px;top:9px}.plq>i.c{left:9px;bottom:9px}.plq>i.d{right:9px;bottom:9px}
+.plq .idl{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin:-8px 0 0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.plq .idl svg{color:var(--acc);flex:none;transition:transform .2s}
+.plq .rows,.stx .more{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease}.plq .rows>div,.stx .more>div{overflow:hidden;min-height:0}
+.plq .dl{display:flex;align-items:baseline;gap:6px;line-height:22px;font-variant-numeric:tabular-nums}.plq .dl:before{content:"";order:1;flex:1;min-width:12px;border-bottom:1px dotted var(--ink3)}.plq .dl b,.plq .dl u{order:2;text-align:right;overflow-wrap:anywhere}.plq .dl b{font-weight:600;color:var(--ink)}.plq .dl u{text-decoration:none;color:var(--orange)}
+.plq.cl{border-bottom:0;border-radius:12px 12px 0 0;padding-bottom:4px}.plq.cl .rows,.stx.cl .more{grid-template-rows:0fr}.plq.cl>i.c,.plq.cl>i.d{display:none}.plq:not(.cl) .idl svg,.stx:not(.cl) .ar svg{transform:rotate(180deg)}
+.plcov{position:relative;margin:14px calc(-1*var(--px)) 0;padding:0 var(--px);background:var(--sand)}.plq.cl+.plcov{margin-top:0;padding-top:10px;border-top:1px solid var(--rule);box-shadow:0 -7px 9px -7px rgba(60,45,20,.35)}.plcov .dbs{position:static}
+.stx{margin:0 calc(-1*var(--px)) 16px;background:var(--paper);border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);font-size:14px;line-height:20px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.stx .g{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;padding:10px 0}.stx .more .g{border-top:1px solid var(--sep2)}.stx .g>span{display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}.stx .g svg{color:var(--ink3)}.stx .g small{font-size:11px;line-height:13px;color:var(--ink3)}.stx .g .ok,.stx .g .ok svg{color:var(--green)}.stx .g .bad,.stx .g .bad svg{color:var(--red)}
+.stx .ar{display:grid;place-items:center;width:100%;height:32px;border:0;border-top:1px solid var(--sep2);background:none;color:var(--acc);cursor:pointer}.stx .ar svg{transition:transform .2s}
+.secs .si{flex:none;width:24px;display:grid;place-items:center;color:var(--ink3)}.secs .si.r{color:var(--red)}.secs .si.o{color:var(--orange)}.secs .si.g{color:var(--green)}
+.iph{flex:none;width:44px;height:44px;border-radius:8px;display:grid;place-items:center;border:1px dashed var(--rule);color:var(--ink3);object-fit:cover;overflow:hidden}img.iph{border:0}
+.irc{flex:none;width:44px;height:44px;margin:-6px -8px -6px -9px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}.irc i{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink3);display:grid;place-items:center;color:var(--paper)}.irc.on i{background:var(--green);border-color:var(--green)}.irc.w i{background:var(--orange);border-color:var(--orange)}
+.istp{display:flex;align-items:center;gap:2px;flex:none}.istp b{min-width:30px;text-align:center;font-weight:500;font-size:16px;font-variant-numeric:tabular-nums}.istp button{width:44px;height:40px;border:0;border-radius:10px;background:var(--acc-soft);color:var(--acc);font:inherit;font-size:20px;cursor:pointer}.istp button:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){.plq .rows,.stx .more,.plq .idl svg,.stx .ar svg{transition:none}}
 </style>
 <style>
 /* Design system "Arena · salvia" (round 8). Flat lists on paper (full-width rows, hairlines, no cards), sand page, one salvia accent, serif for titles and tour names.
@@ -855,7 +873,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v121';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v122';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1069,7 +1087,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(stackView&&stackView.name==='boat'){try{await bstFetch()}catch(e){}}if(stackView&&/^inv/.test(stackView.name)){try{await invFetch(stackView.arg)}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -1125,6 +1143,8 @@ const IC={
  fuel:'<path d="M5 20V5.5A1.5 1.5 0 016.5 4h6A1.5 1.5 0 0114 5.5V20"/><path d="M4 20h11"/><path d="M7.5 8h4"/><path d="M14 9h2.2A1.8 1.8 0 0118 10.8V16a1.5 1.5 0 003 0V9l-2.5-2.5"/>',
  gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5"/><path d="M12 6.5v1.5"/>', wrench:'<path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z"/>',
  sailboat:'<path d="M12 3.5v11"/><path d="M12 4.5c3 2 5 5.5 5.5 9.5H12"/><path d="M10.5 7.5C8.5 9 7 11.5 6.5 14h4"/><path d="M4 17.5h16l-2.5 3h-11z"/>',
+
+ trend:'<path d="M4 17l5.5-5.5 3.5 3.5L20 8"/><path d="M15 8h5v5"/>',
  boat:'<path d="M12 3v12"/><path d="M12 4.5l6 9.5h-6"/><path d="M12 8L7 14h5"/><path d="M4 17.5h16l-2.2 3.2H6.2z"/>',
  report:'<path d="M4 5.5A1.5 1.5 0 015.5 4h13A1.5 1.5 0 0120 5.5v9a1.5 1.5 0 01-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 014 14.5z"/><path d="M12 7.5v4M12 13.6v.1"/>',
  users:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.4 2.7-5 5.5-5s5 1.6 5.5 5"/><path d="M16.5 5.2a3 3 0 010 5.6M18 14.3c1.6.6 2.6 2 3 4.7"/>',
@@ -1277,11 +1297,11 @@ const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actuali
 // ===== Ronda 90 (PURE): pantallas con su propia llamada (no getData) abren al instante =====
 // Caché local (stale-while-revalidate) de la ÚLTIMA respuesta de cada lectura: por usuario (hash del PIN), por versión de la app, máx. 3 días, tope de tamaño por entrada y de entradas,
 // todo en try/catch y se borra al cerrar sesión (clave 'adv_ops_crc:' empieza con 'adv_ops_c'). NUNCA va aquí cfgAvGet (detrás del código de configuración: solo memoria).
-const RC_READS={cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
-const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=14;
+const RC_READS={activosStats:1,getInventario:1,cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
+const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=30;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
-const RC_ACT=['getMantenimiento','getActivos','reporteMensual','reporteSemanal'];
-const RC_WRITES={fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,
+const RC_ACT=['getMantenimiento','getActivos','activosStats','reporteMensual','reporteSemanal'];
+const RC_WRITES={fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1301,7 +1321,7 @@ const PF_FRESH_MS=600000;
 const pfConnOk=c=>!(c&&(c.saveData===true||/(^|-)2g$/.test(String(c.effectiveType||''))));
 function pfPlan(o,nowMs,peek){
   const l=[];
-  if(o.activos){l.push({fn:'getActivos',args:[]});l.push({fn:'getMantenimiento',args:[]})}
+  if(o.activos){l.push({fn:'getActivos',args:[]});l.push({fn:'getMantenimiento',args:[]});l.push({fn:'activosStats',args:[''],alt:'mes'})}
   l.push({fn:'reporteSemanal',args:[''],alt:'lunes'});l.push({fn:'reporteMensual',args:[''],alt:'mes'});
   if(o.stock&&o.sr)l.push({fn:'stockReport',args:[o.sr[0],o.sr[1]]});
   if(o.admin)l.push({fn:'estimadosReport',args:[]});
@@ -1368,10 +1388,40 @@ function actNdInfo(d,nd){
   });
   return out;
 }
-const ACT_TIPO_L={velero:'Velero',catamaran:'Catamarán',ponton:'Pontón',hobie:'Hobie',moto:'Moto',auto:'Auto',otro:'Otro'};
+const ACT_TIPO_L={velero:'Velero',catamaran:'Catamarán',ponton:'Pontón',hobie:'Hobie',moto:'Moto',auto:'Auto',otro:'Embarcación',kayak:'Kayak',paddle:'Paddle',equipo:'Equipo'};
 const actDia=(d,y)=>{const x=pd(d);return x.getDate()+' '+MON[x.getMonth()]+(y||x.getFullYear()!==pd(TODAY).getFullYear()?' '+x.getFullYear():'')};
 const actDot=a=>a.status.nivel==='rojo'?'low':a.status.nivel==='naranja'?'mid':'';
-const actGrupos=l=>{const v=l||[];return {emb:v.filter(a=>!a.vehiculo),veh:v.filter(a=>a.vehiculo)}};
+// Ronda 134: una sola lista, por grupo. tipos = los que ofrece «Agregar» cuando el grupo está vacío
+const ACT_GR=[['Pontones y motor',['ponton','catamaran','otro']],['Vela',['velero','hobie']],['Kayaks y paddle',['kayak','paddle'],'Agregar kayaks o tablas'],['Vehículos',['moto','auto']],['Otros activos',['equipo'],'Agregar chalecos, cámaras…']];
+const actGrupos=l=>ACT_GR.map(g=>({t:g[0],add:g[2]||'',tipo:g[1][0],l:(l||[]).filter(a=>g[1].indexOf(a.tipo)>=0)}));
+const invTxt=v=>{const f=v&&v.faltan||[],n=f.reduce((t,x)=>t+x.n,0);return !n?'':f.length===1?(n===1?'Falta 1 · ':'Faltan '+n+' · ')+f[0].nombre:'Faltan '+n+' cosas del inventario'};
+// Avisos de un activo: a = getActivos (documentos, inventario), m = getMantenimiento (preventivo, correctivo). [{k:'doc|prev|corr|inv', n:'r'|'o', t}], lo rojo primero
+function actWarn(a,m){
+  const w=[],docs=a&&a.docs||[],e=x=>docs.filter(d=>d.estado===x&&!d.noVence),v=e('vencido'),p=e('por vencer').sort((x,y)=>(x.dias||0)-(y.dias||0)),s=e('sin fecha');
+  if(v.length)w.push({k:'doc',n:'r',t:v.length===1?(v[0].corto||v[0].documento)+' vencido':v.length+' documentos vencidos'});
+  if(p.length)w.push({k:'doc',n:'o',t:(p[0].corto||p[0].documento)+(p[0].dias===0?' vence hoy':' vence '+actDia(p[0].vence).replace(/ \d{4}$/,''))+(p.length>1?' · +'+(p.length-1):'')});
+  if(s.length)w.push({k:'doc',n:'o',t:s.length+(s.length===1?' documento sin fecha':' documentos sin fecha')});
+  const pr=m&&m.prev||[],pv=pr.filter(x=>x.estado==='vencido'),pt=pr.filter(x=>x.estado==='toca');
+  if(pv.length)w.push({k:'prev',n:'r',t:pv.length===1?pv[0].nombre+': vencido':pv.length+' mantenimientos vencidos'});
+  if(pt.length)w.push({k:'prev',n:'o',t:pt.length===1?pt[0].nombre+': toca':'Tocan '+pt.length+' mantenimientos'});
+  const co=(m&&m.correctivos||[]).filter(c=>c.estado==='abierto'),f=co.filter(c=>c.fuera),fc=(m&&m.correctivos||[]).filter(c=>c.faltaCosto);
+  if(f.length)w.push({k:'corr',n:'r',t:'Fuera de servicio: '+f[0].texto});
+  else if(co.length)w.push({k:'corr',n:'o',t:co.length===1?'Por arreglar: '+co[0].texto:co.length+' cosas por arreglar'});
+  if(fc.length)w.push({k:'corr',n:'o',t:'Correctivo · falta costo'});
+  const i=invTxt(a&&a.inv);if(i)w.push({k:'inv',n:'o',t:i});
+  return w.sort((x,y)=>(y.n==='r')-(x.n==='r'));
+}
+const ACT_WIC={doc:'shield',prev:'wrench',corr:'alert',inv:'bitacora'};
+const actSub=a=>a.equipo?(a.cantidad?num(a.cantidad)+(a.cantidad===1?' pieza':' piezas'):''):(ACT_TIPO_L[a.tipo]||'');
+// Placa: arriba lo principal (no se repite), abajo el resto. [[descripción, valor]] — '' = «falta»
+const actTop=a=>(a.equipo?[actSub(a),a.marca,a.marina]:a.vehiculo?[ACT_TIPO_L[a.tipo],a.marca,a.marina]:[ACT_TIPO_L[a.tipo],a.motores&&a.motores[0]&&a.motores[0].modelo,a.marina]).filter(Boolean).join(' · ');
+function actPlaca(a){
+  if(a.equipo)return [['Dueño',a.dueno],['Notas',a.notas]].filter(x=>x[1]);
+  if(a.vehiculo)return [['Placa',a.placa],['Dueño',a.dueno],['Año',a.anio],['VIN / chasis',a.vin],['Número de motor',a.motorNum]].concat(a.marca?[]:[['Marca','']],a.notas?[['Notas',a.notas]]:[]);
+  const ms=(a.motores||[]).length?a.motores:[{}],o=[['Matrícula',a.matricula],['Dueño',a.dueno]];
+  ms.forEach((m,i)=>{const n=ms.length>1?' '+(i+1):'';if(i>0||!m.modelo)o.push(['Motor'+n,m.modelo]);o.push(['Tipo de motor'+n,m.tipo],['Serie del motor'+n,m.serie],['Año del motor'+n,m.anio])});
+  return o.concat([['Marca del barco',a.marca],['Año del barco',a.anio],['Número de casco',a.casco]],a.notas?[['Notas',a.notas]]:[]);
+}
 // Estado de un documento en palabras (ronda 76): [texto, clase] — verde «Vence 20 ago 2027», naranja «Vence en 12 días · 23 dic», rojo «Vencido desde 6 oct», neutro «No vence», naranja «Sin fecha»
 const actDocLine=d=>{
   if(d.noVence||d.estado==='no vence')return ['No vence',''];
@@ -1521,7 +1571,7 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
@@ -1573,12 +1623,26 @@ function optApply(S,q,ctx){
     // ronda 75: se refleja al instante en la pantalla Activos (S.act.data); el servidor manda cuando termina la cola
     const D=S.act&&S.act.data;if(!D)return;const mk={pend:mark,pf:!!q.fail};
     if(q.fn==='saveActivo'){
-      const p=a[0]||{},v=['moto','auto'].indexOf(p.tipo)>=0;
-      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:p.activo!==false,vehiculo:v},mk)}
-      else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:true,vehiculo:v,status:{nivel:'verde',disp:true,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,vencido:0},docs:[]},mk));
+      const p=a[0]||{},v=['moto','auto'].indexOf(p.tipo)>=0,eq=['kayak','paddle','equipo'].indexOf(p.tipo)>=0;
+      if(p.id){const x=D.activos.find(z=>z.id===p.id);if(x)Object.assign(x,{nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:p.activo!==false,vehiculo:v,equipo:eq,marca:p.marca||'',anio:p.anio||'',casco:p.casco||'',cantidad:Number(p.cantidad)||null},mk)}
+      else if(!D.activos.some(z=>z.cid===q.id))D.activos.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,tipo:p.tipo,dueno:p.dueno||'',marina:p.marina||'',barco:p.barco||'',notas:p.notas||'',placa:p.placa||'',vin:p.vin||'',motorNum:p.motorNum||'',matricula:p.matricula||'',motores:p.motores||[],ref:(v?p.placa:p.matricula)||'',activo:true,vehiculo:v,equipo:eq,marca:p.marca||'',anio:p.anio||'',casco:p.casco||'',cantidad:Number(p.cantidad)||null,inv:null,status:{nivel:'verde',disp:true,texto:'Sin documentos',razones:[]},kpi:{dias:0,fuera:0,pct:null,vencido:0},docs:[]},mk));
     }else{
       D.activos.forEach(x=>(x.docs||[]).forEach(dc=>(dc.versiones||[]).forEach(vv=>{if(vv.id===String(a[0])){vv.anulado=true;vv.motivo=String(a[1]||'');Object.assign(x,mk)}})));
     }
+  }else if(/^(saveInventario|quitarInventario|revisarInventario)$/.test(q.fn)){
+    // ronda 134: inventario del barco al instante (lista del barco + aviso en Activos)
+    const p=a[0]||{},I=S.inv||{},mk={pend:mark,pf:!!q.fail};
+    Object.keys(I).forEach(aid=>{const D=I[aid].data;if(!D)return;
+      if(q.fn==='quitarInventario')D.items=D.items.filter(x=>x.id!==String(a[0]));
+      else if(p.activoId!==aid)return;
+      else if(q.fn==='saveInventario'){
+        const x=p.id?D.items.find(z=>z.id===p.id):D.items.find(z=>z.cid===q.id);
+        if(x){const c=Number(p.cantidad)||1;if(p.completo||c!==x.cant){x.hay=c}Object.assign(x,{nombre:p.nombre,grupo:p.grupo,cant:c,falta:Math.max(0,c-x.hay)},p.mini?{mini:p.mini}:{},mk)}
+        else if(!p.id)D.items.push(Object.assign({id:'q:'+q.id,cid:q.id,nombre:p.nombre,grupo:p.grupo,cant:Number(p.cantidad)||1,hay:Number(p.cantidad)||1,falta:0,foto:'',mini:p.mini||''},mk));
+      }else{(p.items||[]).forEach(y=>{const x=D.items.find(z=>z.id===y.id);if(x){x.hay=Math.min(x.cant,Number(y.hay));x.falta=Math.max(0,x.cant-x.hay)}});D.fecha=ctx.today;D.por=ctx.user}
+      const ac=S.act&&S.act.data&&S.act.data.activos.find(z=>z.id===aid);
+      if(ac)ac.inv={n:D.items.length,faltan:D.items.filter(x=>x.falta).map(x=>({nombre:x.nombre,n:x.falta})),fecha:D.fecha,por:D.por};
+    });
   }else if(q.fn==='addCorrectivo'||q.fn==='cerrarCorrectivo'||q.fn==='anularCorrectivo'||q.fn==='costoCorrectivo'){
     // ronda 85: se refleja al instante en Mantenimiento (S.mnt.data); el servidor manda cuando termina la cola
     const D=S.mnt&&S.mnt.data;if(!D)return;const all=D.boats.concat(D.otros),mk={pend:mark,pf:!!q.fail},mes=String(D.today||ctx.today).slice(0,7),anio=String(D.today||ctx.today).slice(0,4);
@@ -2861,92 +2925,89 @@ estimados(){
   h+=`<div class="stack"><button class="btn plain" data-estcerrar="${w.lunes}">${w.cerrada?'Volver a cerrar semana':'Cerrar semana'}</button><button class="btn plain" data-view="gasolina">Ver Gasolina</button></div>`;
   return h;
 },
-mant(){
-  const g=S.mnt||{};let h=topBar('Mantenimiento',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'corrnew',l:'Mantenimiento correctivo',s:'+'}]:[]});
-  if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-mntgo>Reintentar</button></div>`;
-  if(!g.data)return h+'<div class="empty">Cargando…</div>';
-  const d=g.data,all=d.boats.concat(d.otros),mes=all.reduce((t,a)=>t+(a.mes||0),0),fuera=all.filter(a=>a.fuera).map(a=>a.nombre),fc=all.reduce((t,a)=>t+(a.faltaCosto||0),0);
-  const sm=[mes>0?'Este mes '+fmt0(mes):'',fuera.length?'Fuera de servicio: '+fuera.map(esc).join(', '):''].filter(Boolean);
-  if(sm.length)h+=`<p class="lede">${sm.map((x,i)=>i===1?`<span class="redc">${x}</span>`:x).join(' · ')}</p>`;
-  if(fc)h+=`<p class="lede warnc" style="margin-top:-12px">${fc} ${fc===1?'mantenimiento correctivo con costo pendiente':'mantenimientos correctivos con costo pendiente'}</p>`;
-  h+=`<div class="group"><div class="list">${d.boats.length?d.boats.map(a=>mntBoatRow(a)).join(''):'<div class="empty">No hay embarcaciones activas.</div>'}</div></div>`;
-  if(d.otros.length)h+=`<div class="group"><div class="list"><button class="cell" data-view="mantotros"><span class="main t">Tablas, kayaks y vehículos</span>${chev}</button></div></div>`;
-  return h;
-},
-mantotros(){
-  const g=S.mnt||{},bk={back:'Mantenimiento',backTo:'mas',backView:'mant'};let h=topBar('Tablas, kayaks y vehículos',bk);
-  if(!g.data)return h+'<div class="empty">Cargando…</div>';
-  return h+`<div class="group"><div class="ghead">Este mes</div><div class="list">${g.data.otros.map(a=>mntRow(a)).join('')}</div></div>`;
-},
-// Un barco = UNA página (ronda 88): se llega igual desde Activos y desde Mantenimiento
-boat(id){
-  const fr=S.boatFrom||'act',bk=fr==='mant'?{back:'Mantenimiento',backTo:'mas',backView:'mant'}:fr==='mantotros'?{back:'Mantenimiento',backTo:'mas',backView:'mantotros'}:{back:'Activos',backTo:'mas',backView:'activos'};
-  const A=boatAct(id),M=mntFind(id),ld=(S.act&&S.act.err)||(S.mnt&&S.mnt.err);
-  if(ld&&!A&&!M)return topBar('Activo',bk)+`<div class="warn">${esc(ld)} <button class="link" data-boatgo>Reintentar</button></div>`;
-  if(!A&&!M)return topBar('Activo',bk)+((S.act&&S.act.data)&&(S.mnt&&S.mnt.data)?'<div class="empty">No encontré este activo.</div>':'<div class="empty">Cargando…</div>');
-  const a=A||{nombre:M.nombre,tipo:M.tipo,docs:[],status:{texto:'',nivel:'verde'}},can2=can('activos'),isB=!!(M&&M.barco)||!!(A&&!A.vehiculo&&ACT_BOATS.indexOf(A.tipo)>=0);
-  let h=topBar(a.nombre,Object.assign({sub:ACT_TIPO_L[a.tipo]||'',acts:can2&&A?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk));
-  const st=a.status||{},tile=(k,v,c)=>`<div class="c"><div class="k">${k}</div><div class="bigk bk3${c||''}">${v}</div></div>`;
-  h+=`<div class="sumrow bt${isB?' b3':''}">${tile('Gastado este mes',M?fmt0(M.mes):'—')}${tile('Últimos 12 meses',M?fmt0(M.m12):'—')}${isB?tile('Ingreso neto 12 meses',M&&M.ingreso12!==null&&M.ingreso12!==undefined?fmt0(M.ingreso12):'—'):''}</div>`;
-  if(st.texto)h+=`<p class="lede ${st.nivel==='rojo'?'redc':st.nivel==='naranja'?'warnc':''}" style="margin-top:-12px">${esc(st.texto)}</p>`;
-  const nd=(a.docs||[]).length,mv=M?(M.fuera?'<span class="redc">Fuera de servicio</span>':M.faltaCosto?`<span class="warnc">falta costo</span>`:(M.horas!==null&&M.horas!==undefined?hmN(M.horas)+' h':'')):'';
-  const dd=st.nivel==='rojo'?'<span class="redc">vencido</span>':st.nivel==='naranja'?'<span class="warnc">por vencer</span>':(nd?nd+(nd===1?' documento':' documentos'):'');
-  h+=`<div class="group"><div class="list">
-    ${M?`<button type="button" class="cell" data-mntboatsub="${esc(a.id)}"><span class="main t">Mantenimiento</span><span class="v">${mv}</span>${chev}</button>`:''}
-    <button type="button" class="cell" data-boatdocs="${esc(a.id)}"><span class="main t">Documentos y permisos</span><span class="v">${dd}</span>${chev}</button>
-    <button type="button" class="cell" data-boatdet="${esc(a.id)}"><span class="main t">Detalles</span><span class="v">${esc(a.ref||'')}</span>${chev}</button></div></div>`;
-  if(S.cfgAv&&S.role==='admin'&&A)h+=`<div class="delact"><button type="button" class="link" data-actdel="${esc(a.id)}">Eliminar activo</button></div>`; // ronda 84: solo Omri
-  return h;
-},
 boatdocs(id){
   const g=S.act||{},a=boatAct(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
-  if(!a)return topBar('Documentos y permisos',bk)+'<div class="empty">Cargando…</div>';
-  let h=topBar('Documentos y permisos',Object.assign({sub:a.nombre},bk));
+  if(!a)return topBar('Licencias y permisos',bk)+'<div class="empty">Cargando…</div>';
+  let h=topBar('Licencias y permisos',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'actdocnew',pre:a.id,l:'Agregar documento',s:'+'}]:[]},bk));
   h+=`<div class="group"><div class="list dlist">${a.docs.map((dc,i)=>{
     const ln=actDocLine(dc);
     return `<div class="cell tap" role="button" tabindex="0" data-actdoc="${esc(a.id)}|${i}" aria-label="Abrir ${esc(dc.documento)}"><span class="main"><span class="t">${esc(dc.documento)}</span><div class="s ${ln[1]==='bad'?'redc':ln[1]==='warn'?'warnc':ln[1]==='ok'?'okc':''}">${esc(ln[0])}</div>${dc.archivo?'':'<div class="s warnc">Falta subir archivo</div>'}</span>${dc.archivo?`<button type="button" class="link alink" data-actver="${esc(dc.id)}" aria-label="Ver ${esc(dc.documento)}">Ver</button>`:''}${chev}</div>`}).join('')||'<div class="empty">Sin documentos todavía.</div>'}</div></div>`;
-  if(can('activos'))h+=`<div class="stack"><button class="btn plain" data-actdocnew="${esc(a.id)}">+ Documento</button></div>`;
-  return h;
-},
-boatdet(id){
-  const a=boatAct(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
-  if(!a)return topBar('Detalles',bk)+'<div class="empty">Cargando…</div>';
-  const det=actDetalles(a).filter(x=>x[1]);
-  let h=topBar('Detalles',Object.assign({sub:a.nombre},bk));
-  h+=`<div class="group"><div class="list dlist">${det.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x[0])}</span></span><span class="v">${esc(x[1])}</span></div>`).join('')}</div></div>`;
-  if(a.notas)h+=`<div class="group"><div class="ghead">Notas</div><div class="list"><div class="cell"><span class="main t" style="white-space:normal">${esc(a.notas)}</span></div></div></div>`;
   return h;
 },
 // Mantenimiento de un barco (sub-página de la página del barco)
 mantboat(id){
-  const g=S.mnt||{},a=mntFind(id),bk=S.mbFrom==='boat'?{back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id}:{back:'Mantenimiento',backTo:'mas',backView:'mant'};
+  const g=S.mnt||{},a=mntFind(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
   if(!g.data)return topBar('Mantenimiento',bk)+'<div class="empty">Cargando…</div>';
   if(!a)return topBar('Mantenimiento',bk)+'<div class="empty">No encontré este activo.</div>';
-  let h=topBar(a.nombre,Object.assign({sub:'Mantenimiento preventivo',acts:can('activos')?[{k:'prevnew',pre:a.id,l:'Agregar mantenimiento preventivo',s:'+'}]:[]},bk));
+  let h=topBar('Preventivo',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'prevnew',pre:a.id,l:'Agregar mantenimiento preventivo',s:'+'}]:[]},bk));
   if(a.fuera)h+='<p class="lede redc">Fuera de servicio</p>';
   h+=prevGroup(a);
-  const corr=`<button class="cell" data-mntcorr="${esc(a.id)}"><span class="main t">Mantenimiento correctivo</span><span class="v">${a.faltaCosto?`<span class="warnc">falta costo</span>`:a.corrAnio>0?fmt0(a.corrAnio)+' en '+esc(g.data.anio):(a.correctivos.length?a.correctivos.length+(a.correctivos.length===1?' registro':' registros'):'<span class="mut">ninguno</span>')}</span>${chev}</button>`;
   const op=!!g.open,lec=a.barco?`<button class="cell${op?' open':''}" data-mntlec aria-expanded="${op}"><span class="main t">Horas de motor</span><span class="v">${a.horas===null||a.horas===undefined?'sin horómetro':hmN(a.horas)+' h'}</span>${chev}</button>${op?(a.lecturas.length?a.lecturas.map(x=>mntLec(a,x)).join(''):'<div class="cell"><span class="main s">Todavía no hay lecturas.</span></div>'):''}`:'';
-  h+=`<div class="group"><div class="list">${corr}${lec}${S.mbFrom==='boat'?'':`<button class="cell" data-mntpag="${esc(a.id)}"><span class="main t">Costos y documentos</span>${chev}</button>`}</div></div>`;
+  if(lec)h+=`<div class="group"><div class="list">${lec}</div></div>`;
   return h;
 },
 mantcorr(id){
-  const a=mntFind(id),bk={back:'Mantenimiento',backTo:'mas',backView:'mantboat',backArg:id};
+  const a=mntFind(id),bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id};
   if(!a)return topBar('Mantenimiento correctivo',bk)+'<div class="empty">Cargando…</div>';
-  let h=topBar('Mantenimiento correctivo',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Mantenimiento correctivo',s:'+'}]:[]},bk));
+  let h=topBar('Correctivo',Object.assign({sub:a.nombre,acts:can('activos')?[{k:'corrnew',pre:a.id,l:'Mantenimiento correctivo',s:'+'}]:[]},bk));
   if(!a.correctivos.length)return h+'<div class="empty">Sin mantenimientos correctivos. Toca + para agregar uno.</div>';
-  return h+`<div class="group"><div class="list">${a.correctivos.map(c=>`<button class="cell" data-corr="${esc(a.id)}|${esc(c.id)}"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span><div class="s">${esc(actDia(c.desde))}${c.estado==='abierto'?(c.fuera?' · <span class="redc">fuera de servicio</span>':' · abierto'):' · arreglado'+(c.hasta?' '+esc(actDia(c.hasta)):'')}${c.pend?` · <span class="sv${c.pf?' bad':''}">${c.pend}</span>`:''}</div></span><span class="v">${c.costo>0?fmt0(c.costo):c.faltaCosto?'<span class="warnc">falta costo</span>':''}</span>${chev}</button>`).join('')}</div></div>`;
+  const tc=a.correctivos.reduce((t,c)=>t+(c.costo>0?c.costo:0),0);
+  return h+`<div class="group"><div class="ghead">${a.correctivos.length+(a.correctivos.length===1?' trabajo':' trabajos')}${tc>0?' · '+fmt0(tc):''}</div><div class="list">${a.correctivos.map(c=>`<button class="cell" data-corr="${esc(a.id)}|${esc(c.id)}"><span class="main"><span class="t" style="white-space:normal">${esc(c.texto)}</span><div class="s">${esc(actDia(c.desde))}${c.estado==='abierto'?(c.fuera?' · <span class="redc">fuera de servicio</span>':' · abierto'):' · arreglado'+(c.hasta?' '+esc(actDia(c.hasta)):'')}${c.pend?` · <span class="sv${c.pf?' bad':''}">${c.pend}</span>`:''}</div></span><span class="v">${c.costo>0?fmt0(c.costo):c.faltaCosto?'<span class="warnc">falta costo</span>':''}</span>${chev}</button>`).join('')}</div></div>`;
 },
 activos(){
+  // Ronda 134: UNA pantalla (Activos + Mantenimiento): por grupo, punto junto al nombre y cada aviso con su icono
   const g=S.act||{};let h=topBar('Activos',{back:'Más',backTo:'mas',acts:can('activos')?[{k:'actnew',l:'Agregar activo',s:'+'}]:[]});
   if(g.err)return h+`<div class="warn">${esc(g.err)} <button class="link" data-actgo>Reintentar</button></div>`;
   if(!g.data)return h+'<div class="empty">Cargando…</div>';
-  const d=g.data,gr=actGrupos(d.activos),vivos=gr.emb.concat(gr.veh),nd=vivos.filter(a=>!a.status.disp).length;
-  const row=a=>`<button class="cell" data-actopen="${esc(a.id)}"><i class="dot ${actDot(a)}"></i><span class="main"><span class="t">${esc(a.nombre)}</span><div class="s">${ACT_TIPO_L[a.tipo]||esc(a.tipo)}${a.ref?` · ${esc(a.ref)}`:''}${a.pend?` · <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</div>${a.status.texto?`<div class="s ${a.status.nivel==='rojo'?'redc':a.status.nivel==='naranja'?'warnc':''}">${esc(a.status.texto)}</div>`:''}</span>${chev}</button>`;
-  const grp=(t,l)=>l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(row).join('')}</div></div>`:'';
-  h+=`<p class="lede">${vivos.length?(nd?`<span class="redc">${nd} con documento vencido</span>`:''):'Aún no hay activos.'}</p>`;
-  h+=grp('Embarcaciones',gr.emb)+grp('Vehículos',gr.veh);
+  const L=g.data.activos.map(a=>({a,w:actWarn(a,mntFind(a.id))})),W={};L.forEach(x=>W[x.a.id]=x.w);
+  const nr=L.filter(x=>x.w.some(z=>z.n==='r')).length,no=L.filter(x=>x.w.length&&!x.w.some(z=>z.n==='r')).length;
+  h+=`<div class="hsub"><p class="lede">${!L.length?'Aún no hay activos.':!nr&&!no?'<span class="okc">Todo en orden</span>':[nr?`<span class="redc">${nr} con algo vencido o fuera de servicio</span>`:'',no?`<span class="warnc">${no} por atender</span>`:''].filter(Boolean).join(' · ')}</p></div>`;
+  const row=a=>{const w=W[a.id],sb=actSub(a);return `<button class="cell ar" data-actopen="${esc(a.id)}"><i class="dot ${w.some(x=>x.n==='r')?'low':w.length?'mid':''}"></i><span class="main"><span class="t">${esc(a.nombre)}${sb?`<small>${esc(sb)}</small>`:''}${a.pend?` <span class="sv${a.pf?' bad':''}">${a.pend}</span>`:''}</span>${w.map(x=>`<div class="wl ${x.n==='r'?'redc':'warnc'}">${svgI(ACT_WIC[x.k],15)}<span>${esc(x.t)}</span></div>`).join('')}</span>${chev}</button>`};
+  h+=actGrupos(g.data.activos).map(q=>q.l.length||(q.add&&can('activos'))?`<div class="group"><div class="ghead">${q.t}</div><div class="list">${q.l.map(row).join('')||`<button type="button" class="cell add" data-actaddt="${q.tipo}">${svgI('plus',16)}${q.add}</button>`}</div></div>`:'').join('');
+  return `<div class="actl">${h}</div>`;
+},
+// La página de un activo (ronda 134): placa medio tapada → fechas → estadísticas → las 4 secciones
+boat(id){
+  const bk={back:'Activos',backTo:'mas',backView:'activos'},A=boatAct(id),M=mntFind(id),ld=(S.act&&S.act.err)||(S.mnt&&S.mnt.err);
+  if(!A)return topBar('Activo',bk)+(ld?`<div class="warn">${esc(ld)} <button class="link" data-boatgo>Reintentar</button></div>`:S.act&&S.act.data?'<div class="empty">No encontré este activo.</div>':'<div class="empty">Cargando…</div>');
+  const a=A,isB=!!(M&&M.barco)||(!a.vehiculo&&!a.equipo&&ACT_BOATS.indexOf(a.tipo)>=0),op=S.plOpen===id,rows=actPlaca(a),B=S.bst||{};
+  const head=topBar(a.nombre,Object.assign({acts:can('activos')?[{k:'actedit',pre:a.id,l:'Editar activo',s:'⋯'}]:[]},bk)),k=head.indexOf('<div class="hrow');
+  let h=head.slice(0,k)+`<div class="plq${op?'':' cl'}"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i>${head.slice(k)}<button type="button" class="idl" data-plq="${esc(id)}" aria-expanded="${op}"><span>${esc(actTop(a)||'Datos')}</span>${svgI('down',18)}</button><div class="rows"><div>${rows.map(x=>`<div class="dl">${esc(x[0])}${x[1]?`<b>${esc(x[1])}</b>`:'<u>falta</u>'}</div>`).join('')}</div></div></div><div class="plcov">`;
+  const mes=S.bm||dbYm(TODAY),st=B.data&&B.data.mes===mes?B.data.stats[id]:null;
+  h+=dbBar('bst',{unit:'month',value:mes,min:RM_MIN,max:dbYm(TODAY),hint:'Hay datos desde '+dbMonthName(RM_MIN).toLowerCase()+'.',onPick:v=>bstFetch(v)});
+  const v=(x,f)=>st?(x===null||x===undefined?'—':f(x)):'…',c=(ic,t,l,cl)=>`<span class="${cl||''}">${svgI(ic,16)}<span>${t}</span><small>${l}</small></span>`,h1=n=>num(n)+' h',o=st||{};
+  if(isB)h+=`<div class="stx${S.stOpen?'':' cl'}"><div class="g">${c('costos',v(o.ingreso,fmt0),'ingreso')+c('trend',v(o.efic,n=>(Math.round(n*10)/10).toFixed(1)+'×'),'eficiencia',o.efic==null?'':o.efic>=1?'ok':'bad')+c('sailboat',v(o.tours,num),'tours')+c('users',v(o.pax,num),'pax')}</div>
+    <div class="more"><div><div class="g">${c('costos',v(o.gastos,fmt0),'gastos')+c('clock',v(o.horas,h1),'de tours')+c('gauge',v(o.motor,h1),'de motor')+c('users',v(o.paxProm,num),'pax prom.')}</div><div class="g">${c('fuel',v(o.gasMxn,fmt0),'gasolina est.')+c('fuel',v(o.gasL,n=>num(Math.round(n))+' L'),'litros est.')+c('fuel',v(o.gasLh,n=>num(n)+' L/h'),'prom.')+c('wrench',v(o.mant,fmt0),'mant.')}</div></div></div>
+    <button type="button" class="ar" data-stx aria-expanded="${!!S.stOpen}" aria-label="Más estadísticas">${svgI('down',18)}</button></div>`;
+  else h+=`<div class="stx"><div class="g" style="grid-template-columns:1fr 1fr">${c('wrench',v(o.mant,fmt0),'mantenimiento del mes')+c('costos',M?fmt0(M.anio):'…','en '+TODAY.slice(0,4))}</div></div>`;
+  if(B.err)h+=`<div class="warn">${esc(B.err)} <button class="link" data-bstgo>Reintentar</button></div>`;
+  const W=actWarn(a,M),sec=(k,ic,t,attr,ok,none)=>{const w=W.filter(x=>x.k===k),n=w.some(x=>x.n==='r')?'r':w.length?'o':none?'':'g';return `<button type="button" class="cell" ${attr}="${esc(id)}"><span class="si ${n}">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${w.length?w.map(x=>`<div class="s ${x.n==='r'?'redc':'warnc'}">${esc(x.t)}</div>`).join(''):`<div class="s">${esc(ok)}</div>`}</span>${chev}</button>`};
+  const nd=(a.docs||[]).length,pr=M&&M.prev||[],sd=pr.filter(x=>x.estado==='sindato').length,cr=M&&M.correctivos||[],iv=a.inv;
+  h+=`<div class="group secs"><div class="list">`
+    +(a.equipo?'':sec('doc','shield','Licencias y permisos','data-boatdocs',nd?nd+(nd===1?' documento':' documentos')+' al día':'Sin documentos',!nd))
+    +(M?sec('prev','wrench','Mantenimiento preventivo','data-mntboatsub',!pr.length?'Sin trabajos':sd===pr.length?'Falta la última fecha':sd?'Al día · '+sd+' sin fecha':'Al día',!pr.length||sd===pr.length):'')
+    +(M?sec('corr','costos','Mantenimiento correctivo','data-mntcorr',cr.length?(M.corrAnio>0?fmt0(M.corrAnio)+' este año · ':'')+'nada pendiente':'Ninguno',!cr.length):'')
+    +(isB?sec('inv','bitacora','Inventario del barco','data-boatinv',iv&&iv.n?'Completo'+(iv.fecha?' · revisado '+actDia(iv.fecha):' · sin revisar'):'Sin lista todavía',!(iv&&iv.n)):'')+`</div></div>`;
+  if(S.cfgAv&&S.role==='admin')h+=`<div class="delact"><button type="button" class="link" data-actdel="${esc(a.id)}">Eliminar activo</button></div>`; // ronda 84: solo Omri
+  return h+'</div>';
+},
+inv(id){
+  const a=boatAct(id),g=(S.inv||{})[id]||{},bk={back:a?a.nombre:'Activo',backTo:'mas',backView:'boat',backArg:id},D=g.data;
+  let h=topBar('Inventario del barco',Object.assign({sub:[a?a.nombre:'',D&&D.fecha?'última revisión '+actDia(D.fecha)+(D.por?', '+D.por:''):''].filter(Boolean).join(' · '),acts:can('activos')&&D?[{k:'invnew',pre:id,l:'Agregar al inventario',s:'+'}]:[]},bk));
+  if(g.err&&!D)return h+`<div class="warn">${esc(g.err)} <button class="link" data-invgo="${esc(id)}">Reintentar</button></div>`;
+  if(!D)return h+'<div class="empty">Cargando…</div>';
+  if(!D.items.length)return h+`<div class="empty">Aquí va la lista de lo que siempre debe estar en ${esc(a?a.nombre:'el barco')}. Toca + para agregar lo primero.</div>`;
+  h+=INV_G.map(t=>{const l=D.items.filter(x=>x.grupo===t);return l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(x=>`<button type="button" class="cell" data-invit="${esc(id)}|${esc(x.id)}">${x.mini?`<img class="iph" src="${esc(x.mini)}" alt="">`:`<span class="iph">${svgI('camera',20)}</span>`}<span class="main"><span class="t">${esc(x.nombre)}</span>${x.falta?`<div class="s warnc">${x.falta===1?'Falta 1':'Faltan '+num(x.falta)}</div>`:''}${x.pend?`<div class="s"><span class="sv${x.pf?' bad':''}">${x.pend}</span></div>`:''}</span><span class="v" style="font-size:16px">${num(x.hay)}</span>${chev}</button>`).join('')}</div></div>`:''}).join('');
+  if(can('activos'))h+=`<div class="stack"><button class="btn" data-invrev="${esc(id)}">Revisar inventario</button></div>`;
   return h;
+},
+invrev(id){
+  const a=boatAct(id),D=((S.inv||{})[id]||{}).data,bk={back:'Inventario',backTo:'mas',backView:'inv',backArg:id},R=S.rv&&S.rv.id===id?S.rv.m:{};
+  let h=topBar('Revisar inventario',Object.assign({sub:(a?a.nombre+' · ':'')+'toca lo que está; si falta algo, baja la cantidad'},bk));
+  if(!D)return h+'<div class="empty">Cargando…</div>';
+  h+=INV_G.map(t=>{const l=D.items.filter(x=>x.grupo===t);return l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(x=>{const n=R[x.id],on=n!==undefined,q=on?n:x.cant,f=on&&q<x.cant;return `<div class="cell"><button type="button" class="irc${on?f?' w':' on':''}" data-invck="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(x.nombre)}: está"><i>${on?svgI('check',16):''}</i></button><span class="main"><span class="t">${esc(x.nombre)}</span>${f?`<div class="s warnc">Eran ${num(x.cant)} · falta${x.cant-q===1?'':'n'} ${num(x.cant-q)}</div>`:''}</span><span class="istp"><button type="button" data-invn="${esc(x.id)}|-1" aria-label="Menos"${q<=0?' disabled':''}>−</button><b>${num(q)}</b><button type="button" data-invn="${esc(x.id)}|1" aria-label="Más"${q>=x.cant?' disabled':''}>+</button></span></div>`}).join('')}</div></div>`:''}).join('');
+  const p=D.items.filter(x=>R[x.id]===undefined).length;
+  return h+`<div class="stack">${p?`<button class="btn plain" data-invall>Marcar todo lo demás: está</button>`:''}<button class="btn" data-invend${p?' disabled':''}>${p?(p===1?'Falta 1 por revisar':'Faltan '+p+' por revisar'):'Terminar revisión'}</button></div>`;
 },
 activo(id){return V.boat(id)},
 sreport(){
@@ -2999,7 +3060,7 @@ mas(){
   const incN=incVe()?(S.incs||[]).filter(incSinRevisar).length:0,
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
-  +grp('Activos y mantenimiento',[can('activos')&&row('activos','sailboat','Activos','Barcos, motos y sus documentos',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:''),can('activos')&&row('mant','wrench','Mantenimiento','Costos, horómetro y correctivos')])
+  +grp('Activos',[can('activos')&&row('activos','sailboat','Activos','Permisos, mantenimiento e inventario',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')])
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
@@ -4269,7 +4330,7 @@ async function mntFetch(bg){
   if(!bg){g.data=null;const c0=rcGet('getMantenimiento',[]);if(c0)g.data=c0.d;render()}   // ronda 90: lo último guardado al instante, lo nuevo llega en segundo plano
   try{const d=await srvC('getMantenimiento',[]);if(tk!==g.tk)return;g.data=d;qOverlay()}
   catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
-  if(stackView&&/^(mant|boat)/.test(stackView.name))softRender()
+  if(stackView&&/^(mant|boat|activos)/.test(stackView.name))softRender()
 }
 const mntDia=d=>{const x=pd(d);return ['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]+' '+x.getDate()+' '+MON[x.getMonth()]};
 const ACT_BOATS=['velero','catamaran','ponton','hobie','otro'];
@@ -4278,11 +4339,52 @@ const boatAct=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id)||null
 function boatEnsure(){ // se llama al ENTRAR (no dentro de render): lo que falta se pide, lo que ya hay se refresca en segundo plano
   if(!S.act||!S.act.data)actEnter();else actFetch(true);
   if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true);
+  bstFetch();
 }
 const mntFind=id=>{const D=S.mnt&&S.mnt.data;return D?D.boats.concat(D.otros).find(x=>x.id===id):null};
-const mntRow=a=>{const sub=[a.horas!==null&&a.horas!==undefined&&a.barco?hmN(a.horas)+' h':'',a.ultimoCorr?'último correctivo '+short(a.ultimoCorr):'sin correctivos'].filter(Boolean).join(' · ');
-  return `<button class="cell" data-mntboat="${esc(a.id)}"><span class="main"><span class="t">${esc(a.nombre)}${a.fuera?' <i class="dot low mnt" aria-label="Fuera de servicio"></i>':''}</span><div class="s">${esc(sub)}</div>${a.faltaCosto?'<div class="s warnc">Mantenimiento correctivo · falta costo</div>':''}</span><span class="v">${fmt0(a.mes)}</span>${chev}</button>`};
-const mntBoatRow=a=>{const r=prevResumen(a.prev);return `<button class="cell" data-mntboat="${esc(a.id)}"><span class="main"><span class="t">${esc(a.nombre)}</span>${a.fuera?'<div class="s redc">Fuera de servicio</div>':''}${a.faltaCosto?'<div class="s warnc">Correctivo · falta costo</div>':''}</span><span class="v ${r[1]}">${esc(r[0])}</span>${chev}</button>`};
+// Ronda 134: estadísticas del mes (todos los activos en una respuesta: cambiar de barco es instantáneo) e inventario de un barco
+const INV_G=['Seguridad','Navegación','A bordo','Otro'];
+async function bstFetch(mes){
+  const g=S.bst=S.bst||{data:null,err:'',tk:0},tk=++g.tk;if(mes)S.bm=mes;const m=S.bm||dbYm(TODAY);g.err='';
+  if(!g.data||g.data.mes!==m){const c0=rcGet('activosStats',[m]);g.data=c0?c0.d:null}
+  if(mes)render();
+  try{const d=await srvC('activosStats',[m]);if(tk!==g.tk)return;g.data=d}
+  catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(stackView&&stackView.name==='boat')softRender()
+}
+async function invFetch(id){
+  S.inv=S.inv||{};const g=S.inv[id]=S.inv[id]||{data:null,err:'',tk:0},tk=++g.tk;g.err='';
+  if(!g.data){const c0=rcGet('getInventario',[id]);if(c0){g.data=c0.d;render()}}
+  try{const d=await srvC('getInventario',[id]);if(tk!==g.tk)return;g.data=d;qOverlay()}
+  catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(stackView&&/^inv/.test(stackView.name)&&stackView.arg===id)softRender()
+}
+let iv=null;
+function openInvItem(aid,iid){
+  const D=((S.inv||{})[aid]||{}).data,x=iid&&D?D.items.find(z=>z.id===iid):null;if(iid&&!x)return;const ed=can('activos');iv={aid,id:x?x.id:'',img:'',mini:'',done:false};
+  sheet(x?x.nombre:'Agregar al inventario',`<div class="group"><div class="list">
+    <div class="field"><label for="ivN">Qué es</label><input id="ivN" maxlength="80" autocomplete="off" placeholder="Ej. Chalecos adulto" value="${x?esc(x.nombre):''}"></div>
+    <div class="field"><label for="ivC">Cuántos debe haber</label><input id="ivC" type="number" inputmode="numeric" min="1" step="1" value="${x?esc(x.cant):1}"></div>
+    <div class="field"><label for="ivG">Grupo</label><select id="ivG">${INV_G.map(t=>`<option${(x?x.grupo:'Seguridad')===t?' selected':''}>${t}</option>`).join('')}</select></div>
+    ${x&&x.falta?`<div class="cell" id="ivF"><span class="main t warnc">${x.falta===1?'Falta 1':'Faltan '+num(x.falta)}</span><button type="button" class="link" data-invok>Ya está completo</button></div>`:''}</div></div>
+    <div class="tkrow"><label>${svgI('camera',20)}<span id="ivPN">${x&&x.mini?'Cambiar foto':'Agregar foto'}</span><input id="ivFile" type="file" accept="image/*" hidden></label></div><div id="ivBox">${x&&x.mini?`<div class="tk"><img class="thumb" src="${esc(x.mini)}" alt="Foto"><span class="nm"></span>${x.foto?`<button type="button" data-invver="${esc(x.foto)}">Ver foto</button>`:''}</div>`:''}</div>
+    <div id="ivErr" class="ferr" role="alert" hidden></div>
+    ${x&&!x.pend?`<div class="stack"><button type="button" class="link" style="color:var(--red)" data-invdel="${esc(x.id)}">Quitar de la lista</button></div>`:''}`,
+    {ok:ed&&!(x&&x.pend)?saveInvItem:null,okLabel:x?'Guardar':'Agregar',disabled:!x,input:ivInput});
+}
+async function ivInput(e){
+  const t=e&&e.target;if(!iv)return;$('ivErr').hidden=true;
+  if(t&&t.id==='ivFile'){const f=t.files&&t.files[0];if(!f)return;const u=await shrink(f,1400,.75),m=await shrink(f,120,.7);if(!iv||!$('ivBox'))return;if(!u||!m){toast('No pude leer la imagen','err');return}
+    if(!fbImgOk(u)){$('ivErr').textContent='La imagen es muy grande';$('ivErr').hidden=false;return}
+    iv.img=u;iv.mini=m;$('ivPN').textContent='Cambiar foto';$('ivBox').innerHTML=`<div class="tk"><img class="thumb" src="${u}" alt="Foto"><span class="nm"></span></div>`}
+  if($('sheetOk'))$('sheetOk').disabled=!$('ivN').value.trim();
+}
+function saveInvItem(){
+  if(!iv)return;const n=$('ivN').value.trim(),c=Number($('ivC').value);if(!n)return;
+  if(!(c>=1)||Math.floor(c)!==c){$('ivErr').textContent='La cantidad debe ser un número entero';$('ivErr').hidden=false;return}
+  const p={activoId:iv.aid,id:iv.id,nombre:n,cantidad:c,grupo:$('ivG').value,completo:iv.done,cid:uuid()};if(iv.img){p.img=iv.img;p.mini=iv.mini}
+  iv=null;closeSheet();enqueue('saveInventario',[p]);toast('Inventario guardado');
+}
 function mntLec(a,x){
   const w=!!x.w;
   return `<button class="cell${w?' w-orange':''}" data-mntdep="${esc(x.av)}|${esc(x.fecha)}"><span class="main"><span class="t" style="white-space:normal">${esc(mntDia(x.fecha))} · ${esc(x.hora)} · ${esc(x.item)}</span><div class="s${w?' warnc':''}">Salida ${hmN(x.s)} → Regreso ${x.r===null||x.r===undefined?'pendiente':hmN(x.r)}</div>${w?`<div class="s warnc">${svgI('alert',13)} ${esc(x.w)}</div>`:''}</span><span class="v">${x.h===null||x.h===undefined?'':hmN(x.h)+' h'}</span>${chev}</button>`;
@@ -4385,7 +4487,7 @@ function openPrevDel(aid,rid){
   sheet('Quitar mantenimiento',`<p class="lede">¿Quitar «${esc(p.nombre)}» de ${esc(a.nombre)}? Los servicios hechos se quedan guardados.</p>`,{ok:()=>{closeSheet();enqueue('quitarPreventivo',[rid]);toast('Mantenimiento preventivo quitado')},okLabel:'Quitar'});
 }
 function prevGo(aid,rid,hecho){
-  tab='mas';S.boatFrom='mant';const enBarco=stackView&&stackView.name==='mantboat';if(!enBarco)S.mbFrom='mant';const on=stackView&&stackView.name==='mantboat'&&stackView.arg===aid;
+  tab='mas';const on=stackView&&stackView.name==='mantboat'&&stackView.arg===aid;
   if(!on){stackView={name:'mantboat',arg:aid};boatEnsure();render();goTop()}
   if(!rid)return; // ronda 130: aviso de varios trabajos → solo abre la lista del barco
   const open=()=>{if(hecho)openPrevHecho(aid,rid);else openPrevDet(aid,rid)};
@@ -4480,7 +4582,8 @@ async function actFetch(bg){
   if(stackView&&/^(activos?|boat|boatdocs|boatdet|mantboat)$/.test(stackView.name))softRender()
 }
 const actFind=id=>S.act&&S.act.data&&S.act.data.activos.find(x=>x.id===id);
-const ACT_TIPO_KEYS=['velero','catamaran','ponton','hobie','moto','auto','otro'];
+const ACT_TIPO_KEYS=['ponton','catamaran','velero','hobie','otro','kayak','paddle','moto','auto','equipo'];
+const actEq=t=>['kayak','paddle','equipo'].indexOf(t)>=0;
 let au=null,ae=null,adl=null;
 // ronda 84: eliminar activo (solo Omri / Configuración avanzada). No borra la fila: el servidor lo oculta y deja la nota.
 function openActDel(id){
@@ -4611,31 +4714,23 @@ async function saveActUp(){
   }catch(e){if(au){au.busy=false;actUpErr(errMsg(e));$('sheetOk').disabled=false}}
   finally{setBusy(-1)}
 }
-// ronda 77: identificación. Vehículos: placa, VIN / chasis, número de motor. Barcos: matrícula + lista de motores (modelo, serie, tipo).
-const actRef=a=>(a.vehiculo?a.placa:a.matricula)||'';
-function actDetalles(a){
-  const r=[['Tipo',ACT_TIPO_L[a.tipo]||a.tipo],['Dueño',a.dueno],['Marina',a.marina]];
-  if(a.vehiculo){r.push(['Placa',a.placa],['VIN / chasis',a.vin],['Número de motor',a.motorNum])}
-  else{
-    r.push(['Matrícula',a.matricula]);const ms=a.motores||[],n=ms.length>1;
-    ms.forEach((m,i)=>{const s=n?' '+(i+1):'';r.push(['Motor'+s,m.modelo],['Serie del motor'+s,m.serie],['Tipo de motor'+s,m.tipo])});
-  }
-  return r;
-}
-const aeMotField=(i,k,lab,ph,m)=>`<div class="field"><label for="aem${i}${k}">${lab}</label><input id="aem${i}${k}" data-aem="${i}.${k}" maxlength="${k==='modelo'?80:60}" autocomplete="off" value="${esc(m[k]||'')}" placeholder="${ph}"></div>`;
+const aeMotField=(i,k,lab,ph,m)=>`<div class="field"><label for="aem${i}${k}">${lab}</label><input id="aem${i}${k}" data-aem="${i}.${k}" maxlength="${k==='modelo'?80:k==='anio'?4:60}" autocomplete="off" value="${esc(m[k]||'')}" placeholder="${ph}"></div>`;
 function aeMotHtml(){
   const ms=ae.motores,n=ms.length>1;
-  return ms.map((m,i)=>`<div class="field aemh"><span class="lab">${n?'Motor '+(i+1):'Motor'}</span>${n?`<button type="button" class="link" data-aemrm="${i}">Quitar</button>`:''}</div>${aeMotField(i,'modelo','Marca y modelo','Opcional',m)}${aeMotField(i,'serie','Número de serie','Opcional',m)}${aeMotField(i,'tipo','Tipo','Ej. fuera de borda',m)}`).join('')+(ms.length<4?`<div class="field"><button type="button" class="link" data-aemadd>+ Motor</button></div>`:'');
+  return ms.map((m,i)=>`<div class="field aemh"><span class="lab">${n?'Motor '+(i+1):'Motor'}</span>${n?`<button type="button" class="link" data-aemrm="${i}">Quitar</button>`:''}</div>${aeMotField(i,'modelo','Marca y modelo','Opcional',m)}${aeMotField(i,'serie','Número de serie','Opcional',m)}${aeMotField(i,'tipo','Tipo','Ej. fuera de borda',m)}${aeMotField(i,'anio','Año del motor','Opcional',m)}`).join('')+(ms.length<4?`<div class="field"><button type="button" class="link" data-aemadd>+ Motor</button></div>`:'');
 }
 function aeMotRead(){if(!ae)return;document.querySelectorAll('#aeMot [data-aem]').forEach(el=>{const[i,k]=el.dataset.aem.split('.');if(ae.motores[+i])ae.motores[+i][k]=el.value})}
 function aeMotDraw(){const c=$('aeMot');if(c)c.innerHTML=aeMotHtml()}
-function openActEdit(aid){
+function openActEdit(aid,tipo0){
   const a=aid?actFind(aid):null;if(aid&&!a)return;
-  ae={id:aid||'',tipo:a?a.tipo:'',activo:a?a.activo!==false:true,motores:a&&(a.motores||[]).length?a.motores.map(m=>Object.assign({},m)):[{modelo:'',serie:'',tipo:''}]};
+  ae={id:aid||'',tipo:a?a.tipo:tipo0||'',activo:a?a.activo!==false:true,motores:a&&(a.motores||[]).length?a.motores.map(m=>Object.assign({},m)):[{modelo:'',serie:'',tipo:''}]};
   const v=x=>esc(a?a[x]:'');
   sheet(a?'Editar activo':'Nuevo activo',`<div class="group"><div class="list">
     <div class="field"><label for="aeN">Nombre</label><input id="aeN" maxlength="80" autocomplete="off" value="${v('nombre')}" placeholder="Ej. El Rey"></div>
-    <div class="field"><label for="aeT">Tipo</label><select id="aeT"><option value=""${a?'':' selected'} disabled>Elegir…</option>${ACT_TIPO_KEYS.map(k=>`<option value="${k}"${a&&a.tipo===k?' selected':''}>${ACT_TIPO_L[k]}</option>`).join('')}</select></div>
+    <div class="field"><label for="aeT">Tipo</label><select id="aeT"><option value=""${ae.tipo?'':' selected'} disabled>Elegir…</option>${ACT_TIPO_KEYS.map(k=>`<option value="${k}"${ae.tipo===k?' selected':''}>${ACT_TIPO_L[k]}</option>`).join('')}</select></div>
+    <div class="field" id="aeQF" hidden><label for="aeQ">Cantidad</label><input id="aeQ" type="number" inputmode="numeric" min="1" step="1" value="${v('cantidad')}" placeholder="Ej. 18"></div>
+    <div class="field"><label for="aeMa">Marca</label><input id="aeMa" maxlength="60" autocomplete="off" value="${v('marca')}" placeholder="Opcional"></div>
+    <div class="field" id="aeYF"><label for="aeY">Año</label><input id="aeY" maxlength="4" inputmode="numeric" autocomplete="off" value="${v('anio')}" placeholder="Opcional"></div>
     <div class="field"><label for="aeD">Dueño</label><input id="aeD" maxlength="60" autocomplete="off" value="${v('dueno')}" placeholder="Opcional"></div>
     <div class="field"><label for="aeM">Marina</label><input id="aeM" maxlength="60" autocomplete="off" value="${v('marina')}" placeholder="Opcional"></div>
     <div class="field" id="aeBF"><label for="aeB">Barco en la app<div class="s">Como aparece en FareHarbor / bitácora</div></label><input id="aeB" list="aeBL" maxlength="60" autocomplete="off" value="${v('barco')}" placeholder="Ej. El Cormorán"></div><datalist id="aeBL">${(S.boats||[]).filter(b=>b!=='General').map(b=>`<option value="${esc(b)}"></option>`).join('')}</datalist>
@@ -4645,6 +4740,7 @@ function openActEdit(aid){
     <div class="field"><label for="aeMn">Número de motor</label><input id="aeMn" maxlength="40" autocomplete="off" value="${v('motorNum')}" placeholder="Opcional"></div></div>
     <div id="aeBF2" hidden>
     <div class="field"><label for="aeMt">Matrícula</label><input id="aeMt" maxlength="30" autocomplete="off" value="${v('matricula')}" placeholder="Opcional"></div>
+    <div class="field"><label for="aeCa">Número de casco</label><input id="aeCa" maxlength="40" autocomplete="off" value="${v('casco')}" placeholder="Opcional"></div>
     <div id="aeMot">${aeMotHtml()}</div></div>
     <div class="field"><label for="aeO">Notas</label><input id="aeO" maxlength="300" autocomplete="off" value="${v('notas')}" placeholder="Opcional"></div>
     </div>
@@ -4654,14 +4750,15 @@ function openActEdit(aid){
 }
 function actEditRead(){
   if(!ae)return;const n=$('aeN'),t=$('aeT');if(!n)return;ae.nombre=n.value;ae.tipo=t.value;
-  const veh=ae.tipo==='moto'||ae.tipo==='auto';$('aeBF').hidden=veh;$('aeVF').hidden=!veh;$('aeBF2').hidden=veh||!ae.tipo;aeMotRead();
+  const veh=ae.tipo==='moto'||ae.tipo==='auto',eq=actEq(ae.tipo);$('aeBF').hidden=veh||eq;$('aeVF').hidden=!veh;$('aeBF2').hidden=veh||eq||!ae.tipo;$('aeQF').hidden=!eq;$('aeYF').hidden=eq;aeMotRead();
   if($('sheetOk'))$('sheetOk').disabled=!ae.nombre.trim()||!ae.tipo;
 }
 function saveActEdit(){
   if(!ae)return;actEditRead();if(!ae.nombre.trim()||!ae.tipo)return;
-  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),activo:ae.activo};
+  const p={id:ae.id,nombre:ae.nombre.trim(),tipo:ae.tipo,dueno:$('aeD').value.trim(),marina:$('aeM').value.trim(),barco:$('aeB').value.trim(),notas:$('aeO').value.trim(),activo:ae.activo,marca:$('aeMa').value.trim(),anio:$('aeY').value.trim(),casco:$('aeCa').value.trim(),cantidad:actEq(ae.tipo)?$('aeQ').value.trim():''};
+  if(actEq(ae.tipo))p.barco='';
   if(ae.tipo==='moto'||ae.tipo==='auto')Object.assign(p,{placa:$('aePl').value.trim(),vin:$('aeVn').value.trim(),motorNum:$('aeMn').value.trim(),matricula:'',motores:[]});
-  else Object.assign(p,{matricula:$('aeMt').value.trim(),placa:'',vin:'',motorNum:'',motores:ae.motores.map(m=>({modelo:(m.modelo||'').trim(),serie:(m.serie||'').trim(),tipo:(m.tipo||'').trim()})).filter(m=>m.modelo||m.serie||m.tipo)});
+  else Object.assign(p,{matricula:$('aeMt').value.trim(),placa:'',vin:'',motorNum:'',motores:ae.motores.map(m=>({modelo:(m.modelo||'').trim(),serie:(m.serie||'').trim(),tipo:(m.tipo||'').trim(),anio:(m.anio||'').trim()})).filter(m=>m.modelo||m.serie||m.tipo||m.anio)});
   if(!ae.id)p.cid=uuid();
   ae=null;closeSheet();enqueue('saveActivo',[p]);toast('Activo guardado');
 }
@@ -4770,7 +4867,7 @@ function showPin(msg){
 }
 function logout(msg){
   PIN='';Q=[];clearTimeout(qTimer);try{localStorage.removeItem('adv_ops_pin')}catch(e){}
-  cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
+  cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.inv=null;S.bst=null;S.rv=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
 }
 async function pinKey(k){
   if($('pin').hidden||saving)return;
@@ -5587,7 +5684,7 @@ async function notifGo(id){
   if(g.t==='fb'){tab='mas';stackView={name:'feedback'};render();goTop();return}
   if(g.t==='est'){tab='mas';stackView={name:'estimados'};S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch();goTop();return}
   if(g.t==='ajnc'){openAjnc(g);return}
-  if(g.t==='act'){tab='mas';S.boatFrom='act';stackView=g.id?{name:'boat',arg:g.id}:{name:'activos'};actEnter();if(g.id)boatEnsure();goTop();return}
+  if(g.t==='act'){tab='mas';stackView=g.id?{name:'boat',arg:g.id}:{name:'activos'};actEnter();if(g.id)boatEnsure();goTop();return}
   if(g.t==='conteo'){tab='stock';stackView=null;S.depFrom='';render();goTop();if(can('inventario'))invStep1();return}
   if(g.t==='tareas'){tab='tareas';stackView=null;tkS().vista='lista';tkS().seg='pen';S.depFrom='';render();goTop();return}
   if(g.t==='tarea'){tab='tareas';stackView=g.id?{name:'tarea',arg:g.id}:null;S.depFrom='';render();goTop();return}
@@ -5680,6 +5777,9 @@ document.addEventListener('click',e=>{
     const ft=on('[data-fbt]');if(ft&&fb){fb.tipo=ft.dataset.fbt;document.querySelectorAll('[data-fbt]').forEach(b=>b.setAttribute('aria-pressed',b===ft));return}
     if(on('[data-fbrm]')&&fb){fb.img='';fb.imgName='';const f=$('fbFile');if(f)f.value='';renderFbImg();return}
     if(on('#fbSend')&&fb){sendReport();return}
+    if(on('[data-invok]')&&iv){iv.done=true;const f=$('ivF');if(f)f.innerHTML='<span class="main t okc">Completo al guardar</span>';return}
+    const ivv=on('[data-invver]');if(ivv){actVer(ivv.dataset.invver,false);return}
+    const ivd=on('[data-invdel]');if(ivd){const k=ivd.dataset.invdel;iv=null;closeSheet();enqueue('quitarInventario',[k]);toast('Quitado del inventario');return}
     if(on('[data-ajtkrm]')&&aj){aj.img='';aj.imgName='';const f=$('ajFile');if(f)f.value='';renderAjImg();return}
     const tr=on('[data-tkrm]');if(tr){setTicket(null);const f=$('tkFile');if(f)f.value='';return}
     const qr=on('[data-qretry]');if(qr){qRetry(qr.dataset.qretry);openQueue();return}
@@ -5787,13 +5887,26 @@ document.addEventListener('click',e=>{
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos')actEnter();if(vw.dataset.view==='mant')mntEnter();if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
-  const mbo=on('[data-mntboat]');if(mbo){const mf=stackView&&stackView.name==='mantotros'?'mantotros':'mant';S.boatFrom=mf;const mbx=mntFind(mbo.dataset.mntboat);S.mbFrom='mant';boatEnsure();stackView={name:mbx&&mbx.barco?'mantboat':'boat',arg:mbo.dataset.mntboat};render();goTop();return}
-  const mbs=on('[data-mntboatsub]');if(mbs){S.mbFrom='boat';stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='activos'){actEnter();if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true)}if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
+  const mbs=on('[data-mntboatsub]');if(mbs){stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
   const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
-  const bdt=on('[data-boatdet]');if(bdt){stackView={name:'boatdet',arg:bdt.dataset.boatdet};render();goTop();return}
+  // ronda 134: placa, estadísticas e inventario
+  const plq=on('[data-plq]');if(plq){const c=plq.closest('.plq'),o=c.classList.toggle('cl');S.plOpen=o?'':plq.dataset.plq;plq.setAttribute('aria-expanded',String(!o));return}
+  const stx=on('[data-stx]');if(stx){const o=stx.closest('.stx').classList.toggle('cl');S.stOpen=!o;stx.setAttribute('aria-expanded',String(!o));return}
+  if(on('[data-bstgo]')){bstFetch();return}
+  const ati=on('[data-actaddt]');if(ati){openActEdit('',ati.dataset.actaddt);return}
+  const biv=on('[data-boatinv]');if(biv){const id=biv.dataset.boatinv;stackView={name:'inv',arg:id};render();goTop();invFetch(id);return}
+  const igo=on('[data-invgo]');if(igo){invFetch(igo.dataset.invgo);return}
+  const iit=on('[data-invit]');if(iit){const x=iit.dataset.invit.split('|');openInvItem(x[0],x[1]);return}
+  const irv=on('[data-invrev]');if(irv){S.rv={id:irv.dataset.invrev,m:{}};stackView={name:'invrev',arg:irv.dataset.invrev};render();goTop();return}
+  if(stackView&&stackView.name==='invrev'){
+    const id=stackView.arg,D=((S.inv||{})[id]||{}).data;if(!S.rv||S.rv.id!==id)S.rv={id,m:{}};const R=S.rv.m,q=k=>D&&D.items.find(x=>x.id===k),re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+    const ck=on('[data-invck]');if(ck){const x=q(ck.dataset.invck);if(x){if(R[x.id]===undefined)R[x.id]=x.cant;else delete R[x.id];re()}return}
+    const nb=on('[data-invn]');if(nb){const z=nb.dataset.invn.split('|'),x=q(z[0]);if(x){R[x.id]=Math.max(0,Math.min(x.cant,(R[x.id]===undefined?x.cant:R[x.id])+Number(z[1])));re()}return}
+    if(on('[data-invall]')){D.items.forEach(x=>{if(R[x.id]===undefined)R[x.id]=x.cant});re();return}
+    if(on('[data-invend]')){const its=D.items.filter(x=>R[x.id]!==undefined).map(x=>({id:x.id,hay:R[x.id]}));S.rv=null;enqueue('revisarInventario',[{activoId:id,items:its,cid:uuid()}]);toast('Inventario revisado');if(hd>0)history.back();else{stackView={name:'inv',arg:id};render();goTop()}return}
+  }
   if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
-  const mpg=on('[data-mntpag]');if(mpg){S.boatFrom='mant';boatEnsure();stackView={name:'boat',arg:mpg.dataset.mntpag};render();goTop();return}
   const pck=on('[data-prevck]');if(pck){const x=pck.dataset.prevck.split('|');prevCk(x[0],x[1]);return} // ronda 130
   const prv=on('[data-prev]');if(prv){const x=prv.dataset.prev.split('|');prevGo(x[0],x[1]);return} // ronda 101: mantenimiento preventivo del barco
   const mco=on('[data-mntcorr]');if(mco){stackView={name:'mantcorr',arg:mco.dataset.mntcorr};render();goTop();return}
@@ -5801,11 +5914,10 @@ document.addEventListener('click',e=>{
   const crr=on('[data-corr]');if(crr){const x=crr.dataset.corr.split('|');openCorrDet(x[0],x[1]);return}
   if(on('[data-mntgo]')){mntFetch();return}
   if(on('[data-boatgo]')){actFetch();mntFetch();return}
-  const aop=on('[data-actopen]');if(aop){S.boatFrom='act';boatEnsure();stackView={name:'boat',arg:aop.dataset.actopen};render();goTop();return}
+  const aop=on('[data-actopen]');if(aop){S.plOpen='';boatEnsure();stackView={name:'boat',arg:aop.dataset.actopen};render();goTop();return}
   if(on('[data-actgo]')){actFetch();return}
   const avr=on('[data-actver]');if(avr){actVer(avr.dataset.actver,false);return}
   const adl2=on('[data-actdel]');if(adl2){openActDel(adl2.dataset.actdel);return}
-  const adn=on('[data-actdocnew]');if(adn){openActUp(adn.dataset.actdocnew,'');return}
   const adc=on('[data-actdoc]');if(adc&&!(t.closest&&t.closest('.alink'))){const x=adc.dataset.actdoc.split('|');openActDoc(x[0],+x[1]);return}
   const mv=on('[data-movs]');if(mv){stackView={name:'movs'};render();goTop();return}
   const ed=on('[data-edit]');if(ed){openProducto(ed.dataset.edit);return}
@@ -5868,6 +5980,8 @@ document.addEventListener('click',e=>{
   if(act2==='sreport')openReport();
   if(act2==='addconc')openConc();
   if(act2==='actnew'&&can('activos'))openActEdit('');
+  if(act2==='actdocnew'&&can('activos'))openActUp(pre,'');
+  if(act2==='invnew'&&can('activos'))openInvItem(pre,'');
   if(act2==='corrnew'&&can('activos'))openCorr(pre);
   if(act2==='prevnew'&&can('activos'))openPrev(pre,'');
   if(act2==='actedit'&&can('activos'))openActEdit(pre);

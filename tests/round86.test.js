@@ -129,7 +129,7 @@ test('round 86: bell — tareas and incidencia notifications route to their scre
 });
 test('round 86: wiring — five tabs with badge, Más groups, general triangle, departure group, writers, version', () => {
   assert.ok(/\['tareas','Tareas'/.test(html) && /grid-auto-flow:column/.test(html));
-  ['Activos y mantenimiento', 'Equipo', 'Revisión', 'Configuración'].forEach(g => assert.ok(html.indexOf("grp('" + g + "'") >= 0, g));
+  ['Activos', 'Equipo', 'Revisión', 'Configuración'].forEach(g => assert.ok(html.indexOf("grp('" + g + "'") >= 0, g));
   assert.ok(/data-incgen/.test(html) && /incPuede\(\)\?`<div class="group">[^`]*data-incgen/.test(html) && /h\+=incGroupDep\(d\)/.test(html));
   assert.ok(!/Abiertas/.test(html.replace(/<style[\s\S]*?<\/style>/g, '')), 'never "Abiertas"');
   assert.ok(/ACT_WRITERS_ = \{ addTarea: 1[^}]*addIncidencia: 1/.test(app));

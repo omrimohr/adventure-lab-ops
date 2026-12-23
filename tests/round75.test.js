@@ -321,7 +321,7 @@ test('client (Round 76): a departure that uses a boat with an expired document g
 test('client (Round 76): helpers (dots, groups, status wording, upload check, KPI text, weekly line)', () => {
   const A = (o) => Object.assign({ status: { nivel: 'verde' }, vehiculo: false }, o);
   assert.strictEqual(U.actDot(A()), ''); assert.strictEqual(U.actDot(A({ status: { nivel: 'naranja' } })), 'mid'); assert.strictEqual(U.actDot(A({ status: { nivel: 'rojo' } })), 'low');
-  const g = J(U.actGrupos([A({ id: 1 }), A({ id: 2, vehiculo: true })])); assert.deepStrictEqual([g.emb.length, g.veh.length, g.baja], [1, 1, undefined]);
+  const g = J(U.actGrupos([A({ id: 1, tipo: 'velero' }), A({ id: 2, tipo: 'moto' })])); assert.deepStrictEqual(g.filter(x => x.l.length).map(x => x.t), ['Vela', 'Vehículos']); // round 134: one list by group
   const L = o => J(U.actDocLine(o));
   assert.deepStrictEqual(L({ estado: 'vigente', vence: '2027-08-20', dias: 252 }), ['Vence 20 ago 2027', 'ok'], 'green');
   assert.deepStrictEqual(L({ estado: 'por vencer', vence: '2026-12-23', dias: 12 }), ['Vence en 12 días · 23 dic', 'warn'], 'orange');
@@ -340,7 +340,7 @@ test('client: notification for an asset warning goes to its page (Más › Activ
 test('client wiring: Más row with perm, views, sheets, queue labels + optApply, direct upload (not queued), no colour emoji, one filled button per sheet', () => {
   assert.ok(/row\('activos','sailboat','Activos'/.test(html));
   ['activos(){', 'activo(id){', 'function openActDoc', 'function openActUp', 'function openActEdit', 'function actAnular', 'async function saveActUp', 'function actEnter', 'async function actFetch'].forEach(s => assert.ok(html.indexOf(s) > 0, s));
-  assert.ok(/saveActivo:'Activo',anularDocumentoActivo:'Anulación de documento'/.test(html));
+  assert.ok(/saveActivo:'Activo',(?:saveInventario:'[^']*',quitarInventario:'[^']*',revisarInventario:'[^']*',)?anularDocumentoActivo:'Anulación de documento'/.test(html));
   assert.ok(/enqueue\('saveActivo'/.test(html) && !/setEstadoActivo|openActEstado|data-actest|Estado manual|En taller/.test(html), 'manual status UI is gone' && /enqueue\('anularDocumentoActivo'/.test(html));
   assert.ok(/srv\('addDocumentoActivo'/.test(html) && !/enqueue\('addDocumentoActivo'/.test(html), 'the upload is a direct call with inline errors');
   assert.ok(/q\.fn==='saveActivo'\|\|q\.fn==='anularDocumentoActivo'/.test(html), 'optApply');
@@ -353,7 +353,7 @@ test('client wiring: Más row with perm, views, sheets, queue labels + optApply,
 test('server wiring: perm seed, API map, getData summary after the role filter, writers bump DATA_VER but not FIN_DIRTY, reads in API_NO_FIN_', () => {
   assert.ok(/\['activos', 'Activos y documentos', 'sí', 'sí'\]/.test(app));
   ['getActivos', 'saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo', 'getArchivoActivo', 'activosReport'].forEach(f => assert.ok(new RegExp(f + ': ' + f).test(app), f));
-  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ (?:addTarea: 1, completarTarea: 1, anularTarea: 1, (?:revisarTarea: 1, editTarea: 1, subTarea: 1, checkResp: 1, )?addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, )?(?:pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, (?:costoCorrectivo: 1, )?anularCorrectivo: 1, (?:savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, (?:deshacerPreventivo: 1, )?)?)?saveActivo: 1, eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
+  assert.ok(/getActivos: 1/.test(app) && /activosReport: 1/.test(app) && /ACT_WRITERS_ = \{ (?:addTarea: 1, completarTarea: 1, anularTarea: 1, (?:revisarTarea: 1, editTarea: 1, subTarea: 1, checkResp: 1, )?addIncidencia: 1, editIncidencia: 1, resolverIncidencia: 1, anularIncidencia: 1, )?(?:pedirAjusteNC: 1, autorizarAjusteNC: 1, addCorrectivo: 1, cerrarCorrectivo: 1, (?:costoCorrectivo: 1, )?anularCorrectivo: 1, (?:savePreventivo: 1, quitarPreventivo: 1, hechoPreventivo: 1, (?:deshacerPreventivo: 1, )?)?)?saveActivo: 1, (?:saveInventario: 1, quitarInventario: 1, revisarInventario: 1, )?eliminarActivo: 1, addDocumentoActivo: 1, anularDocumentoActivo: 1, importarArchivosMonday: 1 \}/.test(app));
   ['saveActivo', 'addDocumentoActivo', 'anularDocumentoActivo'].forEach(f => { const b = act.slice(act.indexOf('function ' + f + '(')); assert.ok(/bumpDataVer_\(\)/.test(b.slice(0, b.indexOf('\n}\n'))), f + ' bumps DATA_VER'); });
   assert.ok(/activosResumen_\(ss, today, desde, hasta\)/.test(app) && /permOk_\(sh\.perms, u, 'activos'\)/.test(app) && /u\.rol === 'admin' \|\| permOk_/.test(app));
 });

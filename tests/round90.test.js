@@ -76,8 +76,8 @@ test('client cache: stale-on-write mapping', () => {
   assert.strictEqual(U.rcShouldSave(100, { getMantenimiento: 150 }, 'getActivos'), true);
 });
 test('client cache: LRU index keeps the newest entries', () => {
-  let idx = []; for (let i = 0; i < 20; i++) idx = U.rcTrim(idx, 'k' + i, i).keep;
-  assert.strictEqual(idx.length, U.RC_MAX_ENTRIES); assert.strictEqual(idx[0].k, 'k19');
+  let idx = []; for (let i = 0; i < 40; i++) idx = U.rcTrim(idx, 'k' + i, i).keep;
+  assert.strictEqual(idx.length, U.RC_MAX_ENTRIES); assert.strictEqual(idx[0].k, 'k39');
   const t = U.rcTrim(idx, 'k5', 99); assert.ok(t.drop.length === 1 && t.keep[0].k === 'k5');
 });
 test('client wiring: every report screen paints the saved copy, refreshes in the background, softRender, hint, no config in storage', () => {
@@ -100,7 +100,7 @@ test('client wiring: every report screen paints the saved copy, refreshes in the
 test('client prefetch: Activos + Mantenimiento once per session, idle, only with perm activos (round 95: via pfPlan / rcRun)', () => {
   const b = body(html, 'rcPrefetch') + body(html, 'rcRun'), pl = body(html, 'pfPlan');
   assert.ok(/S\.pref/.test(b) && /requestIdleCallback/.test(b) && /srvC\(it\.fn,it\.args,null\)/.test(b) && /activos:can\('activos'\)/.test(b));
-  assert.ok(/if\(o\.activos\)\{l\.push\(\{fn:'getActivos',args:\[\]\}\);l\.push\(\{fn:'getMantenimiento',args:\[\]\}\)\}/.test(pl));
+  assert.ok(/if\(o\.activos\)\{l\.push\(\{fn:'getActivos',args:\[\]\}\);l\.push\(\{fn:'getMantenimiento',args:\[\]\}\);/.test(pl));
   assert.ok(/if\(d\.stale\)bgFin\(\);\n  rcPrefetch\(\);/.test(html));
 });
 test('version bumped together', () => {

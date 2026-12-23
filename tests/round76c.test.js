@@ -8,7 +8,7 @@ const ui = html.slice(html.indexOf('activos(){'), html.indexOf('sreport(){')) + 
 
 test('round 76c: no "Renovar documentación" / "por renovar" / "Documentación al día"; header "N con documento vencido"', () => {
   assert.ok(!/Renovar documentación|por renovar|Documentación al día/.test(html));
-  assert.ok(/con documento vencido/.test(html));
+  assert.ok(/con algo vencido o fuera de servicio/.test(html));
 });
 test('round 76c: no Importado / Impreso en el barco / Subido in the Activos UI, upload no longer sends impreso', () => {
   assert.ok(!/Importado|Impreso en el barco|Subido |v\.subido|\.impreso/.test(ui));
