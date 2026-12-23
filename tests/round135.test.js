@@ -16,3 +16,4 @@ test('round135: API takes a year with data and refuses others', () => {
   assert.throws(() => v.api('activosStats', '0000', '2025'), /Mes fuera de rango/);
 });
 test('round135: the date sheet offers the whole year', () => { assert.ok(/dbYears\(RM_MIN,TODAY\)/.test(html)); assert.ok(/'gastos mant\.'/.test(html)); });
+test('round135: the strip shows the last hour-meter reading, whatever the period', () => { assert.ok(/M\.horas===null\|\|M\.horas===undefined\?'—':h1\(M\.horas\)\):'…','horómetro'/.test(html)); });

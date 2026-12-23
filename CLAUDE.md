@@ -966,5 +966,6 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 ## Round 135 (23 Dec 2026): gastos del barco = solo mantenimiento, año completo, datos sacados de los documentos
 - Owner: on the asset page "gastos" is ONLY maintenance (Compras of group Mantenimiento, correctivos, preventive services), never the cost of its tours. `actStats_`: gastos = mant, efic = ingreso ÷ gastos (null / "—" without maintenance). Permit costs may be added later.
 - `activosStats(pin, 'yyyy')` = the whole year (same function, prefix match). Date sheet of the asset page: preset chip "Todo 2026" (`dbYears`), bar unit `year` ("Año 2026", steps by year); "Hoy" returns to the current month.
+- Last cell of the strip = «horómetro»: the boat's last recorded reading (`getMantenimiento` `horas`), the same for any month / year; "—" without readings.
 - Data (sheet, not code): Activos Marca / Año / Número de casco filled from matrículas and policies for the 9 boats; El Cormorán motor serial corrected to 3B294292 (1117F631D is Mercury's part number of the engine). Katana: matrícula says 1970, its policy 1976 (1970 kept).
 - `APP_VER` = 'v123', CACHE `al-ops-v123`. Tests: `tests/round135.test.js`.
