@@ -5689,8 +5689,6 @@ function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySele
 // --- Ronda 136: reviews ---
 // ==RVW-BEGIN==
 const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5']};
-// logo = el icono público del propio sitio (se carga de internet; sin conexión queda el círculo con letras)
-const RVW_DOM={TA:'www.tripadvisor.com',GY:'www.getyourguide.com',GO:'www.google.com',VI:'www.viator.com'};
 const rvMonthLabel=(a,b,today)=>{const m=dbMonthRange(dbYm(a));return a===m[0]&&dbYm(b)===dbYm(a)&&(b===m[1]||b===today)?dbMonthName(dbYm(a)):''};
 const RVW_TOUR_DESDE='2026-11-20';
 const rvNum=st=>parseInt(st,10)||0;
@@ -5753,9 +5751,9 @@ const rvOnScreen=()=>stackView&&(stackView.name==='reviews'||stackView.name==='r
 async function rvFetch(){
   const g=rvEst(),tk=++g.tk,a=[g.a,g.b];g.err='';
   if(g.data&&(g.data.desde!==g.a||g.data.hasta!==g.b))g.data=null;
-  if(!g.data){const c=rcGet('getReviews',a);if(c)g.data=rvQueued(c.d)}
+  if(!g.data){const c=rcGet('getReviews',a);if(c){rvLogosSet(c.d.logos);g.data=rvQueued(c.d)}}
   if(rvOnScreen())softRender();
-  try{const d=await srvC('getReviews',a,null);if(tk!==g.tk)return;g.data=rvQueued(d)}
+  try{const d=await srvC('getReviews',a,null);if(tk!==g.tk)return;rvLogosSet(d.logos);g.data=rvQueued(d)}
   catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
   if(rvOnScreen())softRender();
 }
@@ -5765,7 +5763,10 @@ async function rvOpen(id){
   stackView=id?{name:'review',arg:id}:{name:'reviews'};render();goTop();await rvFetch();
 }
 function rvCircle(txt,pc,extra){return `<span class="rvw-b ${pc}"${extra||''}>${esc(txt)}</span>`}
-const rvSite=(s,big)=>{const x=RVW_S[s]||[s,s,'pc0'],d=RVW_DOM[s];return `<span class="rvw-b rvw-logo ${x[2]}${big?' big':''}" role="img" aria-label="${esc(x[0])}">${esc(x[1])}${d?`<img src="https://www.google.com/s2/favicons?domain=${d}&sz=64" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
+// logo del sitio: lo baja el servidor UNA vez (getReviews → logos) y se queda guardado en el teléfono; mientras no llega, letras
+let RVW_LOGOS=(()=>{try{return JSON.parse(localStorage.getItem('adv_ops_rvlogos')||'{}')||{}}catch(e){return {}}})();
+function rvLogosSet(l){if(!l||!Object.keys(l).length)return;const t=JSON.stringify(l);if(t===JSON.stringify(RVW_LOGOS))return;RVW_LOGOS=l;try{localStorage.setItem('adv_ops_rvlogos',t)}catch(e){}}
+const rvSite=(s,big)=>{const x=RVW_S[s]||[s,s,'pc0'],l=RVW_LOGOS[s],img=/^data:image\//.test(l||'')?`<img src="${esc(l)}" alt="">`:'';return `<span class="rvw-b rvw-logo ${x[2]}${big?' big':''}" role="img" aria-label="${esc(x[0])}">${img||esc(x[1])}</span>`};
 const rvIni=n=>{const p=String(n).trim().split(/\s+/);return (((p[0]||'')[0]||'')+((p[1]||'')[0]||'')).toUpperCase()};
 const rvPerson=(n,equipo)=>{let i=(equipo||[]).indexOf(n);if(i<0)i=String(n).length;return rvCircle(rvIni(n),'pc'+(i%8))};
 const RVW_OK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -5773,7 +5774,7 @@ const rvStars=st=>{const n=rvNum(st);return n?`<span class="rvw-s">${'★'.repea
 function rvRow(r,eq){
   const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
   const low=n&&n<5?`<span class="low${n<=3?' r':''}">${esc(String(r.st))} ★</span>`:'';
-  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}<span class="rvw-t">${(RVW_S[r.s]||[r.s])[0]}${th.t?` · <span${th.o?' class="rvw-o"':''}>${esc(th.t)}</span>`:''}</span></button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
+  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
 }
 const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
 function rvLista(g,d){
@@ -5794,9 +5795,9 @@ function rvPersonasView(g,d){
   const l=rvPersonas(d.rows,d.pagos,d.pdesde,d.dinero);
   if(!l.length)return '<div class="empty">Nadie mencionado en estas fechas.</div>';
   const show=g.all||l.length<=9?l:l.slice(0,9);
-  let hint='';
-  if(d.dinero&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review de 5 ★';hint+=', repartidos entre los mencionados. '}
-  return rvGroup('Por persona',show.map(x=>`<button type="button" class="rvw-pr" data-rvper="${esc(x.n)}">${rvPerson(x.n,d.equipo)}<span><span class="t">${esc(x.n)}</span><span class="s">${pl(x.k,'review','reviews')}${x.pend?` · <span class="rvw-o">${x.pend} por marcar</span>`:''}</span></span><span class="big">${d.dinero?fmt0(x.mxn):x.k}</span>${chev}</button>`).join('')
+  let hint='';const din=d.dinero&&d.hasta>=d.pdesde; // antes del inicio de los bonos no hay montos
+  if(din&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review de 5 ★';hint+=', repartidos entre los mencionados. '}
+  return rvGroup('Por persona',show.map(x=>`<button type="button" class="rvw-pr" data-rvper="${esc(x.n)}">${rvPerson(x.n,d.equipo)}<span><span class="t">${esc(x.n)}</span><span class="s">${pl(x.k,'review','reviews')}${x.pend?` · <span class="rvw-o">${x.pend} por marcar</span>`:''}</span></span><span class="big">${din?fmt0(x.mxn):x.k}</span>${chev}</button>`).join('')
     +(show.length<l.length?`<button type="button" class="cell" data-rvall><span class="main t" style="padding-left:46px">Ver las otras ${l.length-show.length}</span>${chev}</button>`:''))
     +`<div class="crewhint" style="padding:0;margin-top:8px">${hint}Solo suman las marcadas ✓.</div>`;
 }
@@ -5828,10 +5829,10 @@ function rvReview(id){
   const g=rvEst(),d=g.data,top=topBar('Review',{back:'Reviews',backView:'reviews'});
   const r=d&&d.rows.find(x=>x.id===id);
   if(!r)return top+`<div class="empty">${d||g.err?esc(g.err||'No encontré la review en estas fechas.'):'Cargando…'}</div>`;
-  const eq=d.equipo,y=rvContada(r),sn=(RVW_S[r.s]||[r.s])[0];
+  const eq=d.equipo,y=rvContada(r);
   const share=d.dinero&&d.pagos&&y&&r.f>=d.pdesde&&r.per.length?(d.pagos[r.s]||0)/r.per.length:null;
   const sel=(attr,label)=>`<label class="cell rvw-sel"><span class="main t rvw-acc">${label}</span><select ${attr} aria-label="${esc(label)}"><option value="">Elegir…</option>${eq.filter(n=>r.per.indexOf(n)<0).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`;
-  let h=top+`<div class="rvw-who"><div class="m"><div class="t">${esc(r.au||'Sin nombre')}</div><div class="s">${rvStars(r.st)}${r.st?' ':''}${dbDay(r.f)} · ${sn}</div></div>${rvSite(r.s,true)}</div>
+  let h=top+`<div class="rvw-who"><div class="m"><div class="t">${esc(r.au||'Sin nombre')}</div><div class="s">${rvStars(r.st)}${r.st?' ':''}${dbDay(r.f)}</div></div>${rvSite(r.s,true)}</div>
   ${r.ti&&r.tx?`<div class="rvw-ti">${esc(r.ti)}</div>`:''}<div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>
   ${r.to||r.ft?`<div class="rvw-inf">${r.to?`Reservó: ${esc(r.to)}`:''}${r.to&&r.ft?' · ':''}${r.ft?`Tour del ${dbDay(r.ft).toLowerCase()}`:''}</div>`:''}`;
   h+=rvGroup('Quién',r.per.map(n=>`<div class="rvw-pr">${rvPerson(n,eq)}<span class="t">${esc(n)}</span><span style="color:var(--ink2);text-align:right">${share!==null?fmt(share):''}</span><button type="button" class="x" data-rvdel="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></div>`).join('')+sel('data-rvadd','+ Agregar persona'));

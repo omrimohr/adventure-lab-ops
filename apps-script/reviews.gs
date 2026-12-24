@@ -342,7 +342,7 @@ function rvCtx_(ss, today, desde, escribir) {
   return { apodos: rvApodos_(ss, crew.all, escribir), crew: crew.all, recientes: crew.recientes, deps: deps };
 }
 function rvNotificar_(ss, rows, today) {
-  const cfg = readConfig_(ss), r = rvResumen_(rows, String(cfg.review_desde || '2026-12-01'), today);
+  const cfg = readConfig_(ss), r = rvResumen_(rows, String(cfg.review_desde || '2027-01-01'), today);
   PropertiesService.getScriptProperties().setProperties({ RVW_AVISOS: JSON.stringify(r.avisos), RVW_MES: JSON.stringify(r.mes) });
 }
 function rvProp_(props, k) { try { return JSON.parse(props.getProperty(k) || '{}') || {}; } catch (e) { return {}; } }
@@ -391,11 +391,45 @@ function rvCorreo_(ss, st) {
   });
   nuevas.forEach(({ i }) => sh.getRange(i + 2, 11).setValue(st.ahora));
 }
+/**
+ * Round 138: the icon of each site is downloaded ONCE by the server (Script Property RVW_LOGO_<site>, data URL) and
+ * travels with getReviews; the phone keeps it. A failure is tried again the next day; never throws.
+ */
+const RVW_DOM_ = { TA: 'www.tripadvisor.com', GY: 'www.getyourguide.com', GO: 'www.google.com', VI: 'www.viator.com' };
+function rvLogos_(props) {
+  const out = {};
+  Object.keys(RVW_DOM_).forEach(s => { const v = props.getProperty('RVW_LOGO_' + s); if (v) out[s] = v; });
+  return out;
+}
+function rvLogosBajar_(props, today) {
+  try {
+    const faltan = Object.keys(RVW_DOM_).filter(s => !props.getProperty('RVW_LOGO_' + s));
+    if (!faltan.length || props.getProperty('RVW_LOGO_DIA') === today) return 0;
+    props.setProperty('RVW_LOGO_DIA', today);
+    let n = 0;
+    faltan.forEach(s => {
+      [64, 32].some(sz => {
+        try {
+          const r = UrlFetchApp.fetch('https://www.google.com/s2/favicons?domain=' + RVW_DOM_[s] + '&sz=' + sz, { muteHttpExceptions: true });
+          if (r.getResponseCode() !== 200) return false;
+          const b = r.getBlob(), t = String(b.getContentType() || '').split(';')[0];
+          if (!/^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon)$/.test(t)) return false;
+          const v = 'data:' + t + ';base64,' + Utilities.base64Encode(b.getBytes());
+          if (v.length > 8500) return false; // a Script Property holds 9 KB
+          props.setProperty('RVW_LOGO_' + s, v); n++; return true;
+        } catch (e) { return false; }
+      });
+    });
+    if (n) bumpDataVer_();
+    return n;
+  } catch (e) { return 0; }
+}
 function reviewsTick_(ss, maxMs, now) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
   const t0 = Date.now(), cap = maxMs || 40000, ahoraMs = now || Date.now();
   const props = PropertiesService.getScriptProperties();
   const today = fmtTz_(new Date(ahoraMs), 'yyyy-MM-dd'), ahora = fmtTz_(new Date(ahoraMs), 'yyyy-MM-dd HH:mm');
+  rvLogosBajar_(props, today);
   const pend = rvProp_(props, 'RVW_PEND'), runs = rvProp_(props, 'RVW_RUN'), last = rvProp_(props, 'RVW_LAST');
   const correo = sheetByName_(ss, RVW_CORREO_TAB);
   const hayCorreo = !!(correo && correo.getLastRow() > 1 && correo.getRange(2, 11, correo.getLastRow() - 1, 1).getValues().some(r => !String(r[0] || '')));
@@ -528,7 +562,7 @@ function rvStats_(L) {
 function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
   const L = rows.filter(o => o.f >= desde && o.f <= hasta).sort((a, b) => (b.f + b.id).localeCompare(a.f + a.id));
   const dep = av => { const d = av && ctx.deps.byAv[av]; return d ? { av: d.av, item: d.item, f: d.date, h: d.time, crew: d.crew, nb: d.nb } : null; };
-  const pa = rvMesAntes_(desde), pb = rvMesAntes_(hasta), pago = rvPagos_(cfg), pdesde = String(cfg.review_desde || '2026-12-01');
+  const pa = rvMesAntes_(desde), pb = rvMesAntes_(hasta), pago = rvPagos_(cfg), pdesde = String(cfg.review_desde || '2027-01-01');
   const sitios = Object.keys(RVW_SITIOS).map(s => Object.assign({ s: s }, rvStats_(L.filter(o => o.s === s)), { prev: rows.filter(o => o.s === s && o.f >= pa && o.f <= pb).length })).filter(x => x.n || x.prev);
   const per = {};
   L.forEach(o => {
@@ -562,7 +596,7 @@ function getReviews(pin, desde, hasta, opts) {
     const ss = ss_(), rows = rvRows_(ss), L = rows.filter(o => o.f >= a && o.f <= b);
     const min = L.reduce((m, o) => (o.f < m ? o.f : m), b);
     const ctx = rvCtx_(ss, today, addDays_(min, -40), false);
-    return rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss));
+    return Object.assign(rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss)), { logos: rvLogos_(PropertiesService.getScriptProperties()) });
   });
 }
 function editReview(pin, p) {

@@ -439,12 +439,12 @@ const API={
  saveProducto:(pin,p)=>{const i=D.items.findIndex(x=>x.id===p.id);const it=Object.assign({units:p.unit+'s',unitIcon:''},p);
    if(i>=0)D.items[i]=Object.assign(D.items[i],it);else{it.id=(p.name||'prd').toLowerCase().slice(0,3)+D.items.length;D.items.push(it)}return {ok:true}},
  saveTarifa:(pin,row,v)=>{const r=D.rates.find(x=>x.id===row);if(r){r.amt=v.amt;r.pending=false}return {ok:true}},
-getReviews:(pin,a,b)=>{const me=who(pin),money=me.puesto!=='comercial',pagos={TA:50,VI:50,GO:50,GY:50},pdesde='2026-12-01';
+getReviews:(pin,a,b)=>{const me=who(pin),money=me.puesto!=='comercial',pagos={TA:50,VI:50,GO:50,GY:50},pdesde='2027-01-01';
    const st=l=>{const c=l.filter(r=>parseInt(r.st,10));return {n:l.length,avg:c.length?Math.round(c.reduce((t,r)=>t+parseInt(r.st,10),0)/c.length*100)/100:null,malas:l.filter(r=>parseInt(r.st,10)<=3).length}};
    const L=D.reviews.filter(r=>r.f>=a&&r.f<=b),per={},prev={TA:59,GY:6,GO:12,VI:0};
    L.forEach(r=>{if(r.c==='no')return;r.per.concat(r.c?[]:r.du.map(d=>d.sug).filter(p=>r.per.indexOf(p)<0)).forEach(p=>{const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=pagos[r.s]/r.per.length})});
    const out={ok:true,desde:a,hasta:b,dinero:money,pdesde:pdesde,rows:L.slice().sort((x,y)=>(y.f+x.id).localeCompare(x.f+y.id)),sitios:['TA','VI','GO','GY'].map(s=>Object.assign({s:s},st(L.filter(r=>r.s===s)),{prev:prev[s]})).filter(x=>x.n),personas:Object.values(per),equipo:D.reviewCrew,total:st(L),sinTexto:0};
-   if(money)out.pagos=pagos;return JSON.parse(JSON.stringify(out))},
+   out.logos=window.__LOGOS||{};if(money)out.pagos=pagos;return JSON.parse(JSON.stringify(out))},
  editReview:(pin,p)=>{const r=D.reviews.find(x=>x.id===p.id);if(!r)throw new Error('No encontré la review');
    if(p.personas!==undefined){r.per=p.personas.slice();r.du=r.du.filter(d=>r.per.indexOf(d.sug)<0)}
    if(p.av!==undefined){r.av=p.av;r.como=p.av?'manual':'no se sabe';r.tour=p.av?(r.pos.find(t=>t.av===p.av)||p.tour||r.tour):null}

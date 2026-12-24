@@ -26,7 +26,7 @@ function utils() {
 function env(http) {
   const ss = fakeSpreadsheet(), fe = fakeEnv(ss), calls = [];
   fe.CacheService = cacheFake(); fe.Utilities = utils();
-  fe.UrlFetchApp = { fetch: (url, opt) => { calls.push({ url, opt }); const r = http ? http(url, opt) : null; return { getResponseCode: () => (r ? 200 : 500), getContentText: () => JSON.stringify(r) }; } };
+  fe.UrlFetchApp = { fetch: (url, opt) => { if (/s2\/favicons/.test(url)) return { getResponseCode: () => 500 }; calls.push({ url, opt }); const r = http ? http(url, opt) : null; return { getResponseCode: () => (r ? 200 : 500), getContentText: () => JSON.stringify(r) }; } };
   const G = loadGs(['Code.gs', 'app.gs', 'vendedores.gs', 'activos_seed.gs', 'activos.gs', 'fhread.gs', 'fhmcp.gs', 'reviews.gs'].map(f => fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8')), fe);
   const put = (name, head, rows) => { const sh = ss.insertSheet(name); sh.appendRow(head); rows.forEach(r => sh.appendRow(r)); return sh; };
   const sal = (av, date, time, item) => [av, '1', item, 'compartido', date, time];
@@ -35,6 +35,7 @@ function env(http) {
   put('Reservas', Array(19).fill('c'), [res('501', 'Zoe Inventada', ''), res('502', 'Nadia Ficticia', 'GetYourGuide Deutschland'), res('503', 'Bruno Supuesto', '')]);
   const crew = (av, date, name) => { const r = Array(G.get('CREW_HEADERS').length).fill(''); r[0] = av; r[1] = date; r[5] = name; return r; };
   put('Tripulación', Array.from(G.get('CREW_HEADERS')), [crew('501', '2026-12-10', IG), crew('501', '2026-12-10', JE), crew('502', '2026-12-10', M), crew('502', '2026-12-10', AR), crew('503', '2026-12-11', IA)]);
+  put('Config', ['Clave', 'Valor', 'Actualizado', 'Por'], [['review_desde', '2026-12-01', '', '']]); // the default is the real start (1 Jan 2027)
   G.ctx.ensureUsuarios_(ss);
   const u = ss.getSheetByName('Usuarios'); u._d.rows.splice(1);
   [['Omri', '0000', 'admin', 'sí', 'director'], ['Coral', '1111', 'admin', 'sí', 'comercial'], ['Asis', '2222', 'op', 'sí', 'asistente'], ['Coco', '3333', 'op', 'sí', 'coordinador']].forEach(r => u.appendRow(r));
@@ -250,4 +251,20 @@ test('round137: only 5 stars are paid; 4 stars is not bad, it is shown to look a
   const v = env(); v.G.ex.migrateReviewsHistoria20261223_(v.ss, { datos: [['TA', '9', '2026-12-10', 4, 'Zoe I', '', 'Mariano was fine', '', '']] });
   const d = v.api('getReviews', '0000', '2026-12-01', '2026-12-31');
   assert.deepStrictEqual([d.personas[0].k, d.personas[0].pend, d.personas[0].mxn, d.total.malas, d.total.c4], [1, 0, 0, 0, 1]);
+});
+
+test('round138: site icons are downloaded once by the server and travel with getReviews', () => {
+  const v = env(), P = {}, urls = [], G = v.G;
+  const props = { getProperty: k => (k in P ? P[k] : null), setProperty: (k, x) => { P[k] = String(x); } };
+  const resp = (type, n) => ({ getResponseCode: () => 200, getBlob: () => ({ getContentType: () => type, getBytes: () => Array(n).fill(1) }) });
+  G.ctx.UrlFetchApp = { fetch: u => { urls.push(u); return /tripadvisor/.test(u) ? resp('image/png', /sz=64/.test(u) ? 9000 : 900) : /viator/.test(u) ? resp('text/html', 50) : resp('image/png', 500); } };
+  assert.strictEqual(G.ctx.rvLogosBajar_(props, '2026-12-24'), 3);
+  assert.ok(P.RVW_LOGO_TA.length < 8500 && /^data:image\/png;base64,/.test(P.RVW_LOGO_GY)); assert.ok(!P.RVW_LOGO_VI, 'not an image');
+  const n = urls.length; G.ctx.rvLogosBajar_(props, '2026-12-24'); assert.strictEqual(urls.length, n, 'once a day at most');
+  G.ctx.rvLogosBajar_(props, '2026-12-25'); assert.ok(urls.slice(n).every(u => /viator/.test(u)), 'only the missing one');
+  assert.deepStrictEqual(Object.keys(J(G.ctx.rvLogos_(props))).sort(), ['GO', 'GY', 'TA']);
+  G.ctx.UrlFetchApp = { fetch: () => { throw new Error('x'); } }; assert.strictEqual(G.ctx.rvLogosBajar_(props, '2026-12-26'), 0);
+  assert.ok('logos' in v.api('getReviews', '0000', '2026-12-01', '2026-12-31'));
+  const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
+  assert.ok(!/s2\/favicons/.test(html), 'the phone never loads the icons from the internet');
 });
