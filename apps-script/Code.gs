@@ -4141,6 +4141,7 @@ function rebuildFinanzasCuerpo_() {
     if (had || lock.tryLock(20000)) {
       try {
         const r = rebuildAll({ fases: true }); // round 54: phased with a checkpoint; REBUILD_PENDING is cleared by the last phase only
+        if (r && r.completo && Date.now() - RUN_T0_ < 150000) { bc_('reviewsTick_'); try { if (typeof reviewsTick_ === 'function') reviewsTick_(ss, 40000); } catch (eR) { logError_(ss, 'reviewsTick_', eR, ''); } bc_('ok reviewsTick_'); } // round 142: on days with many full rebuilds the reviews waited for hours
         return r && r.completo ? { reconstruido: true } : { reconstruido: false, parcial: true, fase: r ? r.fase : 0 };
       } finally { if (!had) { try { lock.releaseLock(); } catch (e) {} } }
     }

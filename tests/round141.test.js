@@ -41,3 +41,7 @@ test('round141: end to end — reviews of the month, faults, permissions, rules 
   v.fails('anularFalta', '0000', { id }); v.fails('anularFalta', '3333', { id, motivo: 'x' }); v.api('anularFalta', '0000', { id, motivo: 'error' });
   assert.strictEqual(v.api('getBonos', '0000', m).faltas.length, 0); assert.strictEqual(mes().mxn, 150);
 });
+test('round142: reviews are also read after a completed full rebuild', () => {
+  const code = fs.readFileSync(path.join(__dirname, '..', 'apps-script/Code.gs'), 'utf8');
+  assert.ok(/r\.completo && Date\.now\(\) - RUN_T0_ < 150000\) \{ bc_\('reviewsTick_'\)/.test(code));
+});
