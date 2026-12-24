@@ -8,8 +8,8 @@ test('gap: starts above the last regreso; small steps are fine', () => {
   assert.deepStrictEqual(X([D('a', 1, 97, 100, 4), D('b', 2, 100.2, 103, 4)]), {});
 });
 test('more engine hours than the tour (0.5 h margin); decimal point suggestion (real 22 Dec readings)', () => {
-  assert.deepStrictEqual(X([D('a', 1, 1381, 1397, 3), D('b', 2, 1397, 1416, 3)]), { a: ['Horómetro: 16 h de motor en un tour de 3 h (El Rey) · ¿quedó encendida la llave?'], b: ['Horómetro: 19 h de motor en un tour de 3 h (El Rey) · ¿quedó encendida la llave?'] });
-  assert.deepStrictEqual(X([D('a', 1, 345.9, 355, 2)]), { a: ['Horómetro: 9.1 h de motor en un tour de 2 h (El Rey) · ¿quedó encendida la llave?'] });
+  assert.deepStrictEqual(X([D('a', 1, 1381, 1397, 3), D('b', 2, 1397, 1416, 3)]), { a: ['Horómetro: 16 h de motor en un tour de 3 h (El Rey)'], b: ['Horómetro: 19 h de motor en un tour de 3 h (El Rey)'] });
+  assert.deepStrictEqual(X([D('a', 1, 345.9, 355, 2)]), { a: ['Horómetro: 9.1 h de motor en un tour de 2 h (El Rey)'] });
   assert.deepStrictEqual(X([D('a', 1, 2273.7, 2277.3, 3)]), { a: ['Horómetro: 3.6 h de motor en un tour de 3 h (El Rey)'] }, 'round 132: margin 0.5 h'); assert.deepStrictEqual(X([D('a', 1, 2273.7, 2277.1, 3)]), {}); assert.deepStrictEqual(X([D('a', 1, 1, 50, 0)]), {});
 });
 test('an impossible regreso is not the reference of the next departure', () => assert.deepStrictEqual(X([D('a', 1, 754.5, 746, 4), D('b', 2, 754.6, 757, 4)]), {}));

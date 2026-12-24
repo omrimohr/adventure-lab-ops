@@ -1044,10 +1044,10 @@ function horometroCruce_(deps) {
       if (!x.barco) return; const k = boatKey_(x.barco), p = last[k];
       const hay = v => v !== null && v !== undefined, add = t => { (out[d.av] = out[d.av] || []).push(t); }, n = v => (Math.round(v * 10) / 10).toLocaleString('en-US');
       if (hay(x.s) && p !== undefined && x.s < p - HM_TOL) add('Horómetro: salida menor que el regreso anterior (' + x.barco + ')');
-      else if (hay(x.s) && p !== undefined && x.s > p + HM_SALTO + 1e-9) add('Horómetro: salió en ' + n(x.s) + ' h y el último regreso fue ' + n(p) + ' h (' + x.barco + ')' + (x.s - p >= 3 ? ' · ¿quedó encendida la llave?' : ''));
+      else if (hay(x.s) && p !== undefined && x.s > p + HM_SALTO + 1e-9) add('Horómetro: salió en ' + n(x.s) + ' h y el último regreso fue ' + n(p) + ' h (' + x.barco + ')');
       // round 131: more engine hours than the tour lasts (a missing decimal point is already put back by horometroPunto_)
       if (d.dur > 0 && hay(x.s) && hay(x.r) && x.r - x.s > d.dur + HM_MARGEN + 1e-9) {
-        add('Horómetro: ' + n(x.r - x.s) + ' h de motor en un tour de ' + n(d.dur) + ' h (' + x.barco + ')' + (x.r - x.s - d.dur >= 3 ? ' · ¿quedó encendida la llave?' : ''));
+        add('Horómetro: ' + n(x.r - x.s) + ' h de motor en un tour de ' + n(d.dur) + ' h (' + x.barco + ')');
       }
       if (hay(x.r) && hay(x.s) && x.r < x.s - HM_TOL) last[k] = x.s; // an impossible regreso never becomes the reference of the next departure
       else if (x.r !== null && x.r !== undefined) last[k] = x.r; else if (x.s !== null && x.s !== undefined) last[k] = p === undefined ? x.s : Math.max(p, x.s);
