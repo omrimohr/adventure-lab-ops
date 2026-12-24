@@ -308,12 +308,14 @@ function rvAvisosDe_(json, today, admin) {
   return out;
 }
 /** getData: {yyyy-MM: {person: {n, mxn}}} */
-function rvMesDe_(json, cfg) {
+function rvMesDe_(json, cfg, reglasJson, faltasJson) {
   let m; try { m = JSON.parse(json || 'null'); } catch (e) { m = null; }
-  const pago = rvPagos_(cfg), out = {};
+  const pago = rvPagos_(cfg), out = {}, lee = j => { try { return JSON.parse(j || 'null') || {}; } catch (e) { return {}; } };
+  const reglas = lee(reglasJson), pct = lee(faltasJson);
   Object.keys(m || {}).forEach(mes => {
+    const pm = bonReglaDe_(reglas.r || [], mes, pago), fm = pct[mes] || {}; // round 141: rates of that month, minus the faults
     out[mes] = {};
-    Object.keys(m[mes]).forEach(p => { const x = m[mes][p]; out[mes][p] = { n: x.n, mxn: Math.round(Object.keys(x.s).reduce((t, s) => t + x.s[s] * pago[s], 0) * 100) / 100 }; });
+    Object.keys(m[mes]).forEach(p => { const x = m[mes][p]; out[mes][p] = { n: x.n, mxn: Math.round(Object.keys(x.s).reduce((t, s) => t + x.s[s] * pm[s], 0) * (100 - (fm[p] || 0))) / 100 }; if (fm[p]) out[mes][p].pct = fm[p]; });
   });
   return out;
 }
@@ -608,10 +610,11 @@ function rvStats_(L) {
   return { n: L.length, avg: con.length ? Math.round(con.reduce((t, o) => t + rvEstrellas_(o.st), 0) / con.length * 100) / 100 : null, malas: L.filter(o => rvMala_(o.st)).length, c4: L.filter(o => rvEstrellas_(o.st) === 4).length };
 }
 /** Pure: the answer of getReviews */
-function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
+function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios, reglas) {
+  const pm = {}, pagoDe = f => { const k = String(f).slice(0, 7); return pm[k] || (pm[k] = bonReglaDe_(reglas || [], k, rvPagos_(cfg))); }; // round 141: each month has its amounts
   const L = rows.filter(o => o.f >= desde && o.f <= hasta).sort((a, b) => (b.f + b.id).localeCompare(a.f + a.id));
   const dep = av => { const d = av && ctx.deps.byAv[av]; return d ? { av: d.av, item: d.item, f: d.date, h: d.time, crew: d.crew, nb: d.nb } : null; };
-  const pa = rvMesAntes_(desde), pb = rvMesAntes_(hasta), pago = rvPagos_(cfg), pdesde = String(cfg.review_desde || '2027-01-01');
+  const pa = rvMesAntes_(desde), pb = rvMesAntes_(hasta), pago = pagoDe(hasta), pdesde = String(cfg.review_desde || '2027-01-01');
   const sitios = Object.keys(RVW_SITIOS).map(s => Object.assign({ s: s }, rvStats_(L.filter(o => o.s === s)), { prev: rows.filter(o => o.s === s && o.f >= pa && o.f <= pb).length })).filter(x => x.n || x.prev);
   const per = {};
   L.forEach(o => {
@@ -621,7 +624,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
       const x = per[p] = per[p] || { n: p, k: 0, pend: 0, mxn: 0 };
       x.k++;
       if (!rvPagable_(o.st, o.s)) return; // 4 stars or less: named, not paid
-      if (!o.c) x.pend++; else if (o.f >= pdesde && o.per.length) x.mxn += pago[o.s] / o.per.length;
+      if (!o.c) x.pend++; else if (o.f >= pdesde && o.per.length) x.mxn += pagoDe(o.f)[o.s] / o.per.length;
     });
   });
   const personas = Object.keys(per).map(p => { const x = per[p]; if (dinero) x.mxn = Math.round(x.mxn * 100) / 100; else delete x.mxn; return x; }).sort((a, b) => b.k - a.k || a.n.localeCompare(b.n));
@@ -632,7 +635,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
     sitios: sitios, personas: personas, equipo: rvEquipo_(ctx.recientes, usuarios), total: rvStats_(L),
     sinTexto: rows.filter(o => o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3).length
   };
-  if (dinero) out.pagos = pago;
+  if (dinero) { L.forEach(o => pagoDe(o.f)); out.pagos = { TA: pago.TA, VI: pago.VI, GO: pago.GO, GY: pago.GY }; out.pagosMes = pm; }
   return out;
 }
 function rvUsuarios_(ss) { return usersFromRows_(rvTabla_(ss, 'Usuarios', USR_HEADERS.length)).filter(u => u.activo).map(u => u.nombre); }
@@ -641,12 +644,12 @@ function getReviews(pin, desde, hasta, opts) {
   const esF = v => /^\d{4}-\d\d-\d\d$/.test(String(v || ''));
   let a = esF(desde) ? desde : today.slice(0, 7) + '-01', b = esF(hasta) ? hasta : today;
   if (a > b) { const t = a; a = b; b = t; }
-  return repCached_('rvw', [a, b, dinero ? 1 : 0], opts, () => {
+  return Object.assign({}, repCached_('rvw', [a, b, dinero ? 1 : 0], opts, () => {
     const ss = ss_(), rows = rvRows_(ss), L = rows.filter(o => o.f >= a && o.f <= b);
     const min = L.reduce((m, o) => (o.f < m ? o.f : m), b);
     const ctx = rvCtx_(ss, today, addDays_(min, -40), false);
-    return Object.assign(rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss)), { logos: rvLogos_(PropertiesService.getScriptProperties()) });
-  });
+    return Object.assign(rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss), bonReglas_(ss)), { logos: rvLogos_(PropertiesService.getScriptProperties()) });
+  }), { faltas: dinero && bonPuede_(readConfig_(ss_()), u) });
 }
 /**
  * Round 139: a guest sends the page docs/opinion/ (NO PIN: anybody can call this). It only appends one short row to "Reviews link"
@@ -749,7 +752,108 @@ function apifyGuardar(pin, token, clave) {
   return { ok: true, key: true };
 }
 
+// ---------------- Round 141: Bonos (reviews of the month minus the faults) ----------------
+const BON_FAL_TAB = 'Bonos faltas', BON_REG_TAB = 'Bonos reglas';
+const BON_FAL_HEADERS = ['ID', 'Creado', 'Fecha', 'Persona', 'Tipo', 'Detalle', 'Pierde todo', 'Availability pk', 'Tour', 'Review ID', 'Por', 'Anulado', 'Motivo anulación', 'Anulado por', 'ID cliente'];
+const BON_REG_HEADERS = ['Mes', 'TripAdvisor', 'Google', 'GetYourGuide', 'Viator', 'Primera falta %', 'Segunda falta %', 'Falta grave %', 'Por', 'Actualizado'];
+const BON_TIPOS_ = { tarde: 'Llegó tarde', cancelo: 'Canceló', review: 'Mala review', dano: 'Daño por su culpa', noreporte: 'Daño no reportado', incidencia: 'Incidencia por su culpa', nollego: 'No llegó', otro: 'Otra' };
+/** Pure: the rules in force in a month = the row of that month, else of the latest month before it, else the defaults */
+function bonReglaDe_(reglas, mes, pago) {
+  let x = null;
+  (reglas || []).forEach(r => { if (r.mes <= mes && (!x || r.mes >= x.mes)) x = r; });
+  const d = Object.assign({ TA: 50, GO: 50, GY: 50, VI: 50, f1: 50, f2: 100, fg: 100 }, pago || {}), o = {};
+  Object.keys(d).forEach(k => { o[k] = x && x[k] !== undefined ? x[k] : d[k]; });
+  return o;
+}
+function bonReglasDe_(rows) {
+  const n = (v, d) => (v === '' || v === null || v === undefined || !isFinite(Number(v)) ? d : Number(v));
+  return (rows || []).map(r => ({ mes: (r[0] instanceof Date ? ymd_(r[0]) : String(r[0] || '')).slice(0, 7), TA: n(r[1], 50), GO: n(r[2], 50), GY: n(r[3], 50), VI: n(r[4], 50), f1: n(r[5], 50), f2: n(r[6], 100), fg: n(r[7], 100) })).filter(r => /^\d{4}-\d\d$/.test(r.mes));
+}
+function bonReglas_(ss) { return bonReglasDe_(rvTabla_(ss, BON_REG_TAB, BON_REG_HEADERS.length)); }
+/** Pure: Bonos faltas rows → active faults, oldest first */
+function bonFaltasDe_(rows) {
+  return (rows || []).filter(r => r[0] && !yes_(r[11])).map(r => ({ id: String(r[0]), f: r[2] instanceof Date ? ymd_(r[2]) : rvText_(r[2]).slice(0, 10), p: rvText_(r[3]), t: String(r[4]), d: rvText_(r[5]), g: yes_(r[6]), av: rvText_(r[7]), it: rvText_(r[8]), rid: String(r[9] || ''), por: String(r[10] || ''), cid: String(r[14] || '') }))
+    .sort((a, b) => a.f.localeCompare(b.f) || a.id.localeCompare(b.id));
+}
+/** Pure: % lost by a person in a month (client copy: bonPct) */
+function bonPct_(faltas, regla) { return !faltas.length ? 0 : Math.max(faltas.some(x => x.g) ? regla.fg : 0, faltas.length > 1 ? regla.f2 : regla.f1); }
+/** Small summary read by getData without touching the tabs: BON_REGLAS {r: rules}, BON_FALTAS {yyyy-MM: {person: %}} */
+function bonResumir_(ss) {
+  const reglas = bonReglas_(ss), por = {}, out = {}, desde = addDays_(today_(), -100).slice(0, 7);
+  bonFaltasDe_(rvTabla_(ss, BON_FAL_TAB, BON_FAL_HEADERS.length)).forEach(x => { const m = x.f.slice(0, 7); if (m < desde) return; por[m] = por[m] || {}; (por[m][x.p] = por[m][x.p] || []).push(x); });
+  Object.keys(por).forEach(m => { const r = bonReglaDe_(reglas, m); out[m] = {}; Object.keys(por[m]).forEach(p => { out[m][p] = bonPct_(por[m][p], r); }); });
+  PropertiesService.getScriptProperties().setProperties({ BON_REGLAS: JSON.stringify({ r: reglas.slice(-24) }), BON_FALTAS: JSON.stringify(out) });
+}
+/** Only the people of Config `bono_faltas` (owner: Omri and Jesús) mark or remove a fault */
+function bonPuede_(cfg, u) { return conteoLista_(cfg.bono_faltas).some(n => norm_(n) === norm_(u.nombre)); }
+function bonAuth_(pin) { const u = auth_(pin, 'reviews'); if (u.puesto === 'comercial') throw new Error('No disponible para tu puesto'); return u; }
+function getBonos(pin, mes, opts) {
+  const u = bonAuth_(pin), today = today_(), m = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(mes || '')) ? String(mes) : today.slice(0, 7);
+  return Object.assign({}, repCached_('bon', [m], opts, () => {
+    const ss = ss_(), cfg = readConfig_(ss), all = rvRows_(ss).filter(o => o.f.slice(0, 7) === m);
+    const crew = rvCrew_(rvTabla_(ss, 'Tripulación', CREW_HEADERS.length), today);
+    return { ok: true, mes: m, pdesde: String(cfg.review_desde || '2027-01-01'), regla: bonReglaDe_(bonReglas_(ss), m, rvPagos_(cfg)), quien: conteoLista_(cfg.bono_faltas), equipo: rvEquipo_(crew.recientes, rvUsuarios_(ss)),
+      rows: all.filter(o => rvContada_(o) && o.per.length).sort((a, b) => (b.f + b.id).localeCompare(a.f + a.id)).map(o => ({ id: o.id, s: o.s, f: o.f, tx: (o.tx || o.ti).slice(0, 160), per: o.per })),
+      marcar: all.filter(o => !o.c && rvPagable_(o.st, o.s) && o.du.length).length,
+      faltas: bonFaltasDe_(rvTabla_(ss, BON_FAL_TAB, BON_FAL_HEADERS.length)).filter(x => x.f.slice(0, 7) === m) };
+  }), { puede: bonPuede_(readConfig_(ss_()), u) });
+}
+/** p = {persona, tipo, fecha, det, grave, av, rid, cid} */
+function addFalta(pin, p) {
+  const u = bonAuth_(pin); p = p || {};
+  const t = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n), persona = t(p.persona, 80), f = t(p.fecha, 10), av = t(p.av, 30), cid = cidOf_(p.cid);
+  if (!persona) throw new Error('Falta la persona');
+  if (!BON_TIPOS_[p.tipo]) throw new Error('Falta qué pasó');
+  if (p.tipo === 'otro' && !t(p.det, 300)) throw new Error('Escribe qué pasó');
+  if (!validYmd_(f) || f > today_()) throw new Error('Fecha inválida');
+  return withLock_(() => {
+    const ss = ss_(), sh = sheet_(ss, BON_FAL_TAB, BON_FAL_HEADERS);
+    if (!bonPuede_(readConfig_(ss), u)) throw new Error('Tu usuario no puede marcar faltas');
+    const rows = rvTabla_(ss, BON_FAL_TAB, BON_FAL_HEADERS.length), ya = cid && rows.find(r => String(r[14]) === cid);
+    if (ya) return { ok: true, id: String(ya[0]), dup: true };
+    let item = '';
+    if (av) { const s = rvTabla_(ss, 'Salidas', 6).find(r => String(r[0]) === av); if (!s) throw new Error('No encontré la salida'); item = hhmmCell_(s[5]) + ' · ' + String(s[2] || ''); }
+    const at = sh.getLastRow() + 1, id = 'FB' + String(rows.reduce((m, r) => Math.max(m, Number(String(r[0]).replace(/^FB/, '')) || 0), 0) + 1).padStart(5, '0');
+    sh.getRange(at, 3, 1, 8).setNumberFormat('@');
+    sh.getRange(at, 1, 1, BON_FAL_HEADERS.length).setValues([[id, new Date(), f, rvSafe_(persona), p.tipo, rvSafe_(t(p.det, 300)), p.grave || p.tipo === 'nollego' ? 'sí' : '', av, rvSafe_(item), t(p.rid, 20), u.nombre, '', '', '', cid]]);
+    bonResumir_(ss);
+    return { ok: true, id: id };
+  });
+}
+function anularFalta(pin, p) {
+  const u = bonAuth_(pin); p = p || {};
+  const motivo = String(p.motivo || '').trim().slice(0, 200);
+  if (!motivo) throw new Error('Escribe el motivo');
+  return withLock_(() => {
+    const ss = ss_(); if (!bonPuede_(readConfig_(ss), u)) throw new Error('Tu usuario no puede quitar faltas');
+    const rows = rvTabla_(ss, BON_FAL_TAB, BON_FAL_HEADERS.length), i = rows.findIndex(r => String(r[0]) === String(p.id) || (p.cid0 && String(r[14]) === String(p.cid0)));
+    if (i < 0) throw new Error('No encontré la falta');
+    if (yes_(rows[i][11])) return { ok: true, dup: true };
+    sheetByName_(ss, BON_FAL_TAB).getRange(i + 2, 12, 1, 3).setValues([['sí', rvSafe_(motivo), u.nombre]]);
+    bonResumir_(ss);
+    return { ok: true };
+  });
+}
+/** Owner + configuration code. v = any of {TA, GO, GY, VI (MXN), f1, f2, fg (%)}; the rest keeps what was in force. A month without a row follows the previous one. */
+function saveBonoRegla(pin, token, mes, v) {
+  const u = cfgTokenOk_(pin, token), N = { TA: 'TripAdvisor', GO: 'Google', GY: 'GetYourGuide', VI: 'Viator', f1: 'Primera falta', f2: 'Segunda falta', fg: 'Falta grave' };
+  mes = String(mes || ''); v = v || {};
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error('Mes inválido');
+  const ks = Object.keys(v).filter(k => N[k]);
+  if (!ks.length) throw new Error('Nada que guardar');
+  ks.forEach(k => { const n = Number(v[k]); if (v[k] === '' || !isFinite(n) || n < 0 || n > (k[0] === 'f' ? 100 : 10000)) throw new Error('Número inválido'); });
+  return withLock_(() => {
+    const ss = ss_(), sh = sheet_(ss, BON_REG_TAB, BON_REG_HEADERS), antes = bonReglaDe_(bonReglas_(ss), mes, rvPagos_(readConfig_(ss))), x = Object.assign({}, antes);
+    ks.forEach(k => { x[k] = Number(v[k]); if (x[k] !== antes[k]) cfgLog_(ss, u, 'bonos', mes, N[k], 'valor', antes[k], x[k]); });
+    const rows = rvTabla_(ss, BON_REG_TAB, 1), i = rows.findIndex(r => (r[0] instanceof Date ? ymd_(r[0]) : String(r[0])).slice(0, 7) === mes), at = i >= 0 ? i + 2 : sh.getLastRow() + 1;
+    sh.getRange(at, 1).setNumberFormat('@');
+    sh.getRange(at, 1, 1, BON_REG_HEADERS.length).setValues([[mes, x.TA, x.GO, x.GY, x.VI, x.f1, x.f2, x.fg, u.nombre, fmtTz_(new Date(), 'yyyy-MM-dd HH:mm')]]);
+    bonResumir_(ss); bumpDataVer_();
+    return { ok: true, regla: x };
+  });
+}
+
 if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, {
   RVW_HEADERS, RVW_APO_HEADERS, RVW_TAB, RVW_APO_TAB, RVW_CORREO_TAB, RVW_HIS_FILE, RVW_PREGUNTAR, rvNorm_, rvDist_, rvSeedApodos_, rvApodoMap_, rvPersonas_, rvNombre_, rvTipo_, rvTipoItem_, rvDeps_, rvTour_, rvCuenta_, rvCalcular_,
-  rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, addReview, opinionCliente, rvHoras_, rvTourHora_, rvLink_, rvRecien_, apifyEstado, apifyGuardar
+  rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, addReview, opinionCliente, rvHoras_, rvTourHora_, rvLink_, rvRecien_, bonReglaDe_, bonReglasDe_, bonFaltasDe_, bonPct_, getBonos, addFalta, anularFalta, saveBonoRegla, apifyEstado, apifyGuardar
 });

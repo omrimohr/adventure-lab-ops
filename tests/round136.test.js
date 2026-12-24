@@ -224,7 +224,7 @@ test('round136: client counts people exactly like the server, also after an opti
   assert.strictEqual(C.rvPend([{ tipo: 'reviews', texto: '3 reviews por marcar' }, { tipo: 'x', texto: '9' }]), 3);
 });
 test('round136: client wiring — Más row, screens, bell, queue, Eventuales, key field, version', () => {
-  ["data-view','reviews'", 'V.reviews=', 'rvOpen', "fn==='editReview'", "rvEvGroup(name)", 'data-apify', "editReview:['getReviews']", "['reviews','Reviews']"].forEach(s => {
+  ["data-view','reviews'", 'V.reviews=', 'rvOpen', "fn==='editReview'", "rvEvGroup(name)", 'data-apify', "editReview:['getReviews','getBonos']", "['reviews','Reviews']"].forEach(s => {
     if (s === "data-view','reviews'") return assert.ok(/data-view="reviews"|row\('reviews'|'reviews',/.test(html));
     assert.ok(html.indexOf(s) >= 0, s);
   });

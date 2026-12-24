@@ -897,7 +897,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v127';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v128';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1111,7 +1111,7 @@ async function pump(){
         q.fail=k==='retry'?'red':'final';q.err=m;qSave();optMark(S,q);qFailToast(q);softRender();break}
     }
   }finally{qBusy=false;paintStatus()}
-  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(stackView&&stackView.name==='boat'){try{await bstFetch()}catch(e){}}if(stackView&&/^inv/.test(stackView.name)){try{await invFetch(stackView.arg)}catch(e){}}if(S.rv&&S.rv.data){try{await rvFetch()}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
+  if(!Q.length&&qDirty){qDirty=false;try{await load(...winArgs())}catch(e){}if(S.act&&S.act.data){try{await actFetch(true)}catch(e){}}if(S.mnt&&S.mnt.data){try{await mntFetch(true)}catch(e){}}if(stackView&&stackView.name==='boat'){try{await bstFetch()}catch(e){}}if(stackView&&/^inv/.test(stackView.name)){try{await invFetch(stackView.arg)}catch(e){}}if(S.rv&&S.rv.data){try{await rvFetch()}catch(e){}}if(S.bon&&S.bon.data){try{await bonFetch()}catch(e){}}if(S.rep&&S.rep.data){try{await rpFetch()}catch(e){}}if(S.rm&&S.rm.data){try{await rmFetch()}catch(e){}}rcRefill();softRender();paintStatus()}   // al vaciarse: datos frescos del servidor
 }
 // Al volver la conexión o la app, los que fallaron por red se vuelven a intentar
 function qKick(){if(!Q.length)return;const q=Q[0];if(q.fail==='red'){q.fail='';q.tries=0;optMark(S,q);softRender()}clearTimeout(qTimer);pump()}
@@ -1322,11 +1322,11 @@ const agoLabel=(updating,offline,ago)=>offline?'Sin conexión':updating?'Actuali
 // ===== Ronda 90 (PURE): pantallas con su propia llamada (no getData) abren al instante =====
 // Caché local (stale-while-revalidate) de la ÚLTIMA respuesta de cada lectura: por usuario (hash del PIN), por versión de la app, máx. 3 días, tope de tamaño por entrada y de entradas,
 // todo en try/catch y se borra al cerrar sesión (clave 'adv_ops_crc:' empieza con 'adv_ops_c'). NUNCA va aquí cfgAvGet (detrás del código de configuración: solo memoria).
-const RC_READS={getReviews:1,activosStats:1,getInventario:1,cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
+const RC_READS={getReviews:1,getBonos:1,activosStats:1,getInventario:1,cfgAvGet:1,getMantenimiento:1,getActivos:1,reporteSemanal:1,reporteMensual:1,estimadosReport:1,gasolinaReport:1,stockReport:1,eventualesReport:1,listUsers:1};
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=30;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','activosStats','reporteMensual','reporteSemanal'];
-const RC_WRITES={addReview:['getReviews'],editReview:['getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
+const RC_WRITES={addReview:['getReviews','getBonos'],editReview:['getReviews','getBonos'],addFalta:['getBonos'],anularFalta:['getBonos'],saveBonoRegla:['getBonos','getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1596,10 +1596,11 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={addReview:'Review interna',editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={addFalta:'Falta',anularFalta:'Quitar falta',addReview:'Review interna',editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
+  if(q.fn==='addFalta'||q.fn==='anularFalta'){if(S.bon&&S.bon.data)bonLocal(S.bon.data,q.fn,a[0]||{});return} // ronda 141
   if(q.fn==='addReview'){if(S.rv&&S.rv.data)rvLocalNew(S.rv.data,a[0]||{});return} // ronda 139
   if(q.fn==='editReview'){if(S.rv&&S.rv.data)rvLocal(S.rv.data,a[0]||{});return} // ronda 136
   const it=id=>S.items.find(x=>x.id===id);
@@ -3099,7 +3100,7 @@ mas(){
   return topBar('Más')
   +grp('Activos',[can('activos')&&row('activos','sailboat','Activos','Permisos, mantenimiento e inventario',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')])
   +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
-  +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),can('reviews')&&row('reviews','report','Reviews','Qué dicen y a quién mencionan',rvn?`<span class="badge red">${rvn}</span>`:''),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
+  +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),can('reviews')&&row('reviews','report','Reviews','Qué dicen y a quién mencionan',rvn?`<span class="badge red">${rvn}</span>`:''),can('reviews')&&S.puesto!=='comercial'&&row('bonos','users','Bonos','Reviews del mes y faltas'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
   +`
@@ -3124,6 +3125,7 @@ cfgav(){
    <div class="group"><div class="list">
     <button class="cell" data-fhlec><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Lectura de FareHarbor</span><div class="s">${S.fhRead?'Activa':'Sin configurar'}</div></span>${chev}</button>
     <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Actualizar y lecturas automáticas</div></span>${chev}</button>
+    <button class="cell" data-view="bonreg"><span class="ic acc">${svgI('users',20)}</span><span class="main"><span class="t">Reglas de bonos</span><div class="s">Montos por review y faltas de cada mes</div></span>${chev}</button>
     <button class="cell" data-apify><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Apify (texto de las reviews)</span><div class="s">El texto que los correos no traen</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
@@ -3147,7 +3149,7 @@ cfgsec(sec){
   else if(sec==='afiliados')body=(d.afiliados||[]).map(x=>rowE(x.clave,x.nombre,x.visto?'visto '+String(x.visto).slice(0,10):'',cfgLbl(AFIL_T,x.tipo),'')).join('');
   else if(sec==='roles')body=d.roles.map(x=>rowE(x.clave,x.nombre||x.clave,(x.nombreRol&&x.nombreRol!==x.nombre?x.nombreRol+' · ':'')+(x.clave.indexOf('n:')===0?'':'pk '+x.clave),x.tarifa?cfgLbl(ROL_O,x.tarifa):'Sin rol',x.estado)).join('');
   else if(sec==='config'){
-    body=d.config.map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'||c.key==='ramona_desde'?gasDay(c.valor):c.key==='ramona_persona'?'$'+c.valor+'/pers.':c.key==='ramona_min'||c.key==='ramona_max'?'$'+c.valor:c.key==='ramona_pax_base'?c.valor+' pax':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='alerta_reporte_comercial'?(c.valor==='sí'?'Sí':'No'):c.key==='conteo_avisar'?c.valor:payDayLbl(c.valor),'')).join('')
+    body=d.config.filter(c=>!/^review_pago_/.test(c.key)).map(c=>rowE(c.key,c.label,c.key,c.key==='gasolina_precio'?'$'+c.valor+'/L':c.key==='estimado_umbral'?c.valor+'%':c.key==='cafe_gramos_salida'?c.valor+' g':c.key==='cafe_precio_kg'?'$'+c.valor+'/kg':c.key==='fruta_persona'?'$'+c.valor+'/pers.':c.key==='transporte_hotel'?'$'+c.valor+'/hotel':c.key==='desayuno_cliente'||c.key==='desayuno_instructor'?'$'+c.valor+'/pers.':c.key==='desayuno_cant_desde'||c.key==='ramona_desde'?gasDay(c.valor):c.key==='ramona_persona'?'$'+c.valor+'/pers.':c.key==='ramona_min'||c.key==='ramona_max'?'$'+c.valor:c.key==='ramona_pax_base'?c.valor+' pax':c.key==='gasolina_desde'?gasDay(c.valor):c.key==='conteo_hora'?c.valor+' h':c.key==='alerta_reporte_comercial'?(c.valor==='sí'?'Sí':'No'):c.key==='conteo_avisar'||c.key==='bono_faltas'?c.valor:payDayLbl(c.valor),'')).join('')
       +d.configExtra.map(c=>`<div class="cell"><span class="main"><span class="t">${esc(c.key)}</span><div class="s">Sin validador: solo se puede cambiar en la hoja Config</div></span><span class="v">${esc(c.valor)}</span></div>`).join('');
     return bar+live+`<div class="group"><div class="list">${body}</div><div class="gfoot">Semana de pago de eventuales: día en que empieza la semana en Eventuales y Pagos. Los pagos ya hechos se quedan con su fecha. Semana del reporte de stock: solo para «Esta semana» y «Semana pasada» en el reporte. Gasolina real desde: desde esa fecha las cargas de la bitácora cuentan para calcular el Real semanal (antes, las de Monday). Precio de gasolina, fruta y café por persona: valor base de Estimados; cambiarlo fija el estimado de la semana actual. Umbral de aviso: % de desviación que dispara un aviso. Conteo de stock: día y hora del recordatorio semanal del inventario completo y a quién avisar.</div></div>`;
   }
@@ -4126,10 +4128,10 @@ function cfgEdit(sec,clave){
       body=`<div class="group"><div class="list"><div class="field"><label for="ceVal">Hora (Cancún)</label><input id="ceVal" type="time" step="60" value="${esc(c.valor)}"></div></div><div class="gfoot">A partir de esta hora del día de conteo, quienes figuran en «Recordatorio para» ven «Hoy toca conteo de stock». Un conteo hecho hasta 6 horas antes también cuenta.</div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true,input:()=>{ce.v.valor=$('ceVal').value.trim();ceDirty()}});ceDirty();return;
     }
-    if(clave==='conteo_avisar'){
+    if(clave==='conteo_avisar'||clave==='bono_faltas'){
       const cur=String(c.valor||'').split(',').map(x=>x.trim()).filter(Boolean),all=(d.usuarios||[]).slice();cur.forEach(n=>{if(!all.some(u=>cfgNorm(u)===cfgNorm(n)))all.push(n)});
       ce.av=cur.slice();ce.avAll=all;
-      body=`<div class="group"><div class="ghead">Recordar a</div><div class="chips" role="group">${all.map(n=>`<button type="button" class="chip" data-ce="av:${esc(n)}" aria-pressed="${cur.some(x=>cfgNorm(x)===cfgNorm(n))}">${esc(n)}</button>`).join('')}</div><div class="gfoot">Reciben «Hoy toca conteo de stock» desde la hora del conteo. Si pasan 15 horas sin conteo, el aviso («Conteo de stock atrasado») también le llega a todos los admins. Para sumar a alguien, agrégalo primero en Más › Usuarios.</div></div>`;
+      body=`<div class="group"><div class="ghead">${clave==='bono_faltas'?'Pueden marcar faltas':'Recordar a'}</div><div class="chips" role="group">${all.map(n=>`<button type="button" class="chip" data-ce="av:${esc(n)}" aria-pressed="${cur.some(x=>cfgNorm(x)===cfgNorm(n))}">${esc(n)}</button>`).join('')}</div><div class="gfoot">${clave==='bono_faltas'?'Solo ellos marcan o quitan una falta en Bonos.':''}<span${clave==='bono_faltas'?' hidden':''}>Reciben «Hoy toca conteo de stock» desde la hora del conteo. Si pasan 15 horas sin conteo, el aviso («Conteo de stock atrasado») también le llega a todos los admins. Para sumar a alguien, agrégalo primero en Más › Usuarios.</span></div></div>`;
       sheet(title,body+'<div id="ceErr" class="ferr" role="alert" hidden></div>',{ok:cfgSave,okLabel:'Guardar',disabled:true});ceDirty();return;
     }
     if(clave==='alerta_reporte_comercial'){
@@ -5719,12 +5721,13 @@ function rvThird(r,equipo){
   const n=(r.pos||[]).length;return {o:true,t:'¿Qué tour fue?'+(n?' · '+pl(n,'posible','posibles'):'')};
 }
 // Por persona, con la misma regla que el servidor (rvReporte_), para que un toque en ✓ se vea al instante
-function rvPersonas(rows,pagos,pdesde,dinero){
+const rvPago=(d,r)=>((((d||{}).pagosMes||{})[String(r.f).slice(0,7)]||(d||{}).pagos)||{})[r.s]||0; // cada mes tiene sus montos (ronda 141)
+function rvPersonas(rows,pagos,pdesde,dinero,pagosMes){
   const per={};
   rows.forEach(r=>{if(r.c==='no')return;
     r.per.concat(r.c?[]:(r.du||[]).map(d=>d.sug).filter(p=>p&&r.per.indexOf(p)<0)).forEach(p=>{
       const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!rvPagable(r.st,r.s))return;
-      if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=((pagos||{})[r.s]||0)/r.per.length});
+      if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=rvPago({pagos,pagosMes},r)/r.per.length});
   });
   return Object.values(per).map(x=>{if(dinero)x.mxn=Math.round(x.mxn*100)/100;else delete x.mxn;return x}).sort((a,b)=>b.k-a.k||a.n.localeCompare(b.n));
 }
@@ -5807,7 +5810,7 @@ function rvSitios(d){
     +'<div class="crewhint" style="padding:0;margin-top:8px">Toca un sitio para ver solo sus reviews.</div>';
 }
 function rvPersonasView(g,d){
-  const l=rvPersonas(d.rows,d.pagos,d.pdesde,d.dinero);
+  const l=rvPersonas(d.rows,d.pagos,d.pdesde,d.dinero,d.pagosMes);
   if(!l.length)return '<div class="empty">Nadie mencionado en estas fechas.</div>';
   const show=g.all||l.length<=9?l:l.slice(0,9);
   let hint='';const din=d.dinero&&d.hasta>=d.pdesde; // antes del inicio de los bonos no hay montos
@@ -5845,7 +5848,7 @@ function rvReview(id){
   const r=d&&d.rows.find(x=>x.id===id);
   if(!r)return top+`<div class="empty">${d||g.err?esc(g.err||'No encontré la review en estas fechas.'):'Cargando…'}</div>`;
   const eq=d.equipo,y=rvContada(r);
-  const share=d.dinero&&d.pagos&&y&&r.f>=d.pdesde&&r.per.length?(d.pagos[r.s]||0)/r.per.length:null;
+  const share=d.dinero&&d.pagos&&y&&r.f>=d.pdesde&&r.per.length?rvPago(d,r)/r.per.length:null;
   const sel=(attr,label)=>`<label class="cell rvw-sel"><span class="main t rvw-acc">${label}</span><select ${attr} aria-label="${esc(label)}"><option value="">Elegir…</option>${eq.filter(n=>r.per.indexOf(n)<0).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`;
   let h=top+`<div class="rvw-who"><div class="m"><div class="t">${esc(r.au||'Sin nombre')}</div><div class="s">${rvStars(r.st)}${r.st?' ':''}${dbDay(r.f)}</div></div>${rvSite(r.s,true)}</div>
   ${r.ti&&r.tx?`<div class="rvw-ti">${esc(r.ti)}</div>`:''}<div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>
@@ -5856,6 +5859,7 @@ function rvReview(id){
     ${sel(`data-rvotra="${esc(du.p)}"`,'Es otra persona')}
     <button type="button" class="cell" data-rvnadie="${esc(du.p)}"><span class="main t">No es de nuestro equipo</span></button></div><div class="gfoot">La app lo recuerda para las próximas reviews.</div></div>`}).join('');
   h+=rvTourBlock(g,r,d);
+  if(rvNum(r.st)&&rvNum(r.st)<=3&&d.faltas)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-falrev="${esc(r.id)}">Marcar falta</button></div>`;
   if(!rvPagable(r.st,r.s)){if(r.per.length||(r.du||[]).length)h+='<div class="crewhint" style="padding:0;margin:8px 0 16px">'+(r.s==='IN'?'Las reviews internas no se pagan.':'Solo se pagan las reviews de 5 estrellas.')+'</div>'}
   else if(r.per.length||(r.du||[]).length)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-rvcount>${y?'No contar esta review':'Contar esta review'}</button></div>`;
   return h;
@@ -5865,6 +5869,114 @@ function rvEdit(p){
   enqueue('editReview',[p],true);
   if(p.cuenta!==undefined&&S.salud){const r=S.rv&&S.rv.data&&S.rv.data.rows.find(x=>x.id===p.id);if(r&&(r.du||[]).length)S.salud=S.salud.map(a=>a.tipo==='reviews'?Object.assign({},a,{texto:Math.max(0,(parseInt(a.texto,10)||0)-1)+' reviews por marcar'}):a).filter(a=>!(a.tipo==='reviews'&&parseInt(a.texto,10)===0))}
   render();
+}
+// --- Ronda 141: Bonos (reviews contadas del mes menos las faltas) ---
+// ==BON-BEGIN==
+const BON_T={tarde:'Llegó tarde',cancelo:'Canceló',review:'Mala review',dano:'Daño por su culpa',noreporte:'Daño no reportado',incidencia:'Incidencia por su culpa',nollego:'No llegó',otro:'Otra'};
+const bonPct=(fs,g)=>!fs.length?0:Math.max(fs.some(x=>x.g)?g.fg:0,fs.length>1?g.f2:g.f1); // igual que bonPct_ en el servidor
+// % que pesa cada falta en su renglón (la primera, la segunda…, o una grave)
+const bonFaltaPct=(fs,i,g)=>fs[i].g?g.fg:i?g.f2:g.f1;
+function bonCalc(d){
+  const P={},x=n=>P[n]=P[n]||{n,rows:[],faltas:[],bruto:0,pct:0,mxn:0};
+  d.rows.forEach(r=>r.per.forEach(n=>{const p=x(n),v=(d.regla[r.s]||0)/r.per.length;p.rows.push({r,v});p.bruto+=v}));
+  d.faltas.forEach(f=>x(f.p).faltas.push(f));
+  return Object.values(P).map(p=>{p.faltas.sort((a,b)=>a.f.localeCompare(b.f)||String(a.id).localeCompare(String(b.id)));p.pct=bonPct(p.faltas,d.regla);p.bruto=Math.round(p.bruto*100)/100;p.mxn=Math.round(p.bruto*(100-p.pct))/100;return p}).sort((a,b)=>b.mxn-a.mxn||b.bruto-a.bruto||a.n.localeCompare(b.n));
+}
+function bonLocal(d,fn,p){
+  if(fn==='addFalta'){if(String(p.fecha).slice(0,7)!==d.mes||d.faltas.some(x=>x.cid===p.cid))return;d.faltas.push({id:'N'+p.cid,cid:p.cid,f:p.fecha,p:p.persona,t:p.tipo,d:p.det||'',g:!!p.grave||p.tipo==='nollego',av:p.av||'',it:p.it||'',rid:p.rid||'',por:p.por||'',tmp:true})}
+  else d.faltas=d.faltas.filter(x=>x.id!==p.id);
+}
+// ==BON-END==
+const bonM=v=>v%1?'$'+Number(v).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}):fmt(v); // $62.50, $75
+const bonEst=()=>S.bon=S.bon||{mes:dbYm(TODAY),data:null,err:'',tk:0};
+function bonEnter(){bonEst();bonFetch()}
+async function bonFetch(){
+  const g=bonEst(),tk=++g.tk;g.err='';if(g.data&&g.data.mes!==g.mes)g.data=null;
+  const q=d=>{Q.forEach(x=>{if(x.fn==='addFalta'||x.fn==='anularFalta')bonLocal(d,x.fn,x.args[0])});return d},on=()=>stackView&&/^bon/.test(stackView.name);
+  if(!g.data){const c=rcGet('getBonos',[g.mes]);if(c)g.data=q(c.d)}
+  if(on())softRender();
+  try{const d=await srvC('getBonos',[g.mes],null);if(tk!==g.tk)return;g.data=q(d)}catch(e){if(tk!==g.tk)return;if(!g.data)g.err=errMsg(e)}
+  if(on())softRender();
+}
+const bonBar=max=>dbBar('bon',{unit:'month',value:bonEst().mes,min:'2026-12',max,noHoy:true,onPick:v=>{S.bon.mes=v;S.bon.data=S.bon.data&&S.bon.data.mes===v?S.bon.data:null;render();bonFetch()}});
+const bonWait=g=>g.err?`<div class="warn">${esc(g.err)} <button class="link" data-bonretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>';
+const bonMesN=m=>MONTHS[Number(m.slice(5,7))-1];
+const bonPrueba=d=>d.mes+'-31'<d.pdesde?`<div class="crewhint" style="padding:0;margin:4px 0 12px">Prueba con datos reales: ${bonMesN(d.mes)} se paga como antes. Los bonos empiezan en ${bonMesN(d.pdesde)}.</div>`:'';
+const bonFalTxt=f=>(BON_T[f.t]||f.t).replace(/^./,c=>c.toLowerCase());
+V.bonos=()=>{
+  const g=bonEst(),d=g.data,l=d?bonCalc(d):[],tot=l.reduce((a,p)=>a+p.mxn,0);
+  let h=topBar('Bonos',{back:'Más',backTo:'mas',lede:d&&l.length?`Por pagar ${bonM(tot)}`:'',acts:d&&d.puede?[{k:'falnew',l:'Marcar falta',s:'+'}]:[]})+bonBar(dbYm(TODAY));
+  if(!d)return h+bonWait(g);
+  h+=bonPrueba(d);
+  if(d.marcar)h+=`<div class="group"><div class="list"><button type="button" class="cell w-orange" data-view="reviews"><span class="main t">${pl(d.marcar,'review','reviews')} por revisar: falta decir de quién ${d.marcar===1?'habla':'hablan'}</span>${chev}</button></div></div>`;
+  if(!l.length)return h+'<div class="empty">Sin reviews ni faltas este mes.</div>';
+  const eq=d.equipo;
+  return h+rvGroup('Equipo',l.map(p=>{const n=p.faltas.length,f=n>1?pl(n,'falta','faltas')+': '+p.faltas.map(bonFalTxt).join(', '):n?'Falta: '+bonFalTxt(p.faltas[0]):'';
+    return `<button type="button" class="rvw-pr" style="align-items:start" data-bonper="${esc(p.n)}">${rvPerson(p.n,eq)}<span><span class="t">${esc(p.n)}</span><span class="s">${p.rows.length?pl(p.rows.length,'review','reviews'):'Sin reviews'}</span>${f?`<span class="s" style="color:var(--red);margin-top:2px">${esc(f)} · −${p.pct}%</span>`:''}</span><span style="font-size:16px;font-weight:500;text-align:right;line-height:1.4">${bonM(p.mxn)}</span>${chev}</button>`}).join(''));
+};
+V.bono=n=>{
+  const g=bonEst(),d=g.data;let h=topBar(n,{back:'Bonos',backView:'bonos',acts:d&&d.puede?[{k:'falnew',l:'Marcar falta',s:'+',pre:esc(n)}]:[]})+bonBar(dbYm(TODAY));
+  if(!d)return h+bonWait(g);
+  const p=bonCalc(d).find(x=>x.n===n)||{rows:[],faltas:[],bruto:0,pct:0,mxn:0},eq=d.equipo,red=x=>`<span class="v" style="color:var(--red)">${x}</span>`;
+  const line=(t,v)=>`<div class="cell"><span class="main t">${t}</span>${v}</div>`;
+  h+=bonPrueba(d)+rvGroup('Bono de '+bonMesN(d.mes),line(pl(p.rows.length,'review','reviews'),`<span class="v" style="color:var(--ink)">${bonM(p.bruto)}</span>`)+(p.pct?line(p.faltas.length>1?p.faltas.length+' faltas':'Falta: '+esc(bonFalTxt(p.faltas[0])),red('−'+p.pct+'%')):'')
+    +line('<b style="font-weight:500">Total</b>',`<span style="font-size:20px;font-weight:500;color:var(--green)">${bonM(p.mxn)}</span>`));
+  if(p.faltas.length)h+=rvGroup('Faltas · '+p.faltas.length,p.faltas.map((f,i)=>`<button type="button" class="cell" data-falta="${esc(f.id)}"${f.tmp?' disabled':''}><span class="main"><span class="t">${esc(BON_T[f.t]||f.t)}</span><div class="s">${f.tmp?'guardando…':dbDay(f.f)+(f.it?' · '+esc(f.it):'')+(f.d?' · '+esc(f.d):'')}</div></span>${red('−'+bonFaltaPct(p.faltas,i,d.regla)+'%')}${chev}</button>`).join(''));
+  if(p.rows.length)h+=rvGroup('Reviews · '+p.rows.length,p.rows.map(({r,v})=>{const o=r.per.filter(x=>x!==n).map(x=>rvShort(x,eq));return `<button type="button" class="rvw" style="grid-template-columns:34px 1fr auto;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left" data-bonrev="${esc(r.id)}">${rvSite(r.s)}<span class="rvw-m"><span class="rvw-q" style="margin-top:0;color:var(--ink)">${r.tx?'“'+esc(r.tx)+'”':'Sin texto'}</span><span class="rvw-t">${dbDay(r.f)}${o.length?' · con '+esc(o.length>1?o.slice(0,-1).join(', ')+' y '+o[o.length-1]:o[0]):''}</span></span><span style="font-size:16px;font-weight:500">${bonM(v)}</span></button>`}).join(''));
+  return h;
+};
+V.bonreg=()=>{
+  if(!S.cfgAv||S.role!=='admin')return topBar('Reglas de bonos',{back:'Más',backTo:'mas'})+'<div class="empty">No disponible para tu usuario.</div>';
+  if(!cfgOk(S.cfg,Date.now()))return cfgLock('Reglas de bonos');
+  const g=bonEst(),d=g.data;let h=topBar('Reglas de bonos',{back:'Configuración avanzada',backView:'cfgav',lede:'Cada mes tiene sus montos. Si no los cambias, siguen los del mes anterior.'})+bonBar(dbMonthShift(dbYm(TODAY),12));
+  if(!d)return h+bonWait(g);
+  const e=(k,t,s,v,c)=>`<button type="button" class="cell" data-bonr="${k}"><span class="main"><span class="t">${t}</span>${s?`<div class="s">${s}</div>`:''}</span><span class="v" style="color:var(${c})">${v}</span>${chev}</button>`;
+  return h+rvGroup('Por review de 5 estrellas · se reparte',['TA','GO','GY','VI'].map(k=>`<button type="button" class="rvw-pr" style="grid-template-columns:34px 1fr auto 16px" data-bonr="${k}">${rvSite(k)}<span class="t">${RVW_S[k][0]}</span><span>${bonM(d.regla[k])}</span>${chev}</button>`).join(''))
+   +rvGroup('Faltas en el mes',e('f1','Primera falta','Llegar tarde, cancelar, mala review, daño por su culpa o no reportado','−'+d.regla.f1+'%','--red')+e('f2','Segunda falta','','−'+d.regla.f2+'%','--red')+e('fg','No llegar o algo grave','','−'+d.regla.fg+'%','--red'))
+   +`<div class="crewhint" style="padding:0">Marcan faltas: ${esc(d.quien.join(' y '))}. Se cambia en Reglas generales.</div>`;
+};
+let FN=null;
+function openFalta(persona,pre){
+  const d=(S.bon&&S.bon.data)||{},eq=(d.equipo||((S.rv||{}).data||{}).equipo||[]).slice();if(persona&&eq.indexOf(persona)<0)eq.push(persona);
+  FN=Object.assign({persona:persona||'',tipo:'',f:TODAY,av:'',rid:''},pre||{});
+  sheet('Marcar falta',`<div class="group"><div class="list"><div class="field"><label for="faP">Persona</label><select id="faP"><option value="">Elegir…</option>${eq.map(n=>`<option${n===FN.persona?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
+   <div class="field"><label for="faT">Qué pasó</label><select id="faT"><option value="">Elegir…</option>${Object.keys(BON_T).map(k=>`<option value="${k}"${k===FN.tipo?' selected':''}>${BON_T[k]}</option>`).join('')}</select></div>
+   ${dateField('faF',{label:'Fecha',value:FN.f,max:TODAY,quick:['hoy','ayer']})}<div id="faTour"></div>
+   <div class="field"><label for="faD">Detalle</label><input id="faD" maxlength="300" autocomplete="off" placeholder="Opcional"></div>
+   <div class="field"><span class="lab">Grave: pierde todo el bono</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="Grave" id="faG" data-fag><i></i></button></div></div></div>
+   <div class="warn" id="faErr" hidden></div>`,{okLabel:'Guardar',ok:faSave,input:e=>{const i=e.target.id;if(i==='faP')FN.persona=e.target.value;if(i==='faT'){FN.tipo=e.target.value;if(FN.tipo==='nollego')$('faG').setAttribute('aria-checked','true')}if(i==='faV')FN.av=e.target.value;if(i==='faF'){FN.f=e.target.value||TODAY;FN.av='';faTours()}}});
+  faTours();
+}
+function faPaint(){const b=$('faTour');if(!b)return;const l=S.deps.filter(x=>x.date===FN.f&&(x.bookings||[]).length&&!isPase(x)).sort((a,c)=>a.time.localeCompare(c.time));
+  b.innerHTML=`<div class="field"><label for="faV">Tour</label><select id="faV"><option value="">${l.length?'Opcional':'Sin salidas ese día'}</option>${l.map(x=>`<option value="${esc(x.id)}"${String(x.id)===FN.av?' selected':''}>${esc(x.time)} · ${esc(x.item)}</option>`).join('')}</select></div>`}
+async function faTours(){faPaint();const f=FN.f;await ensureRange(f,f);if(FN&&FN.f===f)faPaint()}
+function faSave(){
+  const er=t=>{const e=$('faErr');e.textContent=t;e.hidden=false},det=$('faD').value.trim();
+  if(!FN.persona)return er('Elige la persona');if(!FN.tipo)return er('Elige qué pasó');if(FN.tipo==='otro'&&!det)return er('Escribe el detalle');
+  const x=S.deps.find(y=>String(y.id)===FN.av),p={persona:FN.persona,tipo:FN.tipo,fecha:FN.f,det,grave:$('faG').getAttribute('aria-checked')==='true',av:FN.av,rid:FN.rid,it:x?x.time+' · '+x.item:'',por:S.user,cid:uuid()};
+  FN=null;closeSheet();enqueue('addFalta',[p]);toast('Falta marcada');
+}
+function openFaltaDet(id){
+  const d=S.bon.data,f=d.faltas.find(x=>x.id===id);if(!f)return;const row=(a,b)=>b?`<div class="cell"><span class="main t">${a}</span><span class="v" style="color:var(--ink)">${esc(b)}</span></div>`:'';
+  sheet('Falta',`<div class="group"><div class="list">${row('Persona',f.p)}${row('Qué pasó',BON_T[f.t]||f.t)}${row('Fecha',dbDay(f.f))}${row('Tour',f.it)}${row('Detalle',f.d)}${row('Grave',f.g?'Sí':'')}${row('Marcada por',f.por)}</div></div>
+   ${d.puede?`<div class="group"><div class="ghead">Quitar esta falta</div><div class="list"><div class="field"><label for="faM">Motivo</label><input id="faM" maxlength="200" autocomplete="off" placeholder="Por qué se quita"></div></div></div><div class="warn" id="faErr" hidden></div><div class="delact"><button type="button" class="link" data-falanul="${esc(id)}">Quitar falta</button></div>`:''}`,{closeLabel:'Cerrar'});
+}
+function openBonR(k){
+  const d=S.bon.data,pc=k[0]==='f',t={f1:'Primera falta',f2:'Segunda falta',fg:'No llegar o algo grave'}[k]||RVW_S[k][0];
+  sheet(t,`<div class="group"><div class="ghead">${rvCap(bonMesN(d.mes))} ${d.mes.slice(0,4)} y los meses siguientes</div><div class="list"><div class="field"><label for="brV">${pc?'% que pierde':'Por review (MXN)'}</label><input id="brV" type="text" inputmode="decimal" value="${d.regla[k]}"></div></div></div><div class="warn" id="brE" hidden></div>`,{okLabel:'Guardar',ok:async()=>{
+    const b=$('sheetOk'),v=$('brV').value.trim().replace(',','.');b.disabled=true;
+    try{await srv('saveBonoRegla',S.cfg.tok,d.mes,{[k]:v});closeSheet();toast('Guardado');bonFetch()}catch(e){b.disabled=false;const x=$('brE');if(x){x.textContent=errMsg(e);x.hidden=false}}}});
+}
+function bonClick(on){
+  const p=on('[data-bonper]');if(p){stackView={name:'bono',arg:p.dataset.bonper};render();goTop();return true}
+  const v=on('[data-bonrev]');if(v){const g=rvEst(),m=dbMonthRange(S.bon.mes),id=v.dataset.bonrev;g.a=m[0];g.b=m[1]>TODAY?TODAY:m[1];g.tab='l';g.f=null;stackView={name:'review',arg:id};render();goTop();rvFetch();return true}
+  const f=on('[data-falta]');if(f){openFaltaDet(f.dataset.falta);return true}
+  const r=on('[data-bonr]');if(r){openBonR(r.dataset.bonr);return true}
+  if(on('[data-bonretry]')){bonFetch();return true}
+  const s=on('[data-fag]');if(s){s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true');return true}
+  const fr=on('[data-falrev]');if(fr){const x=S.rv.data.rows.find(y=>y.id===fr.dataset.falrev);if(x)openFalta(x.per[0]||'',{tipo:'review',rid:x.id,f:x.tour?x.tour.f:x.f,av:x.av||''});return true}
+  const a=on('[data-falanul]');if(a){const m=$('faM').value.trim();if(!m){const e=$('faErr');e.textContent='Escribe el motivo';e.hidden=false;return true}closeSheet();const x=S.bon.data.faltas.find(y=>y.id===a.dataset.falanul)||{};enqueue('anularFalta',[{id:a.dataset.falanul,cid0:x.cid||'',motivo:m,cid:uuid()}]);toast('Falta quitada');return true}
+  return false;
 }
 // --- Ronda 139: review interna (la escribe el equipo) y link para el cliente ---
 const RVW_URL='https://omrimohr.github.io/adventure-lab-ops/opinion/';
@@ -6062,6 +6174,7 @@ document.addEventListener('click',e=>{
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
   if(on('[data-apifydel]')){apifyGuardar('');return} // ronda 136
   if(rvClick(on))return;
+  if(bonClick(on))return;
   // Sheet layer
   if(on('#sheetRoot')){
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
@@ -6207,7 +6320,7 @@ document.addEventListener('click',e=>{
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
-  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='reviews')rvEnter();if(vw.dataset.view==='activos'){actEnter();if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true)}if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
+  const vw=on('[data-view]');if(vw){stackView={name:vw.dataset.view};render();goTop();if(vw.dataset.view==='usuarios')usersFetch();if(/^(cfgav|conceptos)$/.test(vw.dataset.view))cfgEnter();if(vw.dataset.view==='reporte'){S.repFrom='';rpEnter()}if(vw.dataset.view==='repmes')rmEnter();if(vw.dataset.view==='reviews')rvEnter();if(vw.dataset.view==='bonos')bonEnter();if(vw.dataset.view==='bonreg')bonEnter();if(vw.dataset.view==='activos'){actEnter();if(!S.mnt||!S.mnt.data)mntEnter();else mntFetch(true)}if(vw.dataset.view==='estimados'){S.est=S.est||{sem:'',data:null,err:'',tk:0,busy:false};estFetch()}if(vw.dataset.view==='gasolina'){S.gas=S.gas||{mes:dbYm(TODAY),data:null,err:'',tk:0};gasFetch()}return}
   const mbs=on('[data-mntboatsub]');if(mbs){stackView={name:'mantboat',arg:mbs.dataset.mntboatsub};render();goTop();return}
   const bdc=on('[data-boatdocs]');if(bdc){stackView={name:'boatdocs',arg:bdc.dataset.boatdocs};render();goTop();return}
   // ronda 134: placa, estadísticas e inventario
@@ -6299,6 +6412,7 @@ document.addEventListener('click',e=>{
   if(act2==='compra'&&can('compras'))openCompra(pre);
   if(act2==='rpprint'){window.print();return}
   if(act2==='sreport')openReport();
+  if(act2==='falnew'){openFalta(pre);return}
   if(act2==='rvnew'&&can('reviews')){openRvNew();return}
   if(act2==='rvlink'&&can('reviews')){openRvLink();return}
   if(act2==='addconc')openConc();
