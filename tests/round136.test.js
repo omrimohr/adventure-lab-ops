@@ -59,7 +59,7 @@ test('round136: names — nicknames, misspellings asked (never guessed), surname
   const ap = AP(); ap.hernando = '-';
   assert.deepStrictEqual(J(E.rvPersonas_('Hernando was lovely', ap, CREW)), { personas: [], dudas: [] }, '«no es nadie» is remembered');
 });
-test('round136: departures — guest name, then the crew named, several = ask; GetYourGuide by its tour date; counted only with names, no doubt and 4+ stars', () => {
+test('round136: departures — guest name, then the crew named, several = ask; GetYourGuide by its tour date; counted only with names, no doubt and 5 stars', () => {
   const v = env(), deps = v.G.ctx.rvCtx_(v.ss, '2026-12-23', '2026-12-01', false).deps;
   const t = o => J(E.rvTour_(Object.assign({ s: 'TA', f: '2026-12-12', au: '', txt: '', ft: '', personas: [] }, o), deps));
   assert.deepStrictEqual(t({ au: 'Zoe I' }), { av: '501', como: 'nombre', posibles: [] });
@@ -68,8 +68,8 @@ test('round136: departures — guest name, then the crew named, several = ask; G
   assert.deepStrictEqual(t({ s: 'GY', ft: '2026-12-10', au: 'GetYourGuide', txt: 'paddle' }).av, '502', 'a booking from GetYourGuide goes first');
   assert.deepStrictEqual(t({ txt: 'sailing', personas: ['David'] }).posibles, []);
   assert.deepStrictEqual(t({ au: 'Nadie X' }), { av: '', como: '', posibles: [] });
-  assert.strictEqual(E.rvCuenta_([M], [], '5'), 'auto'); assert.strictEqual(E.rvCuenta_([M], [], ''), 'auto');
-  ['3', '1-2'].forEach(st => assert.strictEqual(E.rvCuenta_([M], [], st), ''));
+  assert.strictEqual(E.rvCuenta_([M], [], '5'), 'auto'); assert.strictEqual(E.rvCuenta_([M], [], ''), '', 'unknown stars: a person marks it');
+  ['4', '3', '1-2'].forEach(st => assert.strictEqual(E.rvCuenta_([M], [], st), ''));
   assert.strictEqual(E.rvCuenta_([M], [{ palabra: 'x' }], '5'), ''); assert.strictEqual(E.rvCuenta_([], [], '5'), '');
 });
 test('round136: two crew with one first name — both are candidates, the tour decides who; a surname settles it', () => {
@@ -237,4 +237,17 @@ test('round136: an old mail does not block the search for the recent ones', () =
   v.G.ex.reviewsTick_(v.ss, 40000, at('2026-12-10T14:00:00'));
   assert.strictEqual(JSON.parse(v.fe.props.RVW_PEND).TA, '2026-12-09'); assert.strictEqual(v.calls.length, 1);
   assert.strictEqual(JSON.parse(v.calls[0].opt.payload).lastReviewDate, '2026-12-08');
+});
+test('round137: only 5 stars are paid; 4 stars is not bad, it is shown to look at', () => {
+  const row = (st, x) => Object.assign({ s: 'TA', f: '2026-12-20', st: st, per: [M], du: [], c: 'auto', tx: 'x', por: '', orig: 'correo', id: 'RV' + st }, x);
+  const r = E.rvResumen_([row('5'), row('4'), row('4', { id: 'b', c: 'sí', por: 'Coco' }), row('3', { c: '' }), row('4', { id: 'c', c: '', du: [{}], por: 'Coco' })], '2026-12-01', '2026-12-23');
+  assert.strictEqual(r.mes['2026-12'][M].n, 1); assert.strictEqual(r.avisos.marcar, 0);
+  assert.deepStrictEqual(J(E.rvAvisosDe_(JSON.stringify(r.avisos), '2026-12-23', false)).map(x => x.texto).sort(), ['Review de 4 estrellas: TripAdvisor · 20 dic', 'Review mala: TripAdvisor · 20 dic']);
+  const C = client(), rows = [row('5'), row('4'), row('4', { c: 'sí' })];
+  assert.deepStrictEqual(J(C.rvPersonas(rows, { TA: 50 }, '2026-12-01', true)), [{ n: M, k: 3, pend: 0, mxn: 50 }]);
+  assert.deepStrictEqual([C.rvContada(rows[0]), C.rvContada(rows[1])], [true, false]);
+  const s = J(C.rvStats(rows)); assert.deepStrictEqual([s.malas, s.c4], [0, 2]);
+  const v = env(); v.G.ex.migrateReviewsHistoria20261223_(v.ss, { datos: [['TA', '9', '2026-12-10', 4, 'Zoe I', '', 'Mariano was fine', '', '']] });
+  const d = v.api('getReviews', '0000', '2026-12-01', '2026-12-31');
+  assert.deepStrictEqual([d.personas[0].k, d.personas[0].pend, d.personas[0].mxn, d.total.malas, d.total.c4], [1, 0, 0, 0, 1]);
 });

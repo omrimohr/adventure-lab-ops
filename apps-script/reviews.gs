@@ -171,9 +171,10 @@ function rvTour_(review, deps) {
 }
 function rvEstrellas_(st) { return st === '1-2' ? 2 : Number(st) || 0; }
 function rvMala_(st) { const n = rvEstrellas_(st); return n > 0 && n <= 3; }
+/** Round 137: only 5 stars are paid ('' = stars unknown: a person may mark it). 4 stars = to look at, neither paid nor bad. */
+function rvPagable_(st) { return st === '' || rvEstrellas_(st) === 5; }
 function rvCuenta_(personas, dudas, st) {
-  const n = rvEstrellas_(st);
-  return personas && personas.length && !(dudas && dudas.length) && (st === '' || n >= 4) && st !== '1-2' ? 'auto' : '';
+  return personas && personas.length && !(dudas && dudas.length) && rvEstrellas_(st) === 5 ? 'auto' : '';
 }
 /** Fills personas / dudas / tour / cuenta of one review. A corrected review (o.por) is left as it is. */
 function rvCalcular_(o, ctx, conTour) {
@@ -252,8 +253,8 @@ function rvApifyItem_(site, it) {
   return { s: 'GO', ref: String(it.reviewId), f: new Date(t - 5 * 3600000).toISOString().slice(0, 10), st: String(it.stars || ''), au: it.name || '', ti: '', tx: it.text || '', to: '' };
 }
 function rvPagos_(cfg) { const n = k => { const v = Number((cfg || {})[k]); return isFinite(v) && v >= 0 ? v : 50; }; return { TA: n('review_pago_ta'), VI: n('review_pago_vi'), GO: n('review_pago_go'), GY: n('review_pago_gy') }; }
-function rvContada_(o) { return o.c === 'auto' || o.c === 'sí'; }
-function rvPorMarcar_(o, desde) { return !o.c && o.du.length > 0 && o.f >= desde; }
+function rvContada_(o) { return (o.c === 'auto' || o.c === 'sí') && rvPagable_(o.st); }
+function rvPorMarcar_(o, desde) { return !o.c && rvPagable_(o.st) && (o.du.length > 0 || (o.st === '' && o.per.length > 0)) && o.f >= desde; }
 /** → {avisos: {marcar, malas, sinTexto}, mes: {yyyy-MM: {person: {n, s: {site: shares}}}}} (money is shares × the price in force) */
 function rvResumen_(rows, desde, today) {
   const d14 = addDays_(today, -14), d3 = addDays_(today, -3), mes = {};
@@ -262,7 +263,7 @@ function rvResumen_(rows, desde, today) {
   rows.forEach(o => {
     if (rvPorMarcar_(o, desde)) av.marcar++;
     const n = rvEstrellas_(o.st);
-    if (n && n <= 2 && !o.por && o.f >= d14) av.malas.push({ id: o.id, s: o.s, f: o.f });
+    if (n && n <= 4 && !o.por && o.f >= d14) av.malas.push({ id: o.id, s: o.s, f: o.f, st: n }); // 4 = only to look at
     if (o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3) av.sinTexto++;
     if (!rvContada_(o) || !o.per.length || o.f < desde || o.f < m2) return;
     const m = mes[o.f.slice(0, 7)] = mes[o.f.slice(0, 7)] || {};
@@ -277,7 +278,7 @@ function rvAvisosDe_(json, today, admin) {
   if (!a) return [];
   const out = [], MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   if (a.marcar > 0) out.push({ tipo: 'reviews', rol: 'todos', texto: a.marcar === 1 ? '1 review por marcar' : a.marcar + ' reviews por marcar' });
-  (a.malas || []).forEach(m => { if (m.f >= addDays_(today, -14)) out.push({ tipo: 'review', rol: 'todos', rid: m.id, texto: 'Review mala: ' + (RVW_SITIOS[m.s] || m.s) + ' · ' + Number(m.f.slice(8, 10)) + ' ' + MES[Number(m.f.slice(5, 7)) - 1] }); });
+  (a.malas || []).forEach(m => { if (m.f >= addDays_(today, -14)) out.push({ tipo: 'review', rol: 'todos', rid: m.id, texto: (m.st === 4 ? 'Review de 4 estrellas: ' : 'Review mala: ') + (RVW_SITIOS[m.s] || m.s) + ' · ' + Number(m.f.slice(8, 10)) + ' ' + MES[Number(m.f.slice(5, 7)) - 1] }); });
   if (admin && a.sinTexto > 0) out.push({ tipo: 'reviewsTxt', rol: 'admin', texto: a.sinTexto === 1 ? '1 review de TripAdvisor sin texto' : a.sinTexto + ' reviews de TripAdvisor sin texto' });
   return out;
 }
@@ -521,7 +522,7 @@ function rvMesAntes_(d) {
 }
 function rvStats_(L) {
   const con = L.filter(o => rvEstrellas_(o.st) > 0);
-  return { n: L.length, avg: con.length ? Math.round(con.reduce((t, o) => t + rvEstrellas_(o.st), 0) / con.length * 100) / 100 : null, malas: L.filter(o => rvMala_(o.st)).length };
+  return { n: L.length, avg: con.length ? Math.round(con.reduce((t, o) => t + rvEstrellas_(o.st), 0) / con.length * 100) / 100 : null, malas: L.filter(o => rvMala_(o.st)).length, c4: L.filter(o => rvEstrellas_(o.st) === 4).length };
 }
 /** Pure: the answer of getReviews */
 function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
@@ -536,6 +537,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
     nombres.forEach(p => {
       const x = per[p] = per[p] || { n: p, k: 0, pend: 0, mxn: 0 };
       x.k++;
+      if (!rvPagable_(o.st)) return; // 4 stars or less: named, not paid
       if (!o.c) x.pend++; else if (o.f >= pdesde && o.per.length) x.mxn += pago[o.s] / o.per.length;
     });
   });

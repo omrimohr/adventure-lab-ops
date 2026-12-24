@@ -976,3 +976,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **API** (perm `reviews`: director, administración, comercial, coordinador): `getReviews`, `editReview`; `apifyEstado` / `apifyGuardar` (owner + code). Money (`review_pago_ta|vi|go|gy` = $50, `review_desde` 2026-12-01; shared between the people named) is never sent to Comercial. getData reads only the summaries `RVW_AVISOS` / `RVW_MES`.
 - **App.** Más › Revisión › Reviews (Lista / Por sitio / Por persona), review page, bell, group "Reviews" in Eventuales › person (shown apart; NOT added to the pay total). `APP_VER` = 'v124', CACHE `al-ops-v124`. Tests: `tests/round136.test.js`, `tests/round136-lector.test.js`.
 - Parsers checked on one real mail of each site (23 Dec); the unfavourable GetYourGuide mail only on invented text. GetYourGuide mails do carry the stars (alt text of the image).
+
+## Round 137 (23 Dec 2026): solo se pagan las reviews de 5 estrellas
+- Owner: 4 stars = not paid, but NOT bad either (no discount, no incidencia): only something to look at. `rvPagable_` (client `rvPagable`): 5 stars, or unknown stars marked by a person. `rvContada_` needs it, so an older ✓ on a 4-star review pays nothing. Automatic ✓ only with 5 stars.
+- 4 stars or less: still listed under the people it names (`k`), no ✓ button, no money, never "por marcar"; the review page says "Solo se pagan las reviews de 5 estrellas". Header shows "N de 4 ★" apart from "N malas" (1–3 stars). Bell: "Review de 4 estrellas: …" (look at it) and "Review mala: …" now for 1–3 stars (was 1–2).
+- `APP_VER` = 'v125', CACHE `al-ops-v125`. Tests: `tests/round136.test.js` (last test).

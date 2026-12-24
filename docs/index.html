@@ -891,7 +891,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v124';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v125';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -5681,8 +5681,9 @@ function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySele
 // ==RVW-BEGIN==
 const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5']};
 const RVW_TOUR_DESDE='2026-11-20';
-const rvContada=r=>r.c==='auto'||r.c==='sí';
 const rvNum=st=>parseInt(st,10)||0;
+const rvPagable=st=>st===''||rvNum(st)===5; // solo se pagan las de 5 estrellas
+const rvContada=r=>(r.c==='auto'||r.c==='sí')&&rvPagable(r.st);
 // «Jesús y Mariano»; dos con el mismo nombre → con la inicial del apellido
 function rvShort(n,equipo){const p=String(n||'').trim().split(/\s+/);const dup=(equipo||[]).some(x=>x!==n&&String(x).split(/\s+/)[0]===p[0]);return dup&&p[1]?p[0]+' '+p[1][0]+'.':(p[0]||'')}
 const rvCap=w=>String(w||'').replace(/^./,c=>c.toUpperCase());
@@ -5705,14 +5706,14 @@ function rvPersonas(rows,pagos,pdesde,dinero){
   const per={};
   rows.forEach(r=>{if(r.c==='no')return;
     r.per.concat(r.c?[]:(r.du||[]).map(d=>d.sug).filter(p=>p&&r.per.indexOf(p)<0)).forEach(p=>{
-      const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;
+      const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!rvPagable(r.st))return;
       if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=((pagos||{})[r.s]||0)/r.per.length});
   });
   return Object.values(per).map(x=>{if(dinero)x.mxn=Math.round(x.mxn*100)/100;else delete x.mxn;return x}).sort((a,b)=>b.k-a.k||a.n.localeCompare(b.n));
 }
-const rvStats=l=>{const c=l.filter(r=>rvNum(r.st));return {n:l.length,avg:c.length?Math.round(c.reduce((a,r)=>a+rvNum(r.st),0)/c.length*100)/100:null,malas:l.filter(r=>rvNum(r.st)&&rvNum(r.st)<=3).length}};
+const rvStats=l=>{const c=l.filter(r=>rvNum(r.st));return {n:l.length,avg:c.length?Math.round(c.reduce((a,r)=>a+rvNum(r.st),0)/c.length*100)/100:null,malas:l.filter(r=>rvNum(r.st)&&rvNum(r.st)<=3).length,c4:l.filter(r=>rvNum(r.st)===4).length}};
 const rvFilter=(rows,f)=>!f?rows:f.s?rows.filter(r=>r.s===f.s):rows.filter(r=>r.per.indexOf(f.p)>=0||(!r.c&&(r.du||[]).some(d=>d.sug===f.p)));
-const rvAuto=r=>{if(!r.c&&r.per.length&&!(r.du||[]).length&&(r.st===''||rvNum(r.st)>=4)&&r.st!=='1-2')r.c='auto'};
+const rvAuto=r=>{if(!r.c&&r.per.length&&!(r.du||[]).length&&rvNum(r.st)===5)r.c='auto'};
 // Cambio optimista (mismo resultado que editReview en el servidor); idempotente
 function rvLocal(data,p){
   if(!data||!data.rows||!p)return;
@@ -5760,7 +5761,7 @@ const rvStars=st=>{const n=rvNum(st);return n?`<span class="rvw-s">${'★'.repea
 function rvRow(r,eq){
   const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
   const low=n&&n<5?`<span class="low${n<=3?' r':''}">${esc(String(r.st))} ★</span>`:'';
-  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
+  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
 }
 const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
 function rvLista(g,d){
@@ -5782,7 +5783,7 @@ function rvPersonasView(g,d){
   if(!l.length)return '<div class="empty">Nadie mencionado en estas fechas.</div>';
   const show=g.all||l.length<=9?l:l.slice(0,9);
   let hint='';
-  if(d.dinero&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review';hint+=', repartidos entre los mencionados. '}
+  if(d.dinero&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review de 5 ★';hint+=', repartidos entre los mencionados. '}
   return rvGroup('Por persona',show.map(x=>`<button type="button" class="rvw-pr" data-rvper="${esc(x.n)}">${rvPerson(x.n,d.equipo)}<span><span class="t">${esc(x.n)}</span><span class="s">${pl(x.k,'review','reviews')}${x.pend?` · <span class="rvw-o">${x.pend} por marcar</span>`:''}</span></span><span class="big">${d.dinero?fmt0(x.mxn):x.k}</span>${chev}</button>`).join('')
     +(show.length<l.length?`<button type="button" class="cell" data-rvall><span class="main t" style="padding-left:46px">Ver las otras ${l.length-show.length}</span>${chev}</button>`:''))
     +`<div class="crewhint" style="padding:0;margin-top:8px">${hint}Solo suman las marcadas ✓.</div>`;
@@ -5794,7 +5795,7 @@ function rvView(){
   if(!d)return h+(g.err?`<div class="warn">${esc(g.err)} <button class="link" data-rvretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>');
   const st=g.tab==='l'&&g.f?rvStats(rvFilter(d.rows,g.f)):d.total;
   h+=`<div class="seg m" role="group" aria-label="Vista" style="margin:16px 0 4px">${[['l','Lista'],['s','Por sitio'],['p','Por persona']].map(([k,t])=>`<button type="button" data-rvtab="${k}" aria-pressed="${g.tab===k}">${t}</button>`).join('')}</div>
-  <div class="rvw-head"><b>${st.n}</b><span>${st.n===1?'review':'reviews'}${st.avg!==null?' &nbsp;·&nbsp; <span class="rvw-s">★</span> '+st.avg.toFixed(2):''} &nbsp;·&nbsp; ${pl(st.malas,'mala','malas')}</span></div>`;
+  <div class="rvw-head"><b>${st.n}</b><span>${st.n===1?'review':'reviews'}${st.avg!==null?' &nbsp;·&nbsp; <span class="rvw-s">★</span> '+st.avg.toFixed(2):''} ${st.c4?` &nbsp;·&nbsp; ${st.c4} de 4 ★`:''} &nbsp;·&nbsp; ${pl(st.malas,'mala','malas')}</span></div>`;
   if(g.tab==='l'&&g.f)h+=`<div class="frow"><span class="fl">Filtro: <b>${esc(g.f.s?RVW_S[g.f.s][0]:g.f.p)}</b></span><button type="button" class="link" data-rvnof>quitar</button></div>`;
   return h+(g.tab==='l'?rvLista(g,d):g.tab==='s'?rvSitios(d):rvPersonasView(g,d));
 }
@@ -5826,7 +5827,8 @@ function rvReview(id){
     ${sel(`data-rvotra="${esc(du.p)}"`,'Es otra persona')}
     <button type="button" class="cell" data-rvnadie="${esc(du.p)}"><span class="main t">No es de nuestro equipo</span></button></div><div class="gfoot">La app lo recuerda para las próximas reviews.</div></div>`}).join('');
   h+=rvTourBlock(g,r,d);
-  if(r.per.length||(r.du||[]).length)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-rvcount>${y?'No contar esta review':'Contar esta review'}</button></div>`;
+  if(!rvPagable(r.st)){if(r.per.length||(r.du||[]).length)h+='<div class="crewhint" style="padding:0;margin:8px 0 16px">Solo se pagan las reviews de 5 estrellas.</div>'}
+  else if(r.per.length||(r.du||[]).length)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-rvcount>${y?'No contar esta review':'Contar esta review'}</button></div>`;
   return h;
 }
 function rvEdit(p){
