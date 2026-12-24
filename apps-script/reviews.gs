@@ -238,9 +238,13 @@ function rvBuscar_(rows, x, claimed) {
     if (fam(x.s) === 'TA' && /^\d+$/.test(o.ref) && /^\d+$/.test(x.ref)) return false; // two different TripAdvisor ids = two reviews
     const ot = rvNorm_(o.tx);
     if (tx.length >= 20 && ot.length >= 20) { const n = Math.min(40, tx.length, ot.length); return tx.slice(0, n) === ot.slice(0, n); }
-    if (fam(x.s) === 'TA') return ti.length >= 6 && ti === rvNorm_(o.ti);
+    if (fam(x.s) === 'TA') {
+      const oti = rvNorm_(o.ti), cerca = Math.abs(rvDias_(o.f, x.f)) <= 2;
+      if (ti === oti) return ti.length >= 6 || (!!ti && cerca); // round 140: "Super", "Good" too, when only a day or two apart
+      return o.orig === 'historia' && !!ti && cerca && oti.endsWith(' ' + ti); // history titles that start with the author's nick
+    }
     if (x.s === 'GO') return !!au && au === rvNorm_(o.au) && (!o.st || !x.st || o.st === x.st);
-    if (x.s === 'GY') return (!tx || !ot) && o.st === String(x.st) && Math.abs(rvDias_(o.f, x.f)) <= 1 && (!o.to || !x.to || rvNorm_(o.to) === rvNorm_(x.to));
+    if (x.s === 'GY') return (!tx || !ot) && o.st === String(x.st) && Math.abs(rvDias_(o.f, x.f)) <= (rvMala_(o.st) ? 4 : 1) && (!o.to || !x.to || rvNorm_(o.to) === rvNorm_(x.to));
     return false;
   }) || null;
 }
