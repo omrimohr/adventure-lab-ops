@@ -70,6 +70,7 @@ img{max-width:100%}
 .rvw-q{font-size:14px;line-height:1.4;color:var(--ink2);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rvw-t{display:block;font-size:12px;color:var(--ink3);margin-top:5px}.rvw-t.o,.rvw-o{color:var(--orange)}
 .rvw-k{width:26px;height:26px;border-radius:50%;border:1.6px solid var(--ink3);margin-top:3px;background:none;padding:0;position:relative;cursor:pointer;display:grid;place-items:center}.rvw-k::before{content:'';position:absolute;inset:-9px}.rvw-k.y{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.rvw-s5{color:#C08A2B;letter-spacing:1px;font-size:13px;font-weight:400;margin-left:8px;white-space:nowrap}.rvw-s5 i{font-style:normal;color:var(--hair)}.rvw-s5.r{color:var(--red)}
 .rvw-s{color:#C08A2B;letter-spacing:1px;font-size:13px}
 .rvw-head{display:flex;align-items:baseline;gap:10px;margin:20px 0 22px}.rvw-head b{font-family:Lora,Georgia,serif;font-weight:500;font-size:34px;line-height:1}.rvw-head span{color:var(--ink2);font-size:14px}.rvw-head .rvw-s{font-size:14px;letter-spacing:0;color:#C08A2B}
 .rvw-bar{display:block;height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}.rvw-bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
@@ -5771,9 +5772,11 @@ const rvIni=n=>{const p=String(n).trim().split(/\s+/);return (((p[0]||'')[0]||''
 const rvPerson=(n,equipo)=>{let i=(equipo||[]).indexOf(n);if(i<0)i=String(n).length;return rvCircle(rvIni(n),'pc'+(i%8))};
 const RVW_OK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const rvStars=st=>{const n=rvNum(st);return n?`<span class="rvw-s">${'★'.repeat(n)}</span>`:''};
+// lista: siempre 5 estrellas (las que faltan en gris); 1–3 en rojo; «1-2» = el sitio no dice cuántas
+const rvStarsRow=st=>{const n=rvNum(st);if(!n)return '';if(!/^[1-5]$/.test(String(st)))return `<span class="low r">${esc(String(st))} ★</span>`;return `<span class="rvw-s5${n<=3?' r':''}" role="img" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`};
 function rvRow(r,eq){
   const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
-  const low=n&&n<5?`<span class="low${n<=3?' r':''}">${esc(String(r.st))} ★</span>`:'';
+  const low=rvStarsRow(r.st);
   return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
 }
 const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
