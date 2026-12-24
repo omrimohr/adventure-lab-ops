@@ -19,13 +19,17 @@ const RVW_SEED_ = [
   ['Armando Jiménez Rincón', 'armando'], ['Abraham castillo buenfil', 'abraham abram'], ['Ashly Lopez', 'ashley asly ashly'], ['Daniel Chuc', 'daniel dani dany'],
   ['Gladys', 'gladys'], ['Donovan Espinosa', 'donovan'], ['Edder Martínez', 'edder ed'], ['David', 'david'], ['Willy', 'willy']
 ];
-const RVW_PREGUNTAR = { hernando: 'armando', hermando: 'armando', hermano: 'armando', inga: 'ignacio', marianus: 'mariano', mariona: 'mariano' };
+const RVW_PREGUNTAR = { hernando: 'armando', hermando: 'armando', hermano: 'armando', inga: 'ignacio', marianus: 'mariano', mariona: 'mariano', lewis: 'luis' };
 const RVW_SOLO_MAYUS_ = { hermano: 1, inga: 1 }; // real words too: asked only when written like a name
 // Words that look like a nickname but are not one (kept short on purpose: a wrong question is cheap, a wrong person is not)
 const RVW_STOP_ = ('maria marie mario marina marinos marine mariana marion marisa marta martha martin marco marcos marcia marvin luisa lucia lucas louis lewis daniela daniele dania danke dando cuando ' +
   'abrazo abrazos nachos early under dandy amanda armada armado vista visit victory abroad amazing awesome great bacalar lagoon laguna sunrise paddle capitan captain ' +
   'gracias thanks merci danke excelente excellent increible incredible hermosa hermoso bonito manana island viator google tripadvisor adventure davis david daily diana edgar ' +
-  'gladly glad willing william would abril marzo mayor menor tiene somos fuimos estuvo nuestro muchas muchos').split(' ');
+  'gladly glad willing william would abril marzo mayor menor tiene somos fuimos estuvo nuestro muchas muchos matias mathias matthias mattias mattia matia victor viktor caring making magico historia lastly miriam marisol marita marias mayan camino germany germans jazmin jasmine').split(' ');
+
+// Never a person after "with / gracias / and" (places and common words)
+const RVW_OTRO_ = ['louise', 'luise', 'danielle', 'daniele', 'maryan']; // sound the same but are usually somebody else: always asked
+const RVW_NO_ = 'bacalar lagoon laguna mexico yucatan google viator tripadvisor adventure captain capitan guide guia great amazing everything todo todos the they their this that dios merry maria marie martha diana'.split(' ');
 
 // ---------------- pure helpers ----------------
 function rvNorm_(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim(); }
@@ -41,6 +45,14 @@ function rvDist_(a, b, max) {
     prev = cur;
   }
   return prev[b.length];
+}
+/** Round 143: how a name sounds (es / en / fr), so any spelling of a crew name is recognised: Louis = Luis, Hesus = Jesus, Yuseppe = Giuseppe, Danny = Dani */
+function rvSuena_(w) {
+  let t = rvNorm_(w).replace(/ /g, ''); if (!t) return '';
+  t = t.replace(/ph/g, 'f').replace(/sch|sh/g, 's').replace(/ch/g, 'C').replace(/^(gi|gu?i)(?=[aeou])/, 'i').replace(/^y(?=e)/, 'h').replace(/^y(?=[aou])/, 'i').replace(/^[jx](?=[aeiou])/, 'h').replace(/^g(?=[ei])/, 'h')
+    .replace(/ck|qu|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/[zx]/g, 's').replace(/v|w(?=[aeiou])/g, 'b').replace(/ou|oo/g, 'u').replace(/ee|ea|ie$|ey$|y/g, 'i').replace(/n(?=[bp])/g, 'm')
+    .replace(/(.)\1+/g, '$1').replace(/h/g, '');
+  return t.length > 4 ? t.replace(/e$/, '') : t;
 }
 /** Seed rows [nickname, person]: the full crew name when it exists (accents / case ignored), else the seed text */
 function rvSeedApodos_(crewNames) {
@@ -61,11 +73,14 @@ function rvResolver_(tok, persona, crewNames, equipoTour) {
   return on.length === 1 ? on[0] : persona;
 }
 /** → {personas: [full names], dudas: [{palabra, sugerido}]} */
-function rvPersonas_(texto, apodos, crewNames, equipoTour) {
+function rvPersonas_(texto, apodos, crewNames, equipoTour, cerca, autor) {
+  // cerca = crew who worked in the days before the review; autor = who wrote it (their own name is never taken for a crew member's)
+  const yo = rvToks_(autor), ahi = p => (cerca || []).indexOf(p) >= 0 || (equipoTour || []).indexOf(p) >= 0;
   const orig = String(texto || '').split(/[^A-Za-zÀ-ÖØ-öø-ÿ]+/).filter(Boolean);
   const toks = orig.map(rvNorm_), personas = [], dudas = [], hechas = {};
   const add = p => { if (p && p !== '-' && personas.indexOf(p) < 0) personas.push(p); };
   const targets = Object.keys(apodos || {}).filter(k => k.length >= 5 && apodos[k] !== '-');
+  const suenan = {}; Object.keys(apodos || {}).forEach(k => { if (k.length >= 4 && apodos[k] !== '-') { const z = rvSuena_(k); if (z.length >= 3 && !suenan[z]) suenan[z] = apodos[k]; } });
   toks.forEach((t, i) => {
     if (!t) return;
     if (apodos[t] !== undefined) {
@@ -79,10 +94,20 @@ function rvPersonas_(texto, apodos, crewNames, equipoTour) {
     const mayus = orig[i][0] !== orig[i][0].toLowerCase();
     const tras = ['thanks', 'gracias', 'con', 'with', 'and', 'y'].indexOf(toks[i - 1]) >= 0 || (toks[i - 1] === 'to' && toks[i - 2] === 'thanks');
     let sug = '';
+    // round 143: same sound = the person: counted when they worked those days, asked otherwise
+    if (t.length >= 4 && mayus && yo.indexOf(t) < 0) {
+      const p = suenan[rvSuena_(t)];
+      if (p) { const q = rvResolver_(rvToks_(p)[0], p, crewNames, equipoTour); hechas[t] = 1; if (ahi(q) && RVW_OTRO_.indexOf(t) < 0) add(q); else dudas.push({ palabra: orig[i], sugerido: q }); return; }
+    }
     if (RVW_PREGUNTAR[t] && (!RVW_SOLO_MAYUS_[t] || (mayus && i > 0))) sug = apodos[RVW_PREGUNTAR[t]] || '';
     else if (t.length >= 5 && (mayus || tras) && RVW_STOP_.indexOf(t) < 0) {
       const max = t.length === 5 ? 1 : 2; let best = max + 1;
       targets.forEach(k => { if (k[0] !== t[0] && t.length < 6) return; const d = rvDist_(t, k, max); if (d < best) { best = d; sug = apodos[k]; } });
+    }
+    // round 143: written like a name, after "with / gracias / and…", and close to someone who worked those days → ask
+    if (!sug && t.length >= 4 && mayus && tras && yo.indexOf(t) < 0 && RVW_NO_.indexOf(t) < 0) {
+      const z = rvSuena_(t), max = z.length >= 7 ? 2 : 1; let best = max + 1;
+      Object.keys(suenan).forEach(k => { if (!ahi(suenan[k]) || k[0] !== z[0]) return; const d = rvDist_(z, k, max); if (d < best) { best = d; sug = suenan[k]; } });
     }
     if (sug && sug !== '-') { hechas[t] = 1; dudas.push({ palabra: orig[i], sugerido: sug }); }
   });
@@ -196,17 +221,18 @@ function rvCuenta_(personas, dudas, st, s) {
   return s !== 'IN' && personas && personas.length && !(dudas && dudas.length) && rvEstrellas_(st) === 5 ? 'auto' : '';
 }
 /** Fills personas / dudas / tour / cuenta of one review. A corrected review (o.por) is left as it is. */
+function rvCerca_(f, deps) { const out = [], by = (deps && deps.byDay) || {}; if (f) for (let i = 0; i <= 3; i++) (by[addDays_(f, -i)] || []).forEach(d => d.crew.forEach(n => { if (out.indexOf(n) < 0) out.push(n); })); return out; }
 function rvCalcular_(o, ctx, conTour) {
   if (o.por) return o;
   const txt = [o.ti, o.tx].filter(Boolean).join('. ');
-  const base = rvPersonas_(txt, ctx.apodos, ctx.crew);
+  const cerca = rvCerca_(o.f, ctx.deps), base = rvPersonas_(txt, ctx.apodos, ctx.crew, null, cerca, o.au);
   let t = { av: '', como: '', posibles: [] };
   if (conTour !== false && ctx.deps) t = (o.s === 'IN' && rvTourHora_(o, ctx.deps)) || rvTour_({ s: o.s, f: o.f, au: o.au, txt: txt + ' ' + o.to, ft: o.ft, personas: base.personas, homonimos: rvHomonimos_(txt, base.personas, ctx.crew) }, ctx.deps);
   let p = base;
   const avs = t.av ? [t.av] : t.posibles;
   if (avs.length) {
     const eq = []; avs.forEach(a => { const d = ctx.deps.byAv[a]; if (d) d.crew.forEach(n => { if (eq.indexOf(n) < 0) eq.push(n); }); });
-    p = rvPersonas_(txt, ctx.apodos, ctx.crew, eq);
+    p = rvPersonas_(txt, ctx.apodos, ctx.crew, eq, cerca, o.au);
   }
   o.per = p.personas; o.du = p.dudas; o.av = t.av; o.como = t.como; o.pos = t.posibles;
   o.c = rvCuenta_(o.per, o.du, o.st, o.s);
@@ -854,6 +880,6 @@ function saveBonoRegla(pin, token, mes, v) {
 }
 
 if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, {
-  RVW_HEADERS, RVW_APO_HEADERS, RVW_TAB, RVW_APO_TAB, RVW_CORREO_TAB, RVW_HIS_FILE, RVW_PREGUNTAR, rvNorm_, rvDist_, rvSeedApodos_, rvApodoMap_, rvPersonas_, rvNombre_, rvTipo_, rvTipoItem_, rvDeps_, rvTour_, rvCuenta_, rvCalcular_,
+  RVW_HEADERS, RVW_APO_HEADERS, RVW_TAB, RVW_APO_TAB, RVW_CORREO_TAB, RVW_HIS_FILE, RVW_PREGUNTAR, rvNorm_, rvSuena_, rvCerca_, rvDist_, rvSeedApodos_, rvApodoMap_, rvPersonas_, rvNombre_, rvTipo_, rvTipoItem_, rvDeps_, rvTour_, rvCuenta_, rvCalcular_,
   rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, addReview, opinionCliente, rvHoras_, rvTourHora_, rvLink_, rvRecien_, bonReglaDe_, bonReglasDe_, bonFaltasDe_, bonPct_, getBonos, addFalta, anularFalta, saveBonoRegla, apifyEstado, apifyGuardar
 });

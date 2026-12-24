@@ -483,7 +483,7 @@ function buildDeps_(inp) {
   const ids = list => String(list || '').split(',').map(x => x.trim()).filter(String);
   // round 85: hour meter readings across ALL departures (a salida lower than the previous regreso of the same boat is an alert on the later departure)
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
-  const hmCruce = horometroCruce_(inp.salidas.filter(r => r[SAL_HM]).map(r => ({ av: String(r[0]), t: tms(r[6]), dur: hoursBetween_(r[6], r[7]) || 0, lects: horometroFromText_(r[SAL_HM]) })));
+  const hmDeps = horometroPunto_(inp.salidas.filter(r => r[SAL_HM]).map(r => ({ av: String(r[0]), t: tms(r[6]), dur: hoursBetween_(r[6], r[7]) || 0, lects: horometroFromText_(r[SAL_HM]) }))), hmCruce = horometroCruce_(hmDeps), hmBy = {}; hmDeps.forEach(d => { hmBy[d.av] = d.lects; }); // round 143: readings typed without the decimal point
   return wins.map(s => {
     const pk = String(s[0]), bits = bitBy[pk] || [], bq = bitQty_(bits, inp.productos, inp.M), st = String(s[11] || '');
     // round 41: per boat. bb = boats that need a bitácora (Salidas 'Bitácora barcos'), each with its own Ida / Regreso and product quantities; [] = one bitácora for the whole departure (legacy / single boat)
@@ -536,7 +536,7 @@ function buildDeps_(inp) {
       out: hasOut ? bq.out : null, back: hasBack ? bq.back : null, be: bitErroresBarcos_(bits, inp.productos, inp.M), bb: bb.map(x => x.none ? x : Object.assign({}, x, { url: firstUrl((x.pks || [x.pk]).map(String)) })), // round 57: each bitácora carries its FareHarbor link; round 34: counting errors (Regreso > Salida), round 41: per boat; bb = per-boat bitácora groups
        extras: extrasText_(bits, inp.M, true), ca: parseCostos_(costoAdicionalText_(bits, inp.M)), hx: hx,
       nb: notasBitacora_(bits, inp.M), fp: frutaPersonas_(bits, inp.M, inp.productos), rc: regresoCeroBarcos_(bits, inp.productos, inp.M).length > 0, rcb: regresoCeroBarcos_(bits, inp.productos, inp.M).filter(Boolean), // round 36: bitácora notes (ida / regreso / single amount), fruta personas, "Regreso en cero"
-      rev: inp.revs[pk] || null, bit: st, alerts: [String(s[15] || '')].concat(hmCruce[pk] || []).filter(String).join(' | '), hm: horometroFromText_(s[SAL_HM]), netSource: String(s[18] || ''),
+      rev: inp.revs[pk] || null, bit: st, alerts: [String(s[15] || '')].concat(hmCruce[pk] || []).filter(String).join(' | '), hm: hmBy[pk] || [], netSource: String(s[18] || ''),
       costs: k ? { b: r2_(k[8]), g: r2_(k[10]), h: r2_(k[9]), f: r2_(k[11]), des: r2_(k[12]), desD: String(k[25] || ''), ram: ramFrom_(k), cafe: r2_(k[22]), cafeG: r2_(k[23]), tr: trFromCosto_(k, inp.trTarifa), ev: r2_(k[13]), tot: r2_(k[14]), gas: gasFrom_(k), pct: k[15] === '' ? null : Number(k[15]), ca: r2_(k[18]), aj: r2_(k[19]),
         ext: rentasDe_(extAv[pk] || [], rentaBy[pk]), // round 71: Renta de barco: one per external crew member + extra rentals; {barco, empresa, persona, monto, src, clave, id, pend}
         adic: r2_(k[18] - (extAv[pk] || []).reduce((a, x) => a + (Number(x[8]) || 0), 0)) } : null, // Costos adicionales without the external boat cost

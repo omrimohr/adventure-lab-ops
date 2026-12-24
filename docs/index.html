@@ -855,7 +855,8 @@ button.chk{cursor:pointer}
 // App instalable: service worker solo para el cascarón (la API nunca se guarda). Al tomar el control una versión nueva, se recarga una sola vez.
 try{if('serviceWorker' in navigator&&location.protocol!=='file:'){
   var hadSW=!!navigator.serviceWorker.controller,reloaded=false;
-  navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW){hadSW=true;return}if(reloaded)return;reloaded=true;location.reload()});
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadSW){hadSW=true;return}if(reloaded)return;go();
+    function go(){var a=document.activeElement;if(document.querySelector('.scrim')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||window.AL_BUSY&&window.AL_BUSY()){setTimeout(go,5000);return}if(reloaded)return;reloaded=true;location.reload()}}); // ronda 143: nunca con un formulario o un conteo a medias
   // round 93: the app checks the server's version itself (sw.js fetched past every cache: no-store + ?t=), so a phone never keeps an old copy.
   // Behind → reg.update(); if the new worker has not taken over after 15 s → drop our caches, unregister and reload once (guard per version in sessionStorage).
   var swReg=null,lastChk=0;
@@ -897,7 +898,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v128';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v129';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -3039,7 +3040,7 @@ inv(id){
   return h;
 },
 invrev(id){
-  const a=boatAct(id),D=((S.inv||{})[id]||{}).data,bk={back:'Inventario',backTo:'mas',backView:'inv',backArg:id},R=S.rv&&S.rv.id===id?S.rv.m:{};
+  const a=boatAct(id),D=((S.inv||{})[id]||{}).data,bk={back:'Inventario',backTo:'mas',backView:'inv',backArg:id},R=ivR(id);
   let h=topBar('Revisar inventario',Object.assign({sub:(a?a.nombre+' · ':'')+'toca lo que está; si falta algo, baja la cantidad'},bk));
   if(!D)return h+'<div class="empty">Cargando…</div>';
   h+=INV_G.map(t=>{const l=D.items.filter(x=>x.grupo===t);return l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(x=>{const n=R[x.id],on=n!==undefined,q=on?n:x.cant,f=on&&q<x.cant;return `<div class="cell"><button type="button" class="irc${on?f?' w':' on':''}" data-invck="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(x.nombre)}: está"><i>${on?svgI('check',16):''}</i></button><span class="main"><span class="t">${esc(x.nombre)}</span>${f?`<div class="s warnc">Eran ${num(x.cant)} · falta${x.cant-q===1?'':'n'} ${num(x.cant-q)}</div>`:''}</span><span class="istp"><button type="button" data-invn="${esc(x.id)}|-1" aria-label="Menos"${q<=0?' disabled':''}>−</button><b>${num(q)}</b><button type="button" data-invn="${esc(x.id)}|1" aria-label="Más"${q>=x.cant?' disabled':''}>+</button></span></div>`}).join('')}</div></div>`:''}).join('');
@@ -3418,21 +3419,28 @@ async function saveCompra(){
 
 // --- Inventario completo ---
 let counts={};
+// Ronda 143: lo contado se guarda en el teléfono mientras se escribe (se perdía si la app se cerraba, se actualizaba o se tocaba fuera). Vale 24 h y solo para ese usuario.
+const DRAFT_H=24;
+const draftKey=k=>'adv_ops_draft:'+strHash(String(S.user||''))+':'+k;
+function draftSet(k,m){try{if(m&&Object.keys(m).length)localStorage.setItem(draftKey(k),JSON.stringify({at:Date.now(),m}));else localStorage.removeItem(draftKey(k))}catch(e){}}
+function draftGet(k){try{const o=JSON.parse(localStorage.getItem(draftKey(k))||'null');return o&&o.m&&Date.now()-o.at<DRAFT_H*36e5?o:null}catch(e){return null}}
+const draftHora=at=>new Date(at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false});
+function invRead(){const m={};document.querySelectorAll('.ivIn').forEach(x=>{if(x.value!=='')m[x.dataset.id]=x.value});return m}
 function invStep1(){
-  const its=ctlItems();
+  const its=ctlItems(),dr=draftGet('conteo');if(dr)counts=dr.m;
   sheet('Inventario completo',`<div class="group"><div class="list">${its.map(i=>`<div class="field"><span class="ic">${i.icon}</span><label for="iv_${i.id}">${esc(i.name)}<div class="s">Sistema ${num(stock(i.id))} ${i.units}</div></label><input id="iv_${i.id}" class="ivIn" data-id="${i.id}" type="number" inputmode="decimal" step="any" style="width:96px" placeholder="${num(stock(i.id))}" value="${counts[i.id]??''}"></div>`).join('')}</div>
-    <div class="gfoot">Escribe lo que contaste. Si lo dejas en blanco, se queda igual que el sistema.</div></div>`,{ok:invReview,okLabel:'Revisar'});
+    <div class="gfoot">${dr?`<span class="okc">Seguimos con tu conteo de las ${draftHora(dr.at)}.</span> <button type="button" class="link" data-invlimpia>Empezar de cero</button><br>`:''}Escribe lo que contaste. Si lo dejas en blanco, se queda igual que el sistema.</div></div>`,{ok:invReview,okLabel:'Revisar',input:()=>{counts=invRead();draftSet('conteo',counts)}});
 }
 function invReview(){
-  counts={};document.querySelectorAll('.ivIn').forEach(x=>{if(x.value!=='')counts[x.dataset.id]=x.value});
+  counts=invRead();draftSet('conteo',counts);
   const diffs=ctlItems().filter(i=>counts[i.id]!==undefined&&+counts[i.id]!==stock(i.id)).map(i=>({it:i,sys:stock(i.id),cnt:+counts[i.id]}));
-  if(!diffs.length){const c0=counts;counts={};closeSheet();enqueue('addConteo',[{d:TODAY,counts:c0,nota:'Sin diferencias',cid:uuid()}]);toast('Conteo registrado · todo coincide');return}
+  if(!diffs.length){const c0=counts;counts={};draftSet('conteo');closeSheet();enqueue('addConteo',[{d:TODAY,counts:c0,nota:'Sin diferencias',cid:uuid()}]);toast('Conteo registrado · todo coincide');return}
   sheet('Revisar diferencias',`<div class="group"><div class="ghead">Diferencias</div><div class="list">${diffs.map(d=>{const df=d.cnt-d.sys,sev=Math.abs(df)>=Math.max(1,d.sys*.1)?'red':'orange';return `<div class="cell w-${sev}"><span class="ic" style="color:var(--${sev})">${svgI('alert',20)}</span><span class="main"><span class="t">${d.it.icon} ${esc(d.it.name)}</span><div class="s">Sistema ${num(d.sys)} → Conteo ${num(d.cnt)} (${sg(df)})</div></span></div>`}).join('')}</div></div>
     <div class="group"><div class="ghead">Nota (obligatoria)</div>${noteBox('iNote','Por qué cambia el inventario')}<div class="gfoot">Esto reescribe el stock actual. Se guarda un ajuste por producto en el historial.</div></div>
     <div class="stack"><button class="btn" id="iGo" disabled>Confirmar y reescribir inventario</button></div>`,
     {back:{label:'Conteo',fn:invStep1},input:()=>{$('iGo').disabled=!$('iNote').value.trim()}});
   $('iGo').onclick=()=>{const note=$('iNote').value.trim();if(!note)return;$('iGo').disabled=true;
-    const n=diffs.length,c=counts;counts={};closeSheet();
+    const n=diffs.length,c=counts;counts={};draftSet('conteo');closeSheet();
     enqueue('addConteo',[{d:TODAY,counts:c,nota:note,cid:uuid()}]);toast(`Inventario reescrito (${n} ${n===1?'producto':'productos'})`)};
 }
 
@@ -3624,7 +3632,8 @@ function frutaBit(d,fp){   // fp = personas de UNA bitácora (varios barcos); si
 function hmRow(d,barco,x,ida,reg){
   const st=hmEstado(d,barco,x,ida,reg);if(!st)return '';
   const warn=st.warn.map(t=>`<div class="hmw">${svgI('alert',14)}<span>${esc(t).replace(/ → /g,'\u00a0→\u00a0')}</span></div>`).join('');
-  return `<div class="cell hmrow"><div class="hml">${svgI('gauge',16)}<span class="main">Horómetro${st.txt?' <b>'+esc(st.txt)+'</b>':''}</span>${st.hrs?`<span class="hmh${st.warn.length?' o':''}">${st.hrs}</span>`:''}</div>${warn}${st.ok.map(t=>`<div class="hmw k"><span>${esc(t)} · confirmado</span></div>`).join('')}</div>`}
+  const pt=x&&x.pt?`<div class="hmw k"><span>Escrito sin punto (${num(Math.round((x.s===null?x.r:x.s)*10))}); se lee ${num(x.s===null?x.r:x.s)}</span></div>`:'';
+  return `<div class="cell hmrow"><div class="hml">${svgI('gauge',16)}<span class="main">Horómetro${st.txt?' <b>'+esc(st.txt)+'</b>':''}</span>${st.hrs?`<span class="hmh${st.warn.length?' o':''}">${st.hrs}</span>`:''}</div>${warn}${pt}${st.ok.map(t=>`<div class="hmw k"><span>${esc(t)} · confirmado</span></div>`).join('')}</div>`}
 function bitSection(d,fut){
   const bp=bitParts(d,nowKey()),avUrl=d.itemPk?fhAvailUrl(d.itemPk,d.id,d.date):'';
   if(bp.na)return `<div class="group">${gh('bitacora','Bitácora')}<div class="list"><div class="cell c"><span class="main t mut">No aplica</span></div></div></div>`;
@@ -4400,6 +4409,8 @@ async function invFetch(id){
   if(stackView&&/^inv/.test(stackView.name)&&stackView.arg===id)softRender()
 }
 let iv=null;
+// Ronda 143: revisión del inventario de un barco a medias (antes compartía S.rv con Reviews y se perdía al salir)
+function ivR(id){if(!S.ivr||S.ivr.id!==id){const o=draftGet('barco:'+id);S.ivr={id,m:o?o.m:{}}}return S.ivr.m}
 function openInvItem(aid,iid){
   const D=((S.inv||{})[aid]||{}).data,x=iid&&D?D.items.find(z=>z.id===iid):null;if(iid&&!x)return;const ed=can('activos');iv={aid,id:x?x.id:'',img:'',mini:'',done:false};
   sheet(x?x.nombre:'Agregar al inventario',`<div class="group"><div class="list">
@@ -4907,7 +4918,7 @@ function showPin(msg){
 }
 function logout(msg){
   PIN='';Q=[];clearTimeout(qTimer);try{localStorage.removeItem('adv_ops_pin')}catch(e){}
-  cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.inv=null;S.bst=null;S.rv=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
+  cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.inv=null;S.ivr=null;S.bst=null;S.rv=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
 }
 async function pinKey(k){
   if($('pin').hidden||saving)return;
@@ -6177,6 +6188,7 @@ document.addEventListener('click',e=>{
   if(bonClick(on))return;
   // Sheet layer
   if(on('#sheetRoot')){
+    if(on('[data-invlimpia]')){counts={};draftSet('conteo');invStep1();return}
     if(t.matches('[data-scrim]')||on('[data-close]')){closeSheet();return}
     
     const ccs=on('[data-corrcosto]');if(ccs){const v=($('ccK2')||{}).value||'';if(!costoOk(v)){$('ccE2').hidden=false;return}closeSheet();enqueue('costoCorrectivo',[ccs.dataset.corrcosto,v]);toast('Costo guardado');return}
@@ -6331,13 +6343,13 @@ document.addEventListener('click',e=>{
   const biv=on('[data-boatinv]');if(biv){const id=biv.dataset.boatinv;stackView={name:'inv',arg:id};render();goTop();invFetch(id);return}
   const igo=on('[data-invgo]');if(igo){invFetch(igo.dataset.invgo);return}
   const iit=on('[data-invit]');if(iit){const x=iit.dataset.invit.split('|');openInvItem(x[0],x[1]);return}
-  const irv=on('[data-invrev]');if(irv){S.rv={id:irv.dataset.invrev,m:{}};stackView={name:'invrev',arg:irv.dataset.invrev};render();goTop();return}
+  const irv=on('[data-invrev]');if(irv){stackView={name:'invrev',arg:irv.dataset.invrev};render();goTop();return}
   if(stackView&&stackView.name==='invrev'){
-    const id=stackView.arg,D=((S.inv||{})[id]||{}).data;if(!S.rv||S.rv.id!==id)S.rv={id,m:{}};const R=S.rv.m,q=k=>D&&D.items.find(x=>x.id===k),re=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+    const id=stackView.arg,D=((S.inv||{})[id]||{}).data;const R=ivR(id),q=k=>D&&D.items.find(x=>x.id===k),re=()=>{draftSet('barco:'+id,R);const y=window.scrollY;render();window.scrollTo(0,y)};
     const ck=on('[data-invck]');if(ck){const x=q(ck.dataset.invck);if(x){if(R[x.id]===undefined)R[x.id]=x.cant;else delete R[x.id];re()}return}
     const nb=on('[data-invn]');if(nb){const z=nb.dataset.invn.split('|'),x=q(z[0]);if(x){R[x.id]=Math.max(0,Math.min(x.cant,(R[x.id]===undefined?x.cant:R[x.id])+Number(z[1])));re()}return}
     if(on('[data-invall]')){D.items.forEach(x=>{if(R[x.id]===undefined)R[x.id]=x.cant});re();return}
-    if(on('[data-invend]')){const its=D.items.filter(x=>R[x.id]!==undefined).map(x=>({id:x.id,hay:R[x.id]}));S.rv=null;enqueue('revisarInventario',[{activoId:id,items:its,cid:uuid()}]);toast('Inventario revisado');if(hd>0)history.back();else{stackView={name:'inv',arg:id};render();goTop()}return}
+    if(on('[data-invend]')){const its=D.items.filter(x=>R[x.id]!==undefined).map(x=>({id:x.id,hay:R[x.id]}));S.ivr=null;draftSet('barco:'+id);enqueue('revisarInventario',[{activoId:id,items:its,cid:uuid()}]);toast('Inventario revisado');if(hd>0)history.back();else{stackView={name:'inv',arg:id};render();goTop()}return}
   }
   if(on('[data-mntlec]')){S.mnt.open=!S.mnt.open;const y=window.scrollY;render();window.scrollTo(0,y);return}
   const pck=on('[data-prevck]');if(pck){const x=pck.dataset.prevck.split('|');prevCk(x[0],x[1]);return} // ronda 130

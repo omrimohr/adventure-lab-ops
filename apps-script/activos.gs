@@ -723,8 +723,8 @@ function getMantenimientoBuild_() {
   const compras = groupCompras_(readTab_(ss, 'Compras', COMPRA_HEADERS)), items = buildItems_(readProdRows_(ss), lastCostFrom_(compras));
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
   let M = null; try { M = loadMapeos_(ss); } catch (e) { M = null; }
-  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
-    neto: Number(x[17]) || 0, dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(r => ({ name: r.name, n: r.n })) }));
+  const sal = horometroPuntoSal_(readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
+    neto: Number(x[17]) || 0, dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(r => ({ name: r.name, n: r.n })) })));
   const pr = prevRead_(ss); let usuarios = []; try { usuarios = prevUsuarios_(ss); } catch (e) { usuarios = []; }
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: compras, items: items, salidas: sal, today: today, prev: pr.rules, prevH: pr.hechos, usuarios: usuarios });
   return { ok: true, today: today, anio: today.slice(0, 4), boats: res.boats, otros: res.otros, proximos: res.proximos, usuarios: usuarios, tiposBarco: MANT_BOAT_TIPOS };
@@ -1159,8 +1159,8 @@ function prevAvisosShared_(ss, today) {
   const pr = prevRead_(ss); if (!pr.rules.some(r => r.activo)) return [];
   const r = actRead_(ss), M = null;
   const tms = v => v && typeof v.getTime === 'function' ? v.getTime() : (Date.parse(v) || 0);
-  const sal = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
-    dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], null) }));
+  const sal = horometroPuntoSal_(readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '').map(x => ({ av: String(x[0]), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), hora: fmtDate_(x[6], 'HH:mm'), item: String(x[2] || ''), t: tms(x[6]), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [],
+    dur: salDur_(x), names: salBoatNames_(x[20], x[SAL_BOATS], null) })));
   const res = mantResumen_({ assets: r.assets.filter(a => a.activo), corr: r.corr, compras: [], items: [], salidas: sal, today: today, prev: pr.rules, prevH: pr.hechos, usuarios: prevUsuarios_(ss) });
   return prevAgrupa_(res.proximos);
 }
@@ -1344,7 +1344,7 @@ function actStats_(inp) {
   (inp.deps || []).forEach(s => {
     if (!enPer(s.fecha) || s.fecha > inp.today || s.sg) return;
     const hit = boats.filter(a => (s.names || []).some(n => mantCoincide_(a, n)));
-    (s.hm || []).forEach(x => { const a = boats.find(b => mantCoincide_(b, x.barco)); if (a && x.s !== null && x.r !== null && x.r >= x.s && x.r - x.s <= 24) out[a.id].motor = (out[a.id].motor || 0) + (x.r - x.s); });
+    (s.hm || []).forEach(x => { const a = boats.find(b => mantCoincide_(b, x.barco)); if (a && x.s !== null && x.r !== null && x.r >= x.s && x.r - x.s <= (s.dur || 3) + 3) out[a.id].motor = (out[a.id].motor || 0) + (x.r - x.s); });
     if (!hit.length) return;
     const pax = hit.map(a => (s.res || []).reduce((t, r) => t + (r && mantCoincide_(a, r.name) ? Number(r.n) || 0 : 0), 0)), sh = boatShares_(pax);
     const gsh = boatShares_(hit.map((a, i) => sh[i] > 0 || !pax.some(x => x > 0) ? Number(inp.rate ? inp.rate(a.barco || a.nombre, s.fecha) : 0) || 0 : 0));
@@ -1387,9 +1387,10 @@ function activosStatsBuild_(mes, today) {
   const H = k => COSTO_HEADERS.indexOf(k), cs = {}; readTab_(ss, 'Costos salida', COSTO_HEADERS).forEach(c => { if (c[0] !== '') cs[String(c[0])] = c; });
   const deps = readTab_(ss, 'Salidas', SAL_HEADERS).filter(x => x[0] !== '' && fmtDate_(x[6], 'yyyy-MM-dd').slice(0, mes.length) === mes).map(x => {
     const c = cs[String(x[0])] || [];
-    return { fecha: fmtDate_(x[6], 'yyyy-MM-dd'), activas: Number(x[8]) || 0, sg: String(x[SAL_SG] || '') === 'sí', dur: salDur_(x), neto: Number(x[17]) || 0, gasMxn: Number(c[H('Gasolina (MXN)')]) || 0, gasL: Number(c[H('Gasolina (L)')]) || 0,
+    return { av: String(x[0]), t: x[6] && typeof x[6].getTime === 'function' ? x[6].getTime() : (Date.parse(x[6]) || 0), fecha: fmtDate_(x[6], 'yyyy-MM-dd'), activas: Number(x[8]) || 0, sg: String(x[SAL_SG] || '') === 'sí', dur: salDur_(x), neto: Number(x[17]) || 0, gasMxn: Number(c[H('Gasolina (MXN)')]) || 0, gasL: Number(c[H('Gasolina (L)')]) || 0,
       names: salBoatNames_(x[20], x[SAL_BOATS], M), res: resFromText_(x[20]).map(z => ({ name: z.name, n: z.n })), hm: x[SAL_HM] ? horometroFromText_(x[SAL_HM]) : [] };
   });
+  horometroPuntoSal_(deps);
   const est = loadEstimados_(ss), seed = estSeed_(readConfig_(ss)), memo = {};
   const rate = (barco, f) => { const g = gasBarco_(barco), b = g && EST_BARCOS_.find(z => z.barco === g.barco); if (!b) return 0; const w = estLunes_(f), e = memo[w] || (memo[w] = estimadosDe_(est, f, seed)); return Number(e[b.id]) || Number(e['gas_' + b.grupo]) || 0; };
   const st = actStats_({ assets: assets, mes: mes, today: today, deps: deps, rate: rate, mant: actMantLista_(assets, compras, items, r.corr, prevRead_(ss).hechos, today) });

@@ -255,7 +255,7 @@ function init(){
   D.deps.forEach(d=>{d.aj=[]});
   // round 85: horómetro de dos salidas de ayer (la segunda con aviso: salida menor que el regreso anterior)
   {const h0=D.deps.find(x=>x.id==='9000'),h1=D.deps.find(x=>x.id==='9001');if(h0)h0.hm=[{barco:'Huracán',s:1236.2,r:1239.8,h:3.6}];if(h1){h1.hm=[{barco:'Huracán',s:1239.1,r:1242.4,h:3.3}];h1.alerts=(h1.alerts?h1.alerts+' | ':'')+'Horómetro: salida menor que el regreso anterior (Huracán)'}}
-  {const h9=D.deps.find(x=>x.id==='9000');if(h9){h9.rev=null;h9.alerts=(h9.alerts?h9.alerts+' | ':'')+'Horómetro: 16 h de motor en un tour de 3 h (Huracán) · ¿faltó el punto? 138.1 → 139.7 | Horómetro: salió en 1,239 h y el último regreso fue 1,236.2 h (Huracán)'}} // round 109 demo
+  {const h9=D.deps.find(x=>x.id==='9000');if(h9){h9.rev=null;h9.alerts=(h9.alerts?h9.alerts+' | ':'')+'Horómetro: 16 h de motor en un tour de 3 h (Huracán) · ¿quedó encendida la llave? | Horómetro: salió en 1,239 h y el último regreso fue 1,236.2 h (Huracán)'}} // round 109 demo
   // round 132 demo = the owner's real cases of 22 Dec: two boats (one without reading) and 3.6 h of engine in a 3 h tour
   {const q=D.deps.find(x=>x.id==='9000'),z=D.deps.find(x=>x.id==='9002'),pr=(c,a,r,g,h)=>({cer:c,agu:a,ref:r,gas:g,hie:h});
    if(q){q.barco='ponton';q.fp=14;q.bit='Completa';q.out=pr(32,16,16,40,2);q.back={cer:20,agu:14,ref:0};q.crew=q.crew.filter(c=>!c.ext);
