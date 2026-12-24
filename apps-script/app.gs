@@ -1261,7 +1261,7 @@ function getData(pin, desde, hasta, opts) {
     nowMs: Date.now(), today: today, hhmm: now, dow: new Date(today + 'T00:00:00Z').getUTCDay(), lastRawMs: sh.lastRawMs,
     salidas: sh.salSlim, control: sh.ctrlSlim, pendMs: sh.pendMs, erroresHoy: sh.fh.errores, alertaComercial: sh.cfg.alerta_reporte_comercial
   });
-  const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); if (typeof fhmAvisosConteo_ === 'function') fhmAvisosConteo_(sist.FHM_CONTEO, today).forEach(a => saludAll.push(a)); // round 128: bookings that never reached us
+  const avRec = recalcAviso_(sist.LAST_RUN, Date.now()); if (avRec) saludAll.push(avRec); if (typeof respaldoAviso_ === 'function') { const avRes = respaldoAviso_(sist.BK_ULT, Date.now()); if (avRes) saludAll.push(avRes); } if (typeof fhmAvisosConteo_ === 'function') fhmAvisosConteo_(sist.FHM_CONTEO, today).forEach(a => saludAll.push(a)); // round 128: bookings that never reached us
   // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
   // round 99: estimate variations (sh.estAv) are no longer notifications (owner: clutter); they stay in Más › Estimados (orange Δ) and the weekly report's Variaciones
@@ -3814,13 +3814,15 @@ function editIncidencia(pin, p) {
     return { ok: true, corrId: corrId };
   });
 }
-function resolverIncidencia(pin, id) {
+/** Round 145: «Revisada» = someone looked at it (no person, resolution or cost needed): the red dot and the badge go away. abrir = undo. */
+function resolverIncidencia(pin, id, abrir) {
   const u = incAuth_(pin);
   return withLock_(() => {
     const ss = ss_(), sh = incTab_(ss), r = cidRow_(sh, 1, String(id || ''));
     if (!r) throw new Error('No encontré la incidencia');
     const row = sh.getRange(r, 1, 1, INC_HEADERS.length).getValues()[0];
     if (yes_(row[15])) throw new Error('Esa incidencia ya fue anulada');
+    if (abrir === true) { sh.getRange(r, 13, 1, 3).setValues([['pendiente', '', '']]); return { ok: true }; }
     if (lowN_(row[12]) === 'resuelta') return { ok: true, dup: true };
     sh.getRange(r, 13, 1, 3).setValues([['resuelta', new Date(), u.nombre]]);
     return { ok: true };
@@ -3849,7 +3851,7 @@ function equipoAvisos_(u, tareas, incs) {
     else if (t.done && t.aviso === 'avisar' && mine) out.push({ nivel: 'info', tipo: 'tareaok', texto: t.persona + ' terminó: ' + t.nombre, rol: 'todos', tid: t.id });
     if (!t.done && t.rev === 'regresada' && lowN_(t.persona) === me) out.push({ nivel: 'warn', tipo: 'tareareg', texto: 'Te regresaron: ' + t.nombre, rol: 'todos', tid: t.id });
   });
-  if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && !x.personas.length && !String(x.resolucion || '').trim() && (x.costo === null || x.costo === undefined)) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
+  if (['director', 'coordinador'].indexOf(puestoNorm_(u.puesto)) >= 0) (incs || []).forEach(x => { if (x.origen === 'fareharbor' && x.estado !== 'resuelta' && !x.personas.length && !String(x.resolucion || '').trim() && (x.costo === null || x.costo === undefined)) out.push({ nivel: 'info', tipo: 'incidencia', texto: 'Incidencia nueva: ' + (x.item || 'general'), rol: 'todos', iid: x.id }); });
   return out;
 }
 

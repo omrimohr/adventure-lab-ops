@@ -335,6 +335,7 @@ function tiemposInfo_(props) {
 function sistemaInfo_(props) {
   props = props || {};
   return { tiempos: tiemposInfo_(props), lastRun: String(props.LAST_RUN || ''), lastFin: String(props.LAST_FIN || ''), lastFull: String(props.LAST_FULL || ''),
+    respaldo: typeof respaldoUlt_ === 'function' ? respaldoUlt_(props.BK_ULT).ok : '', // round 145
     pending: props.REBUILD_PENDING === '1', pendingSince: props.REBUILD_PENDING === '1' ? String(props.PENDING_SINCE || '') : '' };
 }
 /** Round 104: automatic jobs (15-min rebuildFinanzas, finRapido) pause from NOCHE_DESDE to NOCHE_HASTA Cancún (fixed UTC-5). Manual runs (recalcular, app buttons) and webhooks are not affected. */
@@ -3996,6 +3997,7 @@ function rebuildPrep_(ss) {
   bc_('prep migrateTrasladoCampos20261126_'); try { if (!prepAgotado_()) migrateTrasladoCampos20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoCampos20261126_', e, ''); } // round 21: Campos 2026466/2026467 → 'traslado'
   bc_('prep migrateTrasladoTarifas20261126_'); try { if (!prepAgotado_()) migrateTrasladoTarifas20261126_(ss); } catch (e) { logError_(ss, 'migrateTrasladoTarifas20261126_', e, ''); } // round 21: Tarifas traslado·barco rows
   bc_('prep migratePersonasPrivado20261127_'); try { if (!prepAgotado_()) migratePersonasPrivado20261127_(ss); } catch (e) { logError_(ss, 'migratePersonasPrivado20261127_', e, ''); } // round 26: Campos 1939722/1939723 → 'personas'
+  bc_('prep cabecerasR145_'); try { if (!prepAgotado_() && typeof cabecerasR145_ === 'function') cabecerasR145_(ss); } catch (e) { logError_(ss, 'cabecerasR145_', e, ''); }
   bc_('prep migrateArceoTarifas20261211_'); try { if (!prepAgotado_()) migrateArceoTarifas20261211_(ss); } catch (e) { logError_(ss, 'migrateArceoTarifas20261211_', e, ''); } // round 74: Ignacio Arceo Tarifas rows
   bc_('prep migrateTarifasR84_'); try { if (!prepAgotado_()) migrateTarifasR84_(ss); } catch (e) { logError_(ss, 'migrateTarifasR84_', e, ''); } // round 84: Tarifas cleanup (marinero·hobie row, Arceo catch-all = 0)
   bc_('prep migrateTarifas4h20261202_'); try { if (!prepAgotado_()) migrateTarifas4h20261202_(ss); } catch (e) { logError_(ss, 'migrateTarifas4h20261202_', e, ''); } // round 43: Tarifas base 4 h rows
@@ -4030,7 +4032,7 @@ function rebuildPrep_(ss) {
 }
 // ---- Round 46b: tab "Sistema" = readable copy of the status Script Properties (timings, last runs). Written at the start of every 15-min run. ----
 const SISTEMA_TAB = 'Sistema', SISTEMA_HEADERS = ['Clave', 'Valor', 'Actualizado'];
-const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'FHL_ULTIMA', 'FHM_ULT', 'FHM_CONTEO', 'FHM_NETO', 'MIG_R107_FHTRG', 'T_REPMES', 'GD_BATCH', 'GD_BATCH_OFF', 'WARM_AT'];
+const SISTEMA_KEYS = ['LAST_RUN', 'LAST_FIN', 'LAST_FULL', 'REBUILD_PENDING', 'PENDING_SINCE', 'FIN_DIRTY', 'BITACORA_RULE_V', 'T_GETDATA', 'T_FIN', 'T_FULL', 'T_POST', 'T_RECALC', 'T_SIZE', 'T_GD_STEPS', 'T_GD_MISS', 'T_STOCKREP', 'DATA_VER', 'MAP_VER', 'T_WARM', 'WARM_VER', 'REBUILD_PHASE', 'PENDING_GEN', 'REBUILD_GEN', 'PREWARM_TRIES', 'PREWARM_MS', 'PREWARM_PROG', 'ERR_TEMP_PEND', 'T_FIN_STEPS', 'FIN_PHASE', 'FIN_GEN', 'FIN_ACC', 'RUN_BC', 'RUN_KILLED', 'FIN_AV_Q', 'T_RAPIDO', 'MIG_R84_TRG', 'RAPIDO_DIA', 'FHL_ULTIMA', 'FHM_ULT', 'FHM_CONTEO', 'FHM_NETO', 'MIG_R107_FHTRG', 'T_REPMES', 'GD_BATCH', 'GD_BATCH_OFF', 'WARM_AT', 'BK_ULT'];
 /** Pure: properties → rows [Clave, Valor, Actualizado] (missing keys → ''). */
 function sistemaRows_(props, nowTxt) {
   props = props || {};
@@ -4138,6 +4140,7 @@ function rebuildFinanzas() {
   bc_('ok flush');
   if (!(r && (r.aplazado || r.temporal || r.parcial))) {
     bc_('gdbVerify'); try { gdbVerificarSiToca_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eV) {} bc_('ok gdbVerify'); // round 95: once per Cancún day (batch read vs getValues), BEFORE the warm-up so it already uses the verified tabs
+    bc_('respaldo'); try { if (typeof respaldoTick_ === 'function') respaldoTick_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_, Date.now()); } catch (eR) {} bc_('ok respaldo'); // round 145: one copy of the DB per day
     bc_('gdWarm'); try { gdWarm_(SpreadsheetApp.getActiveSpreadsheet(), RUN_T0_); } catch (eW) {} bc_('ok gdWarm');
   }
   bc_('flush final');
@@ -5120,9 +5123,8 @@ function sheet_(ss, name, headers) {
   let s = sheetByName_(ss, name);
   if (!s) {
     s = ss.insertSheet(name);
-    s.appendRow(headers);
-    s.setFrozenRows(1);
-    s.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    s.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold'); // round 145: written and flushed at once (Incidencias and Rentas externas lost it on a slow Google day and their first row was read as the header)
+    s.setFrozenRows(1); SpreadsheetApp.flush();
   }
   return s;
 }
