@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F7F3EC">
+<title>Adventure Lab · How was your tour?</title>
+<meta property="og:title" content="How was your tour? · ¿Cómo estuvo tu tour?">
+<meta property="og:description" content="Adventure Lab, Bacalar">
+<meta property="og:image" content="https://omrimohr.github.io/adventure-lab-ops/icon-512.png">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#F7F3EC;color:#2B2620;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:440px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));min-height:100vh}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top img{height:34px;width:auto;display:block}
+.lg{display:flex;flex:none;margin-right:-8px}.lg button{background:none;border:0;font:inherit;font-size:14px;color:#7A6F60;min-height:44px;padding:0 8px;cursor:pointer}.lg button[aria-pressed=true]{color:#3E4A3D;font-weight:600}
+h1{font:500 32px/1.2 Lora,Georgia,serif;margin:34px 0 8px;text-align:center}
+.sub{margin:0;text-align:center;color:#7A6F60}
+.st{display:flex;justify-content:center;margin:18px 0 14px;border:0;padding:0;min-width:0}
+.st label{position:relative;cursor:pointer;width:58px;height:60px;display:grid;place-items:center}.st input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.st svg{width:46px;height:46px;fill:#E6DCCB;transition:fill .12s}.st label.on svg{fill:#C08A2B}.st input:focus-visible+svg{outline:2px solid #3E4A3D;outline-offset:3px;border-radius:8px}
+.l{display:block;font-size:14px;color:#7A6F60;margin:18px 0 6px}.l i{font-style:normal;color:#8C826F}
+textarea,.f{width:100%;background:#FFFDF8;border:1px solid #DCD2C0;border-radius:12px;padding:13px 14px;font:inherit;color:inherit;display:block}
+textarea{min-height:116px;resize:vertical}::placeholder{color:#8C826F;opacity:1}textarea:focus,.f:focus{outline:2px solid #3E4A3D;outline-offset:-1px}
+.btn{display:block;width:100%;background:#3E4A3D;color:#F7F3EC;border:0;border-radius:12px;padding:15px;font:inherit;font-weight:500;margin-top:26px;cursor:pointer;min-height:52px}.btn:disabled{opacity:.6}
+.err{color:#B5532F;font-size:14px;text-align:center;margin:14px 0 0}
+.w{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ok{text-align:center;padding-top:22vh}.ok .s{font-size:34px;letter-spacing:5px;color:#C08A2B}.ok h1{margin-top:18px}.ok h1:focus{outline:none}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><img src="logo.png" alt="Adventure Lab"><div class="lg" id="lg"><button type="button" data-l="en">English</button><button type="button" data-l="es">Español</button></div></div>
+<form id="f" novalidate>
+<h1 data-t="h"></h1><p class="sub" data-t="sub"></p>
+<fieldset class="st" id="st"></fieldset>
+<label class="l" for="tx" data-t="tx"></label><textarea id="tx" maxlength="2000"></textarea>
+<label class="l" for="to"><span data-t="to"></span> <i data-t="op"></i></label><input class="f" id="to" maxlength="120" autocomplete="off">
+<label class="l" for="au"><span data-t="au"></span> <i data-t="op"></i></label><input class="f" id="au" maxlength="60" autocomplete="given-name">
+<div class="w" aria-hidden="true"><input id="web" tabindex="-1" autocomplete="off"></div>
+<p class="err" id="err" role="alert" hidden></p>
+<button class="btn" id="go"></button>
+</form>
+<div class="ok" id="ok" hidden><div class="s" id="okS" aria-hidden="true"></div><h1 data-t="ty" tabindex="-1"></h1><p class="sub"><span data-t="ty1"></span><br><span data-t="ty2"></span></p></div>
+</main>
+<script>
+(function(){
+'use strict';
+var API='https://script.google.com/macros/s/AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ/exec';
+var T={
+en:{h:'How was your tour?',sub:'Your feedback goes straight to our team.',tx:'Tell us about it',to:'Which tour, and what time?',toP:'Sailing tour, today at 2:30 pm',au:'Your name',auP:'First name is enough',op:'· optional',go:'Send',wait:'Sending…',ty:'Thank you!',ty1:'Your feedback reached our team.',ty2:'See you on the lagoon.',stars:'Rating',star:'of 5 stars',e1:'Tap the stars first.',e2:'It was not sent. Check your connection and try again.',title:'Adventure Lab · How was your tour?'},
+es:{h:'¿Cómo estuvo tu tour?',sub:'Tu opinión llega directo a nuestro equipo.',tx:'Cuéntanos',to:'¿Qué tour y a qué hora?',toP:'Tour en velero, hoy a las 2:30 pm',au:'Tu nombre',auP:'Basta con tu primer nombre',op:'· opcional',go:'Enviar',wait:'Enviando…',ty:'¡Gracias!',ty1:'Tu opinión llegó a nuestro equipo.',ty2:'Nos vemos en la laguna.',stars:'Calificación',star:'de 5 estrellas',e1:'Primero toca las estrellas.',e2:'No se envió. Revisa tu conexión e intenta de nuevo.',title:'Adventure Lab · ¿Cómo estuvo tu tour?'}};
+var $=function(i){return document.getElementById(i)},st=0,err='',busy=false,cid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+var q=(location.search.match(/[?&]l=(en|es)/)||[])[1],lang=q||(/^es/i.test(navigator.language||'')?'es':'en');
+$('st').innerHTML=[1,2,3,4,5].map(function(n){return '<label data-n="'+n+'"><input type="radio" name="st" value="'+n+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z"/></svg></label>'}).join('');
+function paint(){
+  var t=T[lang];document.documentElement.lang=lang;document.title=t.title;
+  document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t[e.dataset.t]});
+  $('to').placeholder=t.toP;$('au').placeholder=t.auP;$('go').textContent=busy?t.wait:t.go;$('go').disabled=busy;$('st').setAttribute('aria-label',t.stars);
+  document.querySelectorAll('#lg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.l===lang)});
+  document.querySelectorAll('#st label').forEach(function(l){l.classList.toggle('on',+l.dataset.n<=st);l.firstChild.setAttribute('aria-label',l.dataset.n+' '+t.star)});
+  $('err').hidden=!err;$('err').textContent=err?t[err]:'';
+}
+$('lg').onclick=function(e){var b=e.target.closest('button');if(b){lang=b.dataset.l;paint()}};
+$('st').onchange=function(e){st=+e.target.value;if(err==='e1')err='';paint()};
+$('f').onsubmit=function(e){
+  e.preventDefault();if(busy)return;
+  if(!st){err='e1';paint();$('st').scrollIntoView({block:'center'});return}
+  busy=true;err='';paint();
+  var p={st:st,tx:$('tx').value,to:$('to').value,au:$('au').value,lang:lang,web:$('web').value,cid:cid};
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},45000);
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'api',fn:'opinionCliente',args:[p]}),signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json()}).then(function(r){if(!r||!r.ok)throw new Error();
+      busy=false;$('okS').textContent='★★★★★'.slice(0,st);$('f').hidden=true;$('ok').hidden=false;paint();scrollTo(0,0);$('ok').querySelector('h1').focus()})
+    .catch(function(){busy=false;err='e2';paint()}).then(function(){clearTimeout(tm)});
+};
+paint();
+})();
+</script>
+</body>
+</html>

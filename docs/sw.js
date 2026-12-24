@@ -3,7 +3,7 @@
 // downloads the fresh shell, deletes old caches, and the page reloads once.
 // Round 93: the shell is fetched with a ?v=<CACHE> query (past the browser AND GitHub's CDN cache) and stored under its plain URL;
 // activate only deletes OUR old SHELL caches (al-ops-v<N>), never the sellers' app cache (al-vend-*) nor the document files cache (al-ops-docs, round 95: opened Activos documents, kept across version bumps).
-const CACHE = 'al-ops-v126';
+const CACHE = 'al-ops-v127';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   // anything that is not a same-origin GET (the Apps Script web app is another origin and POST) goes straight to the network, untouched
   if (r.method !== 'GET' || u.origin !== self.location.origin) return;
-  if (u.pathname.indexOf('/vendedores/') >= 0) return; // the sellers' app has its own worker
+  if (/\/(vendedores|opinion)\//.test(u.pathname)) return; // the sellers' app has its own worker; the guests' page (round 139) is never cached
   if (/\/sw\.js$/.test(u.pathname)) return;           // the version check always reaches the network
   const nav = r.mode === 'navigate';
   e.respondWith(caches.open(CACHE).then(c => c.match(nav ? './index.html' : r, { ignoreSearch: nav }).then(hit => hit || fetch(r))));

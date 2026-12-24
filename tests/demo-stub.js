@@ -224,6 +224,8 @@ function init(){
       t3=tour(9101,'Sunrise Paddleboard Tour',-2,'06:10',['Pedro Chan'],4),t4=tour(9102,'Sunrise Paddleboard Tour',-3,'06:10',['Pedro Chan'],8);
     let n=0;const R=(off,s,au,tx,per,o)=>Object.assign({id:'RV'+String(++n).padStart(6,'0'),s:s,f:addDays(off),st:'5',au:au,ti:'',tx:tx,to:'',per:per,du:[],c:per.length?'auto':'',av:'',como:'',tour:null,pos:[]},o||{},o&&o.tour?{av:o.tour.av,como:'auto'}:{});
     D.reviews=[
+      R(0,'IN','Laura P.','Pedro was so kind with our kids. Best afternoon of the whole week!',['Pedro Chan'],{to:'Shared Sailing Tour, 10:30',tour:t2,c:'',de:'link'}),
+      R(0,'IN','Tom','Salimos 30 minutos tarde y nadie nos avisó.',['Luis Martínez'],{st:'2',tour:t1,c:'',de:'Jesús'}),
       R(0,'TA','Traveler 204','Excelente tour, Pedro es buenísimo',['Pedro Chan'],{pos:[t3,t4,t2]}),
       R(-1,'TA','Marta L','Such great guides! A relaxing afternoon, we would do it again. Thank you Juan and Luis!',['Juan Pérez','Luis Martínez'],{ti:'Best day of our trip',to:'Bacalar Lagoon Boat Tour',tour:t1}),
       R(-1,'TA','Sam R','Ignacio was our tour guide, very friendly and experienced. Highly recommended.',['Ignacio Arceo'],{pos:[t2,t4]}),
@@ -441,10 +443,11 @@ const API={
  saveTarifa:(pin,row,v)=>{const r=D.rates.find(x=>x.id===row);if(r){r.amt=v.amt;r.pending=false}return {ok:true}},
 getReviews:(pin,a,b)=>{const me=who(pin),money=me.puesto!=='comercial',pagos={TA:50,VI:50,GO:50,GY:50},pdesde='2027-01-01';
    const st=l=>{const c=l.filter(r=>parseInt(r.st,10));return {n:l.length,avg:c.length?Math.round(c.reduce((t,r)=>t+parseInt(r.st,10),0)/c.length*100)/100:null,malas:l.filter(r=>parseInt(r.st,10)<=3).length}};
-   const L=D.reviews.filter(r=>r.f>=a&&r.f<=b),per={},prev={TA:59,GY:6,GO:12,VI:0};
-   L.forEach(r=>{if(r.c==='no')return;r.per.concat(r.c?[]:r.du.map(d=>d.sug).filter(p=>r.per.indexOf(p)<0)).forEach(p=>{const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=pagos[r.s]/r.per.length})});
-   const out={ok:true,desde:a,hasta:b,dinero:money,pdesde:pdesde,rows:L.slice().sort((x,y)=>(y.f+x.id).localeCompare(x.f+y.id)),sitios:['TA','VI','GO','GY'].map(s=>Object.assign({s:s},st(L.filter(r=>r.s===s)),{prev:prev[s]})).filter(x=>x.n),personas:Object.values(per),equipo:D.reviewCrew,total:st(L),sinTexto:0};
+   const L=D.reviews.filter(r=>r.f>=a&&r.f<=b),per={},prev={TA:59,GY:6,GO:12,VI:0,IN:0};
+   L.forEach(r=>{if(r.c==='no')return;r.per.concat(r.c?[]:r.du.map(d=>d.sug).filter(p=>r.per.indexOf(p)<0)).forEach(p=>{const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(r.s==='IN')return;if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=pagos[r.s]/r.per.length})});
+   const out={ok:true,desde:a,hasta:b,dinero:money,pdesde:pdesde,rows:L.slice().sort((x,y)=>(y.f+x.id).localeCompare(x.f+y.id)),sitios:['TA','VI','GO','GY','IN'].map(s=>Object.assign({s:s},st(L.filter(r=>r.s===s)),{prev:prev[s]})).filter(x=>x.n),personas:Object.values(per),equipo:D.reviewCrew,total:st(L),sinTexto:0};
    out.logos=window.__LOGOS||{};if(money)out.pagos=pagos;return JSON.parse(JSON.stringify(out))},
+ addReview:(pin,p)=>{D.reviews.unshift({id:'RV9'+D.reviews.length,cid:p.cid,s:'IN',f:addDays(0),st:String(p.st),au:p.au,ti:'',tx:p.tx,to:'',per:p.personas,du:[],c:'',av:p.av,como:p.av?'manual':'',tour:p.tour,pos:[],de:who(pin).nombre});return {ok:true}},
  editReview:(pin,p)=>{const r=D.reviews.find(x=>x.id===p.id);if(!r)throw new Error('No encontré la review');
    if(p.personas!==undefined){r.per=p.personas.slice();r.du=r.du.filter(d=>r.per.indexOf(d.sug)<0)}
    if(p.av!==undefined){r.av=p.av;r.como=p.av?'manual':'no se sabe';r.tour=p.av?(r.pos.find(t=>t.av===p.av)||p.tour||r.tour):null}

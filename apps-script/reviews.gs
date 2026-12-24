@@ -6,8 +6,9 @@
 const RVW_TAB = 'Reviews', RVW_APO_TAB = 'Reviews apodos', RVW_CORREO_TAB = 'Reviews correo';
 const RVW_HEADERS = ['ID', 'Sitio', 'Ref', 'Fecha', 'Estrellas', 'Autor', 'Título', 'Texto', 'Tour (sitio)', 'Fecha tour (sitio)', 'Personas', 'Dudas', 'Cuenta', 'Tour av', 'Tour cómo', 'Posibles', 'Corregido por', 'Corregido', 'Origen', 'Creado', 'ID cliente'];
 const RVW_APO_HEADERS = ['Apodo', 'Persona', 'Por', 'Fecha'];
-const RVW_SITIOS = { TA: 'TripAdvisor', GY: 'GetYourGuide', GO: 'Google', VI: 'Viator' };
-const RVW_TXT_COLS_ = [3, 4, 5, 10, 14, 18, 20]; // 1-based columns kept as plain text (refs, dates, stars, pks)
+const RVW_SITIOS = { TA: 'TripAdvisor', GY: 'GetYourGuide', GO: 'Google', VI: 'Viator', IN: 'Interna' }; // IN (round 139) = ours: written by the team or by the guest on docs/opinion/; never paid
+const RVW_LINK_TAB = 'Reviews link', RVW_LINK_HEADERS = ['Recibido', 'Estrellas', 'Texto', 'Tour', 'Nombre', 'Idioma', 'ID cliente', 'Procesado'];
+const RVW_TXT_COLS_ = [3, 4, 5, 6, 7, 8, 9, 10, 14, 18, 20]; // 1-based columns kept as plain text (refs, dates, stars, pks; round 139: also what people write: "10/10" or "2:30 pm" must not become a date)
 const RVW_HIS_FILE = 'reviews_historia_20261223.json.gz';
 const RVW_TOUR_DESDE = '2026-11-20'; // history: departures are matched only from here (older ones are not in the app)
 
@@ -169,12 +170,30 @@ function rvTour_(review, deps) {
   if (!L.length) L = tres.filter(d => personas.some(p => esta(d, p)));
   return varios(L);
 }
+/** Round 139: "2:30 pm" / "14:30" / "a las 2:30" → ['14:30'] (without am / pm both halves of the day) */
+function rvHoras_(t) {
+  const m = String(t || '').toLowerCase().match(/(?:^|[^\d:.\/-])(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\b|p\.?\s?m\b|hrs?\b|h\b)?/);
+  if (!m || (!m[2] && !m[3])) return [];
+  const h = Number(m[1]), mm = m[2] || '00', s = x => String(x).padStart(2, '0') + ':' + mm, k = (m[3] || '')[0];
+  if (h > 23 || Number(mm) > 59) return [];
+  if (k === 'p') return [s(h < 12 ? h + 12 : h)];
+  if (k === 'a') return [s(h === 12 ? 0 : h)];
+  return h >= 1 && h <= 11 && k !== 'h' ? [s(h), s(h + 12)] : [s(h)];
+}
+/** Round 139: our own review: the hour the guest wrote decides when exactly one departure of that day (or the day before, "ayer / yesterday") fits */
+function rvTourHora_(o, deps) {
+  const hs = rvHoras_(o.to); if (!hs.length || !deps) return null;
+  const ayer = /\b(ayer|yesterday)\b/i.test(o.to), k = rvTipo_(o.to), dia = ayer ? addDays_(o.f, -1) : o.f;
+  let L = ((deps.byDay || {})[dia] || []).filter(d => hs.indexOf(d.time) >= 0);
+  const tk = L.filter(d => k.indexOf(d.kind) >= 0); if (tk.length) L = tk;
+  return L.length === 1 ? { av: L[0].av, como: 'hora', posibles: [] } : null;
+}
 function rvEstrellas_(st) { return st === '1-2' ? 2 : Number(st) || 0; }
 function rvMala_(st) { const n = rvEstrellas_(st); return n > 0 && n <= 3; }
 /** Round 137: only 5 stars are paid ('' = stars unknown: a person may mark it). 4 stars = to look at, neither paid nor bad. */
-function rvPagable_(st) { return st === '' || rvEstrellas_(st) === 5; }
-function rvCuenta_(personas, dudas, st) {
-  return personas && personas.length && !(dudas && dudas.length) && rvEstrellas_(st) === 5 ? 'auto' : '';
+function rvPagable_(st, s) { return s !== 'IN' && (st === '' || rvEstrellas_(st) === 5); } // round 139: our own reviews never pay
+function rvCuenta_(personas, dudas, st, s) {
+  return s !== 'IN' && personas && personas.length && !(dudas && dudas.length) && rvEstrellas_(st) === 5 ? 'auto' : '';
 }
 /** Fills personas / dudas / tour / cuenta of one review. A corrected review (o.por) is left as it is. */
 function rvCalcular_(o, ctx, conTour) {
@@ -182,7 +201,7 @@ function rvCalcular_(o, ctx, conTour) {
   const txt = [o.ti, o.tx].filter(Boolean).join('. ');
   const base = rvPersonas_(txt, ctx.apodos, ctx.crew);
   let t = { av: '', como: '', posibles: [] };
-  if (conTour !== false && ctx.deps) t = rvTour_({ s: o.s, f: o.f, au: o.au, txt: txt + ' ' + o.to, ft: o.ft, personas: base.personas, homonimos: rvHomonimos_(txt, base.personas, ctx.crew) }, ctx.deps);
+  if (conTour !== false && ctx.deps) t = (o.s === 'IN' && rvTourHora_(o, ctx.deps)) || rvTour_({ s: o.s, f: o.f, au: o.au, txt: txt + ' ' + o.to, ft: o.ft, personas: base.personas, homonimos: rvHomonimos_(txt, base.personas, ctx.crew) }, ctx.deps);
   let p = base;
   const avs = t.av ? [t.av] : t.posibles;
   if (avs.length) {
@@ -190,7 +209,7 @@ function rvCalcular_(o, ctx, conTour) {
     p = rvPersonas_(txt, ctx.apodos, ctx.crew, eq);
   }
   o.per = p.personas; o.du = p.dudas; o.av = t.av; o.como = t.como; o.pos = t.posibles;
-  o.c = rvCuenta_(o.per, o.du, o.st);
+  o.c = rvCuenta_(o.per, o.du, o.st, o.s);
   return o;
 }
 function rvSafe_(s) { s = String(s === undefined || s === null ? '' : s).slice(0, 5000); return /^[=+\-@]/.test(s) ? "'" + s : s; }
@@ -253,8 +272,10 @@ function rvApifyItem_(site, it) {
   return { s: 'GO', ref: String(it.reviewId), f: new Date(t - 5 * 3600000).toISOString().slice(0, 10), st: String(it.stars || ''), au: it.name || '', ti: '', tx: it.text || '', to: '' };
 }
 function rvPagos_(cfg) { const n = k => { const v = Number((cfg || {})[k]); return isFinite(v) && v >= 0 ? v : 50; }; return { TA: n('review_pago_ta'), VI: n('review_pago_vi'), GO: n('review_pago_go'), GY: n('review_pago_gy') }; }
-function rvContada_(o) { return (o.c === 'auto' || o.c === 'sí') && rvPagable_(o.st); }
-function rvPorMarcar_(o, desde) { return !o.c && rvPagable_(o.st) && (o.du.length > 0 || (o.st === '' && o.per.length > 0)) && o.f >= desde; }
+function rvContada_(o) { return (o.c === 'auto' || o.c === 'sí') && rvPagable_(o.st, o.s); }
+/** Round 139: written by the team and not corrected since: `por` is only its author, the bell still has to tell */
+function rvRecien_(o) { return o.s === 'IN' && /^equipo:/.test(o.orig) && o.cor === o.creado; }
+function rvPorMarcar_(o, desde) { return !o.c && rvPagable_(o.st, o.s) && (o.du.length > 0 || (o.st === '' && o.per.length > 0)) && o.f >= desde; }
 /** → {avisos: {marcar, malas, sinTexto}, mes: {yyyy-MM: {person: {n, s: {site: shares}}}}} (money is shares × the price in force) */
 function rvResumen_(rows, desde, today) {
   const d14 = addDays_(today, -14), d3 = addDays_(today, -3), mes = {};
@@ -263,7 +284,7 @@ function rvResumen_(rows, desde, today) {
   rows.forEach(o => {
     if (rvPorMarcar_(o, desde)) av.marcar++;
     const n = rvEstrellas_(o.st);
-    if (n && n <= 4 && !o.por && o.f >= d14) av.malas.push({ id: o.id, s: o.s, f: o.f, st: n }); // 4 = only to look at
+    if (n && n <= 4 && (!o.por || rvRecien_(o)) && o.f >= d14) av.malas.push({ id: o.id, s: o.s, f: o.f, st: n }); // 4 = only to look at
     if (o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3) av.sinTexto++;
     if (!rvContada_(o) || !o.per.length || o.f < desde || o.f < m2) return;
     const m = mes[o.f.slice(0, 7)] = mes[o.f.slice(0, 7)] || {};
@@ -424,6 +445,25 @@ function rvLogosBajar_(props, today) {
     return n;
   } catch (e) { return 0; }
 }
+/** Round 139: what guests sent from docs/opinion/ (tab "Reviews link", appended without lock) → reviews */
+function rvLinkFilas_(ss) {
+  const sh = sheetByName_(ss, RVW_LINK_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, RVW_LINK_HEADERS.length).getValues().map((r, i) => ({ r: r, row: i + 2 })).filter(x => !String(x.r[7] || '') && x.r[0] !== '');
+}
+function rvLink_(ss, st) {
+  const L = rvLinkFilas_(ss), vistos = {};
+  if (!L.length) return;
+  st.rows.forEach(o => { if (o.s === 'IN' && o.ref) vistos[o.ref] = 1; });
+  L.forEach(({ r }) => {
+    const txt = i => rvText_(r[i]).replace(/^'/, ''), cid = cidOf_(txt(6)), f = (r[0] instanceof Date ? ymd_(r[0]) : rvText_(r[0])).slice(0, 10), n = Math.round(Number(rvText_(r[1])));
+    if ((cid && vistos[cid]) || !(n >= 1 && n <= 5) || !/^\d{4}-\d\d-\d\d$/.test(f)) return;
+    if (cid) vistos[cid] = 1;
+    const k = rvNuevo_({ s: 'IN', ref: cid, f: f, st: n, tx: txt(2), to: txt(3), au: txt(4) }, rvId_(++st.n), 'link', st.ahora);
+    st.rows.push(k); st.tocada(k, true);
+  });
+  return L;
+}
 function reviewsTick_(ss, maxMs, now) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
   const t0 = Date.now(), cap = maxMs || 40000, ahoraMs = now || Date.now();
@@ -435,7 +475,8 @@ function reviewsTick_(ss, maxMs, now) {
   const hayCorreo = !!(correo && correo.getLastRow() > 1 && correo.getRange(2, 11, correo.getLastRow() - 1, 1).getValues().some(r => !String(r[0] || '')));
   const recalc = !!sheetByName_(ss, RVW_TAB) && ahoraMs - (Number(props.getProperty('RVW_RECALC')) || 0) >= 3600000;
   const token = props.getProperty('APIFY_TOKEN');
-  if (!hayCorreo && !recalc && !(token && (Object.keys(pend).length || Object.keys(runs).length))) return { nada: true };
+  const hayLink = rvLinkFilas_(ss).length > 0;
+  if (!hayCorreo && !hayLink && !recalc && !(token && (Object.keys(pend).length || Object.keys(runs).length))) return { nada: true };
   let cambios = 0;
   /** One pass under the lock: read, change, save, refresh the summaries */
   const aplicar = fn => rvLock_(() => {
@@ -460,6 +501,10 @@ function reviewsTick_(ss, maxMs, now) {
   });
   // 1. e-mails
   if (hayCorreo) aplicar(st => rvCorreo_(ss, st));
+  if (hayLink) {
+    let L = null;
+    if (aplicar(st => { L = rvLink_(ss, st); }) && L) { const sh = sheetByName_(ss, RVW_LINK_TAB); L.forEach(x => sh.getRange(x.row, 8).setValue(ahora)); } // after the reviews are saved: a failure repeats, never loses
+  }
   // 2. Apify (HTTP outside the lock)
   const recibidos = {};
   if (token) ['TA', 'GO'].forEach(site => {
@@ -571,7 +616,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
     nombres.forEach(p => {
       const x = per[p] = per[p] || { n: p, k: 0, pend: 0, mxn: 0 };
       x.k++;
-      if (!rvPagable_(o.st)) return; // 4 stars or less: named, not paid
+      if (!rvPagable_(o.st, o.s)) return; // 4 stars or less: named, not paid
       if (!o.c) x.pend++; else if (o.f >= pdesde && o.per.length) x.mxn += pago[o.s] / o.per.length;
     });
   });
@@ -579,7 +624,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
   const d3 = addDays_(today, -3);
   const out = {
     ok: true, desde: desde, hasta: hasta, dinero: dinero, pdesde: pdesde,
-    rows: L.map(o => ({ id: o.id, s: o.s, f: o.f, st: o.st, au: o.au, ti: o.ti, tx: o.tx, to: o.to, ft: o.ft, per: o.per, du: o.du.map(d => ({ p: d.palabra, sug: d.sugerido })), c: o.c, av: o.av, como: o.como, tour: dep(o.av), pos: o.av ? [] : o.pos.map(dep).filter(Boolean) })),
+    rows: L.map(o => ({ id: o.id, s: o.s, f: o.f, st: o.st, au: o.au, ti: o.ti, tx: o.tx, to: o.to, ft: o.ft, per: o.per, du: o.du.map(d => ({ p: d.palabra, sug: d.sugerido })), c: o.c, av: o.av, como: o.como, tour: dep(o.av), pos: o.av ? [] : o.pos.map(dep).filter(Boolean), de: o.s === 'IN' ? o.orig.replace(/^equipo:/, '') : undefined, cid: o.s === 'IN' ? o.ref : undefined })),
     sitios: sitios, personas: personas, equipo: rvEquipo_(ctx.recientes, usuarios), total: rvStats_(L),
     sinTexto: rows.filter(o => o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3).length
   };
@@ -597,6 +642,49 @@ function getReviews(pin, desde, hasta, opts) {
     const min = L.reduce((m, o) => (o.f < m ? o.f : m), b);
     const ctx = rvCtx_(ss, today, addDays_(min, -40), false);
     return Object.assign(rvReporte_(rows, a, b, ctx, readConfig_(ss), dinero, today, rvUsuarios_(ss)), { logos: rvLogos_(PropertiesService.getScriptProperties()) });
+  });
+}
+/**
+ * Round 139: a guest sends the page docs/opinion/ (NO PIN: anybody can call this). It only appends one short row to "Reviews link"
+ * (no lock, nothing is read or returned); the 15-min run turns it into a review. Limits: lengths, 60 per hour, 300 per day.
+ */
+function opinionCliente(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const t = (v, n) => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, n);
+  const n = Number(p.st), cid = cidOf_(p.cid);
+  if (!(n >= 1 && n <= 5) || n !== Math.round(n) || cid.length < 8) throw new Error('Datos incompletos');
+  if (t(p.web, 10)) return { ok: true }; // hidden field: only robots fill it
+  const c = CacheService.getScriptCache(), now = new Date(), ahora = fmtTz_(now, 'yyyy-MM-dd HH:mm');
+  if (c.get('opn:c:' + cid)) return { ok: true, dup: true };
+  [['opn:h:' + ahora.slice(0, 13), 60, 3600], ['opn:d:' + ahora.slice(0, 10), 300, 21600]].forEach(([k, max, ttl]) => {
+    const v = Number(c.get(k)) || 0;
+    if (v >= max) throw new Error('Demasiados envíos, intenta más tarde');
+    c.put(k, String(v + 1), ttl);
+  });
+  sheet_(ss_(), RVW_LINK_TAB, RVW_LINK_HEADERS).appendRow([now, n].concat([t(p.tx, 2000), t(p.to, 120), t(p.au, 60), p.lang === 'es' ? 'es' : 'en', cid].map(v => (v ? "'" + v : '')), [''])) /* the leading ' = plain text: never a formula, a date or a number */;
+  c.put('opn:c:' + cid, '1', 21600);
+  return { ok: true };
+}
+/** Round 139: somebody of the team writes down what a guest said. p = {st, tx, av, au, personas, cid} */
+function addReview(pin, p) {
+  const u = auth_(pin, 'reviews');
+  p = p || {};
+  const n = Number(p.st), cid = cidOf_(p.cid), t = (v, m) => String(v === undefined || v === null ? '' : v).trim().slice(0, m), av = String(p.av || '');
+  if (!(n >= 1 && n <= 5) || n !== Math.round(n)) throw new Error('Faltan las estrellas');
+  if (p.personas !== undefined && (!Array.isArray(p.personas) || p.personas.length > 10)) throw new Error('Personas inválidas');
+  const per = (p.personas || []).map(x => t(x, 80)).filter((x, i, L) => x && x !== '-' && L.indexOf(x) === i);
+  return withLock_(() => {
+    const ss = ss_(), rows = rvRows_(ss), ya = cid && rows.find(o => o.s === 'IN' && o.ref === cid);
+    if (ya) return { ok: true, id: ya.id, dup: true };
+    if (av && !rvTabla_(ss, 'Salidas', 1).some(r => String(r[0]) === av)) throw new Error('No encontré la salida');
+    const today = today_(), ahora = fmtTz_(new Date(), 'yyyy-MM-dd HH:mm');
+    const o = rvNuevo_({ s: 'IN', ref: cid, f: today, st: n, tx: t(p.tx, 2000), au: t(p.au, 60) }, rvId_(rvSigId_(rows) + 1), 'equipo:' + u.nombre, ahora);
+    if (!per.length || !av) rvCalcular_(o, rvCtx_(ss, today, addDays_(today, -8), true));
+    if (per.length) { o.per = per; o.du = []; }
+    if (av) { o.av = av; o.como = 'manual'; o.pos = []; }
+    if (per.length || av) { o.por = u.nombre; o.cor = ahora; }
+    rows.push(o); rvGuardar_(ss, [], [o]); rvNotificar_(ss, rows, today);
+    return { ok: true, id: o.id };
   });
 }
 function editReview(pin, p) {
@@ -637,7 +725,7 @@ function editReview(pin, p) {
     }
     if (p.cuenta !== undefined) o.c = p.cuenta;
     else if (o.c === 'auto' && !o.per.length) o.c = '';
-    else if (!o.c) o.c = rvCuenta_(o.per, o.du, o.st);
+    else if (!o.c) o.c = rvCuenta_(o.per, o.du, o.st, o.s);
     o.por = u.nombre; o.cor = ahora; o.cid = cidOf_(p.cid) || o.cid;
     rvGuardar_(ss, sucias, []);
     rvNotificar_(ss, rows, today);
@@ -659,5 +747,5 @@ function apifyGuardar(pin, token, clave) {
 
 if (typeof module !== 'undefined') module.exports = Object.assign(module.exports || {}, {
   RVW_HEADERS, RVW_APO_HEADERS, RVW_TAB, RVW_APO_TAB, RVW_CORREO_TAB, RVW_HIS_FILE, RVW_PREGUNTAR, rvNorm_, rvDist_, rvSeedApodos_, rvApodoMap_, rvPersonas_, rvNombre_, rvTipo_, rvTipoItem_, rvDeps_, rvTour_, rvCuenta_, rvCalcular_,
-  rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, apifyEstado, apifyGuardar
+  rvFromRow_, rvToRow_, rvNuevo_, rvBuscar_, rvFusionar_, rvApifyItem_, rvInput_, rvPagos_, rvResumen_, rvAvisosDe_, rvMesDe_, rvRows_, rvCtx_, reviewsTick_, migrateReviewsHistoria20261223_, rvReporte_, rvMesAntes_, getReviews, editReview, addReview, opinionCliente, rvHoras_, rvTourHora_, rvLink_, rvRecien_, apifyEstado, apifyGuardar
 });

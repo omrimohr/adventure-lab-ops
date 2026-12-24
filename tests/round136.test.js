@@ -268,3 +268,4 @@ test('round138: site icons are downloaded once by the server and travel with get
   const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
   assert.ok(!/s2\/favicons/.test(html), 'the phone never loads the icons from the internet');
 });
+module.exports = { env };

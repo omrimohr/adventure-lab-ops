@@ -78,6 +78,9 @@ img{max-width:100%}
 .rvw-pr{display:grid;grid-template-columns:34px 1fr minmax(30px,auto) 16px;gap:12px;align-items:center;padding:12px 16px;border:0;border-top:1px solid var(--hair);width:100%;background:none;font:inherit;color:inherit;text-align:left}.rvw-pr:first-child{border-top:0}button.rvw-pr{cursor:pointer}.rvw-pr .s{display:block;font-size:12px;color:var(--ink3)}.rvw-pr .t{display:block;font-size:16px}.rvw-pr .big{font-size:22px;text-align:right}
 .rvw-pr .x{background:none;border:0;padding:0;color:var(--ink3);font-size:18px;cursor:pointer;min-height:32px;width:16px}
 .rvw-logo{position:relative;overflow:hidden}.rvw-logo.big{width:44px;height:44px;font-size:14px}.rvw-logo img{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:5px;object-fit:contain;background:#fff;border:1px solid var(--hair);border-radius:50%}
+.rvw-al{background:#fff;border:1px solid var(--hair)}.rvw-al svg{width:56%;height:auto}
+.rvn-st{display:flex;justify-content:center;padding:14px 0 18px}.rvn-st button{background:none;border:0;width:54px;height:52px;padding:0;font-size:40px;line-height:1;color:var(--hair);cursor:pointer}.rvn-st button.on{color:#C08A2B}
+.rvn-qr{display:block;width:210px;height:210px;margin:4px auto 14px;border-radius:12px}.rvn-url{text-align:center;font-size:12px;color:var(--ink3);overflow-wrap:anywhere;padding:0 16px 14px}
 .rvw-ti{font-size:16px;font-weight:500;color:var(--ink);margin:4px 0 6px;overflow-wrap:anywhere}.rvw-inf{font-size:12px;color:var(--ink3);margin:-8px 0 20px}
 .rvw-who .m{flex:1;min-width:0}.rvw-who{display:flex;gap:12px;align-items:flex-start;margin:14px 0 12px}.rvw-who .t{font-size:16px;font-weight:500}.rvw-who .s{font-size:12px;color:var(--ink3)}
 .rvw-sel{position:relative}.rvw-sel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
@@ -556,7 +559,7 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 /* PIN, boot, busy */
 .pinwrap{position:fixed;inset:0;z-index:60;background:var(--sand);display:grid;place-items:center;padding:24px}
 .pinbox{width:100%;max-width:320px;text-align:center}
-.pinbox .logo{color:var(--acc);line-height:0}.pinbox .logo svg{width:40px;height:40px}
+.pinbox .logo{color:var(--acc);line-height:0}.pinbox .logo svg{width:58px;height:54px}
 .pinbox h1{margin:12px 0 4px}
 .pinbox .lede{margin:0 0 24px;min-height:20px}
 .pinbox .lede.err{color:var(--red)}
@@ -845,7 +848,7 @@ button.chk{cursor:pointer}
 <div id="pickRoot"></div>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"><span id="toastText"></span></div>
 <div class="boot" id="boot"><div>Cargando…</div></div>
-<div class="pinwrap" id="pin" hidden><div class="pinbox"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M12 4.5l6 9.5h-6"/><path d="M12 8L7 14h5"/><path d="M4 17.5h16l-2.2 3.2H6.2z"/></svg></div><h1>Adventure Lab Ops</h1><p class="lede" id="pMsg" role="status">Ingresa tu PIN</p>
+<div class="pinwrap" id="pin" hidden><div class="pinbox"><div class="logo"><svg viewBox="0 0 100 93" fill="#59BEC8" role="img" aria-label="Adventure Lab"><path d="M48.60 0.46L43.44 6.26L33.46 19.57L25.51 31.77L19.63 41.88L13.63 53.56L6.20 70.91L0.26 88.06L0.00 90.15L0.46 91.45L1.63 92.50L3.26 92.89L19.18 92.89L21.07 92.37L23.22 90.87L24.46 88.85L29.22 75.86L31.38 70.84L39.33 54.47L44.88 44.81L50.42 36.14L53.69 31.83L55.25 31.38L56.23 31.83L57.08 32.68L60.27 37.57L64.84 45.27L65.69 47.95L65.69 50.29L65.30 51.86L58.25 63.99L55.19 69.93L54.92 71.62L55.32 72.54L56.03 73.26L57.40 73.71L73.78 73.71L76.32 74.10L78.21 75.15L79.84 77.10L84.08 88.85L85.84 91.45L87.54 92.43L89.37 92.89L96.74 92.89L98.76 92.30L99.80 90.93L99.80 88.58L94.59 72.99L91.72 65.62L87.41 55.84L79.65 40.57L69.60 24.07L58.51 8.74L51.60 0.65L50.16 0.00Z"/></svg></div><h1>Adventure Lab Ops</h1><p class="lede" id="pMsg" role="status">Ingresa tu PIN</p>
 <div class="pdots" id="pDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="keys" role="group" aria-label="Teclado numérico"><button type="button" data-pk="1">1</button><button type="button" data-pk="2">2</button><button type="button" data-pk="3">3</button><button type="button" data-pk="4">4</button><button type="button" data-pk="5">5</button><button type="button" data-pk="6">6</button><button type="button" data-pk="7">7</button><button type="button" data-pk="8">8</button><button type="button" data-pk="9">9</button><span></span><button type="button" data-pk="0">0</button><button type="button" class="ghost" data-pk="del" aria-label="Borrar">⌫</button></div></div></div>
 <script>
@@ -894,7 +897,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v126';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v127';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1147,6 +1150,7 @@ const IC={
  note:'<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19M9 12.5h7M9 16h5"/>',
  phone:'<path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 006 6l1.5-2 4 1.5v3a2 2 0 01-2.2 2A15.5 15.5 0 014.5 5.7 2 2 0 016.5 3.5z"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
+ link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
  dots:'<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
  left:'<path d="M15 5l-7 7 7 7"/>',
  right:'<path d="M9 5l7 7-7 7"/>',
@@ -1322,7 +1326,7 @@ const RC_READS={getReviews:1,activosStats:1,getInventario:1,cfgAvGet:1,getManten
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=30;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','activosStats','reporteMensual','reporteSemanal'];
-const RC_WRITES={editReview:['getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
+const RC_WRITES={addReview:['getReviews'],editReview:['getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -1592,10 +1596,11 @@ const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reinten
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
 const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
-const Q_LABEL={editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
+const Q_LABEL={addReview:'Review interna',editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
   const mark=q.fail?'no se guardó':'guardando…',a=q.args||[],has=k=>S.moves.some(m=>m.k===k||(m.k||'').indexOf(k+'.')===0);
+  if(q.fn==='addReview'){if(S.rv&&S.rv.data)rvLocalNew(S.rv.data,a[0]||{});return} // ronda 139
   if(q.fn==='editReview'){if(S.rv&&S.rv.data)rvLocal(S.rv.data,a[0]||{});return} // ronda 136
   const it=id=>S.items.find(x=>x.id===id);
   if(q.fn==='addCompra'){
@@ -2588,8 +2593,8 @@ const PLUS=pre=>can('compras')&&{k:'compra',l:'Gasto / Compra',s:'+',pre};
 const DOTS=pre=>menuOk()&&{k:'menu',l:'Más acciones',s:'⋯',pre};
 function topBar(title,{back,backTo,backView,backArg,acts=[],lede,snav='',sub=''}={}){
   // Ronda 96: cabecera unificada. 1) barra superior (roleBar) · 2) fila de regreso 44 px (solo detalle; stepper a la derecha) · 3) fila de título 44 px (acciones a la derecha) · 4) subtítulo · 5) barra de fechas (dbBar, fija)
-  const AI={'+':'plus','⋯':'dots'};
-  const a=acts.filter(Boolean).map(x=>`<button class="act${x.s.length>2?' txt':''}" data-act="${x.k}" data-pre="${x.pre||''}" aria-label="${x.l}">${AI[x.s]?svgI(AI[x.s],20):x.s}</button>`).join('');
+  const AI={'+':'plus','⋯':'dots',link:'link'};
+  const a=acts.filter(Boolean).map(x=>`<button class="act${x.s.length>2&&!AI[x.s]?' txt':''}" data-act="${x.k}" data-pre="${x.pre||''}" aria-label="${x.l}">${AI[x.s]?svgI(AI[x.s],20):x.s}</button>`).join('');
   const nav=(back||snav)?`<div class="nav2">${back?`<button class="back" data-back="${backTo||''}" ${backView?`data-backview="${backView}"`:''}${backView&&backArg!==undefined&&backArg!==null?` data-backarg="${esc(backArg)}"`:''}>${svgI('left',18)}${esc(back)}</button>`:'<span></span>'}${snav}</div>`:'';
   const sb=(sub?`<div class="hlt">${esc(sub)}</div>`:'')+(lede?`<p class="lede">${lede}</p>`:'');
   return nav+`<div class="hrow${a?' has':''}"><h1>${esc(title)}</h1>${a?`<span class="tacts">${a}</span>`:''}</div>${sb?`<div class="hsub">${sb}</div>`:''}`;
@@ -5689,12 +5694,13 @@ const goList=()=>requestAnimationFrame(()=>{const el=document.querySelector('.li
 function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySelectorAll('.drow[data-dep]')].find(x=>x.dataset.dep===String(av));if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),2000)})}
 // --- Ronda 136: reviews ---
 // ==RVW-BEGIN==
-const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5']};
+const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5'],IN:['Interna','AL','pc0']}; // IN = nuestra (ronda 139): del equipo o del link del cliente; nunca se paga
+const AL_MARK='<svg viewBox="0 0 100 93" fill="#59BEC8" aria-hidden="true"><path d="M48.60 0.46L43.44 6.26L33.46 19.57L25.51 31.77L19.63 41.88L13.63 53.56L6.20 70.91L0.26 88.06L0.00 90.15L0.46 91.45L1.63 92.50L3.26 92.89L19.18 92.89L21.07 92.37L23.22 90.87L24.46 88.85L29.22 75.86L31.38 70.84L39.33 54.47L44.88 44.81L50.42 36.14L53.69 31.83L55.25 31.38L56.23 31.83L57.08 32.68L60.27 37.57L64.84 45.27L65.69 47.95L65.69 50.29L65.30 51.86L58.25 63.99L55.19 69.93L54.92 71.62L55.32 72.54L56.03 73.26L57.40 73.71L73.78 73.71L76.32 74.10L78.21 75.15L79.84 77.10L84.08 88.85L85.84 91.45L87.54 92.43L89.37 92.89L96.74 92.89L98.76 92.30L99.80 90.93L99.80 88.58L94.59 72.99L91.72 65.62L87.41 55.84L79.65 40.57L69.60 24.07L58.51 8.74L51.60 0.65L50.16 0.00Z"/></svg>';
 const rvMonthLabel=(a,b,today)=>{const m=dbMonthRange(dbYm(a));return a===m[0]&&dbYm(b)===dbYm(a)&&(b===m[1]||b===today)?dbMonthName(dbYm(a)):''};
 const RVW_TOUR_DESDE='2026-11-20';
 const rvNum=st=>parseInt(st,10)||0;
-const rvPagable=st=>st===''||rvNum(st)===5; // solo se pagan las de 5 estrellas
-const rvContada=r=>(r.c==='auto'||r.c==='sí')&&rvPagable(r.st);
+const rvPagable=(st,s)=>s!=='IN'&&(st===''||rvNum(st)===5); // solo se pagan las de 5 estrellas de los sitios
+const rvContada=r=>(r.c==='auto'||r.c==='sí')&&rvPagable(r.st,r.s);
 // «Jesús y Mariano»; dos con el mismo nombre → con la inicial del apellido
 function rvShort(n,equipo){const p=String(n||'').trim().split(/\s+/);const dup=(equipo||[]).some(x=>x!==n&&String(x).split(/\s+/)[0]===p[0]);return dup&&p[1]?p[0]+' '+p[1][0]+'.':(p[0]||'')}
 const rvCap=w=>String(w||'').replace(/^./,c=>c.toUpperCase());
@@ -5717,14 +5723,14 @@ function rvPersonas(rows,pagos,pdesde,dinero){
   const per={};
   rows.forEach(r=>{if(r.c==='no')return;
     r.per.concat(r.c?[]:(r.du||[]).map(d=>d.sug).filter(p=>p&&r.per.indexOf(p)<0)).forEach(p=>{
-      const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!rvPagable(r.st))return;
+      const x=per[p]=per[p]||{n:p,k:0,pend:0,mxn:0};x.k++;if(!rvPagable(r.st,r.s))return;
       if(!r.c)x.pend++;else if(r.f>=pdesde&&r.per.length)x.mxn+=((pagos||{})[r.s]||0)/r.per.length});
   });
   return Object.values(per).map(x=>{if(dinero)x.mxn=Math.round(x.mxn*100)/100;else delete x.mxn;return x}).sort((a,b)=>b.k-a.k||a.n.localeCompare(b.n));
 }
 const rvStats=l=>{const c=l.filter(r=>rvNum(r.st));return {n:l.length,avg:c.length?Math.round(c.reduce((a,r)=>a+rvNum(r.st),0)/c.length*100)/100:null,malas:l.filter(r=>rvNum(r.st)&&rvNum(r.st)<=3).length,c4:l.filter(r=>rvNum(r.st)===4).length}};
 const rvFilter=(rows,f)=>!f?rows:f.s?rows.filter(r=>r.s===f.s):rows.filter(r=>r.per.indexOf(f.p)>=0||(!r.c&&(r.du||[]).some(d=>d.sug===f.p)));
-const rvAuto=r=>{if(!r.c&&r.per.length&&!(r.du||[]).length&&rvNum(r.st)===5)r.c='auto'};
+const rvAuto=r=>{if(!r.c&&r.per.length&&!(r.du||[]).length&&rvNum(r.st)===5&&r.s!=='IN')r.c='auto'};
 // Cambio optimista (mismo resultado que editReview en el servidor); idempotente
 function rvLocal(data,p){
   if(!data||!data.rows||!p)return;
@@ -5742,12 +5748,18 @@ function rvLocal(data,p){
   else if(r.c==='auto'&&!r.per.length)r.c='';
   else rvAuto(r);
 }
+// Review interna recién escrita: se ve al instante («guardando…»); al vaciar la cola llega la del servidor
+function rvLocalNew(data,p){
+  if(!data||!data.rows||!p||data.rows.some(r=>r.cid===p.cid)||p.f<data.desde||p.f>data.hasta)return;
+  data.rows.unshift({id:'N'+p.cid,cid:p.cid,s:'IN',f:p.f,st:String(p.st),au:p.au||'',ti:'',tx:p.tx||'',to:'',ft:'',per:(p.personas||[]).slice(),du:[],c:'',av:p.av||'',como:p.av?'manual':'',tour:p.tour||null,pos:[],de:p.de||'',tmp:true});
+  data.total=rvStats(data.rows);
+}
 const rvPend=salud=>(salud||[]).reduce((n,a)=>a&&a.tipo==='reviews'?n+(parseInt(a.texto,10)||0):n,0);
 // ==RVW-END==
 V.reviews=()=>rvView();V.review=id=>rvReview(id);
 const rvEst=()=>S.rv=S.rv||{a:TODAY.slice(0,8)+'01',b:TODAY,tab:'l',f:null,data:null,err:'',tk:0,n:60,all:false,tourEd:''};
 function rvEnter(){rvEst();rvFetch()}
-const rvQueued=d=>{Q.forEach(q=>{if(q.fn==='editReview')rvLocal(d,q.args[0])});return d};
+const rvQueued=d=>{Q.forEach(q=>{if(q.fn==='editReview')rvLocal(d,q.args[0]);else if(q.fn==='addReview')rvLocalNew(d,q.args[0])});return d};
 const rvOnScreen=()=>stackView&&(stackView.name==='reviews'||stackView.name==='review');
 async function rvFetch(){
   const g=rvEst(),tk=++g.tk,a=[g.a,g.b];g.err='';
@@ -5767,7 +5779,7 @@ function rvCircle(txt,pc,extra){return `<span class="rvw-b ${pc}"${extra||''}>${
 // logo del sitio: lo baja el servidor UNA vez (getReviews → logos) y se queda guardado en el teléfono; mientras no llega, letras
 let RVW_LOGOS=(()=>{try{return JSON.parse(localStorage.getItem('adv_ops_rvlogos')||'{}')||{}}catch(e){return {}}})();
 function rvLogosSet(l){if(!l||!Object.keys(l).length)return;const t=JSON.stringify(l);if(t===JSON.stringify(RVW_LOGOS))return;RVW_LOGOS=l;try{localStorage.setItem('adv_ops_rvlogos',t)}catch(e){}}
-const rvSite=(s,big)=>{const x=RVW_S[s]||[s,s,'pc0'],l=RVW_LOGOS[s],img=/^data:image\//.test(l||'')?`<img src="${esc(l)}" alt="">`:'';return `<span class="rvw-b rvw-logo ${x[2]}${big?' big':''}" role="img" aria-label="${esc(x[0])}">${img||esc(x[1])}</span>`};
+const rvSite=(s,big)=>{if(s==='IN')return `<span class="rvw-b rvw-logo rvw-al${big?' big':''}" role="img" aria-label="Interna">${AL_MARK}</span>`;const x=RVW_S[s]||[s,s,'pc0'],l=RVW_LOGOS[s],img=/^data:image\//.test(l||'')?`<img src="${esc(l)}" alt="">`:'';return `<span class="rvw-b rvw-logo ${x[2]}${big?' big':''}" role="img" aria-label="${esc(x[0])}">${img||esc(x[1])}</span>`};
 const rvIni=n=>{const p=String(n).trim().split(/\s+/);return (((p[0]||'')[0]||'')+((p[1]||'')[0]||'')).toUpperCase()};
 const rvPerson=(n,equipo)=>{let i=(equipo||[]).indexOf(n);if(i<0)i=String(n).length;return rvCircle(rvIni(n),'pc'+(i%8))};
 const RVW_OK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -5777,7 +5789,7 @@ const rvStarsRow=st=>{const n=rvNum(st);if(!n)return '';if(!/^[1-5]$/.test(Strin
 function rvRow(r,eq){
   const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
   const low=rvStarsRow(r.st);
-  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
+  return `<div class="rvw"${r.tmp?'':` data-rvid="${esc(r.id)}"`}>${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${r.tmp?'<span class="rvw-t">guardando…</span>':th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st,r.s)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
 }
 const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
 function rvLista(g,d){
@@ -5802,11 +5814,11 @@ function rvPersonasView(g,d){
   if(din&&d.pagos){const v=Object.values(d.pagos);hint=v.every(x=>x===v[0])?fmt0(v[0])+' por review':Object.keys(d.pagos).map(s=>RVW_S[s][0]+' '+fmt0(d.pagos[s])).join(', ')+' por review de 5 ★';hint+=', repartidos entre los mencionados. '}
   return rvGroup('Por persona',show.map(x=>`<button type="button" class="rvw-pr" data-rvper="${esc(x.n)}">${rvPerson(x.n,d.equipo)}<span><span class="t">${esc(x.n)}</span><span class="s">${pl(x.k,'review','reviews')}${x.pend?` · <span class="rvw-o">${x.pend} por marcar</span>`:''}</span></span><span class="big">${din?fmt0(x.mxn):x.k}</span>${chev}</button>`).join('')
     +(show.length<l.length?`<button type="button" class="cell" data-rvall><span class="main t" style="padding-left:46px">Ver las otras ${l.length-show.length}</span>${chev}</button>`:''))
-    +`<div class="crewhint" style="padding:0;margin-top:8px">${hint}Solo suman las marcadas ✓.</div>`;
+    +`<div class="crewhint" style="padding:0;margin-top:8px">${hint}Solo suman las marcadas ✓; las internas no se pagan.</div>`;
 }
 function rvView(){
   const g=rvEst(),d=g.data;
-  let h=topBar('Reviews',{back:'Más',backTo:'mas'})+dbBar('rvw',{unit:'range',value:{a:g.a,b:g.b},label:rvMonthLabel(g.a,g.b,TODAY),max:TODAY,noHoy:true,presetKeys:['mes','mespas','sem','sempas'],
+  let h=topBar('Reviews',{back:'Más',backTo:'mas',acts:[{k:'rvlink',l:'Link para el cliente',s:'link'},{k:'rvnew',l:'Nueva review interna',s:'+'}]})+dbBar('rvw',{unit:'range',value:{a:g.a,b:g.b},label:rvMonthLabel(g.a,g.b,TODAY),max:TODAY,noHoy:true,presetKeys:['mes','mespas','sem','sempas'],
     onPick:v=>{g.a=v.a;g.b=v.b;g.n=60;g.all=false;render();rvFetch()}});
   if(!d)return h+(g.err?`<div class="warn">${esc(g.err)} <button class="link" data-rvretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>');
   const st=g.tab==='l'&&g.f?rvStats(rvFilter(d.rows,g.f)):d.total;
@@ -5826,7 +5838,7 @@ function rvTourBlock(g,r,d){
   return rvGroup('¿Qué tour fue?'+(one&&pos.length?' · '+esc(one)+' trabajó en estos':''),
     pos.map(p=>rvRadio(`data-rvav="${esc(p.av)}"`,r.av===p.av,(p.f===TODAY?'Hoy':dbDay(p.f))+' · '+esc(p.h),esc(p.item)+(p.nb?' · '+pl(p.nb,'reserva','reservas'):'')+((p.crew||[]).length?' · '+(p.crew.length===1?'solo ':'')+esc(rvCrewTxt(p,eq)):''))).join('')
     +'<button type="button" class="cell" data-rvotro><span class="main t rvw-acc">Otro tour…</span></button>'
-    +rvRadio('data-rvav=""',!r.av&&r.como==='no se sabe','No se sabe',one?esc(one)+' recibe su review igual':''));
+    +rvRadio('data-rvav=""',!r.av&&r.como==='no se sabe','No se sabe',one&&r.s!=='IN'?esc(one)+' recibe su review igual':''));
 }
 function rvReview(id){
   const g=rvEst(),d=g.data,top=topBar('Review',{back:'Reviews',backView:'reviews'});
@@ -5837,14 +5849,14 @@ function rvReview(id){
   const sel=(attr,label)=>`<label class="cell rvw-sel"><span class="main t rvw-acc">${label}</span><select ${attr} aria-label="${esc(label)}"><option value="">Elegir…</option>${eq.filter(n=>r.per.indexOf(n)<0).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`;
   let h=top+`<div class="rvw-who"><div class="m"><div class="t">${esc(r.au||'Sin nombre')}</div><div class="s">${rvStars(r.st)}${r.st?' ':''}${dbDay(r.f)}</div></div>${rvSite(r.s,true)}</div>
   ${r.ti&&r.tx?`<div class="rvw-ti">${esc(r.ti)}</div>`:''}<div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>
-  ${r.to||r.ft?`<div class="rvw-inf">${r.to?`Reservó: ${esc(r.to)}`:''}${r.to&&r.ft?' · ':''}${r.ft?`Tour del ${dbDay(r.ft).toLowerCase()}`:''}</div>`:''}`;
+  ${r.s==='IN'?`<div class="rvw-inf">${r.to?'Escribió: '+esc(r.to)+' · ':''}${r.de==='link'?'desde el link':'La escribió '+esc(r.de||'el equipo')}</div>`:r.to||r.ft?`<div class="rvw-inf">${r.to?`Reservó: ${esc(r.to)}`:''}${r.to&&r.ft?' · ':''}${r.ft?`Tour del ${dbDay(r.ft).toLowerCase()}`:''}</div>`:''}`;
   h+=rvGroup('Quién',r.per.map(n=>`<div class="rvw-pr">${rvPerson(n,eq)}<span class="t">${esc(n)}</span><span style="color:var(--ink2);text-align:right">${share!==null?fmt(share):''}</span><button type="button" class="x" data-rvdel="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></div>`).join('')+sel('data-rvadd','+ Agregar persona'));
   h+=(r.du||[]).map(du=>{const w=rvCap(du.p);return `<div class="group"><div class="ghead rvw-o">${du.sug?'¿'+esc(w)+' es '+esc(rvShort(du.sug,eq))+'?':'¿Quién es '+esc(w)+'?'}</div><div class="list">
     ${du.sug?`<button type="button" class="cell" data-rvsi="${esc(du.p)}|${esc(du.sug)}"><span class="main t">Sí, es ${esc(rvShort(du.sug,eq))}</span></button>`:''}
     ${sel(`data-rvotra="${esc(du.p)}"`,'Es otra persona')}
     <button type="button" class="cell" data-rvnadie="${esc(du.p)}"><span class="main t">No es de nuestro equipo</span></button></div><div class="gfoot">La app lo recuerda para las próximas reviews.</div></div>`}).join('');
   h+=rvTourBlock(g,r,d);
-  if(!rvPagable(r.st)){if(r.per.length||(r.du||[]).length)h+='<div class="crewhint" style="padding:0;margin:8px 0 16px">Solo se pagan las reviews de 5 estrellas.</div>'}
+  if(!rvPagable(r.st,r.s)){if(r.per.length||(r.du||[]).length)h+='<div class="crewhint" style="padding:0;margin:8px 0 16px">'+(r.s==='IN'?'Las reviews internas no se pagan.':'Solo se pagan las reviews de 5 estrellas.')+'</div>'}
   else if(r.per.length||(r.du||[]).length)h+=`<div style="padding:8px 0 16px"><button type="button" class="btn plain" data-rvcount>${y?'No contar esta review':'Contar esta review'}</button></div>`;
   return h;
 }
@@ -5854,8 +5866,49 @@ function rvEdit(p){
   if(p.cuenta!==undefined&&S.salud){const r=S.rv&&S.rv.data&&S.rv.data.rows.find(x=>x.id===p.id);if(r&&(r.du||[]).length)S.salud=S.salud.map(a=>a.tipo==='reviews'?Object.assign({},a,{texto:Math.max(0,(parseInt(a.texto,10)||0)-1)+' reviews por marcar'}):a).filter(a=>!(a.tipo==='reviews'&&parseInt(a.texto,10)===0))}
   render();
 }
+// --- Ronda 139: review interna (la escribe el equipo) y link para el cliente ---
+const RVW_URL='https://omrimohr.github.io/adventure-lab-ops/opinion/';
+let RN=null;
+function openRvNew(){
+  RN={st:0,f:TODAY,av:'',per:[]};
+  sheet('Review interna',`<div class="rvn-st" id="rnSt" role="group" aria-label="Estrellas"></div>
+  <div class="group"><div class="ghead">¿Qué dijo el cliente?</div><textarea id="rnTx" class="note" maxlength="2000" placeholder="Lo que dijo, con sus palabras" aria-label="¿Qué dijo el cliente?"></textarea></div>
+  <div class="group"><div class="ghead">Opcional</div><div class="list">${dateField('rnF',{label:'Fecha del tour',value:TODAY,title:'Fecha del tour',max:TODAY,quick:['hoy','ayer']})}<div id="rnTour"></div><div class="field"><label for="rnAu">Cliente</label><input id="rnAu" maxlength="60" autocomplete="off" placeholder="Nombre"></div></div></div>
+  <div id="rnQuien"></div><div class="stack"><div class="warn" id="rnErr" hidden></div><button type="button" class="btn" data-rnok>Guardar</button></div>`,{input:e=>{
+    if(e.target.id==='rnF'){RN.f=e.target.value||TODAY;RN.av='';RN.per=[];rnTours()}
+    if(e.target.id==='rnT'){RN.av=e.target.value;RN.per=[];rnPaint()}
+    if(e.target.id==='rnP'&&e.target.value){if(RN.per.indexOf(e.target.value)<0)RN.per.push(e.target.value);rnPaint()}
+  }});
+  rnPaint();rnTours();
+}
+const rnDeps=()=>S.deps.filter(x=>x.date===RN.f&&(x.bookings||[]).length&&!isPase(x)).sort((a,b)=>a.time.localeCompare(b.time));
+async function rnTours(){rnPaint();const f=RN.f;await ensureRange(f,f);if(RN&&RN.f===f&&$('rnTour'))rnPaint()}
+function rnPaint(){
+  if(!$('rnSt'))return;const l=rnDeps(),d=l.find(x=>String(x.id)===RN.av),crew=d?rvDepObj(d).crew.filter(n=>!/extern/i.test(n)):[],eq=((S.rv||{}).data||{}).equipo||[];
+  $('rnSt').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-rnst="${n}" class="${n<=RN.st?'on':''}" aria-label="${n} de 5 estrellas" aria-pressed="${n===RN.st}">★</button>`).join('');
+  $('rnTour').innerHTML=`<div class="field"><label for="rnT">Tour</label><select id="rnT"><option value="">${l.length?'Elegir…':'Sin salidas ese día'}</option>${l.map(x=>`<option value="${esc(x.id)}"${String(x.id)===RN.av?' selected':''}>${esc(x.time)} · ${esc(x.item)}</option>`).join('')}</select></div>`;
+  const show=crew.concat(RN.per.filter(n=>crew.indexOf(n)<0)),mas=eq.filter(n=>show.indexOf(n)<0);
+  $('rnQuien').innerHTML=rvGroup(d&&crew.length?'Quién · tripulación de ese tour':'Quién',show.map(n=>{const y=RN.per.indexOf(n)>=0;return `<button type="button" class="rvw-pr" style="grid-template-columns:34px 1fr 30px" data-rnp="${esc(n)}" aria-pressed="${y}">${rvPerson(n,eq)}<span class="t">${esc(n)}</span><span class="rvw-k${y?' y':''}" style="margin:0">${y?RVW_OK:''}</span></button>`}).join('')
+    +`<label class="cell rvw-sel"><span class="main t rvw-acc">+ Agregar persona</span><select id="rnP" aria-label="Agregar persona"><option value="">Elegir…</option>${mas.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`);
+}
+function rnSave(){
+  if(!RN)return;if(!RN.st){const e=$('rnErr');e.hidden=false;e.textContent='Toca las estrellas primero';return}
+  const d=S.deps.find(x=>String(x.id)===RN.av),p={st:RN.st,tx:$('rnTx').value.trim(),au:$('rnAu').value.trim(),av:RN.av,personas:RN.per.slice(),f:TODAY,tour:d?rvDepObj(d):null,de:S.user||'',cid:uuid()};
+  RN=null;closeSheet();enqueue('addReview',[p]);toast('Review guardada');
+}
+function openRvLink(){
+  sheet('Link para el cliente',`<div class="crewhint" style="padding:0 16px 12px">El cliente lo abre sin contraseña, en inglés o español. Mándalo por WhatsApp o enseña el código.</div><img class="rvn-qr" src="opinion/qr.png" alt="Código QR del link"><div class="rvn-url">${esc(RVW_URL)}</div><div class="stack"><button type="button" class="btn" data-rvshare>Compartir link</button><a class="btn plain" style="text-decoration:none" href="${RVW_URL}" target="_blank" rel="noopener">Ver la página</a></div>`,{closeLabel:'Cerrar'});
+}
+async function rvShare(){
+  if(navigator.share){try{await navigator.share({title:'Adventure Lab',text:'How was your tour? · ¿Cómo estuvo tu tour?',url:RVW_URL});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(RVW_URL);toast('Link copiado')}catch(e){toast('No se pudo copiar')}
+}
 const rvCur=()=>stackView&&stackView.name==='review'&&S.rv&&S.rv.data&&S.rv.data.rows.find(x=>x.id===stackView.arg);
 function rvClick(on){
+  const rs=on('[data-rnst]');if(rs&&RN){RN.st=+rs.dataset.rnst;$('rnErr').hidden=true;rnPaint();return true}
+  const rp=on('[data-rnp]');if(rp&&RN){const n=rp.dataset.rnp,i=RN.per.indexOf(n);if(i<0)RN.per.push(n);else RN.per.splice(i,1);rnPaint();return true}
+  if(on('[data-rnok]')){rnSave();return true}
+  if(on('[data-rvshare]')){rvShare();return true}
   if(on('[data-rvav]')){const b=on('[data-rvav]'),r=rvCur(),av=b.dataset.rvav;if(!r)return true;const t=(r.pos||[]).find(x=>x.av===av)||(r.tour&&r.tour.av===av?r.tour:null);S.rv.tourEd='';rvEdit({id:r.id,av,tour:t});return true}
   if(on('[data-rvpick]')){const r=rvCur(),x=S.deps.find(y=>String(y.id)===on('[data-rvpick]').dataset.rvpick);if(r&&x){closeSheet();S.rv.tourEd='';rvEdit({id:r.id,av:String(x.id),tour:rvDepObj(x)})}return true}
   const k=on('[data-rvk]');if(k){const r=S.rv.data.rows.find(x=>x.id===k.dataset.rvk);if(!r)return true;
@@ -6246,6 +6299,8 @@ document.addEventListener('click',e=>{
   if(act2==='compra'&&can('compras'))openCompra(pre);
   if(act2==='rpprint'){window.print();return}
   if(act2==='sreport')openReport();
+  if(act2==='rvnew'&&can('reviews')){openRvNew();return}
+  if(act2==='rvlink'&&can('reviews')){openRvLink();return}
   if(act2==='addconc')openConc();
   if(act2==='actnew'&&can('activos'))openActEdit('');
   if(act2==='actdocnew'&&can('activos'))openActUp(pre,'');
