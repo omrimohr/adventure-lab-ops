@@ -76,7 +76,9 @@ img{max-width:100%}
 .rvw-quote{font-family:Lora,Georgia,serif;font-size:19px;line-height:1.45;color:var(--ink);padding:4px 0 20px;overflow-wrap:anywhere}
 .rvw-pr{display:grid;grid-template-columns:34px 1fr minmax(30px,auto) 16px;gap:12px;align-items:center;padding:12px 16px;border:0;border-top:1px solid var(--hair);width:100%;background:none;font:inherit;color:inherit;text-align:left}.rvw-pr:first-child{border-top:0}button.rvw-pr{cursor:pointer}.rvw-pr .s{display:block;font-size:12px;color:var(--ink3)}.rvw-pr .t{display:block;font-size:16px}.rvw-pr .big{font-size:22px;text-align:right}
 .rvw-pr .x{background:none;border:0;padding:0;color:var(--ink3);font-size:18px;cursor:pointer;min-height:32px;width:16px}
-.rvw-who{display:flex;gap:12px;align-items:center;margin:14px 0 10px}.rvw-who .t{font-size:16px;font-weight:500}.rvw-who .s{font-size:12px;color:var(--ink3)}
+.rvw-logo{position:relative;overflow:hidden}.rvw-logo.big{width:44px;height:44px;font-size:14px}.rvw-logo img{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:5px;object-fit:contain;background:#fff;border:1px solid var(--hair);border-radius:50%}
+.rvw-ti{font-size:16px;font-weight:500;color:var(--ink);margin:4px 0 6px;overflow-wrap:anywhere}.rvw-inf{font-size:12px;color:var(--ink3);margin:-8px 0 20px}
+.rvw-who .m{flex:1;min-width:0}.rvw-who{display:flex;gap:12px;align-items:flex-start;margin:14px 0 12px}.rvw-who .t{font-size:16px;font-weight:500}.rvw-who .s{font-size:12px;color:var(--ink3)}
 .rvw-sel{position:relative}.rvw-sel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 .rvw-acc{color:var(--acc)}
 .rvw.rvw-r{grid-template-columns:1fr 26px;align-items:center;background:none;border:0;border-top:1px solid var(--hair);font:inherit;color:inherit;text-align:left}.rvw.rvw-r:first-child{border-top:0}.rvw.rvw-r .rvw-k{margin-top:0}
@@ -891,7 +893,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v125';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v126';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -2300,8 +2302,15 @@ function dbLabel(unit,v,today){
 }
 const dbMonthShift=(k,n)=>{const t=Number(String(k).slice(0,4))*12+Number(String(k).slice(5,7))-1+n;return Math.floor(t/12)+'-'+p2(t%12+1)};
 const dbMonthRange=k=>[k+'-01',k+'-'+p2(new Date(Number(k.slice(0,4)),Number(k.slice(5,7)),0).getDate())];
-const dbStep=(unit,v,n)=>unit==='day'?addD(v,n):unit==='week'?addD(v,7*n):unit==='month'?dbMonthShift(v,n):unit==='year'?String(Number(v)+n):v;
-const dbCan=(unit,v,n,o)=>{if(unit==='range')return false;const x=dbStep(unit,v,n);return !((o&&o.min&&x<o.min)||(o&&o.max&&x>o.max))};
+// ronda 138: un rango también avanza con ‹ ›: mes (completo o hasta hoy) → mes; lo demás → el mismo número de días. max corta el final.
+function dbStepRange(v,n,max){
+  const a=v.a,b=v.b||v.a,m=dbMonthRange(dbYm(a));let x,y;
+  if(a===m[0]&&dbYm(b)===dbYm(a)&&(b===m[1]||b===max)){const r=dbMonthRange(dbMonthShift(dbYm(a),n));x=r[0];y=r[1]}
+  else{const d=dbDays(a,b)*n;x=addD(a,d);y=addD(b,d)}
+  return {a:x,b:max&&y>max&&x<=max?max:y};
+}
+const dbStep=(unit,v,n,max)=>unit==='range'?dbStepRange(v,n,max):unit==='day'?addD(v,n):unit==='week'?addD(v,7*n):unit==='month'?dbMonthShift(v,n):unit==='year'?String(Number(v)+n):v;
+const dbCan=(unit,v,n,o)=>{if(unit==='range'){if(!v||!v.a)return false;const r=dbStepRange(v,n,o&&o.max);return !((o&&o.min&&r.b<o.min)||(o&&o.max&&r.a>o.max))}const x=dbStep(unit,v,n);return !((o&&o.min&&x<o.min)||(o&&o.max&&x>o.max))};
 const dbPeriod=(unit,v)=>unit==='day'?{a:v,b:v}:unit==='week'?{a:v,b:addD(v,6)}:unit==='month'?{a:dbMonthRange(v)[0],b:dbMonthRange(v)[1]}:{a:v.a,b:v.b||v.a};
 const dbToday=(unit,today,dia)=>unit==='day'?today:unit==='week'?wkStart(today,dia):unit==='month'||unit==='year'?dbYm(today):null;
 const dbIsCurrent=(unit,v,today,dia)=>unit==='range'||String(v)===dbToday(unit,today,dia);                  // «Hoy» solo cuando NO estás en el día / semana / mes actual
@@ -2372,11 +2381,11 @@ function dbFieldText(v,today){
   return rel+dbLabel('day',v,today);
 }
 const dbAddYear=d=>{const x=pd(d);return (x.getFullYear()+1)+'-'+p2(x.getMonth()+1)+'-'+p2(Math.min(x.getDate(),new Date(x.getFullYear()+1,x.getMonth()+1,0).getDate()))};
-// HTML de la barra: línea segmentada ‹ [calendario  etiqueta] ›  (+ «Hoy» fuera de la barra). Rango libre: sin flechas y con chevron hacia abajo tras la etiqueta.
+// HTML de la barra: línea segmentada ‹ [calendario  etiqueta] ›  (+ «Hoy» fuera de la barra). Ronda 138: siempre con las dos flechas (también en rangos).
 function dbHtml(o){
-  const arr=o.unit!=='range',k=esc(o.key),nm={day:'día',week:'semana',month:'mes',year:'año',range:'fechas'}[o.unit]||'fechas';
+  const k=esc(o.key),nm={day:'día',week:'semana',month:'mes',year:'año',range:'fechas'}[o.unit]||'fechas';
   const ab=(n,on,ic)=>`<button type="button" class="arr" data-dbs="${k}" data-dbn="${n}" ${on?'':'disabled'} aria-label="${n<0?'Anterior':'Siguiente'} ${nm}">${svgI(ic,18)}</button>`;
-  return `<div class="db${o.cls?' '+o.cls:''}"><div class="bar">${arr?ab(-1,o.prev,'left'):''}<button type="button" class="mid" data-dbo="${k}" aria-haspopup="dialog" aria-label="Cambiar ${nm}: ${esc(o.label)}">${svgI('cal',18)}<span class="lbl">${esc(o.label)}</span>${arr?'':svgI('down',16)}</button>${arr?ab(1,o.next,'right'):''}</div>${o.hoy?`<button type="button" class="hoy" data-dbh="${k}">Hoy</button>`:''}${o.extra||''}</div>`;
+  return `<div class="db${o.cls?' '+o.cls:''}"><div class="bar">${ab(-1,o.prev,'left')}<button type="button" class="mid" data-dbo="${k}" aria-haspopup="dialog" aria-label="Cambiar ${nm}: ${esc(o.label)}">${svgI('cal',18)}<span class="lbl">${esc(o.label)}</span></button>${ab(1,o.next,'right')}</div>${o.hoy?`<button type="button" class="hoy" data-dbh="${k}">Hoy</button>`:''}${o.extra||''}</div>`;
 }
 // ===== ronda 111: Tareas (pendientes + responsabilidades) =====
 // Pendientes de `me`: Por revisar (lo que yo reviso, aunque sea del equipo) · Atrasados · Hoy · Próximos · Sin fecha · Hechos (hoy)
@@ -3779,7 +3788,7 @@ function dbBar(key,c){
   c.key=key;DB[key]=c;const u=c.unit,v=c.value;
   return `<div class="dbs${c.pr?' rpno':''}">`+dbHtml({key:key,unit:u,label:c.label||dbLabel(u,v,TODAY),prev:dbCan(u,v,-1,c.stepLim||c),next:dbCan(u,v,1,c.stepLim||c),hoy:!c.noHoy&&!dbIsCurrent(u,v,TODAY,c.dia),extra:c.extra||'',cls:c.cls||''})+'</div>';
 }
-function dbStepGo(key,n){const c=DB[key];if(!c)return;const u=c.unit;if(!dbCan(u,c.value,n,c.stepLim||c))return;c.onPick(dbStep(u,c.value,n),'step')}
+function dbStepGo(key,n){const c=DB[key];if(!c)return;const u=c.unit;if(!dbCan(u,c.value,n,c.stepLim||c))return;c.onPick(dbStep(u,c.value,n,(c.stepLim||c).max),'step')}
 function dbHoyGo(key){const c=DB[key];if(!c)return;c.onPick(dbToday(c.unit,TODAY,c.dia),'hoy')}
 // ---- hoja ----
 function dsVal(){const d=DS;return d.unit==='range'?{a:d.a,b:d.b||d.a}:d.unit==='month'?d.k:d.a}
@@ -5680,6 +5689,9 @@ function flashDep(av){requestAnimationFrame(()=>{const el=[...document.querySele
 // --- Ronda 136: reviews ---
 // ==RVW-BEGIN==
 const RVW_S={TA:['TripAdvisor','TA','pc0'],GY:['GetYourGuide','GY','pc2'],GO:['Google','G','pc1'],VI:['Viator','V','pc5']};
+// logo = el icono público del propio sitio (se carga de internet; sin conexión queda el círculo con letras)
+const RVW_DOM={TA:'www.tripadvisor.com',GY:'www.getyourguide.com',GO:'www.google.com',VI:'www.viator.com'};
+const rvMonthLabel=(a,b,today)=>{const m=dbMonthRange(dbYm(a));return a===m[0]&&dbYm(b)===dbYm(a)&&(b===m[1]||b===today)?dbMonthName(dbYm(a)):''};
 const RVW_TOUR_DESDE='2026-11-20';
 const rvNum=st=>parseInt(st,10)||0;
 const rvPagable=st=>st===''||rvNum(st)===5; // solo se pagan las de 5 estrellas
@@ -5753,7 +5765,7 @@ async function rvOpen(id){
   stackView=id?{name:'review',arg:id}:{name:'reviews'};render();goTop();await rvFetch();
 }
 function rvCircle(txt,pc,extra){return `<span class="rvw-b ${pc}"${extra||''}>${esc(txt)}</span>`}
-const rvSite=s=>{const x=RVW_S[s]||[s,s,'pc0'];return rvCircle(x[1],x[2],` title="${x[0]}"`)};
+const rvSite=(s,big)=>{const x=RVW_S[s]||[s,s,'pc0'],d=RVW_DOM[s];return `<span class="rvw-b rvw-logo ${x[2]}${big?' big':''}" role="img" aria-label="${esc(x[0])}">${esc(x[1])}${d?`<img src="https://www.google.com/s2/favicons?domain=${d}&sz=64" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
 const rvIni=n=>{const p=String(n).trim().split(/\s+/);return (((p[0]||'')[0]||'')+((p[1]||'')[0]||'')).toUpperCase()};
 const rvPerson=(n,equipo)=>{let i=(equipo||[]).indexOf(n);if(i<0)i=String(n).length;return rvCircle(rvIni(n),'pc'+(i%8))};
 const RVW_OK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -5761,7 +5773,7 @@ const rvStars=st=>{const n=rvNum(st);return n?`<span class="rvw-s">${'★'.repea
 function rvRow(r,eq){
   const who=rvWho(r,eq),th=rvThird(r,eq),n=rvNum(r.st),y=rvContada(r);
   const low=n&&n<5?`<span class="low${n<=3?' r':''}">${esc(String(r.st))} ★</span>`:'';
-  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}${th.t?`<span class="rvw-t${th.o?' o':''}">${esc(th.t)}</span>`:''}</button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
+  return `<div class="rvw" data-rvid="${esc(r.id)}">${rvSite(r.s)}<button type="button" class="rvw-m"><span class="rvw-n${who?'':' nn'}">${esc(who||'Nadie mencionado')}${low}</span>${r.tx||r.ti?`<span class="rvw-q">“${esc(r.tx||r.ti)}”</span>`:''}<span class="rvw-t">${(RVW_S[r.s]||[r.s])[0]}${th.t?` · <span${th.o?' class="rvw-o"':''}>${esc(th.t)}</span>`:''}</span></button>${who&&rvPagable(r.st)?`<button type="button" class="rvw-k${y?' y':''}" data-rvk="${esc(r.id)}" aria-pressed="${y}" aria-label="${y?'Cuenta':'No cuenta'}">${y?RVW_OK:''}</button>`:'<span></span>'}</div>`;
 }
 const rvGroup=(h,body)=>`<div class="group"><div class="ghead">${h}</div><div class="list">${body}</div></div>`;
 function rvLista(g,d){
@@ -5790,7 +5802,7 @@ function rvPersonasView(g,d){
 }
 function rvView(){
   const g=rvEst(),d=g.data;
-  let h=topBar('Reviews',{back:'Más',backTo:'mas'})+dbBar('rvw',{unit:'range',value:{a:g.a,b:g.b},max:TODAY,noHoy:true,presetKeys:['mes','mespas','sem','sempas'],
+  let h=topBar('Reviews',{back:'Más',backTo:'mas'})+dbBar('rvw',{unit:'range',value:{a:g.a,b:g.b},label:rvMonthLabel(g.a,g.b,TODAY),max:TODAY,noHoy:true,presetKeys:['mes','mespas','sem','sempas'],
     onPick:v=>{g.a=v.a;g.b=v.b;g.n=60;g.all=false;render();rvFetch()}});
   if(!d)return h+(g.err?`<div class="warn">${esc(g.err)} <button class="link" data-rvretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>');
   const st=g.tab==='l'&&g.f?rvStats(rvFilter(d.rows,g.f)):d.total;
@@ -5819,8 +5831,9 @@ function rvReview(id){
   const eq=d.equipo,y=rvContada(r),sn=(RVW_S[r.s]||[r.s])[0];
   const share=d.dinero&&d.pagos&&y&&r.f>=d.pdesde&&r.per.length?(d.pagos[r.s]||0)/r.per.length:null;
   const sel=(attr,label)=>`<label class="cell rvw-sel"><span class="main t rvw-acc">${label}</span><select ${attr} aria-label="${esc(label)}"><option value="">Elegir…</option>${eq.filter(n=>r.per.indexOf(n)<0).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`;
-  let h=top+`<div class="rvw-who">${rvSite(r.s)}<div><div class="t">${esc(r.au||sn)}</div><div class="s">${sn} · ${dbDay(r.f).toLowerCase()} · ${rvStars(r.st)}</div></div></div>
-  <div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>`;
+  let h=top+`<div class="rvw-who"><div class="m"><div class="t">${esc(r.au||'Sin nombre')}</div><div class="s">${rvStars(r.st)}${r.st?' ':''}${dbDay(r.f)} · ${sn}</div></div>${rvSite(r.s,true)}</div>
+  ${r.ti&&r.tx?`<div class="rvw-ti">${esc(r.ti)}</div>`:''}<div class="rvw-quote">${r.tx||r.ti?'“'+esc(r.tx||r.ti)+'”':'<span style="color:var(--ink3);font-size:14px">Sin texto.</span>'}</div>
+  ${r.to||r.ft?`<div class="rvw-inf">${r.to?`Reservó: ${esc(r.to)}`:''}${r.to&&r.ft?' · ':''}${r.ft?`Tour del ${dbDay(r.ft).toLowerCase()}`:''}</div>`:''}`;
   h+=rvGroup('Quién',r.per.map(n=>`<div class="rvw-pr">${rvPerson(n,eq)}<span class="t">${esc(n)}</span><span style="color:var(--ink2);text-align:right">${share!==null?fmt(share):''}</span><button type="button" class="x" data-rvdel="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></div>`).join('')+sel('data-rvadd','+ Agregar persona'));
   h+=(r.du||[]).map(du=>{const w=rvCap(du.p);return `<div class="group"><div class="ghead rvw-o">${du.sug?'¿'+esc(w)+' es '+esc(rvShort(du.sug,eq))+'?':'¿Quién es '+esc(w)+'?'}</div><div class="list">
     ${du.sug?`<button type="button" class="cell" data-rvsi="${esc(du.p)}|${esc(du.sug)}"><span class="main t">Sí, es ${esc(rvShort(du.sug,eq))}</span></button>`:''}

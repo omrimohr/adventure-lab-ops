@@ -981,3 +981,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Owner: 4 stars = not paid, but NOT bad either (no discount, no incidencia): only something to look at. `rvPagable_` (client `rvPagable`): 5 stars, or unknown stars marked by a person. `rvContada_` needs it, so an older ✓ on a 4-star review pays nothing. Automatic ✓ only with 5 stars.
 - 4 stars or less: still listed under the people it names (`k`), no ✓ button, no money, never "por marcar"; the review page says "Solo se pagan las reviews de 5 estrellas". Header shows "N de 4 ★" apart from "N malas" (1–3 stars). Bell: "Review de 4 estrellas: …" (look at it) and "Review mala: …" now for 1–3 stars (was 1–2).
 - `APP_VER` = 'v125', CACHE `al-ops-v125`. Tests: `tests/round136.test.js` (last test).
+
+## Round 138 (24 Dec 2026): sitio visible en cada review, flechas en todos los rangos
+- Reviews: `rvSite` = the site's own public icon (`<img>` from the Google favicon service, `RVW_DOM`; nothing copied into the repo) over the letters circle, which stays when offline. List rows also write the site name before the tour / question. Review page: author, stars, date and site left, logo top right; then title, full text, what the site says was booked (`to`, `ft`, sent by `rvReporte_`); the selections (Quién, Tour, Contar) come after.
+- `dbBar` with unit `range` has ‹ › too and no chevron-down (owner): `dbStepRange` = a month (whole, or from the 1st up to `max`) steps by month, any other range by its own length; `max` cuts the end. Reviews shows "Diciembre 2026" when the range is a month (`rvMonthLabel`). Applies to Reviews, Reporte de stock and Eventuales by dates.
+- `APP_VER` = 'v126', CACHE `al-ops-v126`. Tests: `tests/round94dates.test.js`.

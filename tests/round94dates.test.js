@@ -19,12 +19,21 @@ test('labels: day, week, month, range (same month / month change / year change)'
   assert.strictEqual(U.dbLabel('range', { a: '2026-11-28', b: '2026-12-04' }), '28 nov – 4 dic');
   assert.strictEqual(U.dbLabel('range', { a: '2026-12-05', b: '2026-12-05' }), 'Sáb 5 dic');
 });
-test('stepping per unit: day ±1, week ±7, month ±1 (year wrap), range never steps; limits stop it', () => {
+test('stepping per unit: day ±1, week ±7, month ±1 (year wrap); limits stop it', () => {
   assert.strictEqual(U.dbStep('day', '2026-12-31', 1), '2027-01-01');
   assert.strictEqual(U.dbStep('week', '2026-12-14', -1), '2026-12-07');
   assert.strictEqual(U.dbStep('month', '2026-01', -1), '2025-12');
   assert.strictEqual(U.dbStep('month', '2026-12', 1), '2027-01');
-  assert.strictEqual(U.dbCan('range', { a: 'x', b: 'y' }, 1, {}), false);
+  // ronda 138: ranges step too — a month (whole or up to today) → month, anything else → same length; max cuts the end
+  const j = x => JSON.parse(JSON.stringify(x)), rs = (a, b, n) => j(U.dbStep('range', { a: a, b: b }, n, '2026-12-24'));
+  assert.deepStrictEqual(rs('2026-12-01', '2026-12-24', -1), { a: '2026-11-01', b: '2026-11-30' });
+  assert.deepStrictEqual(rs('2026-11-01', '2026-11-30', 1), { a: '2026-12-01', b: '2026-12-24' });
+  assert.deepStrictEqual(rs('2026-01-01', '2026-01-31', -1), { a: '2025-12-01', b: '2025-12-31' });
+  assert.deepStrictEqual(rs('2026-12-07', '2026-12-13', 1), { a: '2026-12-14', b: '2026-12-20' });
+  assert.deepStrictEqual(rs('2026-12-14', '2026-12-20', 1), { a: '2026-12-21', b: '2026-12-24' });
+  assert.deepStrictEqual(rs('2026-12-05', '2026-12-05', -1), { a: '2026-12-04', b: '2026-12-04' });
+  assert.strictEqual(U.dbCan('range', { a: '2026-12-01', b: '2026-12-24' }, 1, { max: '2026-12-24' }), false);
+  assert.strictEqual(U.dbCan('range', { a: '2026-12-01', b: '2026-12-24' }, -1, { max: '2026-12-24' }), true);
   assert.strictEqual(U.dbCan('day', T, 1, { max: T }), false); assert.strictEqual(U.dbCan('day', T, -1, { max: T }), true);
   assert.strictEqual(U.dbCan('week', '2026-12-14', 1, { max: '2026-12-14' }), false);
   assert.strictEqual(U.dbCan('week', '2026-11-30', -1, { min: '2026-11-30' }), false);
@@ -104,12 +113,12 @@ test('summary lines and field text', () => {
   assert.strictEqual(U.dbFieldText(T, T), 'Hoy · Jue 17 dic'); assert.strictEqual(U.dbFieldText('2026-12-16', T), 'Ayer · Mié 16 dic');
   assert.strictEqual(U.dbFieldText('2027-08-20', T), 'Vie 20 ago 2027');
 });
-test('bar html: arrows only for day / week / month; free range has a chevron instead; Hoy outside the bar', () => {
+test('bar html: arrows for every unit (ronda 138: ranges too, no chevron down); Hoy outside the bar', () => {
   const d = U.dbHtml({ key: 'op', unit: 'day', label: 'Mié 16 dic', prev: true, next: false, hoy: true });
   assert.ok(/data-dbs="op" data-dbn="-1"/.test(d) && /data-dbn="1" disabled/.test(d) && /data-dbo="op"/.test(d) && /data-dbh="op"/.test(d) && !/data-dbn="-1" disabled/.test(d));
   assert.ok(d.indexOf('class="hoy"') > d.indexOf('</div>'), 'Hoy sits outside the bar');
-  const r = U.dbHtml({ key: 'sr', unit: 'range', label: '1 – 17 dic', prev: false, next: false, hoy: false });
-  assert.ok(!/data-dbs/.test(r) && /data-i="down"/.test(r) && !/data-dbh/.test(r) && /data-i="cal"/.test(r));
+  const r = U.dbHtml({ key: 'sr', unit: 'range', label: '1 – 17 dic', prev: true, next: false, hoy: false });
+  assert.ok(/data-dbn="-1" /.test(r) && /data-dbn="1" disabled/.test(r) && !/data-i="down"/.test(r) && !/data-dbh/.test(r) && /data-i="cal"/.test(r));
   assert.ok(/<span class="lbl">Semana 14 – 20 dic<\/span>/.test(U.dbHtml({ key: 'rp', unit: 'week', label: 'Semana 14 – 20 dic', prev: true, next: true })));
 });
 

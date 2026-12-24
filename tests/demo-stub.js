@@ -225,7 +225,7 @@ function init(){
     let n=0;const R=(off,s,au,tx,per,o)=>Object.assign({id:'RV'+String(++n).padStart(6,'0'),s:s,f:addDays(off),st:'5',au:au,ti:'',tx:tx,to:'',per:per,du:[],c:per.length?'auto':'',av:'',como:'',tour:null,pos:[]},o||{},o&&o.tour?{av:o.tour.av,como:'auto'}:{});
     D.reviews=[
       R(0,'TA','Traveler 204','Excelente tour, Pedro es buenísimo',['Pedro Chan'],{pos:[t3,t4,t2]}),
-      R(-1,'TA','Marta L','Such great guides! A relaxing afternoon, we would do it again. Thank you Juan and Luis!',['Juan Pérez','Luis Martínez'],{tour:t1}),
+      R(-1,'TA','Marta L','Such great guides! A relaxing afternoon, we would do it again. Thank you Juan and Luis!',['Juan Pérez','Luis Martínez'],{ti:'Best day of our trip',to:'Bacalar Lagoon Boat Tour',tour:t1}),
       R(-1,'TA','Sam R','Ignacio was our tour guide, very friendly and experienced. Highly recommended.',['Ignacio Arceo'],{pos:[t2,t4]}),
       R(-1,'TA','Dana','Juan and Luiz are the best <3',['Juan Pérez'],{du:[{p:'luiz',sug:'Luis Martínez'}],c:'',tour:t1}),
       R(-2,'VI','Kim B','This was really fun! Pedro and Ignacio were excellent guides, skilled sailors and very knowledgeable on the history. Very kind people.',['Pedro Chan','Ignacio Arceo'],{tour:t2}),

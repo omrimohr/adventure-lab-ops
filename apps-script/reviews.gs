@@ -545,7 +545,7 @@ function rvReporte_(rows, desde, hasta, ctx, cfg, dinero, today, usuarios) {
   const d3 = addDays_(today, -3);
   const out = {
     ok: true, desde: desde, hasta: hasta, dinero: dinero, pdesde: pdesde,
-    rows: L.map(o => ({ id: o.id, s: o.s, f: o.f, st: o.st, au: o.au, ti: o.ti, tx: o.tx, to: o.to, per: o.per, du: o.du.map(d => ({ p: d.palabra, sug: d.sugerido })), c: o.c, av: o.av, como: o.como, tour: dep(o.av), pos: o.av ? [] : o.pos.map(dep).filter(Boolean) })),
+    rows: L.map(o => ({ id: o.id, s: o.s, f: o.f, st: o.st, au: o.au, ti: o.ti, tx: o.tx, to: o.to, ft: o.ft, per: o.per, du: o.du.map(d => ({ p: d.palabra, sug: d.sugerido })), c: o.c, av: o.av, como: o.como, tour: dep(o.av), pos: o.av ? [] : o.pos.map(dep).filter(Boolean) })),
     sitios: sitios, personas: personas, equipo: rvEquipo_(ctx.recientes, usuarios), total: rvStats_(L),
     sinTexto: rows.filter(o => o.s === 'TA' && !o.tx && !o.por && o.orig === 'correo' && o.f <= d3).length
   };
