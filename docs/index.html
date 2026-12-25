@@ -418,7 +418,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .dsum .cnt{font-size:14px}.dsum .cnt b{font-weight:500;color:var(--ink2)}
 .dsum .tap{display:inline-flex;align-items:center;gap:4px;background:none;border:0;font:inherit;font-weight:500;min-height:44px;padding:0;color:var(--orange);cursor:pointer;white-space:nowrap}
 .dsum .tap svg{width:16px;height:16px}
-.dsum .dwarn{color:var(--orange)}.dsum .drev{color:var(--acc)}
+.dsum .dwarn{color:var(--orange)}.dsum .dwarn.q{color:var(--ink2)}.dsum .dwr{display:inline-flex;flex-wrap:wrap;gap:0 14px}.drow .wn.q,.drow .aw.q{color:var(--ink3)}.dsum .drev{color:var(--acc)}
 .dsum .tap:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 .dsum .ok{color:var(--green)}
 .dsum .ci2{font-size:12px;font-weight:500;gap:3px}.dsum .ci2.s-ok{color:var(--green)}.dsum .ci2.s-warn{color:var(--orange)}.dsum .ci2.s-bad{color:var(--red)}.dsum .ci2.s-mute,.dsum .ci2.q{color:var(--ink2)}
@@ -899,7 +899,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v130';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v131';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1463,12 +1463,19 @@ const rpFlotaTxt=f=>!f||!f.dias?'':f.fuera?'Flota: '+f.fuera+(f.fuera===1?' día
 const depAlerts0=(d,nowKey)=>isPase(d)?String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!PASE_X.test(a)&&!/^Costo adicional sin monto/.test(a)):isCanc(d)?String(d.alerts||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(cancPend(d)?[cancAlertText(d)]:[]):String((d&&d.alerts)||'').split(' | ').filter(a=>a&&!QUIET_RE.test(a)&&!/^Sin recurso asignado|^Costo adicional sin monto/.test(a)).concat(noRes(d)?['Sin recurso asignado']:[]).concat(bitAlert(d,nowKey)||[]);
 // Round 35: «No show: N» es un hecho, no un error: una vez revisada la salida (d.rev) deja de contar (⚠, filtro, resumen). Lo demás NO se limpia con la revisión.
 const NOSHOW_RE=/^No show/;
-const RCERO_RE=/^(Regreso en cero|Falta horómetro|Bitácora sin nombre del barco|Horómetro: (salió en|[\d.,]+ h de motor))/;const HM_RE=/^(Falta horómetro|Horómetro:)/; // round 109: also cleared by Revisada (horómetro asks first)   // ronda 97: como No show, se quita al marcar la salida revisada
+// Ronda 146 (dueño): dos clases de avisos. «Por confirmar» (CONF_RE: bitácora, horómetro, no show, notas) solo se pregunta al marcar Revisado y queda confirmado; todo lo demás es «Hay que arreglar» y no deja marcar Revisado. Ninguno de los primeros va a la campana. Igual que CONF_RE_ en app.gs.
+const CONF_RE=/^(No show|Regreso (en cero|mayor que salida|sin salida)|Faltan? (\d+ )?bitácoras? |Falta horómetro|Horómetro:|Bitácora sin nombre del barco|Nota en bitácora|#\d+ Solo Seats)/;
 // Round 36: las notas de la bitácora (Extras a bordo / Gastos extra) ya NO se convierten en costo solas: aviso hasta que se marque revisada o exista un Costo (Ajuste salida tipo costo) en la salida
 const NOTA_TXT='Nota en bitácora: revisar costo';
 const notaTxt=d=>{const n=d&&d.nb;return n?[n.ida?'Ida: '+n.ida:'',n.reg?'Regreso: '+n.reg:''].filter(Boolean).join(' · '):''};
 const notaPend=d=>!!(d&&d.nb&&(d.nb.ida||d.nb.reg))&&!d.rev&&!(d.aj||[]).some(a=>a.tipo==='costo');
-const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).filter(a=>!(d&&d.rev&&(NOSHOW_RE.test(a)||RCERO_RE.test(a)))).concat(notaPend(d)?[NOTA_TXT]:[]);
+const depAlerts=(d,nowKey)=>d&&d.sg?[]:depAlerts0(d,nowKey).concat(rentaFalta(d,nowKey)).filter(a=>!(d&&d.rev&&CONF_RE.test(a))).concat(notaPend(d)?[NOTA_TXT]:[]);
+// Renta de barco externo sin costo cuando la salida ya terminó
+const rentaFalta=(d,nowKey)=>d&&d.costs&&d.costs.ext&&!isCanc(d)&&nowKey&&nowKey>(d.end||d.date+' 23:59')?rbList(d).filter(e=>e.monto===null||e.monto===undefined).map(e=>'Falta costo de la renta de barco'+(e.barco?': '+e.barco:'')):[];
+const crewFix=d=>isPase(d)||d.sg?[]:(d.crew||[]).map(c=>!c.r&&!c.ext?'Falta rol: '+(c.n||'?'):crewAlert(c,d)?(c.n?c.n+': ':'')+crewAlert(c,d):'').filter(Boolean);
+const depConf=(d,nowKey)=>depAlerts(d,nowKey).filter(a=>CONF_RE.test(a));
+const depFix=(d,nowKey)=>depAlerts(d,nowKey).filter(a=>!CONF_RE.test(a)).concat(crewFix(d));
+const depConfd=d=>d&&d.rev&&!d.sg?String(d.alerts||'').split(' | ').filter(a=>a&&CONF_RE.test(a)):[];   // ya confirmados con la revisión
 const noShowAlerts=d=>String((d&&d.alerts)||'').split(' | ').filter(a=>NOSHOW_RE.test(a));   // los avisos «No show» guardados (cuenten o no)
 // Tablas de SUP: en FareHarbor 1 tabla = 5 unidades del recurso. tablasDe → nº de tablas (null si no es «Tablas de SUP» o 0 unidades)
 const TABLAS_RE=/^\s*tablas de sup/i;
@@ -1556,6 +1563,8 @@ const DEP_FILTERS=[
   {key:'todas',label:'Todas',test:()=>true},
   {key:'revisar',label:'Por revisar',test:(d,c)=>hasBk(d)&&needsReview(d,c.today)},
   {key:'avisos',label:'Con advertencias',test:(d,c)=>(hasBk(d)||isCanc(d))&&depAlertN(d,c&&c.nowKey)>0},
+  {key:'arreglar',label:'Hay que arreglar',test:(d,c)=>(hasBk(d)||isCanc(d))&&depFix(d,c&&c.nowKey).length>0},
+  {key:'confirmar',label:'Por confirmar',test:(d,c)=>(hasBk(d)||isCanc(d))&&depConf(d,c&&c.nowKey).length>0},
   {key:'checkin',label:'Sin check-in',test:(d,c)=>depStarted(d,c&&c.nowKey)&&ciPend(d.ci)>0},
   {key:'tours',label:'Tours',test:d=>!isCanc(d)&&!isRenta(d)},
   {key:'rentas',label:'Rentas',test:d=>!isCanc(d)&&isRenta(d)},
@@ -2171,8 +2180,8 @@ function hmEstado(d,barco,x,ida,reg){
     return {txt:'pendiente',hrs:'',warn:[],ok:[]}}
   if(s!==null&&r===null&&reg!=='done')delete fal.r;
   if(fal.s||fal.r)(d.rev?ok:warn).push('Falta la lectura de '+(fal.s&&fal.r?'salida y regreso':fal.s?'salida':'regreso'));
-  if(s!==null&&r!==null&&r<s)warn.push('Regreso menor que la salida · corregir en FareHarbor');
-  if(al.some(a=>a.indexOf('Horómetro: salida menor que el regreso anterior'+(b?' ('+b+')':''))===0))warn.push('Salida menor que el regreso anterior · corregir en FareHarbor');
+  if(s!==null&&r!==null&&r<s)(d.rev?ok:warn).push('Regreso menor que la salida · corregir en FareHarbor');
+  if(al.some(a=>a.indexOf('Horómetro: salida menor que el regreso anterior'+(b?' ('+b+')':''))===0))(d.rev?ok:warn).push('Salida menor que el regreso anterior · corregir en FareHarbor');
   if(x)hmAvisos(d,x).forEach(a=>(d.rev?ok:warn).push(a.replace(/^Horómetro: /,'').replace(' ('+x.barco+')','').replace(/^s/,'S')));
   const h=s!==null&&r!==null?r-s:null;
   return {txt:s===null&&r===null?'':(s===null?'—':hmN(s))+' → '+(r===null?(reg==='done'?'—':'pendiente'):hmN(r)),hrs:h===null?'':(h<0?'−':'')+hmN(Math.abs(h))+' h',warn,ok};
@@ -2550,6 +2559,7 @@ function status(d){
 }
 const okish=d=>{const s=status(d);return s==='ok'||s==='na'||s==='canc'};
 const needBit=d=>{const s=status(d);return s==='none'||s==='sal'||s==='fsal'||s==='inc'};
+const canRev=d=>okish(d)||!!bitAlert(d,nowKey()); // ronda 146: con la bitácora ya atrasada también se puede revisar (pregunta antes)
 const missingRole=d=>isPase(d)?[]:d.crew.filter(c=>!c.r&&!c.ext);
 const cost=d=>d.costs||null;                // costos de la hoja "Costos salida" (ronda 48c: también con bitácora incompleta: sin regreso = todo consumido)
 const netOf=d=>d.bookings.some(b=>b.net===null)?null:d.bookings.reduce((a,b)=>a+b.net,0)+(d.cn?(Number(d.cn.net)||0):0);   // ronda 24: + ingreso de canceladas que se quedaron con dinero
@@ -2732,7 +2742,9 @@ op(){
   }
   const cs=sm.cs||{},cp=(k,o,nm)=>o?`<button type="button" class="tap ci2 ${k==='r'&&o.st==='ok'?'q':'s-'+o.st}" data-cisheet="${k}" aria-label="Check-in ${nm} ${o.in} de ${o.n}${o.st==='ok'?', completo':''}. Ver los que faltan">Check-in ${o.in}/${o.n}${o.st==='ok'&&!o.ns?svgI('check',14):''}${o.ns?` · ${o.ns} no show`:''}</button>`:'';
   const r2=`<div class="c cnt"><div><b>Tours</b> ${sm.t.n} · ${sm.t.pax} pax</div>${cp('t',cs.t,'Tours')}</div><div class="c cnt"><div><b>Rentas</b> ${sm.r.n} · ${sm.r.pax} pax</div>${cp('r',cs.r,'Rentas')}</div>`;
-  const warnB=sm.warn?`<button type="button" class="tap dwarn" data-filter="avisos" aria-label="${sm.warn} ${sm.warn===1?'aviso':'avisos'}. Ver salidas con advertencias">${svgI('alert',16)}${sm.warn} ${sm.warn===1?'aviso':'avisos'}${svgI('right',14)}</button>`:'<span></span>';
+  const dw=ds.filter(d=>hasBk(d)&&!d.sg||isCanc(d)),nFix=dw.reduce((a,d)=>a+depFix(d,nowKey()).length,0),nConf=sm.warn-nFix;
+  const wb=(k,n,l,c)=>n>0?`<button type="button" class="tap dwarn${c}" data-filter="${k}" aria-label="${n} ${l}. Ver esas salidas">${svgI('alert',16)}${n} ${l}${svgI('right',14)}</button>`:'';
+  const warnB=`<span class="dwr">${wb('arreglar',nFix,'por arreglar','')}${wb('confirmar',nConf,'por confirmar',' q')}</span>`;
   let revB='<span></span>';
   if(sm.rev){const pend=sm.rev.tot-sm.rev.n;
     revB=`<span class="revl"><span class="${pend?'':'ok'}" style="display:inline-flex;align-items:center;gap:6px">${svgI('check',16)}${sm.rev.n}/${sm.rev.tot} revisadas</span>${pend?`<span class="k">·</span><button type="button" class="tap drev" data-filter="revisar" aria-label="${pend} por revisar. Ver las que faltan">${pend} por revisar${svgI('right',14)}</button>`:'<span class="ok">· Todo revisado</span>'}</span>`}
@@ -2754,9 +2766,11 @@ dep(id){
   if(d.sg)h+='<div class="crewhint sgban">Reserva de Santiago: no cuenta (sin costo, sin bitácora, sin pax)</div>';
   if(hintOk)h+=fhHint(d,'¿Cambiaste el titular en FareHarbor?','¿Cambiaste la hora o el titular en FareHarbor? Agrega una nota a una reserva para actualizar.','hintt');
   actNdInfo(d,ACT_ND).forEach((m,k)=>{h+='<div class="crewhint actwarn"'+(k===0&&hintOk?' style="margin-top:12px"':'')+'>'+WI+esc(m)+'</div>'});
-  const dal=depAlerts(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cq=cancPend(d)?cancQ(d):'';
-  const rcs=String(d.alerts||'').split(' | ').filter(a=>RCERO_RE.test(a)),nsq=d.rev?noShowAlerts(d).concat(rcs):[],nsHint=!d.rev&&(noShowAlerts(d).length||rcs.length)&&!isCanc(d)&&!fut?'<div class="cell"><span class="main"><span class="sn nsh">Marca revisada para confirmar y quitar el aviso</span></span></div>':'';
-  if(dal.length||cq||nsq.length)h+=`<div class="group">${gh('alert','Avisos')}<div class="list">${cq}${dal.map(a=>`<div class="cell ${NOSHOW_RE.test(a)?'w-red':'w-orange'}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}${nsHint}${nsq.map(a=>`<div class="cell"><span class="main"><span class="sn" style="margin:0">${esc(a)} · confirmado</span></span></div>`).join('')}</div></div>`;
+  const cq=cancPend(d)?cancQ(d):'',fx=depFix(d,nowKey()).filter(a=>!(isCanc(d)&&a===cancAlertText(d))),cf=depConf(d,nowKey()),cd=depConfd(d);
+  const avRow=(a,c)=>`<div class="cell ${c}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`,rvz=!fut&&!isCanc(d)&&!d.rev;
+  if(fx.length||cq)h+=`<div class="group">${gh('alert','Hay que arreglar')}<div class="list">${cq}${fx.map(a=>avRow(a,'w-orange')).join('')}</div>${rvz&&fx.length?'<div class="gfoot">Sin esto no se puede marcar revisado.</div>':''}</div>`;
+  if(cf.length)h+=`<div class="group">${gh('check','Por confirmar')}<div class="list">${cf.map(a=>avRow(a,'')).join('')}</div>${rvz?'<div class="gfoot">Corrígelo si está mal. Si está bien, se confirma al marcar revisado.</div>':''}</div>`;
+  if(cd.length)h+=`<div class="group">${gh('check','Confirmado')}<div class="list">${cd.map(a=>avRow(a,'')).join('')}</div></div>`;
   if(d.nb&&(d.nb.ida||d.nb.reg))h+=`<div class="group notas">${gh('note','Notas de bitácora')}<div class="list"><div class="cell"><span class="main">${d.nb.ida?`<div class="nb"><b>Ida:</b> ${esc(d.nb.ida)}</div>`:''}${d.nb.reg?`<div class="nb"><b>Regreso:</b> ${esc(d.nb.reg)}</div>`:''}</span></div>${can('ajustes')&&!fut?`<div class="cell"><button type="button" class="btn plain" data-ajnew="${esc(d.id)}|costo||nota">+ Agregar costo</button></div>`:''}</div></div>`;
   const started=depStarted(d,nowKey());
   if(!isCanc(d))h+=`<div class="group">${gh('bookings','Bookings')}<div class="list dlist">${d.bookings.map(b=>{const tl=typesLine(b.types),bst=ciState(b.ci,started);
@@ -2797,8 +2811,8 @@ ${fhHint(d,'¿Cambiaste la tripulación en FareHarbor?','¿Cambiaste la tripulac
   h+=incGroupDep(d);
   if(!fut&&!isCanc(d)){
     if(d.rev)h+=`<div class="group"><div class="list"><div class="cell"><span class="main t okc">${svgI('okc',18).replace('class="gi"','class="wi"')}Revisado · ${esc(d.rev.by)} ${esc(revAt(d.rev))}${d.rev.pend?` <span class="sv${d.rev.pf?' bad':''}">${d.rev.pend}</span>`:''}</span></div></div></div>`;
-    else if(okish(d)&&!miss.length&&can('revisar'))h+=`<div class="stack"><button class="btn" data-rev="${d.id}">Marcar revisado</button></div>`;
-    else h+=`<div class="group"><div class="list"><div class="cell"><span class="main t mut">${!okish(d)?'Revisión pendiente: falta bitácora':miss.length?'Revisión pendiente: falta asignar rol':'Por revisar'}</span></div></div></div>`;
+    else if(canRev(d)&&can('revisar'))h+=`<div class="stack"><button class="btn" data-rev="${d.id}">Marcar revisado</button></div>`;
+    else h+=`<div class="group"><div class="list"><div class="cell"><span class="main t mut">${!canRev(d)?'Revisión pendiente: falta bitácora':'Por revisar'}</span></div></div></div>`;
   }
   return h;
 },
@@ -3750,7 +3764,9 @@ function depCard(d,sec){
   const an=depAlertN(d,nowKey());
   const ciH=ciChip(d.ci,ciState(d.ci,depStarted(d,nowKey())));
   let rt=ciH;const pxT=paxChip(d,false);   // ronda 131: pax siempre en el mismo lugar (línea 4, a la derecha)
-  if(an)rt+=`<span class="wn" aria-label="${an} ${an===1?'aviso':'avisos'}">${svgI('alert',16)}${an}</span>`;
+  const af=depFix(d,nowKey()).length,aq=an-af;
+  if(af)rt+=`<span class="wn" aria-label="${af} por arreglar">${svgI('alert',16)}${af}</span>`;
+  if(aq>0)rt+=`<span class="wn q" aria-label="${aq} por confirmar">${svgI('alert',16)}${aq}</span>`;
   // Revisión: solo un ícono. Pendiente = el día ya terminó y nadie la marcó; verde = revisada. Hoy y días futuros: nada.
   if(d.rev)rt+=`<span class="ri ok" role="img" aria-label="Revisado">${svgI('check',18)}</span>`;
   else if(needsReview(d,TODAY))rt+=`<span class="ri" role="img" aria-label="Por revisar">${svgI('clock',18)}</span>`;
@@ -3766,7 +3782,7 @@ function depCard(d,sec){
     const pax=(d.bookings||[]).reduce((a,b)=>a+bkPax(b),0);
     const an=depAlertN(d,nowKey()),nq=netOf(d);
     return `<button class="drow dcompact dquiet dcard s-${sec||'x'}" data-dep="${d.id}">
-    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span></span><span class="mq">${an?`<span class="aw">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${pax||d.hl?`<span class="hl2 hlq">${[pax?personasTxt(pax):'',esc(d.hl||'')].filter(Boolean).join(' · ')}</span>`:''}</button>`;
+    <span class="l1"><span class="ln"><span class="ki">${svgI('kayak',16)}</span><span class="cn">${d.time} ${esc(d.item)}${d.label?` · ${esc(d.label)}`:''}</span></span><span class="mq">${an?`<span class="aw${depFix(d,nowKey()).length?'':' q'}">${WI}${an}</span>`:''}<span class="mst"><span>${d.gross===null||d.gross===undefined||d.gross===''?'—':fmt(d.gross)}</span>${fut?'':nq===null?'<span class="mns pend">neto pendiente</span>':`<span class="mns">neto ${fmt(nq)}${est?' est.':''}</span>`}</span></span></span>${pax||d.hl?`<span class="hl2 hlq">${[pax?personasTxt(pax):'',esc(d.hl||'')].filter(Boolean).join(' · ')}</span>`:''}</button>`;
   }
   return `<button class="drow dcard${tipoDe(d)?' tp-'+tipoDe(d):''} s-${sec||'x'}" data-dep="${d.id}">
     <span class="l1"><span class="st-w"><span class="hr">${d.time}</span> · <span class="st${sec==='live'?' now':''}">${word}</span>${tpW(d)}</span><span class="mg">${bigM}</span></span>
@@ -3905,9 +3921,10 @@ function dfDisable(id,on){const inp=$(id),b=document.querySelector('[data-dfield
 
 
 function doRev(id,force){
-  const d=S.deps.find(x=>x.id===id);if(!d||!can('revisar')||!okish(d)||missingRole(d).length||d.rev)return;
-  const hm=String(d.alerts||'').split(' | ').filter(a=>HM_RE.test(a)); // round 109: owner wants the hour meter, so ask before
-  if(hm.length&&!force){sheet(hm.some(a=>/^Horómetro:/.test(a))?'Revisa el horómetro':'Falta el horómetro',`<div class="group"><div class="list">${hm.map(a=>`<div class="cell w-orange"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div><div class="gfoot">${hm.some(a=>/^Horómetro:/.test(a))?'Compara con el horómetro del barco y corrige la bitácora en FareHarbor; después toca Actualizar en la bitácora. Si el número es correcto, márcala revisada.':'El horómetro es muy importante. Lo mejor es pedir que lo pongan en FareHarbor antes de marcar revisado.'}</div></div><div class="stack"><button type="button" class="btn plain" data-revforce="${esc(id)}">Marcar revisado de todas formas</button></div>`,{closeLabel:'Volver'});return}
+  const d=S.deps.find(x=>x.id===id);if(!d||!can('revisar')||!canRev(d)||d.rev)return;
+  const fx=depFix(d,nowKey()),cf=depConf(d,nowKey()),L=(t,l,c)=>l.length?`<div class="group"><div class="ghead">${t}</div><div class="list">${l.map(a=>`<div class="cell ${c}"><span class="main"><span class="s" style="margin:0">${esc(a)}</span></span></div>`).join('')}</div></div>`:'';
+  if(fx.length){sheet('Falta arreglar',L('Hay que arreglar',fx,'w-orange')+L('Por confirmar',cf,'')+'<div class="gfoot">Arregla lo de arriba y vuelve a marcar revisado.</div>',{closeLabel:'Volver'});return}
+  if(cf.length&&!force){sheet('¿Seguro?',L('Por confirmar',cf,'')+`<div class="gfoot">${cf.some(a=>/^Falta.*bitácora/.test(a))?'Sin bitácora, el costo de bebidas puede quedar incompleto. ':''}Si algo está mal, corrígelo primero en FareHarbor.</div><div class="stack"><button type="button" class="btn" data-revforce="${esc(id)}">Sí, marcar revisado</button></div>`,{closeLabel:'Volver'});return}
   enqueue('markRev',[id]);toast('Marcado como revisado');
 }
 function doPaid(name){

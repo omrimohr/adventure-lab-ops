@@ -14,10 +14,10 @@ test('more engine hours than the tour (0.5 h margin); decimal point suggestion (
 });
 test('an impossible regreso is not the reference of the next departure', () => assert.deepStrictEqual(X([D('a', 1, 754.5, 746, 4), D('b', 2, 754.6, 757, 4)]), {}));
 test('client: Revisada asks first and clears only the confirmable ones; channel names; same regex as the server', () => {
-  const rx = new Function('return ' + /const RCERO_RE=(\/.*?\/);/.exec(html)[1])();
+  const rx = new Function('return ' + /const CONF_RE=(\/.*?\/);/.exec(html)[1])();
   ['Horómetro: salió en 101 h y el último regreso fue 100 h (X)', 'Horómetro: 16 h de motor en un tour de 3 h (X)', 'Falta horómetro de salida'].forEach(t => assert.ok(rx.test(t), t));
-  ['Horómetro: regreso menor que salida (X)', 'Horómetro: salida menor que el regreso anterior (X)'].forEach(t => assert.ok(!rx.test(t), t));
-  assert.ok(rd('apps-script/app.gs').includes('Horómetro: (salió en|[\\d.,]+ h de motor)'));
+  ['Horómetro: regreso menor que salida (X)', 'Horómetro: salida menor que el regreso anterior (X)'].forEach(t => assert.ok(rx.test(t), t)); // round 146: every hour meter warning is confirmed with Revisado
+  assert.strictEqual(/const CONF_RE=(\/.*?\/);/.exec(html)[1], /const CONF_RE_ = (\/.*?\/);/.exec(rd('apps-script/app.gs'))[1]);
   const c = new Function(/const bkCanal=.*\n/.exec(html)[0] + ';return bkCanal')();
   assert.strictEqual(c({ aff: 'GetYourGuide - MXN - API' }), 'GetYourGuide'); assert.strictEqual(c({ aff: 'Adventure Lab - PDV Yak' }), 'Adventure Lab - PDV Yak'); assert.strictEqual(c({ aff: 'Valentin - MX' }), 'Valentin - MX');
   assert.strictEqual(c({ src: 'online' }), 'Página web'); assert.strictEqual(c({ src: 'direct', by: 'Valentin' }), 'Directo · Valentin'); assert.strictEqual(c({ src: 'reseller', by: 'Viator-API' }), 'Viator');

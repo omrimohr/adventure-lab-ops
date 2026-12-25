@@ -90,7 +90,7 @@ test('end to end: webhook → Reservas / Salidas columns; getData sg flags, gros
   assert.strictEqual(D('8002').sg, false); assert.strictEqual(D('8002').gross, 3000, 'only the non-Santiago booking gross (receipt_total 3000)');
   assert.strictEqual(D('8002').bookings.find(b => b.pk === '7002').sg, true); assert.strictEqual(D('8002').bookings.find(b => b.pk === '7003').sg, false);
   assert.ok(!d.salud.some(s => s.tipo === 'bitacora' && s.av === '8001'), 'no bitácora warning for the Santiago-only departure');
-  assert.ok(d.salud.some(s => s.tipo === 'bitacora' && s.av === '8002'), 'mixed departure still follows the normal rule');
+  assert.ok(!d.salud.some(s => ['bitacora', 'biterr', 'reviewsTxt'].includes(s.tipo)), 'round 146: bitácora warnings never reach the bell');
   assert.ok(!(D('8003').cn && D('8003').cn.need), 'no cancelled-crew decision for a Santiago-only departure');
   // Control días: Santiago bookings are not counted
   const ctl = e.G.ex.controlRows_(R, S, DAY, DAY)[0];

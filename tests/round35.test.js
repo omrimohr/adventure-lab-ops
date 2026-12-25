@@ -43,17 +43,17 @@ test('No show counts in ⚠ and the filter until the departure is revisada; then
   assert.deepStrictEqual(J(U.noShowAlerts(done)), ['No show: 2'], 'still available to show as quiet "confirmado"');
   assert.deepStrictEqual(J(U.depAlerts(dep({ rev: null, alerts: 'No show: 2' }), '')), ['No show: 2']);
 });
-test('revisión undone → warning returns; other alerts are NOT cleared by revisada', () => {
+test('revisión undone → warning returns; only the things to fix stay after revisada (round 146)', () => {
   const alerts = 'No show: 1 | Regreso mayor que salida: Agua 1 → 4 | Falta # de personas';
   const done = dep({ rev: { by: 'x' }, alerts });
-  assert.deepStrictEqual(J(U.depAlerts(done, '')), ['Regreso mayor que salida: Agua 1 → 4', 'Falta # de personas']);
-  assert.strictEqual(U.depAlertN(done, ''), 2);
+  assert.deepStrictEqual(J(U.depAlerts(done, '')), ['Falta # de personas']);
+  assert.strictEqual(U.depAlertN(done, ''), 1);
   assert.strictEqual(U.depAlertN(Object.assign({}, done, { rev: null }), ''), 3);
   const noRes = dep({ rev: { by: 'x' }, alerts: 'No show: 1', res: [] });
   assert.strictEqual(U.depAlertN(noRes, ''), 1, 'sin recurso still counts');
 });
-test('detail wiring: red chip kept, quiet "· confirmado" line after revisada, hint "Marca revisada para confirmar" before', () => {
-  assert.ok(/\$\{esc\(a\)\} · confirmado/.test(html) && /Marca revisada para confirmar/.test(html));
+test('detail wiring: red chip kept, groups Por confirmar / Confirmado (round 146)', () => {
+  assert.ok(/gh\('check','Por confirmar'\)/.test(html) && /gh\('check','Confirmado'\)/.test(html));
   assert.ok(/ciChip\(b\.ci,bst,b\.ci&&b\.ci\.ns\?' · No show':''\)/.test(html), 'booking chip kept');
 });
 test('versions: APP_VER = sw CACHE = v31', () => {
