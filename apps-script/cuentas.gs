@@ -224,6 +224,32 @@ function accEntrar(p) {
 }
 function accCodKey_(u) { return 'ACC_COD:' + accNom_(u); }
 function accCodPon_(usuario, tipo, ms) { const cod = accSeis_(); accProps_().setProperty(accCodKey_(usuario), JSON.stringify({ h: accFirma_('c|' + accNom_(usuario) + '|' + cod), e: Date.now() + ms, n: 0, t: tipo })); return cod; }
+// ---------- Mail (round 148): Mailgun when its key is saved, Google otherwise or when Mailgun fails ----------
+const ACC_MG_URL = 'https://api.mailgun.net/v3/adventurelab.mx/messages', ACC_MG_DE = 'Adventure Lab <acceso@adventurelab.mx>'; // US region (MX mxa.mailgun.org)
+/** one mail through Mailgun; throws a short text that never contains the key */
+function accMg_(key, para, asunto, texto) {
+  let r; try { r = UrlFetchApp.fetch(ACC_MG_URL, { method: 'post', muteHttpExceptions: true, headers: { Authorization: 'Basic ' + Utilities.base64Encode('api:' + key) },
+    payload: { from: ACC_MG_DE, to: para, subject: asunto, text: texto, 'o:tracking': 'no', 'o:tag': 'acceso' } }); }
+  catch (e) { throw new Error('no se pudo conectar'); }
+  const n = r.getResponseCode(); if (n < 200 || n > 299) throw new Error(n === 401 || n === 403 ? 'clave no aceptada (' + n + ')' : 'error ' + n);
+}
+function accMail_(para, asunto, texto) {
+  const key = accProps_().getProperty('MAILGUN_KEY');
+  if (key) { try { accMg_(key, para, asunto, texto); return 'mailgun'; } catch (e) { try { logError_(ss_(), 'Mailgun', 'No salió por Mailgun: ' + e.message + '. Se mandó por Google.'); } catch (e2) {} } }
+  MailApp.sendEmail({ to: para, name: 'Adventure Lab', subject: asunto, body: texto }); return 'google';
+}
+/** owner + configuration code. The key is saved only after Mailgun accepted a test mail to the owner; it is never returned nor logged. '' = remove. */
+function mgEstado(cred, token) { cfgTokenOk_(cred, token); return { ok: true, key: !!accProps_().getProperty('MAILGUN_KEY') }; }
+function mgGuardar(cred, token, clave) {
+  const u = cfgTokenOk_(cred, token), ss = ss_(), key = String(clave || '').trim(), log = (a, d) => { try { cfgLog_(ss, u, 'mailgun', 'Mailgun', 'Correo de los códigos', 'clave', a, d); } catch (e) {} };
+  if (!key) { accProps_().deleteProperty('MAILGUN_KEY'); log('guardada', 'quitada'); return { ok: true, key: false }; }
+  if (key.length < 20 || !/^[\x21-\x7e]+$/.test(key)) throw new Error('Esa no parece una clave de Mailgun');
+  const c = accFilas_(ss).find(f => accNom_(f.usuario) === accNom_(u.nombre)); if (!c || !c.correo) throw new Error('Primero guarda tu correo en Usuarios');
+  try { accMg_(key, c.correo, 'Prueba de Adventure Lab Ops', 'Este correo salió por Mailgun. Desde ahora los códigos para entrar a la app llegan así.\n\n' + ACC_URL); }
+  catch (e) { throw new Error('Mailgun: ' + e.message); }
+  accProps_().setProperty('MAILGUN_KEY', key); log('', 'guardada');
+  return { ok: true, key: true, correo: c.correo };
+}
 /** Forgot my password / first time: a code by email. The answer never says whether the account exists. */
 function accPedirCodigo(p) {
   const ss = ss_(), c = accBuscar_(ss, (p || {}).id), R = { ok: true };
@@ -232,8 +258,8 @@ function accPedirCodigo(p) {
   if (n >= 3 || tot >= 60) return R;                                                    // 3 mails per account every 15 min, 60 a day in total (Google allows 100)
   ck.put(k, String(n + 1), 900); ck.put(T, String(tot + 1), 21600);
   const cod = accCodPon_(c.usuario, 'correo', ACC_COD_CORREO);
-  MailApp.sendEmail({ to: c.correo, name: 'Adventure Lab', subject: cod + ' es tu código de Adventure Lab Ops',
-    body: 'Hola, ' + c.usuario + ':\n\nTu código para entrar a Adventure Lab Ops es ' + cod + '. Vence en 10 minutos.\n\nSi no lo pediste, ignora este correo. Nadie del equipo te va a pedir este código.\n\n' + ACC_URL });
+  accMail_(c.correo, cod + ' es tu código de Adventure Lab Ops',
+     'Hola, ' + c.usuario + ':\n\nTu código para entrar a Adventure Lab Ops es ' + cod + '. Vence en 10 minutos.\n\nSi no lo pediste, ignora este correo. Nadie del equipo te va a pedir este código.\n\n' + ACC_URL);
   return R;
 }
 /** right code → a pass to choose the password (10 min, dies when the password changes) */
@@ -326,4 +352,4 @@ function accCtas_(ss, users) { const o = {}, fs = accFilas_(ss); users.forEach(u
 function autorizarCorreo() { return MailApp.getRemainingDailyQuota(); }
 
 if (typeof module !== 'undefined') module.exports = { accSha_, accHmac_, accPbkdf2_, accUtf_, accHex_, accB64_, accUnB64_, accIgual_, accEcdsa_, accAuthData_, accAtt_, accCliente_, accTel_, accCorreo_, accEspera_, accClaveOk_, accEs_, accPartes_, accSeis_, accReto_, accRetoOk_, accRenovar_,
-  accEntrar, accPedirCodigo, accVerCodigo, accNuevaClave, accReto, accPkCrear, accPkAbrir, accAbrirClave, accCambiarClave, accSalir, accDe, accCerrar, accGuardar, accInvitar, accPin, ACC_BLOQ, ACC_CERRADA, ACC_MAL, ACC_MUDANZA };
+  accEntrar, accPedirCodigo, accVerCodigo, accNuevaClave, accReto, accPkCrear, accPkAbrir, accAbrirClave, accCambiarClave, accSalir, accDe, accCerrar, accGuardar, accInvitar, accPin, mgEstado, mgGuardar, ACC_BLOQ, ACC_CERRADA, ACC_MAL, ACC_MUDANZA };

@@ -910,7 +910,7 @@ let A=null,accLocked=false,accPend=null;
 if(ACC_ON)try{A=JSON.parse(localStorage.getItem('adv_ops_acc')||'null')}catch(e){}
 function accSave(){try{if(A)localStorage.setItem('adv_ops_acc',JSON.stringify(A));else localStorage.removeItem('adv_ops_acc')}catch(e){}}
 const accCred=()=>A?A.tok+'.'+A.tk:PIN;
-const APP_VER='v132';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v133';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1345,7 +1345,7 @@ const RC_READS={getReviews:1,getBonos:1,activosStats:1,getInventario:1,cfgAvGet:
 const RC_MAX_ENTRY=700000, RC_MAX_ENTRIES=30;
 // Qué lecturas deja viejas cada escritura. Lo que NO está aquí y no es una lectura deja viejas TODAS (más seguro que olvidarse de una).
 const RC_ACT=['getMantenimiento','getActivos','activosStats','reporteMensual','reporteSemanal'];
-const RC_WRITES={addReview:['getReviews','getBonos'],editReview:['getReviews','getBonos'],addFalta:['getBonos'],anularFalta:['getBonos'],saveBonoRegla:['getBonos','getReviews'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
+const RC_WRITES={addReview:['getReviews','getBonos'],editReview:['getReviews','getBonos'],addFalta:['getBonos'],anularFalta:['getBonos'],saveBonoRegla:['getBonos','getReviews'],mgEstado:[],mgGuardar:['cfgAvGet'],apifyEstado:[],apifyGuardar:['cfgAvGet'],fhmEstado:[],fhmQuitar:[],fhmProbar:[],fhLectorEstado:[],fhLectorGuardar:['cfgAvGet'],addCorrectivo:RC_ACT,savePreventivo:RC_ACT,quitarPreventivo:RC_ACT,hechoPreventivo:RC_ACT,deshacerPreventivo:RC_ACT,cerrarCorrectivo:RC_ACT,anularCorrectivo:RC_ACT,costoCorrectivo:RC_ACT,saveActivo:RC_ACT,addDocumentoActivo:RC_ACT,anularDocumentoActivo:RC_ACT,eliminarActivo:RC_ACT,saveInventario:['getInventario','getActivos'],quitarInventario:['getInventario','getActivos'],revisarInventario:['getInventario','getActivos'],
  cerrarReporte:['reporteSemanal','estimadosReport','reporteMensual','gasolinaReport'],reabrirReporte:['reporteSemanal','reporteMensual'],guardarReunion:['reporteSemanal'],
  cerrarSemana:['estimadosReport','reporteSemanal','reporteMensual','gasolinaReport'],saveUser:['listUsers','cfgAvGet'],
  addIncidencia:['reporteMensual','getMantenimiento','getActivos'],editIncidencia:['reporteMensual','getMantenimiento','getActivos'],resolverIncidencia:['reporteMensual'],anularIncidencia:['reporteMensual'],
@@ -3142,7 +3142,7 @@ mas(){
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos',[can('activos')&&row('activos','sailboat','Activos','Permisos, mantenimiento e inventario',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')])
-  +grp('Equipo',[A&&row('cuenta','lock','Mi cuenta','Contraseña, Face ID y dispositivos'),adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Quién entra y con qué rol'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
+  +grp('Equipo',[A&&row('cuenta','lock','Mi cuenta','Contraseña, Face ID y dispositivos'),instOk()&&`<button type="button" class="cell" data-instalar><span class="ic acc">${svgI('inbox',20)}</span><span class="main"><span class="t">Instalar la app</span><div class="s">Agrégala a tu pantalla de inicio</div></span>${chev}</button>`,adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Quién entra y con qué rol'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),can('reviews')&&row('reviews','report','Reviews','Qué dicen y a quién mencionan',rvn?`<span class="badge red">${rvn}</span>`:''),can('reviews')&&S.puesto!=='comercial'&&row('bonos','users','Bonos','Reviews del mes y faltas'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
@@ -3170,6 +3170,7 @@ cfgav(){
     <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Actualizar y lecturas automáticas</div></span>${chev}</button>
     <button class="cell" data-view="bonreg"><span class="ic acc">${svgI('users',20)}</span><span class="main"><span class="t">Reglas de bonos</span><div class="s">Montos por review y faltas de cada mes</div></span>${chev}</button>
     <button class="cell" data-apify><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Apify (texto de las reviews)</span><div class="s">El texto que los correos no traen</div></span>${chev}</button>
+    <button class="cell" data-mg><span class="ic acc">${svgI('report',20)}</span><span class="main"><span class="t">Mailgun (correo de los códigos)</span><div class="s">Los códigos para entrar a la app</div></span>${chev}</button>
     <button class="cell" data-pinviejo><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">PIN anterior</span><div class="s">Se apaga cuando todos tengan contraseña</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
@@ -4965,6 +4966,16 @@ const b64d=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')
 const uaT=()=>{const u=navigator.userAgent;return /iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':'Computadora'};
 const faceN=()=>/^iP/.test(uaT())?'Face ID':uaT()==='Android'?'huella':'la llave de este equipo';
 const accInst=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+// Ronda 148: Android avisa cuando la app se puede instalar; el botón abre la ventana de Chrome
+let instEv=null;
+window.addEventListener('beforeinstallprompt',e=>{if(!ACC_ON)return;e.preventDefault();instEv=e;if(AV.v==='instala')accShow('instala')});
+window.addEventListener('appinstalled',()=>{instEv=null;if(AV.v==='instala')accErr('Lista. Ábrela desde el ícono nuevo.');else toast('App instalada. Ábrela desde el ícono nuevo.')});
+const instOk=()=>ACC_ON&&!accInst()&&(!!instEv||/^iP|Android/.test(uaT()));
+const instPasos=()=>uaT()==='Android'?'<li>Abre <b>ops.adventurelab.mx</b> en la app de <b>Chrome</b>, no desde un enlace en otra app</li><li>Toca <b>⋮</b> arriba a la derecha</li><li>Elige <b>Agregar a pantalla principal</b> y luego <b>Instalar</b></li>':'<li>Abre <b>ops.adventurelab.mx</b> en <b>Safari</b></li><li>Toca <b>Compartir</b></li><li>Elige <b>Agregar a inicio</b></li>';
+async function instalar(){
+  if(instEv){const e=instEv;instEv=null;try{await e.prompt()}catch(x){}if(AV.v==='instala')accShow('instala');return}
+  sheet('Instalar la app',`<ol class="ins" style="margin-top:16px">${instPasos()}</ol>`,{closeLabel:'Cerrar'});
+}
 let AV={v:'',id:'',paso:'',busy:false},accNext=null,accPkOk=false;
 if(ACC_ON)try{!window.__ACC&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(x=>{accPkOk=!!x}).catch(()=>{});if(window.__ACC)accPkOk=true}catch(e){}
 const passIn=(id,l,ac)=>`<label for="${id}">${l}</label><div class="in"><input id="${id}" type="password" autocomplete="${ac}" maxlength="100"><button type="button" data-accver="${id}">Ver</button></div>`;
@@ -4976,7 +4987,7 @@ const ACC_V={
   face:()=>['Entra más rápido la próxima vez',FACE_SVG,'Activar Face ID o huella',[['luego','Ahora no']]],
   abrir:()=>[`Hola, ${esc(A&&A.user||'')}`,FACE_SVG,'Entrar con '+faceN(),[['conclave','Usar mi contraseña']]],
   abrirclave:()=>[`Hola, ${esc(A&&A.user||'')}`,`<input type="text" autocomplete="username" value="${esc(A&&A.id||'')}" hidden>${passIn('aPw','Contraseña','current-password')}`,'Entrar',[...(A&&A.pk?[['abrir','Usar '+faceN()]]:[]),['salir','Entrar con otra cuenta']]],
-  instala:()=>['Primero agrégala a tu pantalla de inicio',`<ol class="ins">${uaT()==='Android'?'<li>Toca <b>⋮</b> arriba a la derecha</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b></li>':'<li>Toca <b>Compartir</b> en Safari</li><li>Elige <b>Agregar a inicio</b></li>'}<li>Abre la app desde el ícono nuevo y toca <b>Primera vez</b></li></ol>`,'',[['sigue','Seguir en el navegador']]],
+  instala:()=>['Primero agrégala a tu pantalla de inicio',instEv?'<div class="hl" style="text-align:center">Después ábrela desde el ícono nuevo.</div>':`<ol class="ins">${instPasos()}<li>Abre la app desde el ícono nuevo</li></ol>`,instEv?'Instalar app':'',[['sigue','Seguir en el navegador']]],
   mudanza:()=>['La app cambió de dirección','<div class="hl" style="text-align:center">Ábrela en ops.adventurelab.mx, agrégala a tu pantalla de inicio y borra este ícono.</div>','Ir a la nueva dirección',[]]
 };
 function accShow(v,msg){
@@ -5003,6 +5014,7 @@ function accGo(){
   if(v==='olvide'){AV.id=val('aId');if(!AV.id){accErr('Escribe tu correo');return}return accRun(accManda)}
   if(v==='codigo'){if(val('aCod').length<6){accErr('El código tiene 6 dígitos');return}return accRun(async()=>{try{const r=await API('accVerCodigo',{id:AV.id,codigo:val('aCod')});AV.paso=r.paso;AV.nombre=r.nombre;accShow('clave')}catch(e){const c=$('aCod');if(c){c.value='';c.oninput()}throw e}})}
   if(v==='clave'){if(pw('aNew').length<8){accErr('La contraseña debe tener al menos 8 caracteres');return}return accRun(async()=>accDentro(await API('accNuevaClave',{id:AV.id,paso:AV.paso,clave:pw('aNew'),disp:uaT()}),AV.id))}
+  if(v==='instala'){instalar();return}
   if(v==='face')return accRun(async()=>{await accFaceOn();accAbre()});
   if(v==='abrir')return accRun(accFace);
   if(v==='abrirclave')return accRun(async()=>{const r=await API('accAbrirClave',accCred(),pw('aPw'));accTk(r);accAbre()});
@@ -5046,6 +5058,9 @@ function accClick(on){
   if(on('[data-ctaclave]')){ctaClave();return true}
   const cx=on('[data-ctacerrar]');if(cx){if(!cx.dataset.si){cx.dataset.si='1';cx.textContent='¿Seguro?';return true}cx.disabled=true;const de=cx.dataset.de;srv('accCerrar',cx.dataset.ctacerrar).then(r=>{if(de==='u'){if(uu)uuCuenta(r)}else{S.cta=r;render()}toast('Dispositivo desconectado')}).catch(e=>{cx.disabled=false;toast(errMsg(e),'err')});return true}
   if(on('[data-pinviejo]')){pinViejo();return true}
+  if(on('[data-mg]')){mgSheet();return true}
+  if(on('[data-mgdel]')){mgGuarda('');return true}
+  if(on('[data-instalar]')){instalar();return true}
   const po=on('[data-pinoff]');if(po){if(!po.dataset.si){po.dataset.si='1';po.textContent='Toca otra vez para confirmar';return true}po.disabled=true;srv('accPin',po.dataset.pinoff==='1').then(r=>{closeSheet();toast(r.off?'El PIN ya no funciona':'El PIN vuelve a funcionar')}).catch(e=>{po.disabled=false;toast(errMsg(e),'err')});return true}
   return false;
 }
@@ -5060,6 +5075,18 @@ function ctaClave(){
 function uuCuenta(r){
   if(!uu)return;uu.cta=r;if($('uCor')&&!uu.toco)$('uCor').value=r.correo||'';
   const b=$('uDisp');if(b)b.innerHTML=(r.clave||r.disp.length?`<div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(r.disp,'u')}</div></div>`:'');
+}
+// Ronda 148: clave de Mailgun (dueño + código)
+async function mgSheet(){
+  let key=false;try{key=!!(await srv('mgEstado',S.cfg.tok)).key}catch(e){toast(errMsg(e),'err');return}
+  sheet('Mailgun',`<div class="group"><div class="list"><div class="field"><label for="mgKey">Clave</label><input id="mgKey" type="password" autocomplete="off" placeholder="${key?'Guardada':'Pegar aquí'}"></div></div>
+    <div class="gfoot">Usa la «Sending key» de adventurelab.mx en Mailgun. Al guardar te llega un correo de prueba. Si Mailgun falla, los códigos salen por Google.</div></div><div id="mgErr" class="ferr" role="alert" hidden></div>${key?'<div class="delact"><button type="button" class="link" data-mgdel>Quitar la clave</button></div>':''}`,{okLabel:'Guardar',ok:()=>{const k=$('mgKey').value.trim();if(!k){closeSheet();return}mgGuarda(k)}});
+}
+async function mgGuarda(k){
+  const b=$('sheetOk');if(b)b.disabled=true;setBusy(1);
+  try{const r=await srv('mgGuardar',S.cfg.tok,k);closeSheet();toast(k?'Guardada. Revisa '+(r.correo||'tu correo'):'Clave quitada')}
+  catch(e){const er=$('mgErr');if(er){er.textContent=errMsg(e);er.hidden=false}else toast(errMsg(e),'err');if(b)b.disabled=false}
+  setBusy(-1);
 }
 async function pinViejo(){
   sheet('PIN anterior','<div class="empty">Cargando…</div>',{closeLabel:'Cerrar'});

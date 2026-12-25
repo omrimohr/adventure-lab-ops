@@ -465,6 +465,7 @@ getReviews:(pin,a,b)=>{const me=who(pin),money=me.puesto!=='comercial',pagos={TA
    (p.apodos||[]).forEach(a=>{r.du=r.du.filter(d=>d.p!==a.palabra);if(a.persona!=='-'&&r.per.indexOf(a.persona)<0&&p.personas===undefined)r.per.push(a.persona)});
    if(p.cuenta!==undefined)r.c=p.cuenta;else if(!r.c&&r.per.length&&!r.du.length&&parseInt(r.st,10)>=4)r.c='auto';
    return {ok:true,id:r.id,c:r.c}},
+ mgEstado:()=>({ok:true,key:false}), mgGuardar:(pin,tok,k)=>({ok:true,key:!!k,correo:'nombre@correo.com'}),
  apifyEstado:()=>({ok:true,key:false}), apifyGuardar:(pin,tok,k)=>({ok:true,key:!!k}),
  savePerm:(pin,rol,perm,val)=>{D.perms[rol][perm]=!!val;return {ok:true}},
  saveTourBarco:(pin,pk,b)=>{const t=D.tours.find(x=>x.pk===String(pk));if(t)t.barco=b;return {ok:true}},
