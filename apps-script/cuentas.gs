@@ -14,7 +14,7 @@ const ACC_URL = 'https://ops.adventurelab.mx';
 const ACC_ORIGENES = { 'https://ops.adventurelab.mx': 'ops.adventurelab.mx' }; // origin → passkey domain
 const ACC_ITER = 40000, ACC_TICKET_PK = 65 * 60000, ACC_TICKET_LIBRE = 30 * 86400000, ACC_RETO_MS = 14 * 86400000;
 const ACC_COD_CORREO = 10 * 60000, ACC_COD_INVITA = 24 * 3600000, ACC_COD_TRIES = 5, ACC_CLAVE_MIN = 8;
-const ACC_MAL = 'Teléfono o contraseña incorrectos', ACC_CERRADA = 'Sesión cerrada. Entra otra vez.', ACC_BLOQ = 'Sesión bloqueada';
+const ACC_MAL = 'Correo o contraseña incorrectos', ACC_CERRADA = 'Sesión cerrada. Entra otra vez.', ACC_BLOQ = 'Sesión bloqueada';
 const ACC_MUDANZA = 'La app cambió de dirección: ops.adventurelab.mx';
 
 // ---------- Pure: SHA-256 / HMAC / PBKDF2 (byte arrays, no service calls) ----------

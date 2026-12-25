@@ -10,7 +10,8 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u =>
     fetch(new Request(u + (u.indexOf('?') < 0 ? '?' : '&') + 'v=' + CACHE, { cache: 'reload' })).then(r => {
       if (!r.ok) throw new Error('shell ' + u + ' ' + r.status);
-      return c.put(new Request(u), r);
+      // round 147: Cloudflare redirects index.html → ./ ; a redirected answer can't open a page from the cache, so it is stored as a clean copy
+      return r.redirected ? r.blob().then(b => c.put(new Request(u), new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html; charset=utf-8' } }))) : c.put(new Request(u), r);
     })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {

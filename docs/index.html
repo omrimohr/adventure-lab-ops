@@ -3128,7 +3128,7 @@ cuenta(){
   const c=S.cta,bar=topBar('Mi cuenta',{back:'Más',backTo:'mas',sub:esc(S.user)});if(!A)return bar;
   if(!c){ctaFetch();return bar+'<div class="empty">Cargando…</div>'}if(c.err){const m=c.err;S.cta=null;return bar+`<div class="warn">${esc(m)}</div>`}
   const f=(l,v)=>`<div class="cell"><span class="main"><span class="t">${l}</span></span><span class="v">${v}</span></div>`;
-  return bar+`<div class="group"><div class="list">${f('Teléfono',esc((c.tel||'').replace(/^52(\d{3})(\d{3})(\d{4})$/,'$1 $2 $3')||'—'))}${f('Correo',esc(c.correo||'—'))}</div><div class="gfoot">Los cambia Dirección o Administración en Usuarios.</div></div>
+  return bar+`<div class="group"><div class="list">${f('Correo',esc(c.correo||'—'))}</div><div class="gfoot">Lo cambia Dirección o Administración en Usuarios.</div></div>
   <div class="group"><div class="list">${A.pk?f('Face ID o huella','Activado'):`<button type="button" class="cell" data-ctaface><span class="main"><span class="t" style="color:var(--acc)">Activar Face ID o huella</span></span></button>`}<button type="button" class="cell" data-ctaclave><span class="main"><span class="t">Cambiar contraseña</span></span>${chev}</button></div></div>
   <div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(c.disp,'c')}</div></div>`;
 },
@@ -3267,7 +3267,7 @@ usuarios(){
   let h=topBar('Usuarios',{back:'Más',backTo:'mas',lede:'Quién puede entrar a la app y con qué rol.'});
   if(S.usersErr)return h+`<div class="warn">${esc(S.usersErr)} <button class="link" data-usersgo>Reintentar</button></div>`;
   if(!l)return h+'<div class="empty">Cargando…</div>';
-  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">${{lista:'Con contraseña',datos:'Falta que cree su contraseña'}[(S.ctas||{})[u.nombre]]||(A?'Falta su teléfono o correo':'PIN ••••')}</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${esc(PUESTOS_L[puestoDe(u)]||'')}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
+  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">${{lista:'Con contraseña',datos:'Falta que cree su contraseña'}[(S.ctas||{})[u.nombre]]||(A?'Falta su correo':'PIN ••••')}</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${esc(PUESTOS_L[puestoDe(u)]||'')}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
     <button class="cell" data-useradd><span class="ic acc">${svgI('plus',20)}</span><span class="main t" style="color:var(--acc)">Agregar usuario</span></button></div></div>
   <div class="gfoot">Cada compra, ajuste, pago y revisión queda con el nombre de quien entró. Un usuario inactivo ya no puede entrar.</div>`;
 },
@@ -3292,7 +3292,7 @@ permisos(){
   return topBar('Permisos',{back:'Más',backTo:'mas'})+`
   <div class="group"><div class="list">
     ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main"><span class="t">${l}</span><div class="s">${esc(permGente(S.equipo,k))}</div></span><span class="v">${permCount(S.perms,k)} de ${PERMS.length}</span>${chev}</button>`).join('')}
-    ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o teléfono</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
+    ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o correo</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
   </div></div>`;
 },
 role(k){
@@ -4923,13 +4923,13 @@ function userSheet(u){
   // un solo campo «Rol»: la jerarquía es fija (Asistente → Coordinador → Director; Comercial y Administración → Director) y los permisos salen del rol
   const pst=`<div class="group"><div class="ghead" id="upL">Rol</div><div class="chips nip" role="group" aria-labelledby="upL">${Object.keys(PUESTOS_L).map(k=>`<button type="button" class="chip" data-upue="${k}" aria-pressed="${uu.puesto===k}"${me&&rolDePuesto(k)!=='admin'?' disabled':''}>${PUESTOS_L[k]}</button>`).join('')}</div></div>`;
   sheet(u?esc(u.nombre):'Nuevo usuario',(u?'':`<div class="group"><div class="list"><div class="field"><label for="uNom">Nombre</label><input id="uNom" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Ej. Daniel"></div>${A?'':'<div class="field"><label for="uPin">PIN<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div>'}</div></div>`)+pst+
-    `<div class="group"><div class="list"><div class="field"><label for="uTel">Teléfono</label><input id="uTel" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="983 123 4567"></div><div class="field"><label for="uCor">Correo</label><input id="uCor" type="email" inputmode="email" autocapitalize="none" maxlength="120" autocomplete="off" placeholder="nombre@correo.com"></div></div><div class="gfoot">Con cualquiera de los dos entra. Al correo le llega el código si olvida su contraseña.</div></div>`+
+    `<div class="group"><div class="list"><div class="field"><label for="uCor">Correo</label><input id="uCor" type="email" inputmode="email" autocapitalize="none" maxlength="120" autocomplete="off" placeholder="nombre@correo.com"></div></div><div class="gfoot">Con este correo entra. Ahí le llega el código la primera vez y si olvida su contraseña.</div></div>`+
     (u?`<div class="group"><div class="list"><div class="field"><span class="lab">Activo</span><button type="button" class="sw" role="switch" aria-checked="${uu.activo}" aria-label="Activo" data-uact ${me?'disabled':''}><i></i></button></div>
       ${A?'':'<div class="field" id="uPinRow"><span class="lab">PIN</span><span class="v mut">••••</span><button type="button" class="link" data-upin>Cambiar PIN</button></div>'}</div>${me?'<div class="gfoot">No puedes desactivarte ni pasarte a un rol sin permisos de dirección.</div>':''}</div>`:'')+
     (u?`<div class="group" id="uPinBox" hidden><div class="list"><div class="field"><label for="uPin">PIN nuevo<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`:'')+`<div id="uErr" class="ferr" role="alert" hidden></div>`+(u?'<div id="uDisp"></div>':''),
     {ok:saveUserSheet,okLabel:u?'Guardar':'Agregar',disabled:!u,input:()=>{const ok=$('sheetOk');if(!ok||ok.dataset.busy||!uu)return;$('uErr').hidden=true;ok.disabled=uu.orig?false:!!userCheck({nombre:$('uNom').value,pin:A?'0000':$('uPin').value},S.users||[],'')}});
   if($('uNom'))$('uNom').focus();
-  ['uTel','uCor'].forEach(i=>$(i).addEventListener('input',()=>{if(uu)uu.toco=true}));
+  $('uCor').addEventListener('input',()=>{if(uu)uu.toco=true});
   if(u){const w=uu;srv('accDe',u.nombre).then(r=>{if(uu===w)uuCuenta(r)}).catch(()=>{})}
 }
 async function saveUserSheet(){
@@ -4939,7 +4939,7 @@ async function saveUserSheet(){
   if(bad){er.textContent=bad.m;er.hidden=false;const f=$(bad.f==='pin'?'uPin':'uNom');if(f)f.focus();return}
   const p={nombre:String(nom).replace(/\s+/g,' ').trim(),rol:rolDePuesto(uu.puesto),activo:uu.activo,puesto:uu.puesto};
   if(uu.orig)p.original=uu.orig;if(pin)p.pinNuevo=pin;if(A&&!uu.orig)p.cuenta=true;
-  const ct=uu.toco?{nombre:p.nombre,tel:$('uTel').value,correo:$('uCor').value}:null,nw=!uu.orig;
+  const ct=uu.toco?{nombre:p.nombre,tel:uu.cta&&uu.cta.tel||'',correo:$('uCor').value}:null,nw=!uu.orig;
   ok.disabled=true;ok.dataset.busy='1';const lbl=ok.textContent;ok.textContent='Guardando…';setBusy(1);
   try{const r=await srv('saveUser',p);S.users=r.users||S.users;if(ct){uu.orig=p.nombre;const q=await srv('accGuardar',ct);S.ctas=Object.assign({},S.ctas,{[p.nombre]:q.clave?'lista':q.tel||q.correo?'datos':''})}uu=null;closeSheet();render();toast(nw?'Usuario agregado':'Cambios guardados')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;ok.disabled=false;delete ok.dataset.busy;ok.textContent=lbl}
@@ -4958,7 +4958,7 @@ function srCsv(){
   a.href=url;a.download='reporte-stock_'+r.data.desde+(r.data.hasta!==r.data.desde?'_'+r.data.hasta:'')+'.csv';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),4000);toast('CSV descargado');
 }
-// ===== Ronda 147: cuentas (teléfono o correo + contraseña, Face ID). Solo en ops.adventurelab.mx; en la dirección vieja sigue el PIN. =====
+// ===== Ronda 147: cuentas (correo + contraseña, Face ID). Solo en ops.adventurelab.mx; en la dirección vieja sigue el PIN. =====
 const ACC_1H=3600000,FACE_SVG='<div class="fi"><svg viewBox="0 0 76 76" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 22V14a8 8 0 0 1 8-8h8M54 6h8a8 8 0 0 1 8 8v8M70 54v8a8 8 0 0 1-8 8h-8M22 70h-8a8 8 0 0 1-8-8v-8M27 28v5M49 28v5M27 48c6 6 16 6 22 0"/></svg></div>';
 const b64e=b=>btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -4969,8 +4969,8 @@ let AV={v:'',id:'',paso:'',busy:false},accNext=null,accPkOk=false;
 if(ACC_ON)try{!window.__ACC&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(x=>{accPkOk=!!x}).catch(()=>{});if(window.__ACC)accPkOk=true}catch(e){}
 const passIn=(id,l,ac)=>`<label for="${id}">${l}</label><div class="in"><input id="${id}" type="password" autocomplete="${ac}" maxlength="100"><button type="button" data-accver="${id}">Ver</button></div>`;
 const ACC_V={
-  entrar:()=>['Entra con tu cuenta',`<label for="aId">Teléfono o correo</label><div class="in"><input id="aId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="983 123 4567" value="${esc(AV.id)}"></div>${passIn('aPw','Contraseña','current-password')}`,'Entrar',[['olvide','Primera vez u olvidé mi contraseña']]],
-  olvide:()=>['Te mandamos un código a tu correo',`<label for="aId">Teléfono o correo</label><div class="in"><input id="aId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="983 123 4567" value="${esc(AV.id)}"></div>`,'Enviar código',[['tengo','Ya tengo un código'],['entrar','Volver']]],
+  entrar:()=>['Entra con tu cuenta',`<label for="aId">Correo</label><div class="in"><input id="aId" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="nombre@correo.com" value="${esc(AV.id)}"></div>${passIn('aPw','Contraseña','current-password')}`,'Entrar',[['olvide','Primera vez u olvidé mi contraseña']]],
+  olvide:()=>['Te mandamos un código a tu correo',`<label for="aId">Correo</label><div class="in"><input id="aId" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="nombre@correo.com" value="${esc(AV.id)}"></div>`,'Enviar código',[['tengo','Ya tengo un código'],['entrar','Volver']]],
   codigo:()=>[AV.env?'Si la cuenta existe, el código ya va en camino a su correo':'Escribe el código que recibiste',`<label class="bs" for="aCod"><input id="aCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 dígitos">${'<i></i>'.repeat(6)}</label>`,'Continuar',[['otra','Enviar otra vez por correo'],['entrar','Volver']]],
   clave:()=>[`Hola, ${esc(AV.nombre||'')}. Crea tu contraseña`,`<input type="text" autocomplete="username" value="${esc(AV.id)}" hidden>${passIn('aNew','Contraseña nueva','new-password')}<div class="hl">Mínimo 8 caracteres</div>`,'Guardar',[]],
   face:()=>['Entra más rápido la próxima vez',FACE_SVG,'Activar Face ID o huella',[['luego','Ahora no']]],
@@ -4999,8 +4999,8 @@ async function accRun(f){
 function accGo(){
   const v=AV.v,val=i=>$(i)?$(i).value.trim():'',pw=i=>$(i)?$(i).value:'';
   if(v==='mudanza'){location.href='https://ops.adventurelab.mx/';return}
-  if(v==='entrar'){AV.id=val('aId');if(!AV.id||!pw('aPw')){accErr('Escribe tu teléfono o correo y tu contraseña');return}return accRun(async()=>{const id=AV.id;accDentro(await API('accEntrar',{id,clave:pw('aPw'),disp:uaT()}),id)})}
-  if(v==='olvide'){AV.id=val('aId');if(!AV.id){accErr('Escribe tu teléfono o correo');return}return accRun(accManda)}
+  if(v==='entrar'){AV.id=val('aId');if(!AV.id||!pw('aPw')){accErr('Escribe tu correo y tu contraseña');return}return accRun(async()=>{const id=AV.id;accDentro(await API('accEntrar',{id,clave:pw('aPw'),disp:uaT()}),id)})}
+  if(v==='olvide'){AV.id=val('aId');if(!AV.id){accErr('Escribe tu correo');return}return accRun(accManda)}
   if(v==='codigo'){if(val('aCod').length<6){accErr('El código tiene 6 dígitos');return}return accRun(async()=>{try{const r=await API('accVerCodigo',{id:AV.id,codigo:val('aCod')});AV.paso=r.paso;AV.nombre=r.nombre;accShow('clave')}catch(e){const c=$('aCod');if(c){c.value='';c.oninput()}throw e}})}
   if(v==='clave'){if(pw('aNew').length<8){accErr('La contraseña debe tener al menos 8 caracteres');return}return accRun(async()=>accDentro(await API('accNuevaClave',{id:AV.id,paso:AV.paso,clave:pw('aNew'),disp:uaT()}),AV.id))}
   if(v==='face')return accRun(async()=>{await accFaceOn();accAbre()});
@@ -5039,13 +5039,12 @@ function accInicio(msg){
 function accClick(on){
   const ver=on('[data-accver]');if(ver){const i=$(ver.dataset.accver);i.type=i.type==='password'?'text':'password';ver.textContent=i.type==='password'?'Ver':'Ocultar';return true}
   const l=on('[data-acclk]');if(l){const k=l.dataset.acclk;if(AV.busy&&k!=='conclave')return true;AV.busy=false;if($('aId'))AV.id=$('aId').value.trim();
-    if(k==='tengo'){if(!AV.id){accErr('Escribe tu teléfono o correo');return true}AV.env=false;accShow('codigo')}
+    if(k==='tengo'){if(!AV.id){accErr('Escribe tu correo');return true}AV.env=false;accShow('codigo')}
     else if(k==='otra')accRun(accManda);else if(k==='luego')accAbre();else if(k==='conclave')accShow('abrirclave');else if(k==='salir')logout();
     else if(k==='sigue'){AV.sigue=true;accInicio()}else accShow(k);return true}
   if(on('[data-ctaface]')){if(!accPkOk){toast('Este dispositivo no tiene Face ID ni huella activados','err');return true}(async()=>{setBusy(1);try{if(!A.reto)A.reto=(await srv('accReto')).reto;await accFaceOn();toast('Listo. La próxima vez entras con '+faceN());ctaFetch()}catch(e){if(!/NotAllowed|Abort/.test(e.name||''))toast(errMsg(e),'err')}setBusy(-1)})();return true}
   if(on('[data-ctaclave]')){ctaClave();return true}
   const cx=on('[data-ctacerrar]');if(cx){if(!cx.dataset.si){cx.dataset.si='1';cx.textContent='¿Seguro?';return true}cx.disabled=true;const de=cx.dataset.de;srv('accCerrar',cx.dataset.ctacerrar).then(r=>{if(de==='u'){if(uu)uuCuenta(r)}else{S.cta=r;render()}toast('Dispositivo desconectado')}).catch(e=>{cx.disabled=false;toast(errMsg(e),'err')});return true}
-  if(on('[data-uinvita]')){uuInvita();return true}
   if(on('[data-pinviejo]')){pinViejo();return true}
   const po=on('[data-pinoff]');if(po){if(!po.dataset.si){po.dataset.si='1';po.textContent='Toca otra vez para confirmar';return true}po.disabled=true;srv('accPin',po.dataset.pinoff==='1').then(r=>{closeSheet();toast(r.off?'El PIN ya no funciona':'El PIN vuelve a funcionar')}).catch(e=>{po.disabled=false;toast(errMsg(e),'err')});return true}
   return false;
@@ -5059,13 +5058,8 @@ function ctaClave(){
 }
 // Usuarios: teléfono, correo, dispositivos e invitación
 function uuCuenta(r){
-  if(!uu)return;uu.cta=r;if($('uTel')&&!uu.toco){$('uTel').value=(r.tel||'').replace(/^52(\d{3})(\d{3})(\d{4})$/,'$1 $2 $3');$('uCor').value=r.correo||''}
-  const b=$('uDisp');if(b)b.innerHTML=(r.clave||r.disp.length?`<div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(r.disp,'u')}</div></div>`:'')+(r.tel||r.correo?`<div class="group"><div class="list"><button type="button" class="cell" data-uinvita><span class="main"><span class="t" style="color:var(--acc)">${r.clave?'Mandarle un código nuevo':'Invitar a crear su contraseña'}</span><div class="s">Por WhatsApp, desde tu teléfono</div></span></button></div><div id="uInv"></div></div>`:'');
-}
-async function uuInvita(){
-  const b=$('uInv');if(!b||!uu)return;b.innerHTML='<div class="gfoot">Creando el código…</div>';
-  try{const r=await srv('accInvitar',uu.orig);b.innerHTML=`<div class="gfoot">Código de ${esc(uu.orig)}: <b>${esc(r.codigo)}</b>. Sirve una vez, por 24 horas.</div><a class="btn" style="display:block;text-align:center;text-decoration:none;line-height:48px;padding:0" target="_blank" rel="noopener" href="https://wa.me/${esc(r.tel||'')}?text=${encodeURIComponent(r.txt)}">Enviar por WhatsApp</a>`}
-  catch(e){b.innerHTML=`<div class="ferr">${esc(errMsg(e))}</div>`}
+  if(!uu)return;uu.cta=r;if($('uCor')&&!uu.toco)$('uCor').value=r.correo||'';
+  const b=$('uDisp');if(b)b.innerHTML=(r.clave||r.disp.length?`<div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(r.disp,'u')}</div></div>`:'');
 }
 async function pinViejo(){
   sheet('PIN anterior','<div class="empty">Cargando…</div>',{closeLabel:'Cerrar'});
