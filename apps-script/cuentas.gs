@@ -224,7 +224,7 @@ function accEntrar(p) {
 }
 function accCodKey_(u) { return 'ACC_COD:' + accNom_(u); }
 function accCodPon_(usuario, tipo, ms) { const cod = accSeis_(); accProps_().setProperty(accCodKey_(usuario), JSON.stringify({ h: accFirma_('c|' + accNom_(usuario) + '|' + cod), e: Date.now() + ms, n: 0, t: tipo })); return cod; }
-// ---------- Mail (round 148): Mailgun when its key is saved, Google otherwise or when Mailgun fails ----------
+// ---------- Mail (rounds 148-149): ONLY Mailgun. The app has no permission to send from the owner's Gmail; every new notification by mail goes through accMail_ ----------
 const ACC_MG_URL = 'https://api.mailgun.net/v3/adventurelab.mx/messages', ACC_MG_DE = 'Adventure Lab <acceso@adventurelab.mx>'; // US region (MX mxa.mailgun.org)
 /** one mail through Mailgun; throws a short text that never contains the key */
 function accMg_(key, para, asunto, texto) {
@@ -234,9 +234,10 @@ function accMg_(key, para, asunto, texto) {
   const n = r.getResponseCode(); if (n < 200 || n > 299) throw new Error(n === 401 || n === 403 ? 'clave no aceptada (' + n + ')' : 'error ' + n);
 }
 function accMail_(para, asunto, texto) {
-  const key = accProps_().getProperty('MAILGUN_KEY');
-  if (key) { try { accMg_(key, para, asunto, texto); return 'mailgun'; } catch (e) { try { logError_(ss_(), 'Mailgun', 'No salió por Mailgun: ' + e.message + '. Se mandó por Google.'); } catch (e2) {} } }
-  MailApp.sendEmail({ to: para, name: 'Adventure Lab', subject: asunto, body: texto }); return 'google';
+  const key = accProps_().getProperty('MAILGUN_KEY'); let err = 'falta la clave';
+  for (let i = 0; key && i < 2; i++) { try { accMg_(key, para, asunto, texto); return; } catch (e) { err = e.message; if (/no aceptada/.test(err)) break; } }
+  try { logError_(ss_(), 'Mailgun', 'No salió el correo: ' + err); } catch (e) {}
+  throw new Error('No se pudo mandar el correo. Intenta otra vez en unos minutos.');
 }
 /** owner + configuration code. The key is saved only after Mailgun accepted a test mail to the owner; it is never returned nor logged. '' = remove. */
 function mgEstado(cred, token) { cfgTokenOk_(cred, token); return { ok: true, key: !!accProps_().getProperty('MAILGUN_KEY') }; }
@@ -255,7 +256,7 @@ function accPedirCodigo(p) {
   const ss = ss_(), c = accBuscar_(ss, (p || {}).id), R = { ok: true };
   if (!c || !c.correo) return R;
   const ck = CacheService.getScriptCache(), k = 'accm:' + accNom_(c.usuario), n = Number(ck.get(k) || 0), T = 'accm|' + today_(), tot = Number(ck.get(T) || 0);
-  if (n >= 3 || tot >= 60) return R;                                                    // 3 mails per account every 15 min, 60 a day in total (Google allows 100)
+  if (n >= 3 || tot >= 60) return R;                                                    // 3 mails per account every 15 min, 60 a day in total
   ck.put(k, String(n + 1), 900); ck.put(T, String(tot + 1), 21600);
   const cod = accCodPon_(c.usuario, 'correo', ACC_COD_CORREO);
   accMail_(c.correo, cod + ' es tu código de Adventure Lab Ops',
@@ -348,8 +349,6 @@ function accPin(cred, off) {
 }
 /** for the users list: {name: 'lista' (has a password) | 'datos' (phone / email saved)} */
 function accCtas_(ss, users) { const o = {}, fs = accFilas_(ss); users.forEach(u => { const c = fs.find(f => accNom_(f.usuario) === accNom_(u.nombre)); if (c) o[u.nombre] = c.clave ? 'lista' : c.tel || c.correo ? 'datos' : ''; }); return o; }
-/** run once from the editor so Google asks for the permission to send mail */
-function autorizarCorreo() { return MailApp.getRemainingDailyQuota(); }
 
 if (typeof module !== 'undefined') module.exports = { accSha_, accHmac_, accPbkdf2_, accUtf_, accHex_, accB64_, accUnB64_, accIgual_, accEcdsa_, accAuthData_, accAtt_, accCliente_, accTel_, accCorreo_, accEspera_, accClaveOk_, accEs_, accPartes_, accSeis_, accReto_, accRetoOk_, accRenovar_,
   accEntrar, accPedirCodigo, accVerCodigo, accNuevaClave, accReto, accPkCrear, accPkAbrir, accAbrirClave, accCambiarClave, accSalir, accDe, accCerrar, accGuardar, accInvitar, accPin, mgEstado, mgGuardar, ACC_BLOQ, ACC_CERRADA, ACC_MAL, ACC_MUDANZA };

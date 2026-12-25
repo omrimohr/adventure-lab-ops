@@ -1050,3 +1050,8 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - Install: `beforeinstallprompt` is kept (`instEv`) → button "Instalar app" on the first screen and row Más › Instalar la app (phones, only while not installed); without the event the steps are shown (open in Chrome itself, not from a link inside another app).
 - **DNS (Hostinger), 25 Dec 15:2x:** deleted `ALIAS @ → mailgun.org` (TTL 300; a second website answer next to the right `ALIAS @ → adventurelab.mx.cdn.hstgr.net`). MX, SPF, DKIM (`krs._domainkey`) and `email` CNAME untouched; website, www and MX checked afterwards.
 - `APP_VER` = 'v133', CACHE `al-ops-v133`. Tests: `tests/round148.test.js`. Screenshots `/home/claude/demo/shoot148.py` → `r148.png`.
+
+## Round 149 (25 Dec 2026): ningún correo sale del Gmail del dueño
+- Owner: every mail of the app leaves from adventurelab.mx through Mailgun, never from his Gmail. `MailApp` and `autorizarCorreo` are gone (a test forbids MailApp / GmailApp in `apps-script/`), so the "send email as you" permission is no longer requested. `accMail_` = the only way to send: one retry, then Errores row + "No se pudo mandar el correo. Intenta otra vez en unos minutos." No key = no codes. People already signed in are not affected.
+- Sending works from any address @adventurelab.mx without a mailbox (domain verified in Mailgun). Replies to acceso@ arrive nowhere unless a Mailgun route is added.
+- `APP_VER` = 'v134', CACHE `al-ops-v134`. Tests: `tests/round147.test.js`, `tests/round148.test.js`.

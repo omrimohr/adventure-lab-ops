@@ -910,7 +910,7 @@ let A=null,accLocked=false,accPend=null;
 if(ACC_ON)try{A=JSON.parse(localStorage.getItem('adv_ops_acc')||'null')}catch(e){}
 function accSave(){try{if(A)localStorage.setItem('adv_ops_acc',JSON.stringify(A));else localStorage.removeItem('adv_ops_acc')}catch(e){}}
 const accCred=()=>A?A.tok+'.'+A.tk:PIN;
-const APP_VER='v133';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v134';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -5080,7 +5080,7 @@ function uuCuenta(r){
 async function mgSheet(){
   let key=false;try{key=!!(await srv('mgEstado',S.cfg.tok)).key}catch(e){toast(errMsg(e),'err');return}
   sheet('Mailgun',`<div class="group"><div class="list"><div class="field"><label for="mgKey">Clave</label><input id="mgKey" type="password" autocomplete="off" placeholder="${key?'Guardada':'Pegar aquí'}"></div></div>
-    <div class="gfoot">Usa la «Sending key» de adventurelab.mx en Mailgun. Al guardar te llega un correo de prueba. Si Mailgun falla, los códigos salen por Google.</div></div><div id="mgErr" class="ferr" role="alert" hidden></div>${key?'<div class="delact"><button type="button" class="link" data-mgdel>Quitar la clave</button></div>':''}`,{okLabel:'Guardar',ok:()=>{const k=$('mgKey').value.trim();if(!k){closeSheet();return}mgGuarda(k)}});
+    <div class="gfoot">Usa la «Sending key» de adventurelab.mx en Mailgun. Al guardar te llega un correo de prueba. Sin esta clave no salen los códigos.</div></div><div id="mgErr" class="ferr" role="alert" hidden></div>${key?'<div class="delact"><button type="button" class="link" data-mgdel>Quitar la clave</button></div>':''}`,{okLabel:'Guardar',ok:()=>{const k=$('mgKey').value.trim();if(!k){closeSheet();return}mgGuarda(k)}});
 }
 async function mgGuarda(k){
   const b=$('sheetOk');if(b)b.disabled=true;setBusy(1);
