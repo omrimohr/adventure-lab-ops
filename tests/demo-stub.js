@@ -404,7 +404,7 @@ const API={
  checkResp:(pin,p)=>{const t=D.tareas.find(x=>x.id===String(p.id));if(t&&t.chk&&t.chk[p.i]){t.chk[p.i].h=p.hecho!==false;if(p.img)t.chk[p.i].url='https://drive.google.com/';t.done=t.chk.every(x=>x.h&&(!x.foto||x.url))}return {ok:true}},
  addIncidencia:(pin,p)=>{if(p.cid&&D.incs.some(x=>x.cid===p.cid))return {ok:true,dup:true};D.incs.unshift({id:'IN'+Date.now()%100000,cid:p.cid||'',origen:'app',av:String(p.av||''),texto:p.texto,personas:p.personas||[],por:who(pin).nombre,resolucion:'',costo:null,cobrar:'',estado:'pendiente',creada:0});return {ok:true}},
  editIncidencia:(pin,p)=>{const x=D.incs.find(z=>z.id===p.id);if(x){['personas','resolucion','cobrar'].forEach(k=>{if(p[k]!==undefined)x[k]=p[k]});if(p.costo!==undefined)x.costo=p.costo===''?null:Number(p.costo)}return {ok:true}},
- resolverIncidencia:(pin,id)=>{const x=D.incs.find(z=>z.id===id);if(x){x.estado='resuelta';x.resuelta=0;x.resueltaPor=who(pin).nombre}return {ok:true}},
+ resolverIncidencia:(pin,id,ab)=>{const x=D.incs.find(z=>z.id===id);if(x&&ab===true){x.estado='pendiente';x.resuelta='';x.resueltaPor=''}else if(x){x.estado='resuelta';x.resuelta=0;x.resueltaPor=who(pin).nombre}return {ok:true}},
  anularIncidencia:(pin,id)=>{D.incs=D.incs.filter(z=>z.id!==id);return {ok:true}},
  listUsers:(pin)=>({users:usersOut()}),
  saveUser:(pin,p)=>{

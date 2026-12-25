@@ -493,6 +493,7 @@ button.live{width:100%;background:none;border:0;font:inherit;font-size:12px;colo
 .bknote{white-space:pre-wrap;overflow-wrap:anywhere}
 .sn{font-size:12px;color:var(--ink2);margin-top:2px}
 .dlist .cell .s.bkr{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink3)}.bkr svg{flex:none}.bkr .bkrt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.increv{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin:-8px 0 12px;font-size:14px;color:var(--green)}.increv span{display:flex;align-items:center;gap:6px}
 .crewhint{font-size:12px;line-height:1.35;color:var(--ink3);padding:6px 16px 0}.crewhint.actdoc{color:var(--ink3)}.s.okc{color:var(--green)}.s.warnc{color:var(--orange)}.crewhint.actwarn{color:var(--orange);font-size:13px;padding:6px 16px 10px}.actbtns{gap:8px;justify-content:flex-start}.actprevh{width:100%;text-align:left;background:none;border:0}.actprevh[aria-expanded=true] .chev{transform:rotate(90deg)}
 .crewhint.hintt{padding:0 16px 8px}
 .notas .nb{font-size:14px;line-height:1.35;color:var(--ink);padding:2px 0;overflow-wrap:anywhere}.notas .nb b{font-weight:500}.notas .cell .btn{min-height:40px}
@@ -898,7 +899,7 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v129';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v130';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -1752,7 +1753,8 @@ function optApply(S,q,ctx){
       S.incs=S.incs.filter(x=>x.id!==String(a[0]));
     }else{
       const x=S.incs.find(z=>z.id===String(q.fn==='editIncidencia'?p.id:a[0]));if(!x)return;
-      if(q.fn==='resolverIncidencia'){x.estado='resuelta';x.resueltaPor=ctx.user;x.resuelta=ctx.today+' '+ctx.hm}
+      if(q.fn==='resolverIncidencia'&&a[1]===true){x.estado='pendiente';x.resueltaPor='';x.resuelta=''}
+      else if(q.fn==='resolverIncidencia'){x.estado='resuelta';x.resueltaPor=ctx.user;x.resuelta=ctx.today+' '+ctx.hm}
       else{if(p.personas!==undefined)x.personas=p.personas.slice();if(p.resolucion!==undefined)x.resolucion=String(p.resolucion);if(p.costo!==undefined)x.costo=(p.costo===''||p.costo===null)?null:Number(p.costo);if(p.cobrar!==undefined)x.cobrar=String(p.cobrar);if(p.dano&&!x.corrId){x.corrId='q:'+q.id;x.barco=p.barco||''}}
     }
   }
@@ -2238,7 +2240,7 @@ const mesLabel=ym=>MON[Number(String(ym).slice(5,7))-1]+' '+String(ym).slice(0,4
 function incMeses(incs,hoy){const s={};s[String(hoy).slice(0,7)]=1;(incs||[]).forEach(x=>{if(x.fecha)s[x.fecha.slice(0,7)]=1});return Object.keys(s).sort().reverse()}
 // Agrupa por persona involucrada (una incidencia con 2 personas cuenta en las dos); «Sin asignar» al final. cobrar = suma de Costo donde «Cobrar a» es esa persona
 // Round 106: an incident needs a look until someone assigns a person, writes a resolución or a cost (red dot on Más › Incidencias)
-const incSinRevisar=x=>!!x&&!(x.personas&&x.personas.length)&&!String(x.resolucion||'').trim()&&(x.costo===null||x.costo===undefined);
+const incSinRevisar=x=>!!x&&x.estado!=='resuelta'&&!(x.personas&&x.personas.length)&&!String(x.resolucion||'').trim()&&(x.costo===null||x.costo===undefined);
 // Round 106: incidents of the month, newest first, optional person filter ('' = todas, '~' = sin asignar)
 // Round 108: f = {p: persona ('' | '~' sin asignar | name), b: barco, c: solo por cobrar} (a string = persona, old callers)
 const incCobra=x=>!!x&&Number(x.costo)>0&&!!String(x.cobrar||'').trim();
@@ -2665,15 +2667,16 @@ const saludList=()=>(S.salud||[]).filter(a=>S.role==='admin'||a.rol==='todos');
 // Ronda 97: arriba de Stock, la lista de productos bajo el mínimo (mismos productos y misma visibilidad que el número rojo de la pestaña)
 function stockLowBox(){const a=stkA();if(!a.length)return '';return `<div class="group">${gh('alert','Avisos')}<div class="list">${a.map(x=>`<button class="cell w-orange" data-item="${esc(x.id)}"><span class="main"><span class="s" style="margin:0">${esc(x.text)}</span></span>${chev}</button>`).join('')}</div></div>`}
 const stkA=()=>S.moves&&S.items&&S.perms?stockAlerts(S.items,stock,S.role,can,TODAY):[];
-const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback,stkA());   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
+const notifAll=()=>notifBuild((S.salud||[]).filter(a=>a.tipo!=='incidencia'||!(S.incs||[]).some(x=>x.id===String(a.iid||'')&&!incSinRevisar(x))).filter(a=>a.tipo!=='cancelada'||!(S.deps.find(x=>x.id===String(a.av))||{aj:[]}).aj.some(cancDec)),S.pend,S.role,S.feedback,stkA());   // ronda 24: la decisión que acabas de tomar quita el aviso al instante
 const ndKey=()=>'adv_ops_nd:'+strHash(String(S.user||''));
 function ndGet(){try{return JSON.parse(localStorage.getItem(ndKey())||'{}')||{}}catch(e){return {}}}
 function ndSet(o){try{localStorage.setItem(ndKey(),JSON.stringify(notifPrune(o,Date.now())))}catch(e){}}
 const notifList=()=>notifSplit(notifAll(),ndGet(),Date.now()).v;   // ronda 59: sin las atendidas (por usuario, en este dispositivo)
+const respTxt=(iso,now)=>{const f=t=>new Date(t-5*3600000).toISOString(),t=Date.parse(iso);if(isNaN(t))return '—';const d=f(t).slice(0,10);return (d===f(now).slice(0,10)?'hoy':d===f(now-864e5).slice(0,10)?'ayer':tareaDia(d).toLowerCase())+' '+f(t).slice(11,16)};   // ronda 145
 function recalcBlock(){
   if(S.realRole!=='admin'||!S.sistema)return '';
   const a=recalcAgo(S.sistema.lastRun,Date.now());
-  return `<div class="group"><div class="ghead">Recálculo</div><div class="list"><div class="cell ${a.late?'w-orange':''}"><span class="main t">Último recálculo automático: ${esc(a.txt)}</span></div>${S.sistema.pending?'<div class="cell"><span class="main t">Hay cambios pendientes por recalcular</span></div>':''}${tiemposRows(S.sistema.tiempos).map(r=>`<div class="cell tmp ${r.cls}"><span class="main t">${esc(r.txt)}</span></div>`).join('')}</div>
+  return `<div class="group"><div class="ghead">Recálculo</div><div class="list"><div class="cell ${a.late?'w-orange':''}"><span class="main t">Último recálculo automático: ${esc(a.txt)}</span></div>${S.sistema.pending?'<div class="cell"><span class="main t">Hay cambios pendientes por recalcular</span></div>':''}${S.sistema.respaldo?`<div class="cell tmp"><span class="main t">Último respaldo: ${esc(respTxt(S.sistema.respaldo,Date.now()))}</span></div>`:''}${tiemposRows(S.sistema.tiempos).map(r=>`<div class="cell tmp ${r.cls}"><span class="main t">${esc(r.txt)}</span></div>`).join('')}</div>
   <div class="stack"><button type="button" class="btn plain" data-recalc ${S.recalcBusy?'disabled':''}>${S.recalcBusy?'Recalculando…':'Recalcular ahora'}</button></div></div>`;
 }
 function saludRows(){
@@ -4225,12 +4228,12 @@ async function fhLecSheet(){
 }
 // Round 126: read-only test of FareHarbor's official AI connection from our server (the key goes straight to Script Properties)
 async function fhmSheet(){
-  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='',ult=null;
+  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='',ult=null,gd=0;
   const ultT=()=>{if(!ult)return'';const t=new Date(new Date(ult.at).getTime()-5*3600000).toISOString().slice(11,16);return `<div class="gfoot">Última lectura ${t} · ${ult.via==='oficial'?`conexión oficial · ${Number(ult.n)||0} reservas · ${segTxt(ult.ms)}`:ult.via==='respaldo'?'se usó la conexión de respaldo: '+esc(ult.err||''):'falló: '+esc(ult.err||'')}</div>`};
-  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». Solo lee: no cambia nada en FareHarbor.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div>${ultT()}</div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Probar'})};
+  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». Solo lee: no cambia nada en FareHarbor.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div>${ultT()}</div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado${gd>0?' · clave nueva guardada':gd<0?' · la clave nueva no se guardó':''}</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Guardar y probar'})};
   const run=async()=>{const k=$('fhmKey').value.trim(),b=$('sheetOk');if(!k&&!has){er='Falta la clave';show();return}
     b.disabled=true;b.textContent='Probando…';er='';
-    try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos}catch(e){er=errMsg(e)}
+    try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos;gd=k?(ps[0]&&ps[0].ok?1:-1):0}catch(e){er=errMsg(e)}
     if($('fhmKey'))show()};
   fhmSheet.del=async()=>{try{await srv('fhmQuitar',tok);has=false;ps=null;er='';show();toast('Clave quitada')}catch(e){er=errMsg(e);show()}};
   sheet(T,'<div class="empty">Cargando…</div>');
@@ -5031,6 +5034,7 @@ inc(id){
   const ed=incPuede(),dep=x.av?S.deps.find(d=>d.id===x.av):null;
   let h=topBar('Incidencia',Object.assign({acts:ed?[{k:'incsave',pre:x.id,l:'Guardar',s:'Guardar'}]:[]},bk));
   h+=`<div class="group"><div class="ghead">Qué pasó</div><div class="incq">${esc(x.texto)}</div></div>
+  ${incRevRow(x,ed)}
   <div class="group"><div class="list">
     <div class="cell"><span class="main t">Reportó</span><span class="v">${esc(x.origen==='fareharbor'?'FareHarbor':x.por)} · ${esc(tareaDia(x.fecha).toLowerCase())}</span></div>
     ${dep?`<button type="button" class="cell" data-incdep="${esc(dep.id)}|${esc(dep.date)}"><span class="main t">Salida</span><span class="v">${esc(x.item||dep.item)}</span>${chev}</button>`:`<div class="cell"><span class="main t">Salida</span><span class="v">${esc(x.item||'General')}</span></div>`}
@@ -5055,6 +5059,11 @@ function incBoatOpts(av){
   const names=[].concat((d.res||[]).map(r=>r.name),(d.bb||[]).map(b=>b.barco),(d.crew||[]).map(c=>c.bc)).filter(Boolean);
   const hit=all.filter(b=>names.some(n=>esBarcoRes(n,[b])));
   return hit.length?hit:all;
+}
+// Ronda 145: «Revisada» = ya la vi (sin persona, resolución ni costo); quita el punto rojo
+function incRevRow(x,ed){
+  if(x.estado==='resuelta')return `<div class="increv"><span>${svgI('check',16)}Revisada${x.resueltaPor?' por '+esc(x.resueltaPor):''}${/^\d{4}-/.test(String(x.resuelta||''))?' · '+esc(tareaDia(String(x.resuelta).slice(0,10)).toLowerCase()):''}</span>${ed?`<button type="button" class="link" data-increv="${esc(x.id)}|0">Deshacer</button>`:''}</div>`;
+  return ed&&incSinRevisar(x)?`<div class="stack"><button type="button" class="btn" data-increv="${esc(x.id)}|1">Marcar revisada</button></div>`:'';
 }
 function incSave(id){
   const x=(S.incs||[]).find(z=>z.id===id);if(!x)return;
@@ -6183,6 +6192,9 @@ document.addEventListener('click',e=>{
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
+  // Ronda 145: botones dentro de una hoja; antes estaban después de la capa de hojas y nunca respondían
+  const fmd=on('[data-fhmdel]');if(fmd){if(!fmd.dataset.si){fmd.dataset.si='1';fmd.textContent='Toca otra vez para quitarla'}else fhmSheet.del();return}
+  if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   if(on('[data-apifydel]')){apifyGuardar('');return} // ronda 136
   if(rvClick(on))return;
   if(bonClick(on))return;
@@ -6329,6 +6341,7 @@ document.addEventListener('click',e=>{
   const ipe=on('[data-incpers]');if(ipe){openIncPers(ipe.dataset.incpers);return}
   const icb=on('[data-inccb]');if(icb){const x=(S.incs||[]).find(z=>z.id===icb.dataset.inccb);if(x){S.incCb=(S.incCb===x.id)?'':x.id;S.incCbOff=S.incCb===''?x.id:'';render()}return}
   const isv=on('[data-incdano]');if(isv){const o=$('incDanoB');if(o)o.hidden=!isv.checked;return}
+  const incRv=on('[data-increv]');if(incRv){const a=incRv.dataset.increv.split('|'),si=a[1]==='1';enqueue('resolverIncidencia',si?[a[0]]:[a[0],true]);toast(si?'Incidencia revisada':'Vuelve a quedar por revisar');return}
   const ian=on('[data-incanul]');if(ian){incAnular(ian.dataset.incanul);return}
   const b=on('[data-tab]');if(b){tab=b.dataset.tab;stackView=null;S.depFrom='';render();goTop();if(tab==='ev'&&S.evp)evFetch();return}
   const bk=on('[data-back]');if(bk){if(hd>0)history.back();else goBack(bk);return}
@@ -6413,9 +6426,7 @@ document.addEventListener('click',e=>{
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
   if(on('[data-fhmcp]')){fhmSheet();return}
   if(on('[data-apify]')){apifySheet();return} // round 126
-  if(on('[data-fhmdel]')){fhmSheet.del();return}
   if(on('[data-fhlec]')){fhLecSheet();return} // round 108
-  if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   const csc=on('[data-cfgsec]');if(csc){stackView={name:'cfgsec',arg:csc.dataset.cfgsec};render();goTop();return}
   const ced=on('[data-cfgedit]');if(ced){const x=ced.dataset.cfgedit,i=x.indexOf('|');cfgEdit(x.slice(0,i),x.slice(i+1));return}
   const crv=on('[data-cfgrev]');if(crv){cfgRevSheet(crv.dataset.cfgrev);return}
