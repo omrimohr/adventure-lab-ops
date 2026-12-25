@@ -53,3 +53,7 @@ test('round145: «Revisada» clears red without person, resolution or cost, and 
   const G = P, u = { nombre: 'Jesus', puesto: 'coordinador' }, inc = e => [{ id: 'A', origen: 'fareharbor', personas: [], resolucion: '', costo: null, estado: e, item: 'T' }];
   assert.strictEqual(G.equipoAvisos_(u, [], inc('pendiente')).length, 1); assert.strictEqual(G.equipoAvisos_(u, [], inc('resuelta')).length, 0);
 });
+test('round145: buttons inside the FareHarbor sheets are handled before the sheet layer', () => {
+  const capa = html.indexOf('// Sheet layer');
+  ['[data-fhmdel]', '[data-fhlgen]'].forEach(k => { const i = html.indexOf("on('" + k + "')"); assert.ok(i > 0 && i < capa, k); assert.strictEqual(html.split("on('" + k + "')").length, 2, k); });
+});

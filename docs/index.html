@@ -4228,12 +4228,12 @@ async function fhLecSheet(){
 }
 // Round 126: read-only test of FareHarbor's official AI connection from our server (the key goes straight to Script Properties)
 async function fhmSheet(){
-  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='',ult=null;
+  const tok=S.cfg&&S.cfg.tok,T='Conexión oficial';let has=false,ps=null,er='',ult=null,gd=0;
   const ultT=()=>{if(!ult)return'';const t=new Date(new Date(ult.at).getTime()-5*3600000).toISOString().slice(11,16);return `<div class="gfoot">Última lectura ${t} · ${ult.via==='oficial'?`conexión oficial · ${Number(ult.n)||0} reservas · ${segTxt(ult.ms)}`:ult.via==='respaldo'?'se usó la conexión de respaldo: '+esc(ult.err||''):'falló: '+esc(ult.err||'')}</div>`};
-  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». Solo lee: no cambia nada en FareHarbor.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div>${ultT()}</div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Probar'})};
+  const show=()=>{sheet(T,`<div class="group"><div class="ghead">Clave de acceso (Bearer Token)</div><div class="list"><div class="field"><label for="fhmKey">Clave</label><input id="fhmKey" type="password" autocomplete="off" placeholder="${has?'Guardada':'Pega la clave aquí'}"></div></div><div class="gfoot">Créala en mcp.fareharbor.com/setup con permiso «Read-only». Solo lee: no cambia nada en FareHarbor.${has?' <button type="button" class="link" data-fhmdel>Quitar clave</button>':''}</div>${ultT()}</div>${er?`<div class="warn">${esc(er)}</div>`:''}${ps?`<div class="group"><div class="ghead">Resultado${gd>0?' · clave nueva guardada':gd<0?' · la clave nueva no se guardó':''}</div><div class="list">${ps.map(x=>`<div class="cell"><span class="main"><span class="t">${esc(x.t)}</span><div class="s">${esc(x.d)}</div></span><span class="r" style="color:var(${x.ok?'--green':'--red'})">${x.ok?'✓':'Falló'} ${segTxt(x.ms)}</span></div>`).join('')}</div></div>`:''}`,{ok:run,okLabel:'Guardar y probar'})};
   const run=async()=>{const k=$('fhmKey').value.trim(),b=$('sheetOk');if(!k&&!has){er='Falta la clave';show();return}
     b.disabled=true;b.textContent='Probando…';er='';
-    try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos}catch(e){er=errMsg(e)}
+    try{const r=await srv('fhmProbar',tok,k);has=!!r.key;ps=r.pasos;gd=k?(ps[0]&&ps[0].ok?1:-1):0}catch(e){er=errMsg(e)}
     if($('fhmKey'))show()};
   fhmSheet.del=async()=>{try{await srv('fhmQuitar',tok);has=false;ps=null;er='';show();toast('Clave quitada')}catch(e){er=errMsg(e);show()}};
   sheet(T,'<div class="empty">Cargando…</div>');
@@ -6192,6 +6192,9 @@ document.addEventListener('click',e=>{
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
+  // Ronda 145: botones dentro de una hoja; antes estaban después de la capa de hojas y nunca respondían
+  const fmd=on('[data-fhmdel]');if(fmd){if(!fmd.dataset.si){fmd.dataset.si='1';fmd.textContent='Toca otra vez para quitarla'}else fhmSheet.del();return}
+  if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   if(on('[data-apifydel]')){apifyGuardar('');return} // ronda 136
   if(rvClick(on))return;
   if(bonClick(on))return;
@@ -6423,9 +6426,7 @@ document.addEventListener('click',e=>{
   if(on('[data-cfgcode]')){cfgCodeSheet();return}
   if(on('[data-fhmcp]')){fhmSheet();return}
   if(on('[data-apify]')){apifySheet();return} // round 126
-  if(on('[data-fhmdel]')){fhmSheet.del();return}
   if(on('[data-fhlec]')){fhLecSheet();return} // round 108
-  if(on('[data-fhlgen]')){const a=new Uint8Array(24);crypto.getRandomValues(a);const k=Array.from(a,b=>'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b%56]).join('');const i=$('fhlKey');if(i){i.type='text';i.value=k}return}
   const csc=on('[data-cfgsec]');if(csc){stackView={name:'cfgsec',arg:csc.dataset.cfgsec};render();goTop();return}
   const ced=on('[data-cfgedit]');if(ced){const x=ced.dataset.cfgedit,i=x.indexOf('|');cfgEdit(x.slice(0,i),x.slice(i+1));return}
   const crv=on('[data-cfgrev]');if(crv){cfgRevSheet(crv.dataset.cfgrev);return}
