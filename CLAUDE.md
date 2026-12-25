@@ -1023,3 +1023,10 @@ FareHarbor work is done in the claude.ai chat (browser + change log); app/DB cod
 - **Buttons inside sheets** (`Quitar clave` of Conexión oficial, `Generar clave` of Lectura de FareHarbor) never reacted: their click handlers were after the sheet layer of the click listener, which ends every tap inside a sheet. A handler for something inside a sheet goes in or before that block. The key sheet's button now says "Guardar y probar" (it always saved an accepted key).
 - **FareHarbor key (25 Dec).** 401 from 24 Dec evening: the owner had created a second Bearer Token (for the WhatsApp agent in Claude), which probably cancelled the first (not documented by FareHarbor). The app now uses the new one. Keep FH lector as the backup.
 - `APP_VER` = 'v130', CACHE `al-ops-v130`. Tests: `tests/round145.test.js`.
+
+## Round 146 (25 Dec 2026): avisos en dos clases, campana sin bitácora
+- Owner: too many notifications. **Bell**: never bitácora problems (`bitacora`, `biterr`) nor "reviews de TripAdvisor sin texto" (`SIN_CAMPANA_`, getData); a review without text only says «Sin texto.» on its own page.
+- **Two kinds of tour warnings.** «Por confirmar» = `CONF_RE` (client) / `CONF_RE_` (app.gs), same regex: missing bitácora, regreso mayor / sin salida / en cero, horómetro (all of them, impossible ones too), no boat name, notes, no show, Solo Seats. Revisado asks once with the list («¿Seguro?») and then they are confirmed on both sides (weekly close gate included). «Hay que arreglar» = everything else (`depFix`: sin recurso, falta # de personas, falta rol, tarifa, renta de barco externo sin costo once the tour ended, cancelled crew decision): Revisado is refused until fixed.
+- A departure with a late / missing bitácora can now be marked Revisada (`canRev`), after the question.
+- Card: ⚠ orange = to fix, ⚠ grey = to confirm; day summary "N por arreglar · N por confirmar" (filters `arreglar`, `confirmar`; "Con advertencias" = both). Detail: groups Hay que arreglar / Por confirmar / Confirmado.
+- `APP_VER` = 'v131', CACHE `al-ops-v131`. Tests: `tests/round146.test.js`.

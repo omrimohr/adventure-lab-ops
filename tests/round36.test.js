@@ -147,7 +147,7 @@ test('getData: nb (notas ida / regreso / monto), rc (regreso en cero); Salidas a
 
 // ---- client ----
 const D0 = { alerts: '', bookings: [{}], crew: [], aj: [], rev: null, nb: { ida: '', reg: 'hielo $300', monto: 300 } };
-test('client: "Nota en bitácora: revisar costo" counts in ⚠ until revisada or an active costo Ajuste exists; other alerts are not cleared by revisada', () => {
+test('client: "Nota en bitácora: revisar costo" counts in ⚠ until revisada or an active costo Ajuste exists; round 146: every bitácora alert is confirmed by revisada', () => {
   assert.strictEqual(U.NOTA_TXT, 'Nota en bitácora: revisar costo');
   const own = (d, k) => J(U.depAlerts(d, k)).filter(a => a !== 'Sin recurso asignado');
   assert.deepStrictEqual(own(D0, '2026-03-12 12:00'), [U.NOTA_TXT]);
@@ -158,7 +158,7 @@ test('client: "Nota en bitácora: revisar costo" counts in ⚠ until revisada or
   const z = Object.assign({}, D0, { alerts: 'Regreso en cero: revisar bitácora', rev: { by: 'x' } });
   assert.deepStrictEqual(own(z, ''), [], 'round 97: revisada clears Regreso en cero');
   const z2 = Object.assign({}, D0, { alerts: 'Regreso mayor que salida: Agua 1 → 3', rev: { by: 'x' } });
-  assert.deepStrictEqual(own(z2, ''), ['Regreso mayor que salida: Agua 1 → 3'], 'other alerts are not cleared by revisada');
+  assert.deepStrictEqual(own(z2, ''), [], 'round 146: every bitácora alert is confirmed by revisada');
   assert.strictEqual(U.notaTxt(D0), 'Regreso: hielo $300');
   assert.strictEqual(U.notaTxt({ nb: { ida: 'vino', reg: 'hielo', monto: null } }), 'Ida: vino · Regreso: hielo');
   assert.deepStrictEqual(own({ alerts: 'Costo adicional sin monto: x', bookings: [{}], crew: [], aj: [] }, ''), [], 'old stored alert hidden');

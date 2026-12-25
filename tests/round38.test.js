@@ -148,7 +148,7 @@ test('depAvisos_ (server) = depAlertN (client) on the same departures', () => {
     { bookings: [], cn: { all: true, need: true, min: 90 }, aj: [] }, { bookings: [], cn: { all: true, need: true, min: 90 }, aj: [{ tipo: 'decision' }] },
     // round 50: quiet alerts, regreso en cero / mayor que salida per boat, per-boat bitácora (Round 41/42), passes
     { alerts: 'Bitácora de El Rey en salida de La Flaca' }, { alerts: '¿De qué barco es esta bitácora? (#1 Bitacora)' }, { alerts: 'Regreso en cero: revisar bitácora (El Rey)' },
-    { alerts: 'Regreso mayor que salida: Agua 1 → 3 (#394261240) | No show: 1', rev: null }, { alerts: 'Regreso en cero: revisar bitácora', rev: { by: 'Omri' } },
+    { alerts: 'Regreso mayor que salida: Agua 1 → 3 (#394261240) | No show: 1', rev: null }, { costs: { tot: 1, ext: [{ barco: 'San Judas', monto: null }, { barco: 'Y', monto: 300 }] }, end: '2026-12-01 12:00' }, { alerts: 'Regreso mayor que salida: Agua 1 → 3 | Horómetro: regreso menor que salida (X) | Falta rol: Z', rev: { by: 'Omri' } }, { alerts: 'Regreso en cero: revisar bitácora', rev: { by: 'Omri' } },
     { barco: 'otro', alerts: 'Bitácora de X en salida de Y | Costo adicional sin monto: x | Regreso en cero: revisar bitácora' }, { barco: 'otro', nb: { ida: 'x', reg: '', monto: null }, rev: null },
     { bookings: [], cn: { all: true, need: false, min: null }, alerts: 'Sin recurso asignado | Cancelada con tripulación: ¿se paga?', aj: [{ tipo: 'pago', concepto: 'Cancelación 50%' }] },
     { bit: 'Incompleta', bb: [{ barco: 'Huracán', pk: 1, ida: true, reg: true }, { barco: 'Barracuda', none: true }], date: '2026-12-01', time: '09:00', end: '2026-12-01 12:00' },

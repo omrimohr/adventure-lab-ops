@@ -262,6 +262,8 @@ function init(){
     q.bb=[{barco:'El Cormorán',pk:'397966437',ida:1,reg:1,out:pr(16,8,8,20,1),back:{cer:10,agu:7,ref:0},fp:8},{barco:'El Rey',pk:'397997566',ida:1,reg:1,out:pr(16,8,8,20,1),back:{cer:10,agu:7,ref:0},fp:6}];
     q.hm=[{barco:'El Rey',s:1397,r:1416,h:19}];q.alerts='Falta horómetro de salida y regreso (El Cormorán) | Horómetro: 19 h de motor en un tour de 3 h (El Rey) · ¿faltó el punto? 139.7 → 141.6'}
    if(z){z.rev=null;z.barco='ponton';if(z.costs)z.costs.f=80;z.bit='Completa';z.out=pr(12,4,4,20,1);z.back={cer:4,agu:2,ref:4};z.fp=4;z.crew=z.crew.filter(c=>!c.ext);z.hm=[{barco:'La Flaca',s:2273.7,r:2277.3,h:3.6}];z.alerts='Horómetro: 3.6 h de motor en un tour de 3 h (La Flaca)'}}
+  // round 146 demo: one departure with things to fix (no boat, crew without role) and things to confirm; 9000 / 9002 only have things to confirm
+  {const f=D.deps.find(x=>x.id==='9001');if(f){f.rev=null;f.res=[];f.alerts='Regreso mayor que salida: Agua 1 → 4 | '+f.alerts;if(f.crew[1])f.crew[1]=Object.assign({},f.crew[1],{r:''})}}
   const d0=D.deps.find(x=>x.id==='9000'),d3=D.deps.find(x=>x.id==='9003'),mkAj=(id,tipo,persona,concepto,monto,motivo,por,at)=>({id:id,tipo:tipo,persona:persona,concepto:concepto,monto:monto,motivo:motivo,por:por,creado:addDays(-1)+' '+at,cid:id});
   d0.aj.push(mkAj('AS1','pago',d0.crew[0].n,'Día festivo',150,'Fin de semana largo','Jesús','18:10'),mkAj('AS2','costo','','Hielo extra',90,'2 bolsas más para la fiesta','Jesús','18:12'));
   d3.aj.push(mkAj('AS3','pago',d3.crew[0].n,'Cancelación 50%',225,'Tour cancelado por lluvia, se paga la mitad','Jesús','17:40'),mkAj('AS4','pago',d3.crew[1].n,'Descuento',-50,'Llegó tarde','Omri','17:45'));

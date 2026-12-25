@@ -16,7 +16,7 @@ test('one side missing, NA, pending, revisada, not applicable', () => {
   const v = f(D('Falta horómetro de salida', { rev: {} }), '', null, 'done', 'done'); assert.deepStrictEqual([v.warn, v.ok], [[], ['Falta la lectura de salida']]);
   assert.strictEqual(f(D('', { barco: 'sup' }), '', null, 'done', 'done'), null); assert.strictEqual(f(D('', { date: '2026-12-10' }), '', null, 'done', 'done'), null);
   assert.strictEqual(f(D('', { crew: [{ ext: true }] }), '', null, 'done', 'done'), null);
-  assert.ok(/corregir/.test(f(D('', { rev: {} }), '', { barco: 'X', s: 10, r: 9 }, 'done', 'done').warn[0]), 'an impossible reading stays a warning after revisada');
+  assert.ok(/corregir/.test(f(D('', { rev: {} }), '', { barco: 'X', s: 10, r: 9 }, 'done', 'done').ok[0]), 'round 146: revisada confirms an impossible reading too');
 });
 test('wiring: line right after Ida / Regreso, before the table', () => {
   const s = html.slice(html.indexOf('function bitSection'), html.indexOf('// Check-in: ícono'));

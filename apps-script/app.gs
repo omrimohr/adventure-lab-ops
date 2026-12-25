@@ -1265,7 +1265,7 @@ function getData(pin, desde, hasta, opts) {
   // round 43: the automatic rebuild stopped (admin only: rol 'admin')
   const fhOk = !saludAll.some(a => a.tipo === 'webhook'); // FareHarbor connection healthy (the app's green/orange dot)
   // round 99: estimate variations (sh.estAv) are no longer notifications (owner: clutter); they stay in Más › Estimados (orange Δ) and the weekly report's Variaciones
-  const salud = saludAll.concat(sh.cancelAl).concat(sh.bitErrAl).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
+  const salud = saludAll.concat(sh.cancelAl).filter(a => !SIN_CAMPANA_[a.tipo]).filter(a => u.rol === 'admin' || a.rol === 'todos'); // round 24: + cancelled departures waiting for a pay decision
   const conteo = conteoEstado_(sh.cfg, sh.conteoEv, new Date());
   conteoAvisos_(conteo, sh.cfg, u).forEach(a => salud.push(a)); // round 40: after the role filter (it decides by user name, not by rol)
   const actOk = u.rol === 'admin' || permOk_(sh.perms, u, 'activos'); // round 75: document warnings go to everybody with the perm (admin and op by default); Round 76: persistent (30 days before expiry until renewed), admin + perm activos; the unavailable ranges go to everybody (quiet line in the departure detail)
@@ -1287,7 +1287,7 @@ function getData(pin, desde, hasta, opts) {
 
   // round 136: reviews, from the small summaries the writers keep (no sheet read)
   const rvOk = permOk_(sh.perms, u, 'reviews') && typeof rvAvisosDe_ === 'function';
-  if (rvOk) rvAvisosDe_(sist.RVW_AVISOS, today, u.rol === 'admin').forEach(a => salud.push(a));
+  if (rvOk) rvAvisosDe_(sist.RVW_AVISOS, today, u.rol === 'admin').forEach(a => { if (!SIN_CAMPANA_[a.tipo]) salud.push(a); });
   const out = {
     ok: true, user: { nombre: u.nombre, rol: u.rol, cfgAv: isCfgOwner_(u), puesto: u.puesto || '' }, equipo: equipo, tareas: tareas, incidencias: incidencias, perms: sh.perms, today: today, now: now, desde: desde, hasta: hasta,
     items: sh.items, purchases: sh.purchases, moves: sh.moves, priceLog: sh.priceLog, deps: sh.deps,
@@ -2771,6 +2771,9 @@ function crewAlert_(c, d) {
   const paid = nm && ((d && d.aj) || []).some(a => a && a.tipo === 'pago' && String(a.persona || '').trim().toLowerCase() === nm);
   return (paid ? parts.filter(x => !/pendiente|sin tarifa|falta tarifa/i.test(x)) : parts).join(' | ');
 }
+// Round 146: warnings that are only confirmed when marking Revisado (keep in step with client CONF_RE); everything else must be fixed first
+const CONF_RE_ = /^(No show|Regreso (en cero|mayor que salida|sin salida)|Faltan? (\d+ )?bitácoras? |Falta horómetro|Horómetro:|Bitácora sin nombre del barco|Nota en bitácora|#\d+ Solo Seats)/;
+const SIN_CAMPANA_ = { bitacora: 1, biterr: 1, reviewsTxt: 1 }; // round 146 (owner): never in the bell nor in Más › Avisos
 function depAvisos_(d, nowKey) {
   if (d && d.sg) return []; // round 69: Santiago-only departure: no alerts at all
   const st = String((d && d.alerts) || '').split(' | ').filter(x => x && !RPT_QUIET_RE.test(x));
@@ -2778,7 +2781,8 @@ function depAvisos_(d, nowKey) {
   if (rptPase_(d)) a = st.filter(x => !/^Sin recurso asignado|^Falta rol|^Cancelada con tripulación/.test(x) && !/^Costo adicional sin monto/.test(x));
   else if (rptCanc_(d)) a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptCancPend_(d) ? ['Cancelada con tripulación: ¿se paga?' + (d.cn.min !== null && d.cn.min !== undefined ? ' · ' + cancelAntesTxt_(d.cn.min) : '')] : []);
   else a = st.filter(x => !/^Sin recurso asignado|^Costo adicional sin monto/.test(x)).concat(rptNoRes_(d) ? ['Sin recurso asignado'] : []).concat(rptBitAlert_(d, nowKey) || []);
-  a = a.filter(x => !(d && d.rev && /^(No show|Regreso en cero|Falta horómetro|Bitácora sin nombre del barco|Horómetro: (salió en|[\d.,]+ h de motor))/.test(x))); // round 109: horómetro / boat name too (revisada with confirmation) // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
+  if (!rptCanc_(d) && nowKey && nowKey > (d.end || d.date + ' 23:59')) a = a.concat(((d.costs || {}).ext || []).filter(e => e.monto === null || e.monto === undefined).map(e => 'Falta costo de la renta de barco' + (e.barco ? ': ' + e.barco : ''))); // round 146
+  a = a.filter(x => !(d && d.rev && CONF_RE_.test(x))); // round 109: horómetro / boat name too (revisada with confirmation) // round 97: Regreso en cero is cleared by Revisada too (keep in step with client depAlerts)
   const nb = d && d.nb;
   if (nb && (nb.ida || nb.reg) && !d.rev && !(d.aj || []).some(x => x.tipo === 'costo')) a = a.concat(['Nota en bitácora: revisar costo']);
   if (!rptPase_(d)) (d.crew || []).forEach(c => { const ca = crewAlert_(c, d); if ((!c.r && !c.ext)) a.push('Falta rol: ' + (c.n || '')); else if (ca) a.push(ca); });
