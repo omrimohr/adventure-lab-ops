@@ -585,6 +585,10 @@ a.fhl:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radi
 .cpad .keys .gap{width:72px;height:72px;display:block}
 .cpad.wait .keys button{pointer-events:none}
 @media (max-height:640px){.cpad{padding-top:8px}.cpad .cpt{margin-bottom:12px}.cpad .cph{margin-bottom:10px}.cpad .keys{gap:8px 24px}.cpad .keys button,.cpad .keys .gap{width:64px;height:64px}.cpad .keys{grid-template-columns:repeat(3,64px)}}
+.lg{text-align:left;margin-top:4px}.lg label{display:block;font-size:12px;color:var(--ink2);margin:0 0 6px}.lg .in{display:flex;align-items:center;height:50px;border:1px solid var(--hair);border-radius:10px;background:var(--paper);padding:0 14px;margin-bottom:14px}.lg .in:focus-within{border-color:var(--acc)}
+.lg .in input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);height:100%;outline:none;padding:0}.lg .in button{border:0;background:none;color:var(--acc);font:inherit;font-size:14px;padding:14px 0 14px 12px}.lg .btn{width:100%}.lg .ferr{margin:0 0 12px}
+.pinbox .lk{display:block;width:100%;min-height:44px;text-align:center;font:inherit;font-size:14px;color:var(--acc);background:none;border:0;padding:12px 0 0}.fi{width:76px;height:76px;margin:8px auto 22px;color:var(--acc)}.fi svg{width:76px;height:76px}
+.lg .bs{position:relative;display:flex;justify-content:center;gap:8px;margin:4px 0 22px}.bs input{position:absolute;inset:0;opacity:0;width:100%;font-size:16px}.bs i{width:42px;height:52px;border:1px solid var(--hair);border-radius:10px;background:var(--paper);font:500 24px/50px system-ui;text-align:center;color:var(--ink)}.bs i.on{border-color:var(--acc)}.lg .hl{font-size:12px;color:var(--ink3);margin:-4px 0 16px}.ins{margin:0 0 12px;padding-left:22px;font-size:16px;line-height:1.5}.ins li{margin:0 0 12px}
 .boot{position:fixed;inset:0;z-index:55;background:var(--sand);display:grid;place-items:center;text-align:center;color:var(--ink2);padding:24px}
 .boot .btn{margin-top:16px;width:auto;padding:0 32px}
 .busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:70;overflow:hidden}
@@ -849,6 +853,7 @@ button.chk{cursor:pointer}
 <div id="pickRoot"></div>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"><span id="toastText"></span></div>
 <div class="boot" id="boot"><div>Cargando…</div></div>
+<div class="pinwrap" id="acc" hidden><div class="pinbox"></div></div>
 <div class="pinwrap" id="pin" hidden><div class="pinbox"><div class="logo"><svg viewBox="0 0 100 93" fill="#59BEC8" role="img" aria-label="Adventure Lab"><path d="M48.60 0.46L43.44 6.26L33.46 19.57L25.51 31.77L19.63 41.88L13.63 53.56L6.20 70.91L0.26 88.06L0.00 90.15L0.46 91.45L1.63 92.50L3.26 92.89L19.18 92.89L21.07 92.37L23.22 90.87L24.46 88.85L29.22 75.86L31.38 70.84L39.33 54.47L44.88 44.81L50.42 36.14L53.69 31.83L55.25 31.38L56.23 31.83L57.08 32.68L60.27 37.57L64.84 45.27L65.69 47.95L65.69 50.29L65.30 51.86L58.25 63.99L55.19 69.93L54.92 71.62L55.32 72.54L56.03 73.26L57.40 73.71L73.78 73.71L76.32 74.10L78.21 75.15L79.84 77.10L84.08 88.85L85.84 91.45L87.54 92.43L89.37 92.89L96.74 92.89L98.76 92.30L99.80 90.93L99.80 88.58L94.59 72.99L91.72 65.62L87.41 55.84L79.65 40.57L69.60 24.07L58.51 8.74L51.60 0.65L50.16 0.00Z"/></svg></div><h1>Adventure Lab Ops</h1><p class="lede" id="pMsg" role="status">Ingresa tu PIN</p>
 <div class="pdots" id="pDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="keys" role="group" aria-label="Teclado numérico"><button type="button" data-pk="1">1</button><button type="button" data-pk="2">2</button><button type="button" data-pk="3">3</button><button type="button" data-pk="4">4</button><button type="button" data-pk="5">5</button><button type="button" data-pk="6">6</button><button type="button" data-pk="7">7</button><button type="button" data-pk="8">8</button><button type="button" data-pk="9">9</button><span></span><button type="button" data-pk="0">0</button><button type="button" class="ghost" data-pk="del" aria-label="Borrar">⌫</button></div></div></div>
@@ -899,17 +904,29 @@ const S={role:'op',realRole:'op',user:'',date:'',wk:'',
   perms:{admin:{},op:{}},items:[],purchases:[],moves:[],priceLog:{},deps:[],paid:{},rates:[],weekly:[],externos:[],rentasSug:{empresas:[],barcos:[]},control:[],tours:[],comidas:[],fh:{},pend:[],salud:[],conteo:null,feedback:[],conceptos:[],staff:[],cfgAv:false,cfg:{tok:'',exp:0,est:null,d:null,next:null},fbf:'nuevo',fbEdit:null,evp:null,users:null,usersErr:'',rebuildPending:false,sistema:null,recalcBusy:false,fhOk:true,offline:false,dataAt:0,
   win:{from:'',to:''},fetchedAt:'',q:'',filter:'todas',fopen:false,canc:'dinero',czero:'',config:{semana_inicio:'jueves',semana_pago:'jueves',dia_pago:'martes'}};
 let PIN='';
-const APP_VER='v131';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+// Ronda 147: con cuenta, PIN = llave fija de este dispositivo (tok) y accCred() le agrega el pase corto (tk) que Face ID renueva
+const ACC_ON=location.hostname==='ops.adventurelab.mx'||!!window.__ACC;
+let A=null,accLocked=false,accPend=null;
+if(ACC_ON)try{A=JSON.parse(localStorage.getItem('adv_ops_acc')||'null')}catch(e){}
+function accSave(){try{if(A)localStorage.setItem('adv_ops_acc',JSON.stringify(A));else localStorage.removeItem('adv_ops_acc')}catch(e){}}
+const accCred=()=>A?A.tok+'.'+A.tk:PIN;
+const APP_VER='v132';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
 const EXEC='https://script.google.com/macros/s/AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ/exec';
 const API=(fn,...args)=>fetch(EXEC,{method:'POST',body:JSON.stringify({type:'api',fn,args})})
   .then(r=>{if(!r.ok)throw new Error('Servidor '+r.status);return r.json()})
-  .then(j=>{if(!j||!j.ok)throw new Error((j&&j.error)||'Error del servidor');return j.result});
+  .then(j=>{if(!j||!j.ok)throw new Error((j&&j.error)||'Error del servidor');if(j.tk&&A&&args[0]&&String(args[0]).indexOf(A.tok)===0){A.tk=j.tk;accSave()}return j.result});
 const errMsg=e=>{const m=String((e&&e.message)||e||'Error').replace(/^(Error:\s*)+/,'');
   return /Failed to fetch|NetworkError|Load failed/i.test(m)?'Sin conexión. Intenta de nuevo.':m||'Error'};
-const srv=(fn,...args)=>API(fn,PIN,...args).then(r=>{rcInvalidate(fn);return r}).catch(e=>{if(/^PIN incorrecto|Demasiados intentos/.test(errMsg(e))&&PIN)logout(errMsg(e));throw e});
+const srv=(fn,...args)=>(accLocked?Promise.reject(new Error('Sesión bloqueada')):API(fn,accCred(),...args)).then(r=>{rcInvalidate(fn);return r}).catch(async e=>{
+  const m=errMsg(e);
+  if(/^Sesión bloqueada/.test(m)&&A&&!accLocked){ // ronda 147: venció el pase: se confirma el Face ID que se hizo sin internet, o se pide otra vez
+    if(accPend){const q=accPend;accPend=null;try{accTk(await API('accPkAbrir',accCred(),q));return await srv(fn,...args)}catch(e2){if(/Sin conexión/.test(errMsg(e2))){accPend=q;throw e2}}}
+    accLock();throw e}
+  if(/^La app cambió de dirección/.test(m)){logout();accShow('mudanza');throw e}
+  if((/^Sesión cerrada/.test(m)||/^PIN incorrecto|Demasiados intentos. Espera/.test(m)&&!A)&&PIN)logout(m);throw e});
 let busyN=0,bgN=0,pendingRender=false;
 // setBusy(n): barra de carga solo para trabajo que bloquea (guardar). setBusy(n,true): segundo plano → solo gira el ícono de actualizar.
 function setBusy(n,bg){if(bg)bgN=Math.max(0,bgN+n);else busyN=Math.max(0,busyN+n);$('busy').hidden=!busyN;paintStatus()}
@@ -1074,7 +1091,7 @@ async function act(fn,args){
 // y se manda en segundo plano. La cola vive en localStorage (sobrevive a recargar), se manda en orden con reintentos, y cada escritura lleva un id
 // (uuid) que el servidor guarda en la columna "ID cliente": un reintento nunca duplica.
 let Q=[],QK='',qBusy=false,qTimer=0,qDirty=false;
-function qLoad(){QK='adv_ops_q:'+strHash(String(PIN));try{Q=JSON.parse(localStorage.getItem(QK)||'[]')||[]}catch(e){Q=[]}}
+function qLoad(){QK='adv_ops_q:'+strHash(A?'u:'+A.user:String(PIN));try{Q=JSON.parse(localStorage.getItem(QK)||'[]')||[]}catch(e){Q=[]}}
 function qSave(){
   const txt=()=>JSON.stringify(Q);
   try{localStorage.setItem(QK,txt())}catch(e){try{cacheClear();localStorage.setItem(QK,txt())}catch(e2){toast('Sin espacio para guardar la cola. No cierres la app hasta que termine.','err')}}
@@ -1606,7 +1623,7 @@ const uuid=()=>'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const 
 const Q_DELAYS=[2,5,15,30,60];                         // segundos entre reintentos automáticos (en orden, la cola nunca se salta un elemento)
 const qBackoff=n=>(Q_DELAYS[Math.min(Math.max(n,1),Q_DELAYS.length)-1])*1000;
 const Q_MAX=Q_DELAYS.length+1;                        // intentos antes de avisar "No se guardó"
-const qClass=m=>/PIN incorrecto|Demasiados intentos/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
+const qClass=m=>/PIN incorrecto|Demasiados intentos|^Sesión (bloqueada|cerrada)|cambió de dirección/.test(m)?'auth':/Sin conexi|Servidor \d|Failed|Network|timed? ?out|Lock|Exception|Service|Intenta de nuevo/i.test(m)?'retry':'final';
 const Q_LABEL={addFalta:'Falta',anularFalta:'Quitar falta',addReview:'Review interna',editReview:'Review',addCorrectivo:'Mantenimiento correctivo',savePreventivo:'Mantenimiento preventivo',quitarPreventivo:'Quitar mantenimiento preventivo',hechoPreventivo:'Servicio hecho',deshacerPreventivo:'Deshacer servicio',cerrarCorrectivo:'Cierre de mantenimiento correctivo',anularCorrectivo:'Anulación de mantenimiento correctivo',costoCorrectivo:'Costo del mantenimiento correctivo',addCompra:'Compra',addAjuste:'Ajuste',addConteo:'Inventario',markRev:'Revisión',markPaid:'Pago',setMapeo:'Configuración',addFeedback:'Reporte',setFeedbackEstado:'Estado de reporte',addAjusteSalida:'Ajuste de salida',anularAjusteSalida:'Anulación de ajuste',saveConcepto:'Concepto',addRentaExterna:'Renta de barco',anularRentaExterna:'Anulación de renta',saveActivo:'Activo',saveInventario:'Inventario del barco',quitarInventario:'Quitar del inventario',revisarInventario:'Revisión del inventario',anularDocumentoActivo:'Anulación de documento',addTarea:'Pendiente',completarTarea:'Pendiente hecho',anularTarea:'Anulación de pendiente',revisarTarea:'Revisión de pendiente',editTarea:'Cambio de pendiente',subTarea:'Subtarea',checkResp:'Checklist',addIncidencia:'Incidencia',editIncidencia:'Cambio de incidencia',resolverIncidencia:'Incidencia resuelta',anularIncidencia:'Anulación de incidencia'};
 // Efecto optimista de una escritura en el estado S (mismo resultado que verá el servidor). q={id,fn,args,fail}; ctx={today,hm,user}. Idempotente: si los datos ya traen ese id no hace nada.
 function optApply(S,q,ctx){
@@ -3107,6 +3124,14 @@ purchase(id){
   ${c.ticket||c.note||c.hasta?`<div class="group"><div class="list">${c.ticket?`<div class="cell"><span class="main t">Ticket</span><span class="v">${url?`<a href="${esc(c.ticket)}" target="_blank" rel="noopener" style="color:var(--acc)">Ver foto</a>`:esc(c.ticket)}</span></div>`:''}${c.hasta?`<div class="cell"><span class="main t">Cubre hasta</span><span class="v">${short(c.hasta)}</span></div>`:''}${c.note?`<div class="cell"><span class="main t">Nota</span><span class="v" style="white-space:normal">${esc(c.note)}</span></div>`:''}</div></div>`:''}
   <div class="group"><div class="ghead">Historial</div><div class="list">${c.history.slice().reverse().map(h=>`<div class="cell"><span class="main"><span class="t">${esc(h.a)}</span><div class="s">${short(h.d)}${h.r?' · '+esc(h.r):''}</div></span></div>`).join('')}</div></div>`;
 },
+cuenta(){
+  const c=S.cta,bar=topBar('Mi cuenta',{back:'Más',backTo:'mas',sub:esc(S.user)});if(!A)return bar;
+  if(!c){ctaFetch();return bar+'<div class="empty">Cargando…</div>'}if(c.err){const m=c.err;S.cta=null;return bar+`<div class="warn">${esc(m)}</div>`}
+  const f=(l,v)=>`<div class="cell"><span class="main"><span class="t">${l}</span></span><span class="v">${v}</span></div>`;
+  return bar+`<div class="group"><div class="list">${f('Teléfono',esc((c.tel||'').replace(/^52(\d{3})(\d{3})(\d{4})$/,'$1 $2 $3')||'—'))}${f('Correo',esc(c.correo||'—'))}</div><div class="gfoot">Los cambia Dirección o Administración en Usuarios.</div></div>
+  <div class="group"><div class="list">${A.pk?f('Face ID o huella','Activado'):`<button type="button" class="cell" data-ctaface><span class="main"><span class="t" style="color:var(--acc)">Activar Face ID o huella</span></span></button>`}<button type="button" class="cell" data-ctaclave><span class="main"><span class="t">Cambiar contraseña</span></span>${chev}</button></div></div>
+  <div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(c.disp,'c')}</div></div>`;
+},
 mas(){
   const n=S.items.length,pn=pendN(),adm=S.role==='admin';
   const row=(view,ic,t,sub,extra)=>`<button class="cell" data-view="${view}"><span class="ic acc">${svgI(ic,20)}</span><span class="main"><span class="t">${t}</span>${sub?`<div class="s">${sub}</div>`:''}</span>${extra||''}${chev}</button>`;
@@ -3117,7 +3142,7 @@ mas(){
     grp=(t,rows)=>{const r=rows.filter(Boolean).join('');return r?`<div class="group"><div class="ghead">${t}</div><div class="list">${r}</div></div>`:''};
   return topBar('Más')
   +grp('Activos',[can('activos')&&row('activos','sailboat','Activos','Permisos, mantenimiento e inventario',S.actHoy?`<span class="badge red">${S.actHoy}</span>`:'')])
-  +grp('Equipo',[adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Puestos, PIN y a quién reporta cada uno'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
+  +grp('Equipo',[A&&row('cuenta','lock','Mi cuenta','Contraseña, Face ID y dispositivos'),adm&&row('usuarios','users','Usuarios',S.users?`${S.users.filter(u=>u.activo).length} activos`:'Quién entra y con qué rol'),row('permisos','shield','Permisos',`${ROLES.length} roles`)])
   +grp('Revisión',[row('repmes','gauge','Reporte mensual','Costo, disponibilidad, satisfacción y orden'),row('reporte','costos','Reporte semanal','Resumen, costos y reunión de la semana'),can('reviews')&&row('reviews','report','Reviews','Qué dicen y a quién mencionan',rvn?`<span class="badge red">${rvn}</span>`:''),can('reviews')&&S.puesto!=='comercial'&&row('bonos','users','Bonos','Reviews del mes y faltas'),incVe()&&row('incs','alert','Incidencias','Qué pasó, quién y cuánto costó',incN?`<span class="badge red">${incN}</span>`:''),adm&&row('estimados','sliders','Estimados','Gasolina, fruta y café: estimado vs real por semana'),adm&&row('gasolina','fuel','Gasolina','Cargas, litros por hora y costo por barco'),fbRow])
   +grp('Configuración',[adm&&row('pend','inbox','Por configurar',pn?'Cosas nuevas de FareHarbor':'Todo al día',pn?`<span class="badge red">${pn}</span>`:''),adm&&S.cfgAv&&row('cfgav','lock','Configuración avanzada','Con código · items, campos, roles, conceptos y reglas'),row('productos','item','Productos',`${n} ${n===1?'producto':'productos'}`),row('tarifas','costos','Tarifas eventuales','Pago por rol y tipo de barco'),row('tours','boat','Items','Tipo de barco de cada item'),adm&&row('ajustes','sliders','Ajustes','Apariencia y canceladas'),row('fh','link','Conexión FareHarbor',`<i class="dot ${S.fhOk===false?'mid':''}" style="display:inline-block;margin-right:8px"></i>${S.fh&&S.fh.ultimo?'Último evento '+esc(fdt(S.fh.ultimo)):'Webhook'}`)])
   +(incPuede()?`<div class="group"><div class="list"><button type="button" class="cell" data-incgen><span class="ic acc">${svgI('alert',20)}</span><span class="main"><span class="t">Reportar incidencia</span><div class="s">Algo que pasó y no es de una salida</div></span>${chev}</button></div></div>`:'')
@@ -3145,6 +3170,7 @@ cfgav(){
     <button class="cell" data-fhmcp><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Conexión oficial de FareHarbor</span><div class="s">Actualizar y lecturas automáticas</div></span>${chev}</button>
     <button class="cell" data-view="bonreg"><span class="ic acc">${svgI('users',20)}</span><span class="main"><span class="t">Reglas de bonos</span><div class="s">Montos por review y faltas de cada mes</div></span>${chev}</button>
     <button class="cell" data-apify><span class="ic acc">${svgI('refresh',20)}</span><span class="main"><span class="t">Apify (texto de las reviews)</span><div class="s">El texto que los correos no traen</div></span>${chev}</button>
+    <button class="cell" data-pinviejo><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">PIN anterior</span><div class="s">Se apaga cuando todos tengan contraseña</div></span>${chev}</button>
     <button class="cell" data-cfgcode><span class="ic acc">${svgI('lock',20)}</span><span class="main"><span class="t">Cambiar código</span></span>${chev}</button>
     <button class="cell" data-cfglockn><span class="ic acc">${svgI('logout',20)}</span><span class="main"><span class="t">Bloquear ahora</span><div class="s">Se bloquea sola a las 6 horas</div></span></button></div>
    <div class="gfoot">Tarifas y Productos siguen en Más, cada uno en su pantalla.</div></div>`:(S.cfg.err?`<div class="warn">${esc(S.cfg.err)} <button class="link" data-cfgretry>Reintentar</button></div>`:'<div class="empty">Cargando…</div>'));
@@ -3238,10 +3264,10 @@ fbd(id){
 },
 usuarios(){
   const l=S.users;
-  let h=topBar('Usuarios',{back:'Más',backTo:'mas',lede:'Quién puede entrar a la app y con qué rol. Los PIN no se muestran.'});
+  let h=topBar('Usuarios',{back:'Más',backTo:'mas',lede:'Quién puede entrar a la app y con qué rol.'});
   if(S.usersErr)return h+`<div class="warn">${esc(S.usersErr)} <button class="link" data-usersgo>Reintentar</button></div>`;
   if(!l)return h+'<div class="empty">Cargando…</div>';
-  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">PIN ••••</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${esc(PUESTOS_L[puestoDe(u)]||'')}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
+  return h+`<div class="group"><div class="list">${l.map(u=>`<button class="cell" data-user="${esc(u.nombre)}"><span class="main"><span class="t${u.activo?'':' mut'}">${esc(u.nombre)}${u.nombre===S.user?' (tú)':''}</span><div class="s">${{lista:'Con contraseña',datos:'Falta que cree su contraseña'}[(S.ctas||{})[u.nombre]]||(A?'Falta su teléfono o correo':'PIN ••••')}</div></span><span class="v" style="text-align:right"><span class="fbs${u.rol==='admin'?' n':''}">${esc(PUESTOS_L[puestoDe(u)]||'')}</span><div class="s"${u.activo?' style="color:var(--green)"':''}>${u.activo?'Activo':'Inactivo'}</div></span>${chev}</button>`).join('')}
     <button class="cell" data-useradd><span class="ic acc">${svgI('plus',20)}</span><span class="main t" style="color:var(--acc)">Agregar usuario</span></button></div></div>
   <div class="gfoot">Cada compra, ajuste, pago y revisión queda con el nombre de quien entró. Un usuario inactivo ya no puede entrar.</div>`;
 },
@@ -3266,7 +3292,7 @@ permisos(){
   return topBar('Permisos',{back:'Más',backTo:'mas'})+`
   <div class="group"><div class="list">
     ${ROLES.map(([k,l])=>`<button class="cell" data-roleview="${k}"><span class="main"><span class="t">${l}</span><div class="s">${esc(permGente(S.equipo,k))}</div></span><span class="v">${permCount(S.perms,k)} de ${PERMS.length}</span>${chev}</button>`).join('')}
-    ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o PIN</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
+    ${S.role==='admin'?`<button class="cell" data-view="usuarios"><span class="main"><span class="t">Usuarios</span><div class="s">Agregar, cambiar rol o teléfono</div></span>${chev}</button>`:'<div class="cell"><span class="main"><span class="t">Usuarios</span><div class="s">Solo el admin los administra</div></span></div>'}
   </div></div>`;
 },
 role(k){
@@ -4887,8 +4913,8 @@ async function gasFetch(){
 let uu=null;
 async function usersFetch(){
   S.usersErr='';
-  if(!S.users){const c0=rcGet('listUsers',[]);if(c0)S.users=c0.d.users||[];render()}   // ronda 90: lo guardado al instante
-  try{const r=await srvC('listUsers',[]);S.users=r.users||[]}catch(e){if(!S.users)S.usersErr=errMsg(e)}
+  if(!S.users){const c0=rcGet('listUsers',[]);if(c0){S.users=c0.d.users||[];S.ctas=c0.d.ctas}render()}   // ronda 90: lo guardado al instante
+  try{const r=await srvC('listUsers',[]);S.users=r.users||[];S.ctas=r.ctas}catch(e){if(!S.users)S.usersErr=errMsg(e)}
   if(stackView&&stackView.name==='usuarios')softRender()
 }
 function userSheet(u){
@@ -4896,22 +4922,26 @@ function userSheet(u){
   uu={orig:u?u.nombre:'',rol:u?u.rol:'op',activo:u?u.activo:true,pin:!u,me:me,puesto:u?puestoDe(u):'coordinador'};
   // un solo campo «Rol»: la jerarquía es fija (Asistente → Coordinador → Director; Comercial y Administración → Director) y los permisos salen del rol
   const pst=`<div class="group"><div class="ghead" id="upL">Rol</div><div class="chips nip" role="group" aria-labelledby="upL">${Object.keys(PUESTOS_L).map(k=>`<button type="button" class="chip" data-upue="${k}" aria-pressed="${uu.puesto===k}"${me&&rolDePuesto(k)!=='admin'?' disabled':''}>${PUESTOS_L[k]}</button>`).join('')}</div></div>`;
-  sheet(u?esc(u.nombre):'Nuevo usuario',(u?'':`<div class="group"><div class="list"><div class="field"><label for="uNom">Nombre</label><input id="uNom" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Ej. Daniel"></div><div class="field"><label for="uPin">PIN<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`)+pst+
+  sheet(u?esc(u.nombre):'Nuevo usuario',(u?'':`<div class="group"><div class="list"><div class="field"><label for="uNom">Nombre</label><input id="uNom" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Ej. Daniel"></div>${A?'':'<div class="field"><label for="uPin">PIN<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div>'}</div></div>`)+pst+
+    `<div class="group"><div class="list"><div class="field"><label for="uTel">Teléfono</label><input id="uTel" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="983 123 4567"></div><div class="field"><label for="uCor">Correo</label><input id="uCor" type="email" inputmode="email" autocapitalize="none" maxlength="120" autocomplete="off" placeholder="nombre@correo.com"></div></div><div class="gfoot">Con cualquiera de los dos entra. Al correo le llega el código si olvida su contraseña.</div></div>`+
     (u?`<div class="group"><div class="list"><div class="field"><span class="lab">Activo</span><button type="button" class="sw" role="switch" aria-checked="${uu.activo}" aria-label="Activo" data-uact ${me?'disabled':''}><i></i></button></div>
-      <div class="field" id="uPinRow"><span class="lab">PIN</span><span class="v mut">••••</span><button type="button" class="link" data-upin>Cambiar PIN</button></div></div>${me?'<div class="gfoot">No puedes desactivarte ni pasarte a un rol sin permisos de dirección.</div>':''}</div>`:'')+
-    (u?`<div class="group" id="uPinBox" hidden><div class="list"><div class="field"><label for="uPin">PIN nuevo<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`:'')+`<div id="uErr" class="ferr" role="alert" hidden></div>`,
-    {ok:saveUserSheet,okLabel:u?'Guardar':'Agregar',disabled:!u,input:()=>{const ok=$('sheetOk');if(!ok||ok.dataset.busy||!uu)return;$('uErr').hidden=true;ok.disabled=uu.orig?false:!!userCheck({nombre:$('uNom').value,pin:$('uPin').value},S.users||[],'')}});
+      ${A?'':'<div class="field" id="uPinRow"><span class="lab">PIN</span><span class="v mut">••••</span><button type="button" class="link" data-upin>Cambiar PIN</button></div>'}</div>${me?'<div class="gfoot">No puedes desactivarte ni pasarte a un rol sin permisos de dirección.</div>':''}</div>`:'')+
+    (u?`<div class="group" id="uPinBox" hidden><div class="list"><div class="field"><label for="uPin">PIN nuevo<div class="s">4 dígitos</div></label><input id="uPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div></div></div>`:'')+`<div id="uErr" class="ferr" role="alert" hidden></div>`+(u?'<div id="uDisp"></div>':''),
+    {ok:saveUserSheet,okLabel:u?'Guardar':'Agregar',disabled:!u,input:()=>{const ok=$('sheetOk');if(!ok||ok.dataset.busy||!uu)return;$('uErr').hidden=true;ok.disabled=uu.orig?false:!!userCheck({nombre:$('uNom').value,pin:A?'0000':$('uPin').value},S.users||[],'')}});
   if($('uNom'))$('uNom').focus();
+  ['uTel','uCor'].forEach(i=>$(i).addEventListener('input',()=>{if(uu)uu.toco=true}));
+  if(u){const w=uu;srv('accDe',u.nombre).then(r=>{if(uu===w)uuCuenta(r)}).catch(()=>{})}
 }
 async function saveUserSheet(){
   if(!uu)return;const ok=$('sheetOk'),er=$('uErr');
   const nom=uu.orig?uu.orig:($('uNom').value||''),pin=$('uPin')?$('uPin').value:'';
-  const bad=userCheck({nombre:nom,pin:pin},S.users||[],uu.orig);
+  const bad=userCheck({nombre:nom,pin:A&&!uu.orig?'0000':pin},S.users||[],uu.orig);
   if(bad){er.textContent=bad.m;er.hidden=false;const f=$(bad.f==='pin'?'uPin':'uNom');if(f)f.focus();return}
   const p={nombre:String(nom).replace(/\s+/g,' ').trim(),rol:rolDePuesto(uu.puesto),activo:uu.activo,puesto:uu.puesto};
-  if(uu.orig)p.original=uu.orig;if(pin)p.pinNuevo=pin;
+  if(uu.orig)p.original=uu.orig;if(pin)p.pinNuevo=pin;if(A&&!uu.orig)p.cuenta=true;
+  const ct=uu.toco?{nombre:p.nombre,tel:$('uTel').value,correo:$('uCor').value}:null,nw=!uu.orig;
   ok.disabled=true;ok.dataset.busy='1';const lbl=ok.textContent;ok.textContent='Guardando…';setBusy(1);
-  try{const r=await srv('saveUser',p);S.users=r.users||S.users;const nw=!uu.orig;uu=null;closeSheet();render();toast(nw?'Usuario agregado':'Cambios guardados')}
+  try{const r=await srv('saveUser',p);S.users=r.users||S.users;if(ct){uu.orig=p.nombre;const q=await srv('accGuardar',ct);S.ctas=Object.assign({},S.ctas,{[p.nombre]:q.clave?'lista':q.tel||q.correo?'datos':''})}uu=null;closeSheet();render();toast(nw?'Usuario agregado':'Cambios guardados')}
   catch(e){er.textContent=errMsg(e);er.hidden=false;ok.disabled=false;delete ok.dataset.busy;ok.textContent=lbl}
   finally{setBusy(-1)}
 }
@@ -4928,15 +4958,132 @@ function srCsv(){
   a.href=url;a.download='reporte-stock_'+r.data.desde+(r.data.hasta!==r.data.desde?'_'+r.data.hasta:'')+'.csv';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),4000);toast('CSV descargado');
 }
+// ===== Ronda 147: cuentas (teléfono o correo + contraseña, Face ID). Solo en ops.adventurelab.mx; en la dirección vieja sigue el PIN. =====
+const ACC_1H=3600000,FACE_SVG='<div class="fi"><svg viewBox="0 0 76 76" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 22V14a8 8 0 0 1 8-8h8M54 6h8a8 8 0 0 1 8 8v8M70 54v8a8 8 0 0 1-8 8h-8M22 70h-8a8 8 0 0 1-8-8v-8M27 28v5M49 28v5M27 48c6 6 16 6 22 0"/></svg></div>';
+const b64e=b=>btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const uaT=()=>{const u=navigator.userAgent;return /iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':'Computadora'};
+const faceN=()=>/^iP/.test(uaT())?'Face ID':uaT()==='Android'?'huella':'la llave de este equipo';
+const accInst=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+let AV={v:'',id:'',paso:'',busy:false},accNext=null,accPkOk=false;
+if(ACC_ON)try{!window.__ACC&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(x=>{accPkOk=!!x}).catch(()=>{});if(window.__ACC)accPkOk=true}catch(e){}
+const passIn=(id,l,ac)=>`<label for="${id}">${l}</label><div class="in"><input id="${id}" type="password" autocomplete="${ac}" maxlength="100"><button type="button" data-accver="${id}">Ver</button></div>`;
+const ACC_V={
+  entrar:()=>['Entra con tu cuenta',`<label for="aId">Teléfono o correo</label><div class="in"><input id="aId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="983 123 4567" value="${esc(AV.id)}"></div>${passIn('aPw','Contraseña','current-password')}`,'Entrar',[['olvide','Primera vez u olvidé mi contraseña']]],
+  olvide:()=>['Te mandamos un código a tu correo',`<label for="aId">Teléfono o correo</label><div class="in"><input id="aId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="983 123 4567" value="${esc(AV.id)}"></div>`,'Enviar código',[['tengo','Ya tengo un código'],['entrar','Volver']]],
+  codigo:()=>[AV.env?'Si la cuenta existe, el código ya va en camino a su correo':'Escribe el código que recibiste',`<label class="bs" for="aCod"><input id="aCod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 dígitos">${'<i></i>'.repeat(6)}</label>`,'Continuar',[['otra','Enviar otra vez por correo'],['entrar','Volver']]],
+  clave:()=>[`Hola, ${esc(AV.nombre||'')}. Crea tu contraseña`,`<input type="text" autocomplete="username" value="${esc(AV.id)}" hidden>${passIn('aNew','Contraseña nueva','new-password')}<div class="hl">Mínimo 8 caracteres</div>`,'Guardar',[]],
+  face:()=>['Entra más rápido la próxima vez',FACE_SVG,'Activar Face ID o huella',[['luego','Ahora no']]],
+  abrir:()=>[`Hola, ${esc(A&&A.user||'')}`,FACE_SVG,'Entrar con '+faceN(),[['conclave','Usar mi contraseña']]],
+  abrirclave:()=>[`Hola, ${esc(A&&A.user||'')}`,`<input type="text" autocomplete="username" value="${esc(A&&A.id||'')}" hidden>${passIn('aPw','Contraseña','current-password')}`,'Entrar',[...(A&&A.pk?[['abrir','Usar '+faceN()]]:[]),['salir','Entrar con otra cuenta']]],
+  instala:()=>['Primero agrégala a tu pantalla de inicio',`<ol class="ins">${uaT()==='Android'?'<li>Toca <b>⋮</b> arriba a la derecha</li><li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b></li>':'<li>Toca <b>Compartir</b> en Safari</li><li>Elige <b>Agregar a inicio</b></li>'}<li>Abre la app desde el ícono nuevo y toca <b>Primera vez</b></li></ol>`,'',[['sigue','Seguir en el navegador']]],
+  mudanza:()=>['La app cambió de dirección','<div class="hl" style="text-align:center">Ábrela en ops.adventurelab.mx, agrégala a tu pantalla de inicio y borra este ícono.</div>','Ir a la nueva dirección',[]]
+};
+function accShow(v,msg){
+  AV.v=v;AV.busy=false;$('pin').hidden=true;$('boot').hidden=true;const w=$('acc');w.hidden=false;
+  const [t,body,btn,lks]=ACC_V[v]();
+  w.firstChild.innerHTML=`<div class="logo">${document.querySelector('#pin .logo').innerHTML}</div><h1>Adventure Lab Ops</h1><p class="lede" id="aMsg">${t}</p><form class="lg" id="aF" novalidate>${body}<div class="ferr" id="aErr" role="alert"${msg?'':' hidden'}>${esc(msg||'')}</div>${btn?`<button class="btn" id="aGo">${btn}</button>`:''}</form>${lks.map(([k,l])=>`<button type="button" class="lk" data-acclk="${k}">${l}</button>`).join('')}`;
+  const c=$('aCod');if(c){c.oninput=()=>{c.value=c.value.replace(/\D/g,'').slice(0,6);w.querySelectorAll('.bs i').forEach((x,i)=>{x.textContent=c.value[i]||'';x.classList.toggle('on',i<c.value.length)});if(c.value.length===6)accGo()};c.focus()}
+  $('aF').onsubmit=e=>{e.preventDefault();accGo()};
+}
+const accErr=m=>{const e=$('aErr');if(e){e.textContent=m;e.hidden=!m}};
+function accSet(r,id){A={tok:r.tok,tk:r.tk,reto:r.reto,pk:r.pk||'',user:r.nombre,id:id||'',uso:Date.now()};accSave()}
+/** entró con contraseña: primero ofrece Face ID, luego la app */
+function accDentro(r,id){accSet(r,id);if(accPkOk)accShow('face');else accAbre()}
+function accAbre(){accLocked=false;$('acc').hidden=true;AV.v='';if(A){A.uso=Date.now();accSave()}const f=accNext;accNext=null;if(f)f();else start()}
+async function accRun(f){
+  if(AV.busy)return;AV.busy=true;accErr('');const b=$('aGo'),l=b&&b.textContent;if(b){b.disabled=true;b.textContent='Un momento…'}setBusy(1);
+  try{await f()}catch(e){const m=errMsg(e);if(/^Sesión cerrada/.test(m)){logout(m)}else if(!(e&&/NotAllowed|Abort/.test(e.name)))accErr(m)}
+  finally{setBusy(-1);AV.busy=false;const g=$('aGo');if(g&&g===b){g.disabled=false;g.textContent=l}}
+}
+function accGo(){
+  const v=AV.v,val=i=>$(i)?$(i).value.trim():'',pw=i=>$(i)?$(i).value:'';
+  if(v==='mudanza'){location.href='https://ops.adventurelab.mx/';return}
+  if(v==='entrar'){AV.id=val('aId');if(!AV.id||!pw('aPw')){accErr('Escribe tu teléfono o correo y tu contraseña');return}return accRun(async()=>{const id=AV.id;accDentro(await API('accEntrar',{id,clave:pw('aPw'),disp:uaT()}),id)})}
+  if(v==='olvide'){AV.id=val('aId');if(!AV.id){accErr('Escribe tu teléfono o correo');return}return accRun(accManda)}
+  if(v==='codigo'){if(val('aCod').length<6){accErr('El código tiene 6 dígitos');return}return accRun(async()=>{try{const r=await API('accVerCodigo',{id:AV.id,codigo:val('aCod')});AV.paso=r.paso;AV.nombre=r.nombre;accShow('clave')}catch(e){const c=$('aCod');if(c){c.value='';c.oninput()}throw e}})}
+  if(v==='clave'){if(pw('aNew').length<8){accErr('La contraseña debe tener al menos 8 caracteres');return}return accRun(async()=>accDentro(await API('accNuevaClave',{id:AV.id,paso:AV.paso,clave:pw('aNew'),disp:uaT()}),AV.id))}
+  if(v==='face')return accRun(async()=>{await accFaceOn();accAbre()});
+  if(v==='abrir')return accRun(accFace);
+  if(v==='abrirclave')return accRun(async()=>{const r=await API('accAbrirClave',accCred(),pw('aPw'));accTk(r);accAbre()});
+}
+async function accManda(){await API('accPedirCodigo',{id:AV.id});AV.env=true;accShow('codigo')}
+const accTk=r=>{A.tk=r.tk;A.reto=r.reto||A.reto;if(r.pk)A.pk=r.pk;accSave()};
+async function accFaceOn(){
+  const reto=A.reto,c=await navigator.credentials.create({publicKey:{challenge:b64d(reto),rp:{id:location.hostname,name:'Adventure Lab Ops'},user:{id:new TextEncoder().encode(A.tok.split('.')[1]),name:A.user,displayName:A.user},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},attestation:'none',timeout:60000}});
+  accTk(await API('accPkCrear',accCred(),{reto,cd:b64e(c.response.clientDataJSON),att:b64e(c.response.attestationObject)}));
+}
+/** pide Face ID. Sin internet abre con lo guardado y lo confirma en el servidor al volver la conexión (accPend) */
+async function accFace(){
+  const reto=A.reto,c=await navigator.credentials.get({publicKey:{challenge:b64d(reto),rpId:location.hostname,allowCredentials:[{type:'public-key',id:b64d(A.pk),transports:['internal']}],userVerification:'required',timeout:60000}});
+  const r={reto,cd:b64e(c.response.clientDataJSON),ad:b64e(c.response.authenticatorData),sig:b64e(c.response.signature)};
+  try{accTk(await API('accPkAbrir',accCred(),r));accPend=null}
+  catch(e){if(/Sin conexión/.test(errMsg(e)))accPend=r;else{try{const n=await API('accReto',accCred());A.reto=n.reto;accSave()}catch(e2){}throw e}}
+  accAbre();
+}
+/** cubre la app hasta que la persona entre otra vez; después sigue donde estaba */
+function accLock(next){
+  if(!A||(accLocked&&!next))return;accLocked=true;accNext=next||(()=>{pump();refresh(true)});
+  if(!A.pk){accShow('abrirclave');return}
+  accShow('abrir');if(!document.hidden)accGo();
+}
+const accVieja=()=>!!(A&&A.pk&&Date.now()-(A.uso||0)>ACC_1H);
+function accTick(){if(!A||accLocked||!PIN||document.hidden)return;if(accVieja()){accLock();return}A.uso=Date.now();accSave()}
+if(ACC_ON){setInterval(accTick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)accTick()},true);window.addEventListener('pageshow',accTick)}
+function accInicio(msg){
+  let alta='';try{alta=new URLSearchParams(location.search).get('alta')||''}catch(e){}
+  if(alta){AV.id=alta;AV.env=false}
+  if(!msg&&!accInst()&&!AV.sigue&&/^iP|Android/.test(uaT())&&!window.__ACC){accShow('instala');return}
+  accShow(alta&&!msg?'codigo':'entrar',msg);
+}
+function accClick(on){
+  const ver=on('[data-accver]');if(ver){const i=$(ver.dataset.accver);i.type=i.type==='password'?'text':'password';ver.textContent=i.type==='password'?'Ver':'Ocultar';return true}
+  const l=on('[data-acclk]');if(l){const k=l.dataset.acclk;if(AV.busy&&k!=='conclave')return true;AV.busy=false;if($('aId'))AV.id=$('aId').value.trim();
+    if(k==='tengo'){if(!AV.id){accErr('Escribe tu teléfono o correo');return true}AV.env=false;accShow('codigo')}
+    else if(k==='otra')accRun(accManda);else if(k==='luego')accAbre();else if(k==='conclave')accShow('abrirclave');else if(k==='salir')logout();
+    else if(k==='sigue'){AV.sigue=true;accInicio()}else accShow(k);return true}
+  if(on('[data-ctaface]')){if(!accPkOk){toast('Este dispositivo no tiene Face ID ni huella activados','err');return true}(async()=>{setBusy(1);try{if(!A.reto)A.reto=(await srv('accReto')).reto;await accFaceOn();toast('Listo. La próxima vez entras con '+faceN());ctaFetch()}catch(e){if(!/NotAllowed|Abort/.test(e.name||''))toast(errMsg(e),'err')}setBusy(-1)})();return true}
+  if(on('[data-ctaclave]')){ctaClave();return true}
+  const cx=on('[data-ctacerrar]');if(cx){if(!cx.dataset.si){cx.dataset.si='1';cx.textContent='¿Seguro?';return true}cx.disabled=true;const de=cx.dataset.de;srv('accCerrar',cx.dataset.ctacerrar).then(r=>{if(de==='u'){if(uu)uuCuenta(r)}else{S.cta=r;render()}toast('Dispositivo desconectado')}).catch(e=>{cx.disabled=false;toast(errMsg(e),'err')});return true}
+  if(on('[data-uinvita]')){uuInvita();return true}
+  if(on('[data-pinviejo]')){pinViejo();return true}
+  const po=on('[data-pinoff]');if(po){if(!po.dataset.si){po.dataset.si='1';po.textContent='Toca otra vez para confirmar';return true}po.disabled=true;srv('accPin',po.dataset.pinoff==='1').then(r=>{closeSheet();toast(r.off?'El PIN ya no funciona':'El PIN vuelve a funcionar')}).catch(e=>{po.disabled=false;toast(errMsg(e),'err')});return true}
+  return false;
+}
+const ctaHace=ms=>{if(!ms)return '—';const h=(Date.now()-ms)/3600000;return h<1?'hace un momento':h<24?`hace ${Math.floor(h)} h`:h<48?'ayer':`hace ${Math.floor(h/24)} días`};
+const dispRows=(l,de)=>(l||[]).map(d=>`<div class="cell"><span class="main"><span class="t">${esc(d.d)}${d.yo?' · este':''}</span><div class="s">Entró ${ctaHace(d.uso)}${d.pk?'':' · sin Face ID ni huella'}</div></span>${d.yo?'':`<button type="button" class="link" style="color:var(--red)" data-ctacerrar="${esc(d.sid)}" data-de="${de}">Desconectar</button>`}</div>`).join('')||'<div class="cell"><span class="main"><span class="t mut">Ninguno todavía</span></span></div>';
+async function ctaFetch(){try{S.cta=await srv('accDe')}catch(e){if(!S.cta)S.cta={err:errMsg(e)}}if(stackView&&stackView.name==='cuenta')softRender()}
+function ctaClave(){
+  sheet('Cambiar contraseña',`<div class="group"><div class="list"><div class="field"><label for="cAct">Actual</label><input id="cAct" type="password" autocomplete="current-password" maxlength="100"></div><div class="field"><label for="cNue">Nueva<div class="s">Mínimo 8 caracteres</div></label><input id="cNue" type="password" autocomplete="new-password" maxlength="100"></div></div><div class="gfoot">Se cierran tus otros dispositivos.</div></div><div id="cErr" class="ferr" role="alert" hidden></div>`,
+    {okLabel:'Guardar',ok:async()=>{const er=$('cErr'),ok=$('sheetOk'),m=t=>{er.textContent=t;er.hidden=false;ok.disabled=false};if($('cNue').value.length<8){m('La contraseña debe tener al menos 8 caracteres');return}ok.disabled=true;setBusy(1);try{await srv('accCambiarClave',$('cAct').value,$('cNue').value);closeSheet();toast('Contraseña cambiada');ctaFetch()}catch(e){m(errMsg(e))}finally{setBusy(-1)}}});
+}
+// Usuarios: teléfono, correo, dispositivos e invitación
+function uuCuenta(r){
+  if(!uu)return;uu.cta=r;if($('uTel')&&!uu.toco){$('uTel').value=(r.tel||'').replace(/^52(\d{3})(\d{3})(\d{4})$/,'$1 $2 $3');$('uCor').value=r.correo||''}
+  const b=$('uDisp');if(b)b.innerHTML=(r.clave||r.disp.length?`<div class="group"><div class="ghead">Dispositivos conectados</div><div class="list">${dispRows(r.disp,'u')}</div></div>`:'')+(r.tel||r.correo?`<div class="group"><div class="list"><button type="button" class="cell" data-uinvita><span class="main"><span class="t" style="color:var(--acc)">${r.clave?'Mandarle un código nuevo':'Invitar a crear su contraseña'}</span><div class="s">Por WhatsApp, desde tu teléfono</div></span></button></div><div id="uInv"></div></div>`:'');
+}
+async function uuInvita(){
+  const b=$('uInv');if(!b||!uu)return;b.innerHTML='<div class="gfoot">Creando el código…</div>';
+  try{const r=await srv('accInvitar',uu.orig);b.innerHTML=`<div class="gfoot">Código de ${esc(uu.orig)}: <b>${esc(r.codigo)}</b>. Sirve una vez, por 24 horas.</div><a class="btn" style="display:block;text-align:center;text-decoration:none;line-height:48px;padding:0" target="_blank" rel="noopener" href="https://wa.me/${esc(r.tel||'')}?text=${encodeURIComponent(r.txt)}">Enviar por WhatsApp</a>`}
+  catch(e){b.innerHTML=`<div class="ferr">${esc(errMsg(e))}</div>`}
+}
+async function pinViejo(){
+  sheet('PIN anterior','<div class="empty">Cargando…</div>',{closeLabel:'Cerrar'});
+  try{const r=await srv('accPin');const b=document.querySelector('#sheetRoot .empty');if(!b)return;
+    b.outerHTML=`<div class="group"><div class="list"><div class="cell"><span class="main"><span class="t">Entrar con PIN</span></span><span class="v">${r.off?'Apagado':'Funciona'}</span></div>${r.off?'':`<div class="cell"><span class="main"><span class="t">Sin contraseña todavía</span></span><span class="v">${r.faltan.length?esc(r.faltan.join(', ')):'Nadie'}</span></div>`}</div><div class="gfoot">${r.off?'Todos entran con su cuenta en ops.adventurelab.mx.':'Al apagarlo, la dirección vieja deja de abrir y manda a ops.adventurelab.mx.'}</div></div>${r.off||(!r.faltan.length&&A)?`<button type="button" class="btn plain" data-pinoff="${r.off?0:1}">${r.off?'Volver a permitir el PIN':'Apagar el PIN'}</button>`:''}`}
+  catch(e){const b=document.querySelector('#sheetRoot .empty');if(b)b.textContent=errMsg(e)}
+}
 // ===== PIN =====
 let pinBuf='';
 function paintPin(){document.querySelectorAll('#pDots i').forEach((x,k)=>x.classList.toggle('on',k<pinBuf.length))}
 function showPin(msg){
+  if(ACC_ON){accInicio(msg);return} // ronda 147
   pinBuf='';$('boot').hidden=true;$('pin').hidden=false;paintPin();
   const m=$('pMsg');m.textContent=msg||'Ingresa tu PIN';m.className='lede'+(msg?' err':'');
   if(msg){const d=$('pDots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake')}
 }
 function logout(msg){
+  if(A){A=null;accSave();accLocked=false;accPend=null;accNext=null;S.cta=null}
   PIN='';Q=[];clearTimeout(qTimer);try{localStorage.removeItem('adv_ops_pin')}catch(e){}
   cacheClear();docCacheClear();S.pref=false;S.act=null;S.mnt=null;S.inv=null;S.ivr=null;S.bst=null;S.rv=null;S.rep=null;S.rm=null;S.est=null;S.gas=null;S.date='';S.wk='';S.evp=null;S.users=null;S.usersErr='';S.cfgAv=false;S.cfg={tok:'',exp:0,est:null,d:null,next:null};S.role='op';tab='op';stackView=null;closeSheet();histReset();$('app').innerHTML='';showPin(msg||'');
 }
@@ -4951,7 +5098,7 @@ async function tryLogin(pin,remembered){
   setBusy(1);
   try{
     const r=await API('login',pin);
-    if(!r||!r.ok){setBusy(-1);if(remembered){try{localStorage.removeItem('adv_ops_pin')}catch(e){}}showPin(r&&r.error?r.error:'PIN incorrecto');return false}
+    if(!r||!r.ok){setBusy(-1);if(remembered){try{localStorage.removeItem('adv_ops_pin')}catch(e){}}if(r&&/cambió de dirección/.test(r.error||'')){accShow('mudanza');return false}showPin(r&&r.error?r.error:'PIN incorrecto');return false}
     PIN=pin;qLoad();S.perms=r.perms;S.puesto=r.puesto||'';S.realRole=r.rol;S.role=r.rol;S.user=r.nombre;S.cfgAv=!!r.cfgAv;S.cfg=Object.assign({tok:'',exp:0,est:null,d:null,next:null},cfgTokLoad(pin)||{});
     try{localStorage.setItem('adv_ops_pin',pin)}catch(e){}
     $('pMsg').textContent='Cargando…';
@@ -4965,7 +5112,8 @@ function bootError(m){
   $('bootRetry').onclick=()=>{$('boot').innerHTML='<div>Cargando…</div>';start()};
 }
 function start(){
-  let pin='';try{pin=localStorage.getItem('adv_ops_pin')||''}catch(e){}
+  let pin='';try{pin=ACC_ON?(A?A.tok:''):localStorage.getItem('adv_ops_pin')||''}catch(e){}
+  if(pin&&A&&accVieja()){PIN=pin;accLock(start);return} // ronda 147: más de una hora cerrada → Face ID
   if(!pin){showPin();return}
   Object.assign(S.cfg,cfgTokLoad(pin)||{});   // ronda 94: la sesión de configuración sobrevive a un reinicio de la app
   PIN=pin;qLoad();
@@ -6016,7 +6164,7 @@ function bonClick(on){
   return false;
 }
 // --- Ronda 139: review interna (la escribe el equipo) y link para el cliente ---
-const RVW_URL='https://omrimohr.github.io/adventure-lab-ops/opinion/';
+const RVW_URL=location.hostname==='ops.adventurelab.mx'?location.origin+'/opinion/':'https://omrimohr.github.io/adventure-lab-ops/opinion/';
 let RN=null;
 function openRvNew(){
   RN={st:0,f:TODAY,av:'',per:[]};
@@ -6188,7 +6336,7 @@ let autoBusy=false;
 function autoRefresh(){
   const a=document.activeElement,typing=!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));
   const busy=autoBusy||saving||finBusy||!!S.recalcBusy||!!S.loadingRange||busyN>0;
-  if(!PIN||!autoRefreshDue(lastLoad,Date.now(),!document.hidden,busy,!!$('sheetRoot').innerHTML,typing))return;
+  if(!PIN||accLocked||!autoRefreshDue(lastLoad,Date.now(),!document.hidden,busy,!!$('sheetRoot').innerHTML,typing))return;
   autoBusy=true;                                      // lastLoad solo avanza con una carga buena (applyData): un fallo se reintenta en el próximo ciclo
   refresh(true).finally(()=>{autoBusy=false});
 }
@@ -6206,6 +6354,7 @@ document.addEventListener('click',e=>{
   if(rpClick(on,t))return;   // ronda 112: hoja Repetir
   if(qaClick(on,t))return;   // ronda 112: barra «+ Pendiente»
   if(tpClick(on,t))return;   // ronda 112: página del pendiente (edición en el lugar)
+  if(accClick(on))return;   // ronda 147: cuentas
   // PIN pad
   const pk=on('[data-pk]');if(pk){pinKey(pk.dataset.pk);return}
   const cpk=on('[data-cpk]');if(cpk){if(CPAD)CPAD.key(cpk.dataset.cpk);return}   // ronda 94: teclado de código
@@ -6411,7 +6560,7 @@ document.addEventListener('click',e=>{
   const czb=on('[data-czero]');if(czb){S.czero=S.czero===czb.dataset.czero?'':czb.dataset.czero;render();return}
   const cmb=on('[data-canc-set]');if(cmb){S.canc=cancMode(cmb.dataset.cancSet);try{localStorage.setItem('adv_ops_canc',S.canc)}catch(e){}render();return}
   const thb=on('[data-theme-set]');if(thb){const m=thb.dataset.themeSet;window.setTheme(m);render();return}
-  if(on('[data-logout]')){logout();return}
+  if(on('[data-logout]')){if(A)API('accSalir',accCred()).catch(()=>{});logout();return}
   if(on('[data-refresh]')){refresh();return}
   if(on('[data-recalc]')){recalcNow(false);return}
   if(on('[data-report]')){openFeedback();return}

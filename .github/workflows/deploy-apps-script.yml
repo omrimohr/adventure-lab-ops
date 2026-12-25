@@ -22,4 +22,6 @@ jobs:
       - name: Safety check (webhook must exist)
         run: grep -q "function doPost(" apps-script/Code.gs
       - run: clasp push -f
-      - run: clasp deploy -i AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ -d "GitHub ${GITHUB_SHA::7}"
+      # «[solo-push]» in the commit message: the code is uploaded so the owner can grant a new Google permission first; the live web app keeps its version
+      - if: ${{ !contains(github.event.head_commit.message || '', '[solo-push]') }}
+        run: clasp deploy -i AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ -d "GitHub ${GITHUB_SHA::7}"

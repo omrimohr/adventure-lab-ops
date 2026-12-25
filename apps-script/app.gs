@@ -51,7 +51,7 @@ const FB_MAX_IMG = 3500000; // characters of the base64 data URL (≈2.5 MB of i
 // ---------------- API entry (called from Code.gs doPost) ----------------
 // The app (GitHub Pages) POSTs {type:'api', fn, args}; every function re-checks the PIN itself.
 // Round 43: calls that never change data finanzas depends on (everything else marks FIN_DIRTY after it succeeds)
-const API_NO_FIN_ = { getReviews: 1, getBonos: 1, saveBonoRegla: 1, opinionCliente: 1, apifyEstado: 1, apifyGuardar: 1, login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getInventario: 1, activosStats: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1, fhLectorEstado: 1, fhLectorGuardar: 1, fhActualizar: 1, fhmEstado: 1, fhmQuitar: 1, fhmProbar: 1 };
+const API_NO_FIN_ = { accEntrar: 1, accPedirCodigo: 1, accVerCodigo: 1, accNuevaClave: 1, accReto: 1, accPkCrear: 1, accPkAbrir: 1, accAbrirClave: 1, accCambiarClave: 1, accSalir: 1, accDe: 1, accCerrar: 1, accGuardar: 1, accInvitar: 1, accPin: 1, getReviews: 1, getBonos: 1, saveBonoRegla: 1, opinionCliente: 1, apifyEstado: 1, apifyGuardar: 1, login: 1, getData: 1, refreshFin: 1, recalcular: 1, stockReport: 1, gasolinaReport: 1, estimadosReport: 1, reporteMensual: 1, eventualesReport: 1, activosReport: 1, getActivos: 1, getMantenimiento: 1, getInventario: 1, activosStats: 1, getArchivoActivo: 1, importarArchivosMonday: 1, verificarLecturaBatch: 1, listUsers: 1, cfgAvEstado: 1, cfgAvUnlock: 1, cfgAvGet: 1, cfgAvItemCampos: 1, fhLectorEstado: 1, fhLectorGuardar: 1, fhActualizar: 1, fhmEstado: 1, fhmQuitar: 1, fhmProbar: 1 };
 /** Round 46c (pure): an Errores row that only means 'lock busy, saved in Raw, applied by the next run' (no data lost). */
 // Round 102: any Google transient message (e.g. a migration's "Service Spreadsheets timed out") is a wait, not an error
 function esperaErr_(txt) { const t = String(txt || ''); return /^Sin candado|^Error temporal de Google|^Cortado por Google/i.test(t) || esErrorTemporal_(t); }
@@ -70,6 +70,8 @@ function apiResponse_(p) {
     addAjusteSalida: addAjusteSalida, anularAjusteSalida: anularAjusteSalida, saveConcepto: saveConcepto, addRentaExterna: addRentaExterna, anularRentaExterna: anularRentaExterna,
     getActivos: getActivos, getInventario: getInventario, saveInventario: saveInventario, quitarInventario: quitarInventario, revisarInventario: revisarInventario, activosStats: activosStats, saveActivo: saveActivo, addDocumentoActivo: addDocumentoActivo, anularDocumentoActivo: anularDocumentoActivo, eliminarActivo: eliminarActivo, getArchivoActivo: getArchivoActivo, importarArchivosMonday: importarArchivosMonday, verificarLecturaBatch: verificarLecturaBatch, activosReport: activosReport,
     cfgAvEstado: cfgAvEstado, cfgAvUnlock: cfgAvUnlock, cfgAvChangeCode: cfgAvChangeCode, cfgAvGet: cfgAvGet, cfgAvItemCampos: cfgAvItemCampos, setConfigAvanzada: setConfigAvanzada, cfgAvRevertir: cfgAvRevertir,
+    // Round 147: accounts (cuentas.gs)
+    accEntrar: typeof accEntrar === 'function' ? accEntrar : undefined, accPedirCodigo: typeof accPedirCodigo === 'function' ? accPedirCodigo : undefined, accVerCodigo: typeof accVerCodigo === 'function' ? accVerCodigo : undefined, accNuevaClave: typeof accNuevaClave === 'function' ? accNuevaClave : undefined, accReto: typeof accReto === 'function' ? accReto : undefined, accPkCrear: typeof accPkCrear === 'function' ? accPkCrear : undefined, accPkAbrir: typeof accPkAbrir === 'function' ? accPkAbrir : undefined, accAbrirClave: typeof accAbrirClave === 'function' ? accAbrirClave : undefined, accCambiarClave: typeof accCambiarClave === 'function' ? accCambiarClave : undefined, accSalir: typeof accSalir === 'function' ? accSalir : undefined, accDe: typeof accDe === 'function' ? accDe : undefined, accCerrar: typeof accCerrar === 'function' ? accCerrar : undefined, accGuardar: typeof accGuardar === 'function' ? accGuardar : undefined, accInvitar: typeof accInvitar === 'function' ? accInvitar : undefined, accPin: typeof accPin === 'function' ? accPin : undefined,
     // Beneficios de Afiliados (vendedores.gs)
     vdPublico: vdPublico, vdRegistro: vdRegistro, vdLogin: vdLogin, vdMe: vdMe, vdCanjear: vdCanjear, vdPedirVisita: vdPedirVisita, vdPedirBono: vdPedirBono,
     vdAdmin: vdAdmin, vdAdminSync: vdAdminSync, vdAprobar: vdAprobar, vdSetEstado: vdSetEstado, vdEditarVendedor: vdEditarVendedor, vdAsignar: vdAsignar, vdSellos: vdSellos,
@@ -84,6 +86,7 @@ function apiResponse_(p) {
     if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); // round 54: belt and braces: the writers themselves bump too
     if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) gdWarmTrasEscritura_(ss_()); // round 95: the next open after a write is a hit (only while the warm-up is cheap)
   } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; if (!API_NO_FIN_[String(p.fn)] && !/^vd/.test(String(p.fn))) bumpDataVer_(); if (MAP_WRITERS_[String(p.fn)]) bumpMapVer_(); } // a write that failed half-way may still have changed a tab
+  if (out.ok && typeof accRenovar_ === 'function' && Array.isArray(p.args)) { const tk = accRenovar_(p.args[0]); if (tk) out.tk = tk; } // round 147: the session stays open while it is used
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -791,11 +794,13 @@ function usersRows_(ss, fresh) {
 }
 /** Exact same PIN check as before (findUser_) over the cached rows; a miss is re-checked against a fresh read, so a user added by hand in the sheet works at once. */
 function findUserCached_(ss, pin) {
+  if (typeof accEs_ === 'function' && accEs_(pin)) return accUsuario_(ss, pin); // round 147: session of an account (throws «Sesión cerrada» / «Sesión bloqueada»)
+  if (typeof accPinOff_ === 'function' && accPinOff_()) throw new Error(ACC_MUDANZA);
   return findUser_(usersRows_(ss, false), pin) || findUser_(usersRows_(ss, true), pin);
 }
 /** Valid PIN (and permission) or throws a Spanish error. Returns {nombre, rol} */
 function auth_(pin, perm) {
-  guard_();
+  if (!(typeof accEs_ === 'function' && accEs_(pin))) guard_(); // round 147: the shared PIN block never touches accounts
   const ss = ss_();
   const u = findUserCached_(ss, pin);
   if (!u) { bad_(); throw new Error('PIN incorrecto'); }
@@ -1880,13 +1885,16 @@ function adminOnly_(pin) {
 /** Admin role only. → {users: [{nombre, rol, activo}]} (PINs are never returned). */
 function listUsers(pin) {
   adminOnly_(pin);
-  return { users: usersFromRows_(readTab_(ss_(), 'Usuarios', USR_HEADERS)) };
+  const o = { users: usersFromRows_(readTab_(ss_(), 'Usuarios', USR_HEADERS)) };
+  if (typeof accCtas_ === 'function') o.ctas = accCtas_(ss_(), o.users); // round 147
+  return o;
 }
 /** Admin role only. p = {nombre, pinNuevo?, rol, activo, original?} (original = current name when editing). Idempotent for an identical "add" (a retry never adds twice). → {ok, dup?, users} */
 function saveUser(pin, p) {
   const actor = adminOnly_(pin);
   return withLock_(() => {
     const ss = ss_(), sh = ensureUsuarios_(ss), rows = readTab_(ss, 'Usuarios', USR_HEADERS);
+    if (p && p.cuenta && !p.original && !p.pinNuevo) { let q; do { q = String(Math.floor(Math.random() * 9000) + 1000); } while (rows.some(r => pinStr_(r[1]) === q)); p = Object.assign({}, p, { pinNuevo: q }); } // round 147: a person with an account never uses a PIN; the column just can't be empty
     const v = validateUser_(p, rows, actor);
     if (!v.dup) {
       const row = v.create ? Math.max(sh.getLastRow(), 1) + 1 : v.idx + 2;
