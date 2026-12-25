@@ -90,7 +90,7 @@ test('client wiring: every report screen paints the saved copy, refreshes in the
   assert.ok(!/srvC\('cfgAvGet'/.test(html) && !/localStorage\.setItem[^;]*cfgAvGet/.test(html) && /function cfgCacheSave\(d\)\{if\(cfgOk\(S\.cfg,Date\.now\(\)\)\)rcPut\('cfgAvGet'/.test(html), 'cfgAvGet only through the guarded cfgCache helpers');
   assert.ok(/async function cfgRefreshBg\(\)/.test(html) && /else cfgRefreshBg\(\);\s*return\}/.test(html), 'config: painted at once, refreshed in the background');
   assert.ok(/agoLabel\(!!S\.updating\|\|\(S\.rcN\|\|0\)>0/.test(html), 'Actualizando… while a cached screen refreshes');
-  assert.ok(/const srv=\(fn,\.\.\.args\)=>API\(fn,PIN,\.\.\.args\)\.then\(r=>\{rcInvalidate\(fn\);return r\}\)/.test(html), 'direct writes mark related caches stale');
+  assert.ok(/const srv=\(fn,\.\.\.args\)=>[^\n]*API\(fn,accCred\(\),\.\.\.args\)\)\.then\(r=>\{rcInvalidate\(fn\);return r\}\)/.test(html), 'direct writes mark related caches stale');
   assert.ok(/Q\.push\(q\);qSave\(\);rcInvalidate\(fn\);/.test(html), 'queued writes mark them stale at once');
   assert.ok(/function logout\(msg\)\{[\s\S]*?cacheClear\(\);docCacheClear\(\);S\.pref=false;S\.act=null;/.test(html), 'logout clears');
   assert.ok(/rcPut\('reporteSemanal',\[d\.lunes\],d,Date\.now\(\)\)/.test(html), 'close / reopen result is stored fresh');

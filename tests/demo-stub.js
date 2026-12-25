@@ -276,7 +276,7 @@ init();
 
 // round 17: users (PINs never leave the stub) + pay history for the Eventuales period view
 D.users=[{nombre:'Omri',pin:'0000',rol:'admin',activo:true,puesto:'director',reporta:''},{nombre:'Carlos Navarro',pin:'1111',rol:'op',activo:true,puesto:'coordinador',reporta:'Omri'},{nombre:'Jesús',pin:'3333',rol:'op',activo:true,puesto:'coordinador',reporta:'Omri'},{nombre:'Angelica',pin:'4444',rol:'op',activo:true,puesto:'asistente',reporta:'Jesús'},{nombre:'Pedro Chan',pin:'5555',rol:'op',activo:true,puesto:'asistente',reporta:'Jesús'},{nombre:'Ignacio Arceo',pin:'6666',rol:'op',activo:true,puesto:'asistente',reporta:'Jesús'}];
-const who=pin=>D.users.find(u=>u.activo&&String(u.pin)===String(pin))||D.users[0];
+const who=pin=>D.users.find(u=>u.activo&&String(u.pin)===(/^S1\./.test(String(pin))?String(pin).split('.')[2]:String(pin)))||D.users[0];
 // ---------- configuración avanzada (demo) ----------
 const isOwner=pin=>{const u=who(pin);return u.rol==='admin'&&u.nombre==='Omri'};
 const CFG={set:true,code:'123456',bad:0,lock:false,tok:'',pending:false,seq:2,
@@ -367,7 +367,12 @@ const RPT={closed:{},meet:{'2026-11-30':{notas:'Revisar gasolina del pontón.\nB
   ];
 }
 // ---------- API ----------
+const ACCD={ses:[{sid:'s1',d:'iPhone',creada:Date.now()-9e8,uso:Date.now()-2e5,pk:true,yo:true},{sid:'s2',d:'Computadora',creada:Date.now()-9e8,uso:Date.now()-9e7,pk:false,yo:false}]};
+const accR=n=>{const u=D.users.find(x=>x.nombre===n);return {ok:true,tok:'S1.demo.'+u.pin,tk:'9.9',reto:'AAAA',pk:'',nombre:u.nombre,rol:u.rol,puesto:u.puesto,perms:D.perms,cfgAv:n==='Omri'}};
 const API={
+ accEntrar:p=>{if(p.clave!=='demo1234')throw new Error('Correo o contraseña incorrectos');return accR('Omri')},accPedirCodigo:()=>({ok:true}),accVerCodigo:p=>{if(p.codigo!=='482715')throw new Error('Código incorrecto o vencido');return {ok:true,paso:'x',nombre:'Omri'}},accNuevaClave:()=>accR('Omri'),
+ accAbrirClave:(c,k)=>{if(k!=='demo1234')throw new Error('Contraseña incorrecta');return {ok:true,tk:'9.9',reto:'AAAA'}},accPkCrear:()=>({ok:true,pk:'AAAA',tk:'9.9',reto:'AAAA'}),accPkAbrir:()=>({ok:true,tk:'9.9',reto:'AAAA'}),accReto:()=>({ok:true,reto:'AAAA'}),accSalir:()=>({ok:true}),accCambiarClave:()=>({ok:true}),
+ accDe:(p,n)=>({ok:true,nombre:n||'Omri',tel:'529830000000',correo:'nombre@correo.com',clave:n!=='Pedro Chan',disp:n==='Pedro Chan'?[]:ACCD.ses.map(x=>Object.assign({},x,{yo:x.yo&&(!n||n==='Omri')}))}),accCerrar:(p,sid)=>{ACCD.ses=ACCD.ses.filter(x=>x.sid!==sid);return API.accDe(p)},accGuardar:(p,x)=>API.accDe(p,x.nombre),accInvitar:(p,n)=>({ok:true,codigo:'482715',tel:'529830000000',txt:'Hola, '+n+'. Tu código es 482715.'}),accPin:()=>({ok:true,off:false,faltan:['Pedro Chan']}),
  login:(pin)=>{const u=D.users.find(x=>x.activo&&String(x.pin)===String(pin));return u?{ok:true,nombre:u.nombre,rol:u.rol,puesto:u.puesto||'',perms:D.perms,cfgAv:u.rol==='admin'&&u.nombre==='Omri'}:{ok:false}},
  getData:(pin,from,to)=>{const me=who(pin);
    const today=addDays(0);D.calls++;

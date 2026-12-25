@@ -50,10 +50,12 @@ textarea.i{height:70px;padding:8px 10px;width:100%}
 const API = 'https://script.google.com/macros/s/AKfycbzUi-BEXRiNNShtlVSSc8tTMb9JZloofTHCJPougpu6h_f1HzQDF63wbjNXxf0nJI6ncQ/exec';
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => '$' + Math.round(n || 0).toLocaleString('en-US');
-const S = { pin: sessionStorage.getItem('vd_admin_pin') || '', tab: 'pend', D: null };
+// round 147: opened from the ops app's address with an account → uses that session
+const accOps = () => { try { const a = JSON.parse(localStorage.getItem('adv_ops_acc') || 'null'); return a ? a.tok + '.' + a.tk : ''; } catch (e) { return ''; } };
+const S = { pin: sessionStorage.getItem('vd_admin_pin') || accOps(), tab: 'pend', D: null };
 const $ = s => document.querySelector(s);
 async function api(fn, ...args) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ type: 'api', fn, args: [S.pin, ...args] }) });
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ type: 'api', fn, args: [accOps() || S.pin, ...args] }) });
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error'); return j.result;
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }

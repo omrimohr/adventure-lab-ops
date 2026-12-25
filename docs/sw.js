@@ -3,14 +3,15 @@
 // downloads the fresh shell, deletes old caches, and the page reloads once.
 // Round 93: the shell is fetched with a ?v=<CACHE> query (past the browser AND GitHub's CDN cache) and stored under its plain URL;
 // activate only deletes OUR old SHELL caches (al-ops-v<N>), never the sellers' app cache (al-vend-*) nor the document files cache (al-ops-docs, round 95: opened Activos documents, kept across version bumps).
-const CACHE = 'al-ops-v131';
+const CACHE = 'al-ops-v132';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u =>
     fetch(new Request(u + (u.indexOf('?') < 0 ? '?' : '&') + 'v=' + CACHE, { cache: 'reload' })).then(r => {
       if (!r.ok) throw new Error('shell ' + u + ' ' + r.status);
-      return c.put(new Request(u), r);
+      // round 147: Cloudflare redirects index.html → ./ ; a redirected answer can't open a page from the cache, so it is stored as a clean copy
+      return r.redirected ? r.blob().then(b => c.put(new Request(u), new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html; charset=utf-8' } }))) : c.put(new Request(u), r);
     })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
