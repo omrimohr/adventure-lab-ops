@@ -910,7 +910,7 @@ let A=null,accLocked=false,accPend=null;
 if(ACC_ON)try{A=JSON.parse(localStorage.getItem('adv_ops_acc')||'null')}catch(e){}
 function accSave(){try{if(A)localStorage.setItem('adv_ops_acc',JSON.stringify(A));else localStorage.removeItem('adv_ops_acc')}catch(e){}}
 const accCred=()=>A?A.tok+'.'+A.tk:PIN;
-const APP_VER='v134';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
+const APP_VER='v135';window.APP_VER=APP_VER;   // = sufijo de CACHE en docs/sw.js ('al-ops-v30'); se manda con cada reporte
 
 // ===== Servidor =====
 // Servidor: Apps Script web app (misma URL que el webhook de FareHarbor). POST text/plain = sin preflight CORS.
@@ -6185,7 +6185,7 @@ function bonClick(on){
   return false;
 }
 // --- Ronda 139: review interna (la escribe el equipo) y link para el cliente ---
-const RVW_URL=location.hostname==='ops.adventurelab.mx'?location.origin+'/opinion/':'https://omrimohr.github.io/adventure-lab-ops/opinion/';
+const RVW_URL='https://ops.adventurelab.mx/opinion/';
 let RN=null;
 function openRvNew(){
   RN={st:0,f:TODAY,av:'',per:[]};

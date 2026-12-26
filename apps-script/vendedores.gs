@@ -52,7 +52,7 @@ const VD_CFG_DEFAULTS = {
   link_reservar: 'https://fareharbor.com/login/', // where sellers book (their hotel's FareHarbor affiliate dashboard)
   whatsapp_reservas: '',                // Adventure Lab WhatsApp for "pedir la reserva" (10 digits)
   link_clientes: 'https://fareharbor.com/embeds/book/thegaiaexperience/items/?full-items=yes&ref={ref}', // {ref} = seller ID (V0012) — test that FareHarbor keeps it
-  app_url: 'https://omrimohr.github.io/adventure-lab-ops/vendedores/'
+  app_url: 'https://ops.adventurelab.mx/vendedores/'
 };
 const VD_CAT_SEED = [
   ['P01', '$200 en efectivo', 1, 'efectivo', 60, 'sí', ''],
@@ -274,7 +274,8 @@ function vdSecret_() {
   if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('VD_SECRET', s); }
   return s;
 }
-const VD_ENS_V = '2'; // bump when VD_CFG_DEFAULTS / seeds change
+const VD_URL_VIEJA = 'https://omrimohr.github.io/adventure-lab-ops/vendedores/'; // round 150: address before ops.adventurelab.mx
+const VD_ENS_V = '3'; // bump when VD_CFG_DEFAULTS / seeds change
 function vdEnsure_(ss) {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('VD_ENS') === VD_ENS_V && sheetByName_(ss, VD.AVISO)) return;
@@ -289,7 +290,10 @@ function vdEnsureNow_(ss) {
     seedTab_(ss, VD.CFG, VD_H.CFG, rows);
     sheetByName_(ss, VD.CFG).getRange(2, 2, rows.length, 1).setNumberFormat('@').setValues(rows.map(r => [String(r[1])]));
   } else { // new keys added later
-    const have = {}; readTab_(ss, VD.CFG, VD_H.CFG).forEach(r => have[r[0]] = 1);
+    const have = {}; readTab_(ss, VD.CFG, VD_H.CFG).forEach((r, i) => {
+      have[r[0]] = 1;
+      if (r[0] === 'app_url' && String(r[1]).trim() === VD_URL_VIEJA) cfg.getRange(i + 2, 2, 1, 3).setValues([[VD_CFG_DEFAULTS.app_url, new Date(), 'Round 150']]); // only the old default; an address typed by hand stays
+    });
     Object.keys(VD_CFG_DEFAULTS).forEach(k => { if (!have[k]) cfg.appendRow([k, String(VD_CFG_DEFAULTS[k]), new Date(), 'inicial']); });
   }
   seedTab_(ss, VD.CAT, VD_H.CAT, VD_CAT_SEED);
